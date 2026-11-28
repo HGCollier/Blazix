@@ -39,7 +39,9 @@ public enum Align
 
 /// <summary>
 /// A button's <c>type</c>. <see cref="ButtonTypeExtensions.ToAttributeValue"/> gives the lowercase value the attribute
-/// needs (<c>ButtonType.Submit</c> renders <c>type="submit"</c>).
+/// needs (<c>ButtonType.Submit</c> renders <c>type="submit"</c>). A part's own element writes that value. A native
+/// element that spreads a part's attributes gets the member name (<c>Submit</c>), because the attributes keep the enum
+/// so they can be passed to a Button's <c>Type</c>.
 /// </summary>
 public enum ButtonType
 {
