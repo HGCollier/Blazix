@@ -13,7 +13,7 @@
     [CascadingParameter] private SidebarContext Context { get; set; } = null!;
 
     [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
-    [Parameter] public ButtonType Type { get; set; } = ButtonType.button;
+    [Parameter] public ButtonType Type { get; set; } = ButtonType.Button;
     [Parameter] public string? Class { get; set; }
 
     [Parameter(CaptureUnmatchedValues = true)]
