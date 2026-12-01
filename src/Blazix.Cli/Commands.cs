@@ -108,15 +108,13 @@ internal static class Commands
             styles.LinkStylesheetInIndexHtml("app.css");
         }
 
-        // 3. Usings so pages can use the components without @using lines. The primitives are a C#
-        // global using only: their enums (Side, Orientation...) work in pages, and Razor matches
-        // tags against the copied components alone (DialogTitle is the styled one).
-        project.AddRazorUsings(ns);
+        // 3. Usings. The primitives are a C# global using only: their enums (Side, Orientation...) work in pages,
+        // and Razor matches tags against the copied components alone (DialogTitle is the styled one). The
+        // components' @using comes with the first component (see Add): a using of a namespace with no types
+        // fails the build (CS0234), so init doesn't write it into a project that has none yet.
         project.AddGlobalUsing("Blazix.Primitives");
         if (styles != project)
         {
-            // The host has App.razor, the layouts and any static pages, which can use the components too.
-            styles.AddRazorUsings(ns);
             styles.AddGlobalUsing("Blazix.Primitives");
         }
 
@@ -138,6 +136,11 @@ internal static class Commands
         };
         WriteConfig(configPath, config);
         Console.WriteLine($"  wrote {ConfigFile}");
+        if (ComponentSources(project, dir).Count > 0)
+        {
+            // Running init in a project that already has components keeps their usings.
+            AddComponentUsings(project, styles, ns);
+        }
 
         // The components draw their icons from the set's package: shadcn's init installs its icon library the same way.
         var package = Icons.Package(iconLibrary);
@@ -213,6 +216,19 @@ internal static class Commands
         return target.WebAssemblyClient() is { } client ? (client, target) : (target, target);
     }
 
+    /// <summary>
+    /// The components' @using, in their project and, for a .Client, its host: App.razor and the layouts can use them too.
+    /// Only once there are components (see Init and Add).
+    /// </summary>
+    private static void AddComponentUsings(Project components, Project styles, string ns)
+    {
+        components.AddRazorUsings(ns);
+        if (styles != components)
+        {
+            styles.AddRazorUsings(ns);
+        }
+    }
+
     /// <summary>The project with blazix.json: the one given, or the .Client of the host given.</summary>
     private static Project ComponentsProject(Options options)
     {
@@ -270,6 +286,10 @@ internal static class Commands
             }
             installed[item.Name] = version;
         }
+
+        // The first component gives the namespace types, so its @using goes in now (see Init).
+        var (_, styles) = Layout(project);
+        AddComponentUsings(project, styles, ns);
 
         if (!options.SkipPackage && plan.Any(i => i.UsesPrimitives))
         {
