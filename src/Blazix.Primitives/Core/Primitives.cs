@@ -37,6 +37,32 @@ public enum Align
     End,
 }
 
+/// <summary>
+/// A button's <c>type</c>. <see cref="ButtonTypeExtensions.ToAttributeValue"/> gives the lowercase value the attribute
+/// needs (<c>ButtonType.Submit</c> renders <c>type="submit"</c>). A part's own element writes that value. A native
+/// element that spreads a part's attributes gets the member name (<c>Submit</c>), because the attributes keep the enum
+/// so they can be passed to a Button's <c>Type</c>.
+/// </summary>
+public enum ButtonType
+{
+    Button,
+    Submit,
+    Reset,
+}
+
+/// <summary>Maps a <see cref="ButtonType"/> to its <c>type</c> attribute value.</summary>
+public static class ButtonTypeExtensions
+{
+    /// <summary>The attribute value: <c>ButtonType.Submit</c> is <c>submit</c>.</summary>
+    public static string ToAttributeValue(this ButtonType type) => type switch
+    {
+        ButtonType.Button => "button",
+        ButtonType.Submit => "submit",
+        ButtonType.Reset => "reset",
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
+    };
+}
+
 /// <summary>Why a popup opened or closed.</summary>
 public enum OpenChangeReason
 {

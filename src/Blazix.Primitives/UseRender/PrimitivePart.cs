@@ -71,12 +71,31 @@ public abstract class PrimitivePart<TRenderProps> : ComponentBase, IDisposable w
         }
 
         builder.OpenElement(1, Tag);
-        builder.AddMultipleAttributes(2, attributes);
+        builder.AddMultipleAttributes(2, ForElement(attributes));
         if (!IsVoid)
         {
             BuildChildren(builder);
         }
         builder.CloseElement();
+    }
+
+    /// <summary>
+    /// The attributes the default element writes. A <see cref="ButtonType"/> is written as its attribute value
+    /// (<c>ButtonType.Submit</c> is <c>submit</c>); the others are written as they are.
+    /// </summary>
+    private static IReadOnlyDictionary<string, object> ForElement(IReadOnlyDictionary<string, object> attributes)
+    {
+        if (!attributes.Values.Any(value => value is ButtonType))
+        {
+            return attributes;
+        }
+
+        var written = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in attributes)
+        {
+            written[name] = value is ButtonType type ? type.ToAttributeValue() : value;
+        }
+        return written;
     }
 
     /// <summary>What goes inside the default element. Defaults to <see cref="ChildContent"/>.</summary>
