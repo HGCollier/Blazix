@@ -299,6 +299,13 @@ internal static class Commands
         {
             project.EnsurePackage(Icons.Package(iconLibrary), version);
         }
+        if (!options.SkipPackage)
+        {
+            foreach (var package in plan.SelectMany(i => i.Packages).Distinct())
+            {
+                project.EnsurePackage(package, version);
+            }
+        }
 
         config["installed"] = installed;
         WriteConfig(configPath, config);

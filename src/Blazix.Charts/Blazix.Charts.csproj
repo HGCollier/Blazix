@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <!--
+      A port of recharts (https://recharts.org) to Blazor: composable SVG charts. Scales, ticks, shapes and layout are
+      computed in C#; wwwroot/charts.js measures text and the container, tracks the pointer and places the tooltip.
+      `dotnet pack` ships charts.js as a static web asset, served at _content/Blazix.Charts/charts.js.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <IsAotCompatible>true</IsAotCompatible>
+
+        <IsPackable>true</IsPackable>
+        <PackageId>Blazix.Charts</PackageId>
+        <Description>Composable SVG charts for Blazor, ported from recharts: area, bar, line, pie, radar and radial bar charts with axes, grids, tooltips and legends.</Description>
+        <PackageTags>blazor;charts;svg;recharts;visualization</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <!--
+          A port of recharts and d3, whose geometry compares floats exactly (a zero-width band, a repeated point) and
+          chains ternaries. Keeping the code line for line with its source, so fixes port both ways, matters more here
+          than S1244 (float equality), S3358 (nested ternaries) and S1940 (inverted comparisons, which differ for NaN).
+        -->
+        <NoWarn>$(NoWarn);CS1591;S1244;S3358;S1940</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <SupportedPlatform Include="browser"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Components.Web"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="README.md" Pack="true" PackagePath="/"/>
+        <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+    </ItemGroup>
+
+</Project>

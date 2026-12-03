@@ -26,12 +26,14 @@ internal static class DocsNav
     /// <summary>Where the primitives' pages are. Every other docs page is in the components' set.</summary>
     private const string PrimitivesPath = "/docs/primitives";
 
-    /// <summary>The header's links. Components and Primitives lead to the two sets.</summary>
+    /// <summary>The header's links. Docs leads to the introduction; Components and Primitives lead to the two sets.</summary>
     public static readonly IReadOnlyList<DocsLink> MainNav =
     [
         new("Home", "/"),
+        new("Docs", "/docs"),
         new("Components", "/docs/components"),
         new("Primitives", PrimitivesPath),
+        new("Charts", "/charts"),
     ];
 
     /// <summary>The styled components' getting-started pages.</summary>
@@ -65,6 +67,7 @@ internal static class DocsNav
         new("Calendar", "/docs/components/calendar"),
         new("Card", "/docs/components/card"),
         new("Carousel", "/docs/components/carousel"),
+        new("Chart", "/docs/components/chart", IsNew: true),
         new("Checkbox", "/docs/components/checkbox"),
         new("Code Block", "/docs/components/code-block", IsNew: true),
         new("Collapsible", "/docs/components/collapsible"),

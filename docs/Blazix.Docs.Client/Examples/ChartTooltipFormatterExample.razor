@@ -1,0 +1,53 @@
+@using System.Globalization
+@using Blazix.Charts
+
+<Card>
+    <CardHeader>
+        <CardTitle>Tooltip - Formatter</CardTitle>
+        <CardDescription>Tooltip with custom formatter .</CardDescription>
+    </CardHeader>
+    <CardContent>
+        <ChartContainer Config="_chartConfig">
+            <BarChart Data="_chartData">
+                <XAxis DataKey="date" TickLine="false" TickMargin="10" AxisLine="false" TickFormatter="@((value, _) => DateTime.Parse((string)value!, CultureInfo.InvariantCulture).ToString("ddd", CultureInfo.InvariantCulture))" />
+                <Bar DataKey="running" StackId="a" Fill="var(--color-running)" Radius="@(new double[] { 0, 0, 4, 4 })" />
+                <Bar DataKey="swimming" StackId="a" Fill="var(--color-swimming)" Radius="@(new double[] { 4, 4, 0, 0 })" />
+                <ChartTooltip Cursor="false" DefaultIndex="1">
+                    <Content>
+                        <ChartTooltipContent Props="context" HideLabel="true">
+                            <Formatter Context="item">
+                                <div class="flex min-w-[130px] items-center text-xs text-muted-foreground">
+                                    @(_chartConfig.TryGetValue(item.Name, out var config) ? config.Label : item.Name)
+                                    <div class="ml-auto flex items-baseline gap-0.5 font-mono font-medium text-foreground tabular-nums">
+                                        @item.Value
+                                        <span class="font-normal text-muted-foreground">kcal</span>
+                                    </div>
+                                </div>
+                            </Formatter>
+                        </ChartTooltipContent>
+                    </Content>
+                </ChartTooltip>
+            </BarChart>
+        </ChartContainer>
+    </CardContent>
+</Card>
+
+@code {
+    private sealed record DayActivity(string Date, int Running, int Swimming);
+
+    private readonly DayActivity[] _chartData =
+    [
+        new("2024-07-15", 450, 300),
+        new("2024-07-16", 380, 420),
+        new("2024-07-17", 520, 120),
+        new("2024-07-18", 140, 550),
+        new("2024-07-19", 600, 350),
+        new("2024-07-20", 480, 400),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["running"] = new() { Label = "Running", Color = "var(--chart-1)" },
+        ["swimming"] = new() { Label = "Swimming", Color = "var(--chart-2)" },
+    };
+}

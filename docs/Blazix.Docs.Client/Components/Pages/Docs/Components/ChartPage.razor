@@ -1,0 +1,369 @@
+@page "/docs/components/chart"
+
+<DocsPage Title="Chart" Description="Beautiful charts. Built using Blazix.Charts, a port of Recharts. Copy and paste into your apps.">
+    <ComponentPreview Name="chart-demo" HideCode="true" PreviewClass="theme-blue h-auto p-0 lg:min-h-[404px] [&>div]:w-full [&>div]:border-none [&>div]:shadow-none" />
+    <p>Introducing <strong>Charts</strong>. A collection of chart components that you can copy and paste into your apps.</p>
+    <p>Charts are designed to look great out of the box. They work well with the other components and are fully customizable to fit your project.</p>
+    <DocsHeading Title="Component" />
+    <p>We use <a href="https://www.nuget.org/packages/Blazix.Charts">Blazix.Charts</a> under the hood: a port of <a href="https://recharts.org">Recharts</a> 3 to Blazor, with the same components and props.</p>
+    <p>We designed the <code>chart</code> component with composition in mind. <strong>You build your charts using Blazix.Charts components and only bring in custom components, such as <code>ChartTooltip</code>, when and where you need it.</strong></p>
+    <CodeFigure Code="@ComponentCode" LineNumbers="true" />
+    <p>We do not wrap Blazix.Charts. This means you're not locked into an abstraction: anything Recharts can do with a component, you can do with its Blazix.Charts counterpart.</p>
+    <p>Layout runs in C#, so charts prerender. A small JavaScript module, loaded when the chart becomes interactive, measures text and the container, and drives the tooltip.</p>
+    <p><strong>The components are yours</strong>.</p>
+    <DocsHeading Title="Installation" />
+    <InstallationTabs Name="chart" />
+    <DocsHeading Title="Your First Chart" />
+    <p>Let's build your first chart. We'll build a bar chart, add a grid, axis, tooltip and legend.</p>
+    <Steps>
+        <Step>Start by defining your data</Step>
+        <p>The following data represents the number of desktop and mobile users for each month.</p>
+        <Callout Class="mt-4">
+            <strong>Note:</strong> Your data can be in any shape. You are not limited to the shape of the data below. Use the <code>DataKey</code> parameter to map your data to the chart: it reads a property by name, ignoring case, or a dictionary key.
+        </Callout>
+        <CodeFigure Code="@DataCode" Language="csharp" LineNumbers="true" />
+        <Step>Define your chart config</Step>
+        <p>The chart config holds configuration for the chart. This is where you place human-readable strings, such as labels, icons and color tokens for theming.</p>
+        <CodeFigure Code="@ConfigCode" Language="csharp" LineNumbers="true" />
+        <Step>Build your chart</Step>
+        <p>You can now build your chart using Blazix.Charts components.</p>
+        <Callout Class="mt-4">
+            <strong>Important:</strong> Remember to set a <code>min-h-[VALUE]</code> on the <code>ChartContainer</code> component. This is required for the chart to be responsive.
+        </Callout>
+        <ComponentPreview Name="chart-example" PreviewClass="min-h-80" />
+    </Steps>
+    <DocsHeading Level="3" Title="Add a Grid" />
+    <p>Let's add a grid to the chart.</p>
+    <Steps Class="mb-0 pt-2">
+        <Step>Add the <code>CartesianGrid</code> component to your chart.</Step>
+        <CodeFigure Code="@GridCode" LineNumbers="true" Highlight="[3]" />
+        <ComponentPreview Name="chart-example-grid" PreviewClass="min-h-80" />
+    </Steps>
+    <DocsHeading Level="3" Title="Add an Axis" />
+    <p>To add an x-axis to the chart, we'll use the <code>XAxis</code> component.</p>
+    <Steps Class="mb-0 pt-2">
+        <Step>Add the <code>XAxis</code> component to your chart.</Step>
+        <CodeFigure Code="@AxisCode" LineNumbers="true" Highlight="[4, 5]" />
+        <ComponentPreview Name="chart-example-axis" PreviewClass="min-h-80" />
+    </Steps>
+    <DocsHeading Level="3" Title="Add Tooltip" />
+    <p>So far we've only used components from Blazix.Charts. They look great out of the box thanks to some customization in the <code>chart</code> component.</p>
+    <p>To add a tooltip, we'll use the custom <code>ChartTooltip</code> and <code>ChartTooltipContent</code> components from <code>chart</code>. The tooltip passes its state to its <code>Content</code> as <code>context</code>.</p>
+    <Steps Class="mb-0 pt-2">
+        <Step>Add the components to your chart.</Step>
+        <CodeFigure Code="@TooltipCode" LineNumbers="true" Highlight="[6, 7, 8, 9, 10]" />
+        <ComponentPreview Name="chart-example-tooltip" PreviewClass="min-h-80" />
+        <p>Hover to see the tooltips. Easy, right? Two components, and we've got a beautiful tooltip.</p>
+    </Steps>
+    <DocsHeading Level="3" Title="Add Legend" />
+    <p>We'll do the same for the legend. We'll use the <code>ChartLegend</code> and <code>ChartLegendContent</code> components from <code>chart</code>.</p>
+    <Steps Class="mb-0 pt-2">
+        <Step>Add the components to your chart.</Step>
+        <CodeFigure Code="@LegendCode" LineNumbers="true" Highlight="[11, 12, 13, 14, 15]" />
+        <ComponentPreview Name="chart-example-legend" PreviewClass="min-h-80" />
+    </Steps>
+    <p>Done. You've built your first chart! What's next?</p>
+    <ul>
+        <li><a href="/docs/components/chart#theming">Themes and Colors</a></li>
+        <li><a href="/docs/components/chart#tooltip">Tooltip</a></li>
+        <li><a href="/docs/components/chart#legend">Legend</a></li>
+    </ul>
+    <DocsHeading Title="Chart Config" />
+    <p>The chart config is where you define the labels, icons and colors for a chart.</p>
+    <p>It is intentionally decoupled from chart data.</p>
+    <p>This allows you to share config and color tokens between charts. It can also work independently for cases where your data or color tokens live remotely or in a different format.</p>
+    <CodeFigure Code="@FullConfigCode" Language="csharp" LineNumbers="true" />
+    <DocsHeading Title="Theming" />
+    <p>Charts have built-in support for theming. You can use css variables (recommended) or color values in any color format, such as hex, hsl or oklch.</p>
+    <DocsHeading Level="3" Title="CSS Variables" />
+    <Steps Class="mb-0 pt-2">
+        <Step>Define your colors in your css file</Step>
+        <CodeFigure Code="@CssVariablesCode" Language="css" LineNumbers="true" />
+        <Step>Add the color to your <code>ChartConfig</code></Step>
+        <CodeFigure Code="@ThemeConfigCode" Language="csharp" LineNumbers="true" />
+    </Steps>
+    <DocsHeading Level="3" Title="hex, hsl or oklch" />
+    <p>You can also define your colors directly in the chart config. Use the color format you prefer.</p>
+    <CodeFigure Code="@ColorFormatsCode" Language="csharp" LineNumbers="true" />
+    <DocsHeading Level="3" Title="Using Colors" />
+    <p>To use the theme colors in your chart, reference the colors using the format <code>var(--color-KEY)</code>.</p>
+    <DocsHeading Level="4" Title="Components" />
+    <CodeFigure Code="@ColorComponentsCode" />
+    <DocsHeading Level="4" Title="Chart Data" />
+    <CodeFigure Code="@ColorDataCode" Language="csharp" LineNumbers="true" />
+    <DocsHeading Level="4" Title="Tailwind" />
+    <CodeFigure Code="@ColorTailwindCode" />
+    <DocsHeading Title="Tooltip" />
+    <p>A chart tooltip contains a label, name, indicator and value. You can use a combination of these to customize your tooltip.</p>
+    <ComponentPreview Name="chart-tooltip" HideCode="true" />
+    <p>You can turn on/off any of these using the <code>HideLabel</code>, <code>HideIndicator</code> parameters and customize the indicator style using the <code>Indicator</code> parameter.</p>
+    <p>Use <code>LabelKey</code> and <code>NameKey</code> to use a custom key for the tooltip label and name.</p>
+    <p>Chart comes with the <code>ChartTooltip</code> and <code>ChartTooltipContent</code> components. You can use these two components to add custom tooltips to your chart.</p>
+    <CodeFigure Code="@TooltipUsageCode" />
+    <DocsHeading Level="3" Title="Parameters" />
+    <p>Use the following parameters to customize the tooltip.</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Parameter</th><th>Type</th><th>Description</th></tr></thead>
+            <tbody>
+                <tr><td><code>LabelKey</code></td><td>string</td><td>The config or data key to use for the label.</td></tr>
+                <tr><td><code>NameKey</code></td><td>string</td><td>The config or data key to use for the name.</td></tr>
+                <tr><td><code>Indicator</code></td><td><code>Dot</code> <code>Line</code> or <code>Dashed</code></td><td>The indicator style for the tooltip.</td></tr>
+                <tr><td><code>HideLabel</code></td><td>bool</td><td>Whether to hide the label.</td></tr>
+                <tr><td><code>HideIndicator</code></td><td>bool</td><td>Whether to hide the indicator.</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <DocsHeading Level="3" Title="Colors" />
+    <p>Colors are automatically referenced from the chart config.</p>
+    <DocsHeading Level="3" Title="Custom" />
+    <p>To use a custom key for tooltip label and names, use the <code>LabelKey</code> and <code>NameKey</code> parameters.</p>
+    <CodeFigure Code="@TooltipCustomDataCode" Language="csharp" LineNumbers="true" />
+    <CodeFigure Code="@TooltipCustomCode" />
+    <p>This will use <code>Total Visitors</code> for label and <code>Chrome</code> and <code>Safari</code> for the tooltip names.</p>
+    <DocsHeading Title="Legend" />
+    <p>You can use the custom <code>ChartLegend</code> and <code>ChartLegendContent</code> components to add a legend to your chart.</p>
+    <CodeFigure Code="@LegendUsageCode" />
+    <DocsHeading Level="3" Title="Colors" />
+    <p>Colors are automatically referenced from the chart config.</p>
+    <DocsHeading Level="3" Title="Custom" />
+    <p>To use a custom key for legend names, use the <code>NameKey</code> parameter.</p>
+    <CodeFigure Code="@LegendCustomDataCode" Language="csharp" LineNumbers="true" />
+    <CodeFigure Code="@LegendCustomCode" />
+    <p>This will use <code>Chrome</code> and <code>Safari</code> for the legend names.</p>
+    <DocsHeading Title="Accessibility" />
+    <p>Charts have an accessibility layer, on by default: the chart is focusable, the arrow keys move the tooltip between data points, and screen readers announce it. Turn it off with <code>AccessibilityLayer="false"</code>.</p>
+    <CodeFigure Code="@AccessibilityCode" />
+    <DocsHeading Title="RTL" />
+    <p>To enable RTL support in Blazix, see the <a href="/docs/rtl">RTL configuration guide</a>.</p>
+    <ComponentPreview Name="chart-rtl" Direction="rtl" PreviewClass="min-h-92" KeepAcrossLanguages="true" />
+    <DocsHeading Title="API Reference" />
+    <ApiReference Name="chart" />
+</DocsPage>
+
+@code {
+    private const string ComponentCode = """
+        <ChartContainer Config="_chartConfig">
+            <BarChart Data="_data">
+                <Bar DataKey="value" />
+                <ChartTooltip>
+                    <Content>
+                        <ChartTooltipContent Props="context" />
+                    </Content>
+                </ChartTooltip>
+            </BarChart>
+        </ChartContainer>
+        """;
+
+    private const string DataCode = """
+        private sealed record MonthVisitors(string Month, int Desktop, int Mobile);
+
+        private readonly MonthVisitors[] _chartData =
+        [
+            new("January", 186, 80),
+            new("February", 305, 200),
+            new("March", 237, 120),
+            new("April", 73, 190),
+            new("May", 209, 130),
+            new("June", 214, 140),
+        ];
+        """;
+
+    private const string ConfigCode = """
+        private readonly ChartConfig _chartConfig = new()
+        {
+            ["desktop"] = new() { Label = "Desktop", Color = "#2563eb" },
+            ["mobile"] = new() { Label = "Mobile", Color = "#60a5fa" },
+        };
+        """;
+
+    private const string GridCode = """
+        <ChartContainer Config="_chartConfig" Class="min-h-[200px] w-full">
+            <BarChart Data="_chartData">
+                <CartesianGrid Vertical="false" />
+                <Bar DataKey="desktop" Fill="var(--color-desktop)" Radius="4" />
+                <Bar DataKey="mobile" Fill="var(--color-mobile)" Radius="4" />
+            </BarChart>
+        </ChartContainer>
+        """;
+
+    private const string AxisCode = """
+        <ChartContainer Config="_chartConfig" Class="min-h-[200px] w-full">
+            <BarChart Data="_chartData">
+                <CartesianGrid Vertical="false" />
+                <XAxis DataKey="month" TickLine="false" TickMargin="10" AxisLine="false"
+                       TickFormatter="@((value, _) => value?.ToString()?[..3] ?? "")" />
+                <Bar DataKey="desktop" Fill="var(--color-desktop)" Radius="4" />
+                <Bar DataKey="mobile" Fill="var(--color-mobile)" Radius="4" />
+            </BarChart>
+        </ChartContainer>
+        """;
+
+    private const string TooltipCode = """
+        <ChartContainer Config="_chartConfig" Class="min-h-[200px] w-full">
+            <BarChart Data="_chartData">
+                <CartesianGrid Vertical="false" />
+                <XAxis DataKey="month" TickLine="false" TickMargin="10" AxisLine="false"
+                       TickFormatter="@((value, _) => value?.ToString()?[..3] ?? "")" />
+                <ChartTooltip>
+                    <Content>
+                        <ChartTooltipContent Props="context" />
+                    </Content>
+                </ChartTooltip>
+                <Bar DataKey="desktop" Fill="var(--color-desktop)" Radius="4" />
+                <Bar DataKey="mobile" Fill="var(--color-mobile)" Radius="4" />
+            </BarChart>
+        </ChartContainer>
+        """;
+
+    private const string LegendCode = """
+        <ChartContainer Config="_chartConfig" Class="min-h-[200px] w-full">
+            <BarChart Data="_chartData">
+                <CartesianGrid Vertical="false" />
+                <XAxis DataKey="month" TickLine="false" TickMargin="10" AxisLine="false"
+                       TickFormatter="@((value, _) => value?.ToString()?[..3] ?? "")" />
+                <ChartTooltip>
+                    <Content>
+                        <ChartTooltipContent Props="context" />
+                    </Content>
+                </ChartTooltip>
+                <ChartLegend>
+                    <Content>
+                        <ChartLegendContent Props="context" />
+                    </Content>
+                </ChartLegend>
+                <Bar DataKey="desktop" Fill="var(--color-desktop)" Radius="4" />
+                <Bar DataKey="mobile" Fill="var(--color-mobile)" Radius="4" />
+            </BarChart>
+        </ChartContainer>
+        """;
+
+    private const string FullConfigCode = """
+        private readonly ChartConfig _chartConfig = new()
+        {
+            ["desktop"] = new()
+            {
+                Label = "Desktop",
+                Icon = @<Icon Data="LucideIcons.Monitor" />,
+                // A color like "hsl(220, 98%, 61%)" or "var(--color-name)"
+                Color = "#2563eb",
+                // OR a color for each theme
+                LightColor = "#2563eb",
+                DarkColor = "#dc2626",
+            },
+        };
+        """;
+
+    private const string CssVariablesCode = """
+        @layer base {
+          :root {
+            --chart-1: oklch(0.646 0.222 41.116);
+            --chart-2: oklch(0.6 0.118 184.704);
+          }
+
+          .dark {
+            --chart-1: oklch(0.488 0.243 264.376);
+            --chart-2: oklch(0.696 0.17 162.48);
+          }
+        }
+        """;
+
+    private const string ThemeConfigCode = """
+        private readonly ChartConfig _chartConfig = new()
+        {
+            ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-1)" },
+            ["mobile"] = new() { Label = "Mobile", Color = "var(--chart-2)" },
+        };
+        """;
+
+    private const string ColorFormatsCode = """
+        private readonly ChartConfig _chartConfig = new()
+        {
+            ["desktop"] = new() { Label = "Desktop", Color = "#2563eb" },
+            ["mobile"] = new() { Label = "Mobile", Color = "hsl(220, 98%, 61%)" },
+            ["tablet"] = new() { Label = "Tablet", Color = "oklch(0.5 0.2 240)" },
+            ["laptop"] = new() { Label = "Laptop", Color = "var(--chart-2)" },
+        };
+        """;
+
+    private const string ColorComponentsCode = """
+        <Bar DataKey="desktop" Fill="var(--color-desktop)" />
+        """;
+
+    private const string ColorDataCode = """
+        private readonly BrowserVisitors[] _chartData =
+        [
+            new("chrome", 275, "var(--color-chrome)"),
+            new("safari", 200, "var(--color-safari)"),
+        ];
+        """;
+
+    private const string ColorTailwindCode = """
+        <LabelList Class="fill-(--color-desktop)" />
+        """;
+
+    private const string TooltipUsageCode = """
+        <ChartTooltip>
+            <Content>
+                <ChartTooltipContent Props="context" />
+            </Content>
+        </ChartTooltip>
+        """;
+
+    private const string TooltipCustomDataCode = """
+        private readonly BrowserVisitors[] _chartData =
+        [
+            new("chrome", 187, "var(--color-chrome)"),
+            new("safari", 200, "var(--color-safari)"),
+        ];
+
+        private readonly ChartConfig _chartConfig = new()
+        {
+            ["visitors"] = new() { Label = "Total Visitors" },
+            ["chrome"] = new() { Label = "Chrome", Color = "var(--chart-1)" },
+            ["safari"] = new() { Label = "Safari", Color = "var(--chart-2)" },
+        };
+        """;
+
+    private const string TooltipCustomCode = """
+        <ChartTooltip>
+            <Content>
+                <ChartTooltipContent Props="context" LabelKey="visitors" NameKey="browser" />
+            </Content>
+        </ChartTooltip>
+        """;
+
+    private const string LegendUsageCode = """
+        <ChartLegend>
+            <Content>
+                <ChartLegendContent Props="context" />
+            </Content>
+        </ChartLegend>
+        """;
+
+    private const string LegendCustomDataCode = """
+        private readonly BrowserVisitors[] _chartData =
+        [
+            new("chrome", 187, "var(--color-chrome)"),
+            new("safari", 200, "var(--color-safari)"),
+        ];
+
+        private readonly ChartConfig _chartConfig = new()
+        {
+            ["chrome"] = new() { Label = "Chrome", Color = "var(--chart-1)" },
+            ["safari"] = new() { Label = "Safari", Color = "var(--chart-2)" },
+        };
+        """;
+
+    private const string LegendCustomCode = """
+        <ChartLegend>
+            <Content>
+                <ChartLegendContent Props="context" NameKey="browser" />
+            </Content>
+        </ChartLegend>
+        """;
+
+    private const string AccessibilityCode = """
+        <LineChart Data="_chartData" AccessibilityLayer="true" />
+        """;
+}

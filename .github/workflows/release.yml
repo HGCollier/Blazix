@@ -1,6 +1,6 @@
 name: release
 
-# Push a tag like v0.2.0 to publish Blazix.Primitives, Blazix.Cli and the Blazix.Icons packages at that version.
+# Push a tag like v0.2.0 to publish Blazix.Primitives, Blazix.Charts, Blazix.Cli and the Blazix.Icons packages at that version.
 on:
   push:
     tags: ["v*"]
@@ -26,6 +26,7 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           dotnet pack src/Blazix.Primitives -c Release -p:Version="$VERSION"
+          dotnet pack src/Blazix.Charts -c Release -p:Version="$VERSION"
           dotnet pack src/Blazix.Cli -c Release -p:Version="$VERSION"
           # The icon sets are generated from their npm tarballs (pinned, checked against their sha512) as they build.
           for project in Blazix.Icons Blazix.Icons.Lucide Blazix.Icons.Tabler Blazix.Icons.Hugeicons Blazix.Icons.Phosphor Blazix.Icons.Remixicon Blazix.Icons.FontAwesome; do

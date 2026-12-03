@@ -24,7 +24,7 @@
         </TabsContent>
         <TabsContent Value="manual" Class="@ContentClasses">
             <Steps Class="mb-0 pt-2">
-                @if (item.UsesPrimitives || UsesIcons(item))
+                @if (item.UsesPrimitives || UsesIcons(item) || item.Packages.Length > 0)
                 {
                     <Step>Install the following packages:</Step>
                     @if (item.UsesPrimitives)
@@ -34,6 +34,10 @@
                     @if (UsesIcons(item))
                     {
                         <CliCommandRaw Command="dotnet add package Blazix.Icons.Lucide" />
+                    }
+                    @foreach (var package in item.Packages)
+                    {
+                        <CliCommandRaw Command="@($"dotnet add package {package}")" />
                     }
                 }
                 @if (RegistryDependencies(item) is { Count: > 0 } dependencies)

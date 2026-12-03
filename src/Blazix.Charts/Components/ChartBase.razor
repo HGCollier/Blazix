@@ -1,0 +1,1469 @@
+@namespace Blazix.Charts
+@inherits ComponentBase
+@using Blazix.Charts.Core
+@using Blazix.Charts.Engine
+@{
+    Context.RenderingChildren = true;
+    if (_contentChanged)
+    {
+        _contentChanged = false;
+        _contentStamp++;
+    }
+    var width = Context.Width;
+    var height = Context.Height;
+}
+<CascadingValue Value="Context" IsFixed="true">
+    <div class="@Classes.Join("recharts-wrapper", Class)" style="@WrapperStyle(width, height)" id="@Id" @ref="_wrapper">
+        @if (width > 0 && height > 0)
+        {
+            var model = Model;
+            var view = TooltipLogic.Compute(Context, model);
+            // Until the chart is live (and has measured its text), its surface is empty, as recharts draws nothing
+            // before its effects have run: the first thing drawn is the laid-out chart, starting its animation.
+            var layers = Measuring ? new LayerSet() : BuildLayers(model, view);
+            <svg @attributes="SurfaceAttributes(width, height)">
+                <title>@Title</title>
+                <desc>@Desc</desc>
+                @foreach (var (z, followsTooltip, fragments) in layers.Negative)
+                {
+                    <g tabindex="-1" class="recharts-zIndex-layer_@z" @key="z">
+                        <StampedRegion Stamp="@LayerStamp(followsTooltip, view)">
+                            @foreach (var fragment in fragments)
+                            {
+                                @fragment
+                            }
+                        </StampedRegion>
+                    </g>
+                }
+                <defs>
+                    <clipPath id="@ClipPathId">
+                        <rect x="@JsNumber.Format(model.Offset.Left)" y="@JsNumber.Format(model.Offset.Top)"
+                              height="@JsNumber.Format(model.Offset.Height)" width="@JsNumber.Format(model.Offset.Width)"></rect>
+                    </clipPath>
+                </defs>
+                <StampedRegion Stamp="_parametersStamp">@ChildContent</StampedRegion>
+                @foreach (var (z, followsTooltip, fragments) in layers.Positive)
+                {
+                    <g tabindex="-1" class="recharts-zIndex-layer_@z" @key="z">
+                        <StampedRegion Stamp="@LayerStamp(followsTooltip, view)">
+                            @foreach (var fragment in fragments)
+                            {
+                                @fragment
+                            }
+                        </StampedRegion>
+                    </g>
+                }
+            </svg>
+            @if (Context.All<Legend>().FirstOrDefault() is { } legend)
+            {
+                @RenderLegend(legend, model.LegendPayload, width, height)
+            }
+            @if (!Measuring && Context.All<Tooltip>().FirstOrDefault() is { } tooltip)
+            {
+                @RenderTooltip(tooltip, view)
+            }
+        }
+    </div>
+</CascadingValue>
+
+@code {
+    private LayerSet BuildLayers(ChartModel model, TooltipView view)
+    {
+        var layers = new LayerSet();
+        _browserAnimated.Clear();
+        foreach (var element in Context.Elements)
+        {
+            var order = element.Order;
+            switch (element)
+            {
+                case CartesianGrid grid when !Context.IsPolar:
+                    layers.Add(Z.Grid, order, 0, RenderCartesianGrid(grid, model));
+                    break;
+                case PolarGrid polarGrid when model.PolarViewBox is not null:
+                    layers.Add(Z.Grid, order, 0, RenderPolarGrid(polarGrid, model));
+                    break;
+                case CartesianAxisBase axisElement when !Context.IsPolar:
+                {
+                    var axis = model.Axis(axisElement.AxisKind, axisElement.AxisIdValue);
+                    if (axis?.Settings.Cartesian == axisElement && !axisElement.Hide && axis.Width > 0 && axis.Height > 0)
+                    {
+                        var ticks = CartesianTicks(axis, model);
+                        layers.Add(Z.Axis, order, 0, RenderCartesianAxis(axis, ticks));
+                        if (ticks.Ticks.Count > 0)
+                        {
+                            layers.Add(Z.Label, order, 0, RenderCartesianTickLabels(axis, ticks));
+                        }
+                        var box = (axis.X, axis.Y, axis.Width, axis.Height);
+                        if (axisElement.Label is { } labelText)
+                        {
+                            layers.Add(Z.Label, order, 1, RenderLabel(null, labelText, CartesianBox(box), null, null, 0, null));
+                        }
+                        foreach (var label in axisElement.Labels)
+                        {
+                            layers.Add(Z.Label, order, 2, RenderLabel(label, label.Value, CartesianBox(box), null, null, 0, null));
+                        }
+                    }
+                    break;
+                }
+                case Area area:
+                    if (model.Areas.FirstOrDefault(a => a.Element == area) is { } areaGeometry && !area.Hide && areaGeometry.Points.Count > 0)
+                    {
+                        var frame = AreaStep(areaGeometry, Browser(area, false));
+                        layers.Add(Z.Area, order, 0, RenderArea(areaGeometry, frame));
+                        layers.Add(Z.Scatter, order, 0, RenderDots(area, area.Dot, area.DotContent, frame.Points, "recharts-area-dots", "recharts-area-dot",
+                            SeriesAttrs(area, "#3182bd", 0.6, "#3182bd", 1), null));
+                        AddActiveDots(layers, order, area.ActiveDot, areaGeometry.Points, LegendColorOf(area.Stroke ?? "#3182bd", area.Fill ?? "#3182bd"), view);
+                        if (area.Label || area.LabelLists.Count > 0)
+                        {
+                            AddPointLabels(layers, order, area, frame.ShowLabels, areaGeometry.Points);
+                        }
+                    }
+                    break;
+                case Line line:
+                    if (model.Lines.FirstOrDefault(l => l.Element == line) is { } lineGeometry && !line.Hide)
+                    {
+                        var frame = LineStep(lineGeometry, model, Browser(line, false));
+                        layers.Add(Z.Line, order, 0, RenderLine(line, frame, model));
+                        layers.Add(Z.Scatter, order, 0, RenderDots(line, line.Dot, line.DotContent, frame.Points, "recharts-line-dots", "recharts-line-dot",
+                            SeriesAttrs(line, "#fff", null, "#3182bd", 1), null));
+                        AddActiveDots(layers, order, line.ActiveDot, lineGeometry.Points, line.Stroke ?? "#3182bd", view);
+                        if (line.Label || line.LabelLists.Count > 0)
+                        {
+                            AddPointLabels(layers, order, line, frame.ShowLabels, lineGeometry.Points);
+                        }
+                    }
+                    break;
+                case Bar bar:
+                    if (model.Bars.FirstOrDefault(b => b.Element == bar) is { } barGeometry && !bar.Hide)
+                    {
+                        var frame = BarStep(barGeometry, Browser(bar, bar.Shape is not null));
+                        if (bar.Background.Show)
+                        {
+                            layers.Add(Z.BarBackground, order, 0, RenderBarBackground(bar, barGeometry));
+                        }
+                        layers.Add(Z.Bar, order, 0, RenderBar(bar, frame, view, active: false), bar.ActiveBar.Show);
+                        if (bar.ActiveBar.Show)
+                        {
+                            layers.Add(Z.ActiveBar, order, 0, RenderBar(bar, frame, view, active: true));
+                        }
+                        if (bar.Label || bar.LabelLists.Count > 0)
+                        {
+                            AddBarLabels(layers, order, bar, frame.ShowLabels, barGeometry);
+                        }
+                    }
+                    break;
+                case PieBase pie:
+                    if (model.Pies.FirstOrDefault(p => p.Element == pie) is { } pieGeometry)
+                    {
+                        if (pie.Hide || pieGeometry.Sectors.Count == 0)
+                        {
+                            break;
+                        }
+                        var frame = PieStep(pieGeometry, Browser(pie, pie.Shape is not null));
+                        layers.Add(Z.Area, order, 0, RenderPie(pie, pieGeometry, frame, view), followsTooltip: true);
+                        if (frame.ShowLabels)
+                        {
+                            AddPieLabels(layers, order, pie, pieGeometry);
+                        }
+                        foreach (var label in pie.Labels)
+                        {
+                            layers.Add(Z.Label, order, 3, RenderLabel(label, label.Value, PolarChartBox(model), null, null, 0, null));
+                        }
+                    }
+                    break;
+                case Radar radar:
+                    if (model.Radars.FirstOrDefault(r => r.Element == radar) is { } radarGeometry && !radar.Hide)
+                    {
+                        var frame = RadarStep(radarGeometry, Browser(radar, false));
+                        layers.Add(Z.Area, order, 0, RenderRadar(radar, radarGeometry, frame));
+                        var dotPoints = frame.Points.Select(p => new AreaPoint { X = p.X, Y = p.Y, Value = p.Value, Payload = p.Payload }).ToList();
+                        layers.Add(Z.Scatter, order, 0, RenderDots(radar, radar.Dot, radar.DotContent, dotPoints, "recharts-radar-dots", "recharts-radar-dot",
+                            SeriesAttrs(radar), model.PolarViewBox is { } center ? new ChartPoint(center.Cx, center.Cy) : null));
+                        var activePoints = radarGeometry.Points.Select(p => new AreaPoint { X = p.X, Y = p.Y, Value = p.Value, Payload = p.Payload }).ToList();
+                        AddActiveDots(layers, order, radar.ActiveDot, activePoints, LegendColorOf(radar.Stroke, radar.Fill), view);
+                        if (radar.Label || radar.LabelLists.Count > 0)
+                        {
+                            AddPointLabels(layers, order, radar, frame.ShowLabels, activePoints);
+                        }
+                    }
+                    break;
+                case RadialBar radialBar:
+                    if (model.RadialBars.FirstOrDefault(r => r.Element == radialBar) is { } radialGeometry && !radialBar.Hide)
+                    {
+                        var frame = RadialBarStep(radialGeometry, Browser(radialBar, radialBar.Shape is not null));
+                        if (radialBar.Background.Show)
+                        {
+                            layers.Add(Z.BarBackground, order, 0, RenderRadialBarBackground(radialBar, radialGeometry));
+                        }
+                        layers.Add(Z.Bar, order, 0, RenderRadialBar(radialBar, frame));
+                        if (radialBar.Label || radialBar.LabelLists.Count > 0)
+                        {
+                            AddSectorLabels(layers, order, radialBar, frame.ShowLabels, radialGeometry.Sectors, radialBar.Fill);
+                        }
+                    }
+                    break;
+                case PolarAngleAxis angleAxis when model.PolarViewBox is not null && !angleAxis.Hide:
+                    if (model.Axis(AxisKind.AngleAxis, angleAxis.AngleAxisId) is { Ticks.Count: > 0, Scale: not null } angleModel)
+                    {
+                        layers.Add(Z.Axis, order, 0, RenderPolarAngleAxis(angleAxis, angleModel, model.PolarViewBox));
+                    }
+                    break;
+                case PolarRadiusAxis radiusAxis when model.PolarViewBox is not null && !radiusAxis.Hide:
+                    if (model.Axis(AxisKind.RadiusAxis, radiusAxis.RadiusAxisId) is { Ticks.Count: > 0, Scale: not null } radiusModel)
+                    {
+                        layers.Add(Z.Axis, order, 0, RenderPolarRadiusAxis(radiusAxis, radiusModel, model.PolarViewBox));
+                        var ticks = radiusModel.Ticks!;
+                        var box = new LabelViewBox
+                        {
+                            IsPolar = true, Cx = model.PolarViewBox.Cx, Cy = model.PolarViewBox.Cy, StartAngle = radiusAxis.Angle, EndAngle = radiusAxis.Angle,
+                            InnerRadius = ticks.Min(t => t.Coordinate), OuterRadius = ticks.Max(t => t.Coordinate),
+                        };
+                        foreach (var label in radiusAxis.Labels)
+                        {
+                            layers.Add(Z.Label, order, 1, RenderLabel(label, label.Value, box, null, null, 0, null));
+                        }
+                    }
+                    break;
+                case Tooltip tooltip when view.IsActive && tooltip.Cursor.Show:
+                    AddCursor(layers, order, tooltip, model, view);
+                    break;
+            }
+        }
+        return layers;
+    }
+
+    private static string? LegendColorOf(string? stroke, string? fill) => stroke is not null && stroke != "none" ? stroke : fill;
+
+    private static LabelViewBox CartesianBox((double X, double Y, double Width, double Height) box) =>
+        new() { X = box.X, Y = box.Y, Width = box.Width, Height = box.Height };
+
+    private static LabelViewBox PolarChartBox(ChartModel model) => model.PolarViewBox is { } p
+        ? new LabelViewBox { IsPolar = true, Cx = p.Cx, Cy = p.Cy, InnerRadius = p.InnerRadius, OuterRadius = p.OuterRadius, StartAngle = p.StartAngle, EndAngle = p.EndAngle }
+        : new LabelViewBox();
+
+    // ================================================================ grid
+
+    private RenderFragment RenderCartesianGrid(CartesianGrid grid, ChartModel model)
+    {
+        var x = grid.X ?? model.Offset.Left;
+        var y = grid.Y ?? model.Offset.Top;
+        var w = grid.Width ?? model.Offset.Width;
+        var h = grid.Height ?? model.Offset.Height;
+        if (!(w > 0) || !(h > 0))
+        {
+            return _ => { };
+        }
+        var horizontalPoints = grid.HorizontalPoints is { Count: > 0 } hp ? hp
+            : GridCoordinates(model.Axis(AxisKind.YAxis, grid.YAxisId), grid.HorizontalValues is { Count: > 0 } ? grid.HorizontalValues : null, grid.SyncWithTicks, model.Offset.Top, model.Offset.Top + model.Offset.Height, model);
+        var verticalPoints = grid.VerticalPoints is { Count: > 0 } vp ? vp
+            : GridCoordinates(model.Axis(AxisKind.XAxis, grid.XAxisId), grid.VerticalValues is { Count: > 0 } ? grid.VerticalValues : null, grid.SyncWithTicks, model.Offset.Left, model.Offset.Left + model.Offset.Width, model);
+        var lineAttrs = new SvgAttributes();
+        lineAttrs.Merge(grid.AdditionalAttributes);
+        lineAttrs.Set("stroke", grid.Stroke).Set("stroke-dasharray", grid.StrokeDasharray);
+        lineAttrs["fill"] = "none";
+        if (grid.Class is not null)
+        {
+            lineAttrs["class"] = grid.Class;
+        }
+        var hStripes = grid.Horizontal && grid.HorizontalFill is { Count: > 0 } ? Stripes(horizontalPoints, y, h) : [];
+        var vStripes = grid.Vertical && grid.VerticalFill is { Count: > 0 } ? Stripes(verticalPoints, x, w) : [];
+        return @<g class="recharts-cartesian-grid">
+            @if (grid.Fill != "none")
+            {
+                <rect x="@JsNumber.Format(x)" y="@JsNumber.Format(y)" width="@JsNumber.Format(w)" height="@JsNumber.Format(h)" stroke="none"
+                      fill="@grid.Fill" fill-opacity="@grid.FillOpacity" class="recharts-cartesian-grid-bg"></rect>
+            }
+            @if (hStripes.Count > 0)
+            {
+                <g class="recharts-cartesian-gridstripes-horizontal">
+                    @for (var i = 0; i < hStripes.Count; i++)
+                    {
+                        <rect @key="i" y="@JsNumber.Format(hStripes[i].Start)" x="@JsNumber.Format(x)" height="@JsNumber.Format(hStripes[i].Size)" width="@JsNumber.Format(w)"
+                              stroke="none" fill="@grid.HorizontalFill![i % grid.HorizontalFill.Count]" fill-opacity="@grid.FillOpacity" class="recharts-cartesian-grid-bg"></rect>
+                    }
+                </g>
+            }
+            @if (vStripes.Count > 0)
+            {
+                <g class="recharts-cartesian-gridstripes-vertical">
+                    @for (var i = 0; i < vStripes.Count; i++)
+                    {
+                        <rect @key="i" x="@JsNumber.Format(vStripes[i].Start)" y="@JsNumber.Format(y)" width="@JsNumber.Format(vStripes[i].Size)" height="@JsNumber.Format(h)"
+                              stroke="none" fill="@grid.VerticalFill![i % grid.VerticalFill.Count]" fill-opacity="@grid.FillOpacity" class="recharts-cartesian-grid-bg"></rect>
+                    }
+                </g>
+            }
+            @if (grid.Horizontal && horizontalPoints.Count > 0)
+            {
+                <g class="recharts-cartesian-grid-horizontal">
+                    @for (var i = 0; i < horizontalPoints.Count; i++)
+                    {
+                        <line @key="i" @attributes="lineAttrs" x1="@JsNumber.Format(x)" y1="@JsNumber.Format(horizontalPoints[i])" x2="@JsNumber.Format(x + w)" y2="@JsNumber.Format(horizontalPoints[i])"></line>
+                    }
+                </g>
+            }
+            @if (grid.Vertical && verticalPoints.Count > 0)
+            {
+                <g class="recharts-cartesian-grid-vertical">
+                    @for (var i = 0; i < verticalPoints.Count; i++)
+                    {
+                        <line @key="i" @attributes="lineAttrs" x1="@JsNumber.Format(verticalPoints[i])" y1="@JsNumber.Format(y)" x2="@JsNumber.Format(verticalPoints[i])" y2="@JsNumber.Format(y + h)"></line>
+                    }
+                </g>
+            }
+        </g>;
+    }
+
+    private static List<(double Start, double Size)> Stripes(IReadOnlyList<double> points, double start, double size)
+    {
+        var sorted = points.Select(p => JsNumber.Round(p)).OrderBy(p => p).ToList();
+        if (sorted.Count == 0 || start != sorted[0])
+        {
+            sorted.Insert(0, 0);
+        }
+        var result = new List<(double, double)>();
+        for (var i = 0; i < sorted.Count; i++)
+        {
+            var last = i + 1 >= sorted.Count;
+            var stripe = last ? start + size - sorted[i] : sorted[i + 1] - sorted[i];
+            if (stripe > 0)
+            {
+                result.Add((sorted[i], stripe));
+            }
+        }
+        return result;
+    }
+
+    private RenderFragment RenderPolarGrid(PolarGrid grid, ChartModel model)
+    {
+        var view = model.PolarViewBox!;
+        var angles = grid.PolarAngles ?? model.Axis(AxisKind.AngleAxis, grid.AngleAxisId)?.Ticks?.Select(t => t.Coordinate).ToList() ?? [];
+        var radii = grid.PolarRadius ?? model.Axis(AxisKind.RadiusAxis, grid.RadiusAxisId)?.Ticks?.Select(t => t.Coordinate).ToList() ?? [];
+        if (view.OuterRadius <= 0)
+        {
+            return _ => { };
+        }
+        var baseAttrs = new SvgAttributes();
+        baseAttrs["stroke"] = "#ccc";
+        baseAttrs.Merge(grid.AdditionalAttributes);
+        baseAttrs.Set("stroke", grid.Stroke).Set("fill-opacity", grid.FillOpacity).Set("stroke-dasharray", grid.StrokeDasharray);
+        var fill = grid.Fill;
+        var renderBackground = fill is not null && fill != "none";
+        var maxRadius = radii.Count > 0 ? radii.Max() : 0;
+        SvgAttributes Ring(string baseClass, string? ringFill)
+        {
+            var attrs = baseAttrs.Copy();
+            attrs["fill"] = ringFill ?? "none";
+            attrs["class"] = Classes.Join(baseClass, grid.Class);
+            return attrs;
+        }
+        var lineAttrs = baseAttrs.Copy();
+        if (grid.Class is not null)
+        {
+            lineAttrs["class"] = grid.Class;
+        }
+        var circle = grid.GridType == PolarGridType.Circle;
+        var backgroundCircle = Ring("recharts-polar-grid-concentric-circle", fill);
+        var backgroundPolygon = Ring("recharts-polar-grid-concentric-polygon", fill);
+        var ringCircle = Ring("recharts-polar-grid-concentric-circle", null);
+        var ringPolygon = Ring("recharts-polar-grid-concentric-polygon", null);
+        return @<g class="recharts-polar-grid">
+            @if (radii.Count > 0)
+            {
+                <g class="recharts-polar-grid-concentric">
+                    @if (renderBackground && circle)
+                    {
+                        <circle @attributes="backgroundCircle" cx="@JsNumber.Format(view.Cx)" cy="@JsNumber.Format(view.Cy)" r="@JsNumber.Format(maxRadius)"></circle>
+                    }
+                    @if (renderBackground && !circle)
+                    {
+                        <path @attributes="backgroundPolygon" d="@Shapes.PolarPolygonPath(maxRadius, view.Cx, view.Cy, angles)"></path>
+                    }
+                    @for (var i = 0; i < radii.Count; i++)
+                    {
+                        if (circle)
+                        {
+                            <circle @key="i" @attributes="ringCircle" cx="@JsNumber.Format(view.Cx)" cy="@JsNumber.Format(view.Cy)" r="@JsNumber.Format(radii[i])"></circle>
+                        }
+                        else
+                        {
+                            <path @key="i" @attributes="ringPolygon" d="@Shapes.PolarPolygonPath(radii[i], view.Cx, view.Cy, angles)"></path>
+                        }
+                    }
+                </g>
+            }
+            @if (grid.RadialLines && angles.Count > 0)
+            {
+                <g class="recharts-polar-grid-angle">
+                    @foreach (var angle in angles)
+                    {
+                        var start = Shapes.PolarToCartesian(view.Cx, view.Cy, view.InnerRadius, angle);
+                        var end = Shapes.PolarToCartesian(view.Cx, view.Cy, view.OuterRadius, angle);
+                        <line @key="angle" @attributes="lineAttrs" x1="@JsNumber.Format(start.X)" y1="@JsNumber.Format(start.Y)" x2="@JsNumber.Format(end.X)" y2="@JsNumber.Format(end.Y)"></line>
+                    }
+                </g>
+            }
+        </g>;
+    }
+
+    // ================================================================ cartesian axes
+
+    private static SvgAttributes AxisSvgAttrs(CartesianAxisBase element)
+    {
+        var attrs = new SvgAttributes();
+        attrs.Merge(element.AdditionalAttributes);
+        attrs.Remove("class");
+        attrs.Remove("textAnchor");
+        attrs.Remove("text-anchor");
+        attrs["stroke"] = element.Stroke;
+        return attrs;
+    }
+
+    private static RenderFragment RenderCartesianAxis(AxisModel axis, (List<AxisTickRender> Ticks, TextAnchor TextAnchor, VerticalAnchor VerticalAnchor) ticks)
+    {
+        var element = axis.Settings.Cartesian!;
+        var kind = axis.Settings.Kind.Name();
+        var side = axis.Settings.Side;
+        var mirror = axis.Settings.Mirror;
+        var axisLineAttrs = AxisSvgAttrs(element);
+        element.AxisLine.WriteTo(axisLineAttrs);
+        axisLineAttrs["fill"] = "none";
+        axisLineAttrs["class"] = Classes.Join("recharts-cartesian-axis-line", element.AxisLine.Class);
+        double x1, y1, x2, y2;
+        if (side is AxisSide.Top or AxisSide.Bottom)
+        {
+            var need = (side == AxisSide.Top && !mirror) || (side == AxisSide.Bottom && mirror) ? 1 : 0;
+            x1 = axis.X;
+            y1 = axis.Y + need * axis.Height;
+            x2 = axis.X + axis.Width;
+            y2 = y1;
+        }
+        else
+        {
+            var need = (side == AxisSide.Left && !mirror) || (side == AxisSide.Right && mirror) ? 1 : 0;
+            x1 = axis.X + need * axis.Width;
+            y1 = axis.Y;
+            x2 = x1;
+            y2 = axis.Y + axis.Height;
+        }
+        var tickLineAttrs = AxisSvgAttrs(element);
+        tickLineAttrs["fill"] = "none";
+        element.TickLine.WriteTo(tickLineAttrs);
+        tickLineAttrs["class"] = Classes.Join("recharts-cartesian-axis-tick-line", element.TickLine.Class);
+        return @<g class="@Classes.Join("recharts-layer", "recharts-cartesian-axis", $"recharts-{kind}", kind, element.Class)">
+            @if (element.AxisLine.Show)
+            {
+                <line @attributes="axisLineAttrs" x1="@JsNumber.Format(x1)" y1="@JsNumber.Format(y1)" x2="@JsNumber.Format(x2)" y2="@JsNumber.Format(y2)"></line>
+            }
+            <g class="recharts-cartesian-axis-ticks recharts-@kind-ticks">
+                @if (ticks.Ticks.Count > 0)
+                {
+                    <g class="recharts-cartesian-axis-tick-lines recharts-@kind-tick-lines">
+                        @foreach (var tick in ticks.Ticks)
+                        {
+                            <g class="recharts-layer recharts-cartesian-axis-tick" @key="tick.Index">
+                                @if (element.TickLine.Show)
+                                {
+                                    <line @attributes="tickLineAttrs" x1="@JsNumber.Format(tick.X1)" y1="@JsNumber.Format(tick.Y1)" x2="@JsNumber.Format(tick.X2)" y2="@JsNumber.Format(tick.Y2)"></line>
+                                }
+                            </g>
+                        }
+                    </g>
+                }
+            </g>
+        </g>;
+    }
+
+    private RenderFragment RenderCartesianTickLabels(AxisModel axis, (List<AxisTickRender> Ticks, TextAnchor TextAnchor, VerticalAnchor VerticalAnchor) ticks)
+    {
+        var element = axis.Settings.Cartesian!;
+        var kind = axis.Settings.Kind.Name();
+        double? textWidth = element is YAxis y && !y.Width.IsAuto ? y.Width.Pixels : null;
+        return @<g class="recharts-cartesian-axis-tick-labels recharts-@kind-tick-labels" data-recharts-axis="@($"{kind}:{axis.Settings.Id}")">
+            @foreach (var tick in ticks.Ticks)
+            {
+                <g class="recharts-layer recharts-cartesian-axis-tick-label" @key="tick.Index">
+                    @if (element.TickContent is { } content)
+                    {
+                        @content(new AxisTickContext
+                        {
+                            X = tick.Tx, Y = tick.Ty, Index = tick.Index, Value = tick.Tick.Value, Text = tick.Text, Coordinate = tick.Tick.Coordinate,
+                            TextAnchor = ticks.TextAnchor, VerticalAnchor = ticks.VerticalAnchor, Fill = element.Tick.Fill ?? element.Stroke,
+                            VisibleTicksCount = ticks.Ticks.Count,
+                        })
+                    }
+                    else
+                    {
+                        @RenderTickText(element, tick, ticks.TextAnchor, ticks.VerticalAnchor, textWidth)
+                    }
+                </g>
+            }
+        </g>;
+    }
+
+    private RenderFragment RenderTickText(CartesianAxisBase element, AxisTickRender tick, TextAnchor anchor, VerticalAnchor verticalAnchor, double? width) => builder =>
+    {
+        var attrs = new SvgAttributes();
+        attrs.Merge(element.AdditionalAttributes);
+        attrs.Remove("textAnchor");
+        attrs.Remove("text-anchor");
+        var extraClass = attrs.GetValueOrDefault("class") as string;
+        attrs["stroke"] = "none";
+        element.Tick.WriteTo(attrs);
+        attrs.Set("width", width);
+        attrs["class"] = Classes.Join("recharts-text", "recharts-cartesian-axis-tick-value", element.Tick.Class, extraClass);
+        var fill = element.Tick.Fill ?? (attrs.GetValueOrDefault("fill") as string) ?? element.Stroke;
+        var lines = TextLayout.WordsByLines(Context, tick.Text, width, false, false, null);
+        Blazix.Charts.Text.Render(builder, attrs, lines, tick.Tx, tick.Ty, element.Angle, anchor, verticalAnchor, "1em", "0.71em", false, width, false, fill);
+    };
+
+    // ================================================================ dots and active dots
+
+    private RenderFragment RenderDots(SeriesBase series, ShapeOptions dot, RenderFragment<DotContext>? content, IReadOnlyList<AreaPoint> points,
+        string className, string dotClassName, SvgAttributes baseAttrs, ChartPoint? origin)
+    {
+        if (!(dot.Show || content is not null) && points.Count != 1)
+        {
+            return _ => { };
+        }
+        var attrs = baseAttrs.Copy();
+        attrs["r"] = "3";
+        dot.WriteTo(attrs);
+        var r = dot.R ?? 3;
+        return @<g class="recharts-layer @className">
+            @for (var i = 0; i < points.Count; i++)
+            {
+                var point = points[i];
+                if (content is not null)
+                {
+                    @content(new DotContext
+                    {
+                        Cx = point.X ?? double.NaN, Cy = point.Y ?? double.NaN, R = r, Index = i, Value = point.Value, Payload = point.Payload,
+                        DataKey = series.DataKey, Fill = attrs.GetValueOrDefault("fill") as string, Stroke = attrs.GetValueOrDefault("stroke") as string,
+                        StrokeWidth = series.StrokeWidth, PayloadAccessor = Context.Data.Accessor,
+                    })
+                }
+                else if (point.X is { } cx && point.Y is { } cy)
+                {
+                    <circle @key="i" @attributes="attrs" class="@Classes.Join("recharts-dot", dotClassName, dot.Class)" cx="@JsNumber.Format(cx)" cy="@JsNumber.Format(cy)"
+                            data-anim="@DotAnim(series, i, cx, cy, origin)"></circle>
+                }
+            }
+        </g>;
+    }
+
+    private static void AddActiveDots(LayerSet layers, long order, ShapeOptions activeDot, IReadOnlyList<AreaPoint> points, string? mainColor, TooltipView view)
+    {
+        if (!activeDot.Show || !view.IsActive && view.ActiveIndex is null)
+        {
+            return;
+        }
+        var point = points.FirstOrDefault(p => view.IsActivePayload(p.Payload));
+        if (point is null || point.X is not { } cx || point.Y is not { } cy)
+        {
+            return;
+        }
+        var attrs = new SvgAttributes();
+        attrs["r"] = "4";
+        attrs["fill"] = mainColor ?? "none";
+        attrs["stroke-width"] = "2";
+        attrs["stroke"] = "#fff";
+        activeDot.WriteTo(attrs);
+        layers.Add(Z.ActiveDot, order, 0, @<g class="recharts-layer recharts-active-dot">
+            <circle @attributes="attrs" class="@Classes.Join("recharts-dot", activeDot.Class)" cx="@JsNumber.Format(cx)" cy="@JsNumber.Format(cy)"></circle>
+        </g>);
+    }
+
+    // ================================================================ area and line
+
+    private RenderFragment RenderArea(AreaGeometry geometry, AreaFrame frame)
+    {
+        var area = geometry.Element;
+        var layout = Context.Layout;
+        var points = frame.Points.Select(p => new NullablePoint(p.X, p.Y)).ToList();
+        var baseLine = frame.BaseLine?.Select(p => new NullablePoint(p.X, p.Y)).ToList();
+        var areaPath = points.Count > 1 ? Shapes.CurvePath(area.Type, points, layout, area.ConnectNulls, frame.BaseLineValue, baseLine) : null;
+        var stroke = area.Stroke ?? "#3182bd";
+        var curvePath = points.Count > 1 && stroke != "none" ? Shapes.CurvePath(area.Type, points, layout, area.ConnectNulls) : null;
+        var basePath = points.Count > 1 && stroke != "none" && geometry.IsRange && baseLine is not null
+            ? Shapes.CurvePath(area.Type, baseLine, layout, area.ConnectNulls) : null;
+        var areaAttrs = SeriesAttrs(area, "#3182bd", 0.6, "#3182bd", 1);
+        areaAttrs["stroke"] = "none";
+        var curveAttrs = SeriesAttrs(area, "#3182bd", 0.6, "#3182bd", 1);
+        curveAttrs["fill"] = "none";
+        var clipId = $"animationClipPath-{Context.ChartId}-{area.SeriesId}";
+        var clip = frame.ClipAlpha is not null ? AreaClipRect(frame, geometry) : null;
+        RenderFragment staticArea = @<g class="recharts-layer">
+            @if (points.Count > 1)
+            {
+                <path @attributes="areaAttrs" class="recharts-curve recharts-area-area" d="@areaPath"></path>
+                @if (curvePath is not null)
+                {
+                    <path @attributes="curveAttrs" class="recharts-curve recharts-area-curve" d="@curvePath"></path>
+                }
+                @if (basePath is not null)
+                {
+                    <path @attributes="curveAttrs" class="recharts-curve recharts-area-curve" d="@basePath"></path>
+                }
+            }
+        </g>;
+        return @<g class="@Classes.Join("recharts-layer", "recharts-area", area.Class)" data-anim="@AreaAnim(geometry)">
+            @if (frame.ClipAlpha is not null)
+            {
+                <g class="recharts-layer">
+                    <defs>
+                        <clipPath id="@clipId">
+                            @if (clip is { } c)
+                            {
+                                <rect x="@JsNumber.Format(c.X)" y="@JsNumber.Format(c.Y)" width="@JsNumber.Format(c.Width)" height="@JsNumber.Format(c.Height)"></rect>
+                            }
+                        </clipPath>
+                    </defs>
+                    <g class="recharts-layer" clip-path="url(#@clipId)">
+                        @staticArea
+                    </g>
+                </g>
+            }
+            else
+            {
+                @staticArea
+            }
+        </g>;
+    }
+
+    private RenderFragment RenderLine(Line line, LineFrame frame, ChartModel model)
+    {
+        var points = frame.Points.Select(p => new NullablePoint(p.X, p.Y)).ToList();
+        var attrs = SeriesAttrs(line, null, null, "#3182bd", 1);
+        attrs["fill"] = "none";
+        attrs.Set("stroke-dasharray", frame.StrokeDasharray);
+        var path = points.Count > 1 ? Shapes.CurvePath(line.Type, points, Context.Layout, line.ConnectNulls) : null;
+        return @<g class="@Classes.Join("recharts-layer", "recharts-line", line.Class)">
+            @if (points.Count > 1)
+            {
+                <g class="recharts-layer recharts-shape">
+                    <path @attributes="attrs" class="recharts-curve recharts-line-curve" d="@path" data-anim="@LineAnim(line, frame.Points, model)"></path>
+                </g>
+            }
+        </g>;
+    }
+
+    // ================================================================ bars
+
+    private static RenderFragment RenderBarBackground(Bar bar, BarGeometry geometry)
+    {
+        var baseAttrs = SeriesAttrs(bar);
+        return @<g class="recharts-layer">
+            @foreach (var rect in geometry.Rects)
+            {
+                var attrs = baseAttrs.Copy();
+                attrs["fill"] = "#eee";
+                bar.Background.WriteTo(attrs);
+                var (bx, by, bw, bh) = rect.Background;
+                <g class="recharts-layer recharts-shape" @key="rect.OriginalDataIndex">
+                    <Rectangle X="bx" Y="by" Width="bw" Height="bh" Radius="BarRadiusOf(bar, bar.Background)" Class="@Classes.Join("recharts-bar-background-rectangle", bar.Background.Class)" AdditionalAttributes="attrs" />
+                </g>
+            }
+        </g>;
+    }
+
+    private static RectRadius BarRadiusOf(Bar bar, ShapeOptions? options) => options?.Radius is { } r ? r : bar.Radius;
+
+    private RenderFragment RenderBar(Bar bar, BarFrame frame, TooltipView view, bool active)
+    {
+        var activeIndex = view.ActiveIndex;
+        bool IsActive(BarRect rect) => bar.ActiveBar.Show
+            && view.IsActive
+            && rect.OriginalDataIndex.ToString(System.Globalization.CultureInfo.InvariantCulture) == activeIndex
+            && (view.ActiveDataKey is null || view.ActiveDataKey == bar.DataKey);
+        var rects = frame.Rects.Where(r => IsActive(r) == active).ToList();
+        if (active && rects.Count == 0)
+        {
+            return _ => { };
+        }
+        RenderFragment rectangles = @<g class="recharts-layer">
+            @foreach (var rect in rects)
+            {
+                var isActive = active;
+                var attrs = SeriesAttrs(bar);
+                attrs.Set("fill", rect.Fill);
+                if (rect.Cell is { } cell)
+                {
+                    attrs.Merge(cell.AdditionalAttributes);
+                    attrs.Set("fill", cell.Fill).Set("stroke", cell.Stroke);
+                }
+                if (isActive)
+                {
+                    bar.ActiveBar.WriteTo(attrs);
+                }
+                if (bar.Shape is null && RectAnim(bar, rect, BarRadiusOf(bar, isActive ? bar.ActiveBar : null)) is { } anim)
+                {
+                    attrs["data-anim"] = anim;
+                }
+                <g class="recharts-layer recharts-bar-rectangle" data-recharts-item-index="@rect.OriginalDataIndex" data-recharts-item-id="@bar.SeriesId" @key="rect.OriginalDataIndex">
+                    <g class="recharts-layer @(isActive ? "recharts-active-bar" : "recharts-inactive-bar")">
+                        @if (bar.Shape is { } shape)
+                        {
+                            @shape(new BarShapeContext
+                            {
+                                X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Index = rect.OriginalDataIndex, Value = rect.Value,
+                                Payload = rect.Payload, DataKey = bar.DataKey, Fill = attrs.GetValueOrDefault("fill") as string,
+                                Stroke = attrs.GetValueOrDefault("stroke") as string, StrokeWidth = bar.StrokeWidth, Radius = BarRadiusOf(bar, isActive ? bar.ActiveBar : null),
+                                IsActive = isActive, Attributes = attrs, PayloadAccessor = Context.Data.Accessor,
+                            })
+                        }
+                        else
+                        {
+                            <Rectangle X="rect.X" Y="rect.Y" Width="rect.Width" Height="rect.Height" Radius="BarRadiusOf(bar, isActive ? bar.ActiveBar : null)"
+                                       Class="@(isActive ? bar.ActiveBar.Class : rect.Cell?.Class)" AdditionalAttributes="attrs" />
+                        }
+                    </g>
+                </g>
+            }
+        </g>;
+        if (active)
+        {
+            return rectangles;
+        }
+        return @<g class="@Classes.Join("recharts-layer", "recharts-bar", bar.Class)">
+            <g class="recharts-layer recharts-bar-rectangles">
+                @rectangles
+            </g>
+        </g>;
+    }
+
+    // ================================================================ pie
+
+    private RenderFragment RenderPie(PieBase pie, PieGeometry geometry, SectorFrame frame, TooltipView view)
+    {
+        var activeIndex = view.ActiveIndex;
+        var baseAttrs = SeriesAttrs(pie, "#808080", null, "#fff");
+        return @<g class="@Classes.Join("recharts-layer", "recharts-pie", pie.Class)" tabindex="0">
+            <g class="recharts-layer" data-anim="@(pie.Shape is null ? PieAnim(pie, geometry.Sectors) : null)">
+                @for (var i = 0; i < frame.Sectors.Count; i++)
+                {
+                    var entry = frame.Sectors[i];
+                    if (entry.StartAngle == 0 && entry.EndAngle == 0 && frame.Sectors.Count != 1)
+                    {
+                        continue;
+                    }
+                    var isActive = view.IsActive && i.ToString(System.Globalization.CultureInfo.InvariantCulture) == activeIndex
+                        && (view.ActiveDataKey is null || pie.DataKey == view.ActiveDataKey)
+                        && (view.ActiveGraphicalItemId is null || view.ActiveGraphicalItemId == pie.SeriesId);
+                    var attrs = baseAttrs.Copy();
+                    attrs["fill"] = entry.Fill ?? "#808080";
+                    attrs.Set("stroke", entry.Stroke);
+                    if (entry.Cell is { } cell)
+                    {
+                        attrs.Merge(cell.AdditionalAttributes);
+                    }
+                    if (isActive && pie.ActiveShape.Show)
+                    {
+                        pie.ActiveShape.WriteTo(attrs);
+                    }
+                    attrs["tabindex"] = "-1";
+                    attrs["data-recharts-item-index"] = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    attrs["data-recharts-item-id"] = pie.SeriesId;
+                    var index = i;
+                    <g class="recharts-layer recharts-pie-sector" tabindex="-1" @key="index">
+                        <g class="recharts-layer @(isActive ? "recharts-active-shape" : "recharts-shape")">
+                            @if (pie.Shape is { } shape)
+                            {
+                                @shape(new SectorShapeContext
+                                {
+                                    Cx = entry.Cx, Cy = entry.Cy, InnerRadius = entry.InnerRadius, OuterRadius = entry.OuterRadius,
+                                    StartAngle = entry.StartAngle, EndAngle = entry.EndAngle, MidAngle = entry.MidAngle, Percent = entry.Percent,
+                                    Index = index, Value = entry.Value, Name = entry.Name, Payload = entry.Payload, Fill = attrs["fill"] as string,
+                                    Stroke = attrs.GetValueOrDefault("stroke") as string, StrokeWidth = pie.StrokeWidth, CornerRadius = pie.CornerRadius?.Raw,
+                                    IsActive = isActive, Attributes = attrs, PayloadAccessor = geometry.Data.Accessor,
+                                })
+                            }
+                            else
+                            {
+                                <Sector Cx="entry.Cx" Cy="entry.Cy" InnerRadius="entry.InnerRadius" OuterRadius="entry.OuterRadius"
+                                        StartAngle="entry.StartAngle" EndAngle="entry.EndAngle" CornerRadius="pie.CornerRadius"
+                                        Class="@(isActive ? pie.ActiveShape.Class : entry.Cell?.Class)" AdditionalAttributes="attrs" />
+                            }
+                        </g>
+                    </g>
+                }
+            </g>
+            <g class="recharts-layer recharts-pie-labels"></g>
+        </g>;
+    }
+
+    private void AddPieLabels(LayerSet layers, long order, PieBase pie, PieGeometry geometry)
+    {
+        if (pie.Label || pie.LabelContent is not null)
+        {
+            for (var i = 0; i < geometry.Sectors.Count; i++)
+            {
+                var entry = geometry.Sectors[i];
+                var midAngle = (entry.StartAngle + entry.EndAngle) / 2;
+                const double offsetRadius = 20;
+                var endPoint = Shapes.PolarToCartesian(entry.Cx, entry.Cy, entry.OuterRadius + offsetRadius, midAngle);
+                var startPoint = Shapes.PolarToCartesian(entry.Cx, entry.Cy, entry.OuterRadius, midAngle);
+                var textAnchor = endPoint.X > entry.Cx ? TextAnchor.Start : endPoint.X < entry.Cx ? TextAnchor.End : TextAnchor.Middle;
+                var index = i;
+                var lineAttrs = SeriesAttrs(pie, null, null, null);
+                lineAttrs["fill"] = "none";
+                lineAttrs["stroke"] = entry.Fill ?? "#808080";
+                pie.LabelLine.WriteTo(lineAttrs);
+                var linePath = Shapes.CurvePath(CurveType.Linear, [new NullablePoint(startPoint.X, startPoint.Y), new NullablePoint(endPoint.X, endPoint.Y)], Context.Layout, false);
+                var context = new PieLabelContext
+                {
+                    X = endPoint.X, Y = endPoint.Y, Cx = entry.Cx, Cy = entry.Cy, InnerRadius = entry.InnerRadius, OuterRadius = entry.OuterRadius,
+                    MidAngle = midAngle, Percent = entry.Percent, TextAnchor = textAnchor, Index = index, Value = entry.Value, Name = entry.Name,
+                    Payload = entry.Payload, Fill = entry.Fill, PayloadAccessor = geometry.Data.Accessor,
+                };
+                var textAttrs = SeriesAttrs(pie, "#808080", null, "#fff");
+                textAttrs["stroke"] = "none";
+                textAttrs["alignment-baseline"] = "middle";
+                textAttrs["class"] = "recharts-text recharts-pie-label-text";
+                layers.Add(Z.Label, order, 1, @<g class="recharts-layer" data-anim-labels="@LabelHold(pie)">
+                    @if (pie.LabelLine.Show)
+                    {
+                        <path @attributes="lineAttrs" class="@Classes.Join("recharts-curve", "recharts-pie-label-line", pie.LabelLine.Class)" d="@linePath"></path>
+                    }
+                    @if (pie.LabelContent is { } content)
+                    {
+                        @content(context)
+                    }
+                    else
+                    {
+                        @(builder => Blazix.Charts.Text.Render(builder, textAttrs.Copy(), TextLayout.WordsByLines(Context, FormatValue(entry.Value), null, false, false, null),
+                            endPoint.X, endPoint.Y, 0, textAnchor, VerticalAnchor.End, "1em", "0.71em", false, null, false, entry.Fill ?? "#808080"))
+                    }
+                </g>);
+            }
+        }
+        AddSectorLabels(layers, order, pie, true, geometry.Sectors, null, geometry.Data);
+    }
+
+    // ================================================================ radar
+
+    private RenderFragment RenderRadar(Radar radar, RadarGeometry geometry, RadarFrame frame)
+    {
+        var points = frame.Points.Select(p => new NullablePoint(p.X, p.Y)).ToList();
+        var attrs = SeriesAttrs(radar);
+        if (geometry.IsRange)
+        {
+            var baseLine = frame.BaseLine.Select(p => new NullablePoint(p.X, p.Y)).ToList();
+            var rangePath = Shapes.RangePolygonPath(points, baseLine, radar.ConnectNulls);
+            var hasStroke = radar.Stroke is not null && radar.Stroke != "none";
+            var fillAttrs = attrs.Copy();
+            fillAttrs["fill"] = rangePath.EndsWith('Z') ? (radar.Fill ?? "black") : "none";
+            fillAttrs["stroke"] = "none";
+            var strokeAttrs = attrs.Copy();
+            strokeAttrs["fill"] = "none";
+            return @<g class="@Classes.Join("recharts-layer", "recharts-radar", radar.Class)">
+                <g class="recharts-layer recharts-radar-polygon" data-anim="@RadarAnim(geometry)">
+                    <g class="recharts-polygon">
+                        <path @attributes="fillAttrs" d="@rangePath"></path>
+                        @if (hasStroke)
+                        {
+                            <path @attributes="strokeAttrs" d="@Shapes.PolygonPath(points, radar.ConnectNulls)"></path>
+                            <path @attributes="strokeAttrs" d="@Shapes.PolygonPath(baseLine, radar.ConnectNulls)"></path>
+                        }
+                    </g>
+                </g>
+            </g>;
+        }
+        var path = Shapes.PolygonPath(points, radar.ConnectNulls);
+        if (!path.EndsWith('Z'))
+        {
+            attrs["fill"] = "none";
+        }
+        return @<g class="@Classes.Join("recharts-layer", "recharts-radar", radar.Class)">
+            <g class="recharts-layer recharts-radar-polygon" data-anim="@RadarAnim(geometry)">
+                @if (points.Count > 0)
+                {
+                    <path @attributes="attrs" class="recharts-polygon" d="@path"></path>
+                }
+            </g>
+        </g>;
+    }
+
+    // ================================================================ radial bar
+
+    private static RenderFragment RenderRadialBarBackground(RadialBar radialBar, RadialBarGeometry geometry)
+    {
+        var baseAttrs = SeriesAttrs(radialBar);
+        return @<g class="recharts-layer recharts-radial-bar-background">
+            @for (var i = 0; i < geometry.Sectors.Count; i++)
+            {
+                var entry = geometry.Sectors[i];
+                if (entry.Background is not { } bg)
+                {
+                    continue;
+                }
+                var attrs = baseAttrs.Copy();
+                attrs["fill"] = "#eee";
+                radialBar.Background.WriteTo(attrs);
+                <g class="recharts-layer recharts-shape" @key="i">
+                    <Sector Cx="entry.Cx" Cy="entry.Cy" InnerRadius="bg.InnerRadius" OuterRadius="bg.OuterRadius" StartAngle="bg.StartAngle" EndAngle="bg.EndAngle"
+                            CornerRadius="radialBar.CornerRadius" ForceCornerRadius="radialBar.ForceCornerRadius" CornerIsExternal="radialBar.CornerIsExternal"
+                            Class="@Classes.Join("recharts-radial-bar-background-sector", radialBar.Background.Class)" AdditionalAttributes="attrs" />
+                </g>
+            }
+        </g>;
+    }
+
+    private RenderFragment RenderRadialBar(RadialBar radialBar, SectorFrame frame)
+    {
+        var baseAttrs = SeriesAttrs(radialBar);
+        return @<g class="@Classes.Join("recharts-layer", "recharts-area", radialBar.Class)">
+            <g class="recharts-layer recharts-radial-bar-sectors">
+                @for (var i = 0; i < frame.Sectors.Count; i++)
+                {
+                    var entry = frame.Sectors[i];
+                    if (double.IsNaN(entry.InnerRadius) || double.IsNaN(entry.OuterRadius) || double.IsNaN(entry.StartAngle) || double.IsNaN(entry.EndAngle))
+                    {
+                        continue;
+                    }
+                    var attrs = baseAttrs.Copy();
+                    attrs.Set("fill", entry.Fill);
+                    if (entry.Cell is { } cell)
+                    {
+                        attrs.Merge(cell.AdditionalAttributes);
+                        attrs.Set("stroke", cell.Stroke);
+                    }
+                    attrs["data-recharts-item-index"] = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    attrs["data-recharts-item-id"] = radialBar.SeriesId;
+                    if (radialBar.Shape is null && SectorAnim(radialBar, entry, i) is { } anim)
+                    {
+                        attrs["data-anim"] = anim;
+                    }
+                    var index = i;
+                    <g class="recharts-layer recharts-shape" @key="index">
+                        @if (radialBar.Shape is { } shape)
+                        {
+                            @shape(new SectorShapeContext
+                            {
+                                Cx = entry.Cx, Cy = entry.Cy, InnerRadius = entry.InnerRadius, OuterRadius = entry.OuterRadius, StartAngle = entry.StartAngle,
+                                EndAngle = entry.EndAngle, Index = index, Value = entry.Value, Payload = entry.Payload, Fill = entry.Fill, Stroke = entry.Stroke,
+                                CornerRadius = radialBar.CornerRadius?.Raw, Attributes = attrs, PayloadAccessor = Context.Data.Accessor,
+                            })
+                        }
+                        else
+                        {
+                            <Sector Cx="entry.Cx" Cy="entry.Cy" InnerRadius="entry.InnerRadius" OuterRadius="entry.OuterRadius" StartAngle="entry.StartAngle" EndAngle="entry.EndAngle"
+                                    CornerRadius="radialBar.CornerRadius" ForceCornerRadius="radialBar.ForceCornerRadius" CornerIsExternal="radialBar.CornerIsExternal"
+                                    Class="@Classes.Join("recharts-radial-bar-sector", entry.Cell?.Class)" AdditionalAttributes="attrs" />
+                        }
+                    </g>
+                }
+            </g>
+        </g>;
+    }
+
+    // ================================================================ polar axes
+
+    private RenderFragment RenderPolarAngleAxis(PolarAngleAxis axis, AxisModel model, PolarViewBox view)
+    {
+        // selectPolarAngleAxisTicks: one tick per angle (a full circle's first and last ticks coincide).
+        var seen = new HashSet<double>();
+        var ticks = model.Ticks!.Where(t => seen.Add((t.Coordinate + 360) % 360)).ToList();
+        var radius = view.OuterRadius;
+        var baseAttrs = new SvgAttributes();
+        baseAttrs.Merge(axis.AdditionalAttributes);
+        baseAttrs.Remove("class");
+        baseAttrs.Set("stroke", axis.Stroke);
+        var lineAttrs = baseAttrs.Copy();
+        lineAttrs["fill"] = "none";
+        axis.AxisLine.WriteTo(lineAttrs);
+        var tickLineAttrs = baseAttrs.Copy();
+        tickLineAttrs["fill"] = "none";
+        axis.TickLine.WriteTo(tickLineAttrs);
+        var axisLinePoints = ticks.Select(t =>
+        {
+            var p = Shapes.PolarToCartesian(view.Cx, view.Cy, radius, t.Coordinate);
+            return new NullablePoint(p.X, p.Y);
+        }).ToList();
+        const double eps = 1e-5;
+        var cos45 = Math.Cos(45 * Shapes.Radian);
+        return @<g class="@Classes.Join("recharts-layer", "recharts-polar-angle-axis", "angleAxis", axis.Class)">
+            @if (axis.AxisLine.Show)
+            {
+                if (axis.AxisLineType == PolarGridType.Circle)
+                {
+                    <circle @attributes="lineAttrs" class="recharts-dot recharts-polar-angle-axis-line" cx="@JsNumber.Format(view.Cx)" cy="@JsNumber.Format(view.Cy)" r="@JsNumber.Format(radius)"></circle>
+                }
+                else
+                {
+                    <path @attributes="lineAttrs" class="recharts-polygon recharts-polar-angle-axis-line" d="@Shapes.PolygonPath(axisLinePoints, false)"></path>
+                }
+            }
+            <g class="recharts-layer recharts-polar-angle-axis-ticks">
+                @for (var i = 0; i < ticks.Count; i++)
+                {
+                    var tick = ticks[i];
+                    var p1 = Shapes.PolarToCartesian(view.Cx, view.Cy, radius, tick.Coordinate);
+                    var p2 = Shapes.PolarToCartesian(view.Cx, view.Cy, radius + (axis.Orientation == AngleAxisOrientation.Inner ? -1 : 1) * (axis.TickSize == 0 ? 8 : axis.TickSize), tick.Coordinate);
+                    var cos = Math.Cos(-tick.Coordinate * Shapes.Radian);
+                    var sin = Math.Sin(-tick.Coordinate * Shapes.Radian);
+                    var outer = axis.Orientation == AngleAxisOrientation.Outer;
+                    var textAnchor = cos > eps ? (outer ? TextAnchor.Start : TextAnchor.End) : cos < -eps ? (outer ? TextAnchor.End : TextAnchor.Start) : TextAnchor.Middle;
+                    var verticalAnchor = Math.Abs(cos) <= cos45 ? (sin > 0 ? VerticalAnchor.Start : VerticalAnchor.End) : VerticalAnchor.Middle;
+                    var text = axis.TickFormatter is not null ? axis.TickFormatter(tick.Value, i) : JsNumber.ToDisplayString(tick.Value);
+                    var index = i;
+                    <g class="@Classes.Join("recharts-layer", "recharts-polar-angle-axis-tick", axis.Tick.Class)" @key="tick.Coordinate">
+                        @if (axis.TickLine.Show)
+                        {
+                            <line @attributes="tickLineAttrs" class="recharts-polar-angle-axis-tick-line" x1="@JsNumber.Format(p1.X)" y1="@JsNumber.Format(p1.Y)" x2="@JsNumber.Format(p2.X)" y2="@JsNumber.Format(p2.Y)"></line>
+                        }
+                        @if (axis.TickContent is { } content)
+                        {
+                            @content(new AxisTickContext { X = p2.X, Y = p2.Y, Index = index, Value = tick.Value, Text = text, Coordinate = tick.Coordinate, TextAnchor = textAnchor, VerticalAnchor = verticalAnchor, Fill = axis.Tick.Fill ?? axis.Stroke, VisibleTicksCount = ticks.Count })
+                        }
+                        else if (axis.Tick.Show)
+                        {
+                            @PolarTickText(axis, text, p2.X, p2.Y, textAnchor, verticalAnchor, null, "recharts-polar-angle-axis-tick-value")
+                        }
+                    </g>
+                }
+            </g>
+        </g>;
+    }
+
+    private RenderFragment PolarTickText(PolarAxisBase axis, string text, double x, double y, TextAnchor anchor, VerticalAnchor verticalAnchor, string? transform, string className) => builder =>
+    {
+        var attrs = new SvgAttributes();
+        attrs.Merge(axis.AdditionalAttributes);
+        attrs.Remove("class");
+        attrs["stroke"] = "none";
+        axis.Tick.WriteTo(attrs);
+        attrs["class"] = Classes.Join("recharts-text", className);
+        var fill = axis.Tick.Fill ?? (attrs.GetValueOrDefault("fill") as string) ?? axis.Stroke ?? "#808080";
+        var lines = TextLayout.WordsByLines(Context, text, null, false, false, null);
+        if (transform is not null)
+        {
+            attrs["transform"] = transform;
+        }
+        Blazix.Charts.Text.Render(builder, attrs, lines, x, y, 0, anchor, verticalAnchor, "1em", "0.71em", false, null, false, fill);
+    };
+
+    private RenderFragment RenderPolarRadiusAxis(PolarRadiusAxis axis, AxisModel model, PolarViewBox view)
+    {
+        var ticks = model.Ticks!;
+        var lineAttrs = new SvgAttributes();
+        lineAttrs.Merge(axis.AdditionalAttributes);
+        lineAttrs.Remove("class");
+        lineAttrs.Set("stroke", axis.Stroke);
+        lineAttrs["fill"] = "none";
+        axis.AxisLine.WriteTo(lineAttrs);
+        var min = ticks.Min(t => t.Coordinate);
+        var max = ticks.Max(t => t.Coordinate);
+        var p0 = Shapes.PolarToCartesian(view.Cx, view.Cy, min, axis.Angle);
+        var p1 = Shapes.PolarToCartesian(view.Cx, view.Cy, max, axis.Angle);
+        var anchor = axis.Orientation switch
+        {
+            RadiusAxisOrientation.Left => TextAnchor.End,
+            RadiusAxisOrientation.Right => TextAnchor.Start,
+            _ => TextAnchor.Middle,
+        };
+        return @<g class="@Classes.Join("recharts-layer", "recharts-polar-radius-axis", "radiusAxis", axis.Class)">
+            @if (axis.AxisLine.Show)
+            {
+                <line @attributes="lineAttrs" class="recharts-polar-radius-axis-line" x1="@JsNumber.Format(p0.X)" y1="@JsNumber.Format(p0.Y)" x2="@JsNumber.Format(p1.X)" y2="@JsNumber.Format(p1.Y)"></line>
+            }
+            @if (axis.Tick.Show || axis.TickContent is not null)
+            {
+                <g class="recharts-layer recharts-polar-radius-axis-ticks">
+                    @for (var i = 0; i < ticks.Count; i++)
+                    {
+                        var tick = ticks[i];
+                        var coord = Shapes.PolarToCartesian(view.Cx, view.Cy, tick.Coordinate, axis.Angle);
+                        var text = axis.TickFormatter is not null ? axis.TickFormatter(tick.Value, i) : JsNumber.ToDisplayString(tick.Value);
+                        var transform = $"rotate({JsNumber.Format(90 - axis.Angle)}, {JsNumber.Format(coord.X)}, {JsNumber.Format(coord.Y)})";
+                        var index = i;
+                        <g class="@Classes.Join("recharts-layer", "recharts-polar-radius-axis-tick", axis.Tick.Class)" @key="tick.Coordinate">
+                            @if (axis.TickContent is { } content)
+                            {
+                                @content(new AxisTickContext { X = coord.X, Y = coord.Y, Index = index, Value = tick.Value, Text = text, Coordinate = tick.Coordinate, TextAnchor = anchor, VerticalAnchor = VerticalAnchor.End, Fill = axis.Tick.Fill ?? axis.Stroke, VisibleTicksCount = ticks.Count })
+                            }
+                            else
+                            {
+                                @PolarTickText(axis, text, coord.X, coord.Y, anchor, VerticalAnchor.End, transform, "recharts-polar-radius-axis-tick-value")
+                            }
+                        </g>
+                    }
+                </g>
+            }
+        </g>;
+    }
+
+    // ================================================================ labels
+
+    /// <summary>recharts' <c>Label</c>: custom content, a radial label along an arc, or text placed in its view box.</summary>
+    private RenderFragment RenderLabel(Label? label, object? value, LabelViewBox box, LabelList? list, object? payload, int index, string? fill,
+        (double X, double Y, double Width, double Height)? parentViewBox = null, DataAccessor? accessor = null)
+    {
+        var position = label?.Position ?? list?.Position ?? LabelPosition.Middle;
+        var offset = label?.Offset ?? list?.Offset ?? 5;
+        var content = label?.Content ?? list?.Content;
+        var formatter = label?.Formatter ?? list?.Formatter;
+        var attributes = label?.AdditionalAttributes ?? list?.AdditionalAttributes;
+        var className = label?.Class ?? list?.Class;
+        var labelFill = label?.Fill ?? list?.Fill ?? fill;
+        var anchorOverride = label?.TextAnchor ?? list?.TextAnchor;
+        var angle = label?.Angle ?? list?.Angle ?? 0;
+        if (value is null && content is null)
+        {
+            return _ => { };
+        }
+        var text = formatter is not null ? formatter(value) : FormatValue(value);
+        LabelPlacement placement;
+        if (box.IsPolar && position is LabelPosition.InsideStart or LabelPosition.InsideEnd or LabelPosition.End)
+        {
+            var radialPath = RadialLabelPath(box, position, offset, out _);
+            var id = $"recharts-radial-line-{Context.ChartId}-{index}-{label?.GetHashCode() ?? list?.GetHashCode() ?? 0}";
+            var radialAttrs = new SvgAttributes();
+            radialAttrs.Merge(attributes);
+            radialAttrs.Set("fill", labelFill);
+            radialAttrs["dominant-baseline"] = "central";
+            radialAttrs["class"] = Classes.Join("recharts-radial-bar-label", className);
+            if (content is not null)
+            {
+                return content(new LabelContext { ViewBox = box, Value = value, Index = index, Payload = payload, Offset = offset, Position = position, Fill = labelFill, PayloadAccessor = accessor });
+            }
+            return builder =>
+            {
+                builder.OpenElement(0, "text");
+                builder.AddMultipleAttributes(1, radialAttrs);
+                builder.OpenElement(2, "defs");
+                builder.OpenElement(3, "path");
+                builder.AddAttribute(4, "id", id);
+                builder.AddAttribute(5, "d", radialPath);
+                builder.CloseElement();
+                builder.CloseElement();
+                builder.OpenElement(6, "textPath");
+                builder.AddAttribute(7, "href", "#" + id);
+                builder.AddContent(8, text);
+                builder.CloseElement();
+                builder.CloseElement();
+            };
+        }
+        if (box.IsPolar && position != LabelPosition.Center)
+        {
+            placement = PolarLabelPosition(box, position, offset);
+        }
+        else
+        {
+            var cartesianBox = box.IsPolar
+                ? (box.Cx - box.OuterRadius, box.Cy - box.OuterRadius, box.OuterRadius * 2, box.OuterRadius * 2)
+                : (box.X, box.Y, box.Width, box.Height);
+            if (box.IsPolar && position == LabelPosition.Center)
+            {
+                placement = PolarLabelPosition(box, position, offset);
+            }
+            else
+            {
+                placement = CartesianLabelPosition(cartesianBox, position, offset, parentViewBox);
+            }
+        }
+        if (content is not null)
+        {
+            return content(new LabelContext
+            {
+                ViewBox = box, Value = value, Index = index, Payload = payload, Offset = offset, Position = position, X = placement.X, Y = placement.Y,
+                TextAnchor = placement.TextAnchor, VerticalAnchor = placement.VerticalAnchor, Fill = labelFill, PayloadAccessor = accessor,
+            });
+        }
+        return builder =>
+        {
+            var attrs = new SvgAttributes();
+            attrs.Merge(attributes);
+            var extraClass = attrs.GetValueOrDefault("class") as string;
+            attrs["class"] = Classes.Join("recharts-text", "recharts-label", className, extraClass);
+            var lines = TextLayout.WordsByLines(Context, text, placement.Width, false, list?.TextBreakAll ?? false, null);
+            if (placement.Width is { } w)
+            {
+                attrs.Set("width", w);
+            }
+            Blazix.Charts.Text.Render(builder, attrs, lines, placement.X, placement.Y, angle, anchorOverride ?? placement.TextAnchor,
+                placement.VerticalAnchor, "1em", "0.71em", false, placement.Width, list?.TextBreakAll ?? false, labelFill ?? "#808080");
+        };
+    }
+
+    private RenderFragment RenderLabelList(LabelList? list, IReadOnlyList<(LabelViewBox Box, object? Value, object? Payload, string? Fill, (double, double, double, double)? Parent)> entries, DataAccessor accessor, string? hold) =>
+        @<g class="recharts-layer recharts-label-list" data-anim-labels="@hold">
+            @for (var i = 0; i < entries.Count; i++)
+            {
+                var entry = entries[i];
+                var value = list?.DataKey is { } key ? accessor.Get(entry.Payload, key) : entry.Value;
+                @RenderLabel(null, value, entry.Box, list, entry.Payload, i, entry.Fill, entry.Parent, accessor)
+            }
+        </g>;
+
+    private static object? DefaultLabelValue(object? value) =>
+        DataAccess.IsArray(value) ? DataAccess.Items(value) is { Count: > 0 } items ? items[^1] : null : value;
+
+    private void AddPointLabels(LayerSet layers, long order, SeriesBase series, bool show, IReadOnlyList<AreaPoint> points)
+    {
+        if (!show)
+        {
+            return;
+        }
+        var entries = points.Select(p => (new LabelViewBox { X = p.X ?? 0, Y = p.Y ?? 0 }, DefaultLabelValue(p.Value), p.Payload, (string?)null,
+            ((double, double, double, double)?)null)).ToList();
+        if (series.Label)
+        {
+            layers.Add(Z.Label, order, 1, RenderLabelList(null, entries, Context.Data.Accessor, LabelHold(series)));
+        }
+        foreach (var list in series.LabelLists)
+        {
+            layers.Add(Z.Label, order, 2, RenderLabelList(list, entries, Context.Data.Accessor, LabelHold(series)));
+        }
+    }
+
+    private void AddBarLabels(LayerSet layers, long order, Bar bar, bool show, BarGeometry geometry)
+    {
+        if (!show)
+        {
+            return;
+        }
+        var entries = geometry.Rects.Select(r => (new LabelViewBox { X = r.X, Y = r.Y, Width = r.Width, Height = r.Height }, DefaultLabelValue(r.Value), r.Payload,
+            r.Fill ?? bar.Fill, ((double, double, double, double)?)geometry.ParentViewBox)).ToList();
+        if (bar.Label)
+        {
+            layers.Add(Z.Label, order, 1, RenderLabelList(null, entries, Context.Data.Accessor, LabelHold(bar)));
+        }
+        foreach (var list in bar.LabelLists)
+        {
+            layers.Add(Z.Label, order, 2, RenderLabelList(list, entries, Context.Data.Accessor, LabelHold(bar)));
+        }
+    }
+
+    private void AddSectorLabels(LayerSet layers, long order, SeriesBase series, bool show, IReadOnlyList<SectorItem> sectors, string? fill, ChartData? data = null)
+    {
+        if (!show)
+        {
+            return;
+        }
+        var accessor = (data ?? Context.Data).Accessor;
+        var entries = sectors.Select(s => (new LabelViewBox
+        {
+            IsPolar = true, Cx = s.Cx, Cy = s.Cy, InnerRadius = s.InnerRadius, OuterRadius = s.OuterRadius, StartAngle = s.StartAngle, EndAngle = s.EndAngle,
+        }, DefaultLabelValue(s.Value), s.Payload, s.Fill ?? fill, ((double, double, double, double)?)null)).ToList();
+        if (series.Label && series is not PieBase)
+        {
+            layers.Add(Z.Label, order, 1, RenderLabelList(null, entries, accessor, LabelHold(series)));
+        }
+        foreach (var list in series.LabelLists)
+        {
+            layers.Add(Z.Label, order, 2, RenderLabelList(list, entries, accessor, LabelHold(series)));
+        }
+    }
+
+    // ================================================================ cursor
+
+    private void AddCursor(LayerSet layers, long order, Tooltip tooltip, ChartModel model, TooltipView view)
+    {
+        if (view.EventType != TooltipEventType.Axis || view.Coordinate is not { } coordinate)
+        {
+            return;
+        }
+        var cursor = tooltip.Cursor;
+        var offset = model.Offset;
+        var attrs = new SvgAttributes();
+        attrs["stroke"] = "#ccc";
+        attrs["pointer-events"] = "none";
+        if (Context.ChartKind == ChartKind.Bar)
+        {
+            var bandSize = model.TooltipAxisBandSize ?? 0;
+            var half = bandSize / 2;
+            var horizontal = Context.Layout == ChartLayout.Horizontal;
+            attrs["stroke"] = "none";
+            attrs["fill"] = "#ccc";
+            cursor.WriteTo(attrs);
+            var x = horizontal ? coordinate.X - half : offset.Left + 0.5;
+            var y = horizontal ? offset.Top + 0.5 : coordinate.Y - half;
+            var w = horizontal ? bandSize : offset.Width - 1;
+            var h = horizontal ? offset.Height - 1 : bandSize;
+            layers.Add(Z.CursorRectangle, order, 0, @<Rectangle X="x" Y="y" Width="w" Height="h" Radius="cursor.Radius ?? 0" Class="@Classes.Join("recharts-tooltip-cursor", cursor.Class)" AdditionalAttributes="attrs" />);
+            return;
+        }
+        cursor.WriteTo(attrs);
+        if (Context.Layout == ChartLayout.Radial && model.PolarViewBox is { } radial)
+        {
+            var radius = RadiusOfCoordinate(radial, coordinate);
+            layers.Add(Z.CursorLine, order, 0, @<Sector Cx="radial.Cx" Cy="radial.Cy" InnerRadius="radius" OuterRadius="radius" StartAngle="radial.StartAngle" EndAngle="radial.EndAngle"
+                                                       Class="@Classes.Join("recharts-tooltip-cursor", cursor.Class)" AdditionalAttributes="attrs" />);
+            return;
+        }
+        List<NullablePoint> points;
+        if (Context.Layout == ChartLayout.Horizontal)
+        {
+            points = [new(coordinate.X, offset.Top), new(coordinate.X, offset.Top + offset.Height)];
+        }
+        else if (Context.Layout == ChartLayout.Vertical)
+        {
+            points = [new(offset.Left, coordinate.Y), new(offset.Left + offset.Width, coordinate.Y)];
+        }
+        else if (model.PolarViewBox is { } polar && view.ActiveNumericIndex is { } index && model.TooltipTicks is { } ticks && ticks.FirstOrDefault(t => t.Index == index) is { } tick)
+        {
+            var inner = Shapes.PolarToCartesian(polar.Cx, polar.Cy, polar.InnerRadius, tick.Coordinate);
+            var outer = Shapes.PolarToCartesian(polar.Cx, polar.Cy, polar.OuterRadius, tick.Coordinate);
+            points = [new(inner.X, inner.Y), new(outer.X, outer.Y)];
+        }
+        else
+        {
+            return;
+        }
+        var d = Shapes.CurvePath(CurveType.Linear, points, Context.Layout, false);
+        attrs["class"] = Classes.Join("recharts-curve", "recharts-tooltip-cursor", cursor.Class);
+        layers.Add(Z.CursorLine, order, 0, @<path @attributes="attrs" d="@d"></path>);
+    }
+
+    private static double RadiusOfCoordinate(PolarViewBox view, ChartPoint point) =>
+        Math.Sqrt(Math.Pow(point.X - view.Cx, 2) + Math.Pow(point.Y - view.Cy, 2));
+
+    // ================================================================ legend
+
+    private RenderFragment RenderLegend(Legend legend, IReadOnlyList<LegendPayloadEntry> payload, double width, double height)
+    {
+        var style = LegendStyle(legend, width, height);
+        if (Measuring)
+        {
+            // Laid out so the chart can make room for it, but not shown before the rest of the chart.
+            style += " visibility: hidden;";
+        }
+        return @<div class="recharts-legend-wrapper" style="@style">
+            @if (legend.Content is { } content)
+            {
+                @content(new LegendContentContext { Payload = payload, Layout = legend.Layout, Align = legend.Align, VerticalAlign = legend.VerticalAlign, IconSize = legend.IconSize, Class = legend.Class })
+            }
+            else if (payload.Count > 0)
+            {
+                <ul class="recharts-default-legend" style="padding: 0px; margin: 0px; text-align: @(legend.Layout == LegendLayout.Horizontal ? legend.Align.ToString().ToLowerInvariant() : "left");">
+                    @for (var i = 0; i < payload.Count; i++)
+                    {
+                        var entry = payload[i];
+                        if (entry.Type == LegendType.None)
+                        {
+                            continue;
+                        }
+                        var color = entry.Inactive ? legend.InactiveColor : entry.Color;
+                        var value = legend.Formatter is not null ? legend.Formatter(entry.Value, entry, i) : entry.Value;
+                        var iconType = legend.IconType ?? entry.Type;
+                        var iconPath = LegendIconPath(iconType, out var isLine, out var isPlainLine);
+                        var clickable = legend.OnClick.HasDelegate;
+                        <li class="@Classes.Join("recharts-legend-item", $"legend-item-{i}", entry.Inactive ? "inactive" : null)"
+                            style="display: @(legend.Layout == LegendLayout.Horizontal ? "inline-block" : "block"); margin-right: 10px;" @key="i"
+                            @onclick="() => legend.OnClick.InvokeAsync(entry)" @onmouseenter="() => legend.OnMouseEnter.InvokeAsync(entry)"
+                            @onmouseleave="() => legend.OnMouseLeave.InvokeAsync(entry)">
+                            <svg class="recharts-surface" width="@JsNumber.Format(legend.IconSize)" height="@JsNumber.Format(legend.IconSize)" viewBox="0 0 32 32"
+                                 style="display: inline-block; vertical-align: middle; margin-right: 4px;" aria-label="@($"{value} legend icon")">
+                                <title></title>
+                                <desc></desc>
+                                @if (isPlainLine)
+                                {
+                                    <line stroke-width="4" fill="none" stroke="@color" stroke-dasharray="@entry.StrokeDasharray" x1="0" y1="16" x2="32" y2="16" class="recharts-legend-icon"></line>
+                                }
+                                else if (isLine)
+                                {
+                                    <path stroke-width="4" fill="none" stroke="@color" d="@iconPath" class="recharts-legend-icon"></path>
+                                }
+                                else if (iconPath is not null)
+                                {
+                                    <path stroke="none" fill="@color" d="@iconPath" class="recharts-legend-icon"></path>
+                                }
+                                else
+                                {
+                                    <Symbols Fill="@color" Cx="16" Cy="16" Size="32" SizeIsDiameter="true" Type="iconType" />
+                                }
+                            </svg>
+                            <span class="recharts-legend-item-text" style="color: @color">@value</span>
+                        </li>
+                        _ = clickable;
+                    }
+                </ul>
+            }
+        </div>;
+    }
+
+    // ================================================================ tooltip
+
+    private RenderFragment RenderTooltip(Tooltip tooltip, TooltipView view)
+    {
+        var visible = view.IsActive && view.Payload.Count > 0;
+        var coordinate = view.Coordinate;
+        var style = $"visibility: {(visible ? "visible" : "hidden")}; pointer-events: none; position: absolute; top: 0px; left: 0px;";
+        if (!string.IsNullOrEmpty(tooltip.WrapperStyle))
+        {
+            style += " " + tooltip.WrapperStyle;
+        }
+        var context = new TooltipContentContext
+        {
+            Active = view.IsActive,
+            Payload = view.Payload,
+            Label = view.Label,
+            ActiveIndex = view.ActiveNumericIndex,
+            Coordinate = coordinate,
+            Separator = tooltip.Separator,
+            Formatter = tooltip.Formatter,
+            LabelFormatter = tooltip.LabelFormatter,
+            AccessibilityLayer = AccessibilityLayer,
+        };
+        var pointerDriven = view.EventType == TooltipEventType.Axis
+            && (tooltip.Trigger == TooltipTrigger.Click ? Context.Tooltip.AxisClick.Active : Context.Tooltip.AxisHover.Active);
+        return @<div tabindex="-1" class="recharts-tooltip-wrapper" style="@style" data-recharts-tooltip
+                     data-x="@(coordinate is { } c1 ? JsNumber.Format(c1.X) : null)" data-y="@(coordinate is { } c2 ? JsNumber.Format(c2.Y) : null)"
+                     data-active="@(view.IsActive ? "true" : "false")" data-pointer="@(pointerDriven ? "true" : "false")">
+            @if (tooltip.Content is { } content)
+            {
+                @content(context)
+            }
+            else
+            {
+                @RenderDefaultTooltipContent(tooltip, context)
+            }
+        </div>;
+    }
+
+    private RenderFragment RenderDefaultTooltipContent(Tooltip tooltip, TooltipContentContext context)
+    {
+        var contentStyle = "margin: 0px; padding: 10px; background-color: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); white-space: nowrap;" + (tooltip.ContentStyle is { } cs ? " " + cs : "");
+        var label = context.Label is null ? "" : context.LabelFormatter is not null ? context.LabelFormatter(context.Label, context.Payload) ?? "" : FormatValue(context.Label) ?? "";
+        IReadOnlyList<TooltipPayloadEntry> sorted = tooltip.ItemSorter is { } sorter
+            ? LodashSort.SortBy(context.Payload, sorter)
+            : LodashSort.SortBy(context.Payload, e => e.Name);
+        return @<div class="@Classes.Join("recharts-default-tooltip", tooltip.WrapperClass)" style="@contentStyle"
+                     role="@(AccessibilityLayer ? "status" : null)" aria-live="@(AccessibilityLayer ? "assertive" : null)">
+            <p class="@Classes.Join("recharts-tooltip-label", tooltip.LabelClass)" style="margin: 0px;@(tooltip.LabelStyle is { } ls ? " " + ls : "")">@label</p>
+            @if (sorted.Count > 0)
+            {
+                <ul class="recharts-tooltip-item-list" style="padding: 0px; margin: 0px;">
+                    @for (var i = 0; i < sorted.Count; i++)
+                    {
+                        var entry = sorted[i];
+                        if (entry.Type == LegendType.None)
+                        {
+                            continue;
+                        }
+                        string? value = TooltipItemText(entry.Value);
+                        if (context.Formatter is not null)
+                        {
+                            value = context.Formatter(entry.Value, entry.Name, entry, i);
+                            if (value is null)
+                            {
+                                continue;
+                            }
+                        }
+                        var itemStyle = $"display: block; padding-top: 4px; padding-bottom: 4px; color: {entry.Color ?? "#000"};" + (tooltip.ItemStyle is { } its ? " " + its : "");
+                        <li class="recharts-tooltip-item" style="@itemStyle" @key="i">
+                            @if (entry.Name is not null)
+                            {
+                                <span class="recharts-tooltip-item-name">@entry.Name</span>
+                                <span class="recharts-tooltip-item-separator">@context.Separator</span>
+                            }
+                            <span class="recharts-tooltip-item-value">@value</span>
+                            <span class="recharts-tooltip-item-unit">@(entry.Unit ?? "")</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>;
+    }
+}

@@ -21,7 +21,8 @@ internal static class Sources
             items[item.Name] = new RegistryItem(
                 Strings(item.Value, "files"),
                 Strings(item.Value, "dependencies"),
-                item.Value.TryGetProperty("usesPrimitives", out var p) && p.GetBoolean());
+                item.Value.TryGetProperty("usesPrimitives", out var p) && p.GetBoolean(),
+                Strings(item.Value, "packages"));
         }
         return items;
     });
@@ -131,4 +132,4 @@ internal static class Sources
 }
 
 /// <summary>An entry in src/Blazix.Registry/registry.json.</summary>
-internal sealed record RegistryItem(string[] Files, string[] Dependencies, bool UsesPrimitives);
+internal sealed record RegistryItem(string[] Files, string[] Dependencies, bool UsesPrimitives, string[] Packages);

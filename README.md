@@ -43,6 +43,12 @@ dnx Blazix.Cli add dropdown-menu
 dotnet add package Blazix.Primitives
 ```
 
+**Charts.** A port of [Recharts](https://recharts.org) to Blazor, which the `chart` component builds on (`add chart` installs it):
+
+```bash
+dotnet add package Blazix.Charts
+```
+
 **Icons.** The components draw their icons with the `Icon` component. `dnx Blazix.Cli add` installs the package of the icon set
 in `blazix.json`'s `iconLibrary`: [Lucide](https://lucide.dev) by default, or Tabler, Hugeicons, Phosphor, Remix Icon or Font Awesome
 with `init --icon-library`. For icons of your own, add the set's package too:

@@ -1,0 +1,61 @@
+@using Blazix.Charts
+
+<ChartContainer Config="ChartConfigFor(Language)" Class="min-h-[200px] w-full">
+    <BarChart Data="_chartData">
+        <CartesianGrid Vertical="false" />
+        <XAxis DataKey="month" TickLine="false" TickMargin="10" AxisLine="false" Reversed="@(Language.Direction == TextDirection.Rtl)"
+               TickFormatter="@((value, _) => Texts[Language][value?.ToString() ?? ""][..3])" />
+        <ChartTooltip>
+            <Content>
+                <ChartTooltipContent Props="context" LabelClass="w-32"
+                                     LabelFormatter="@((value, _) => Texts[Language].GetValueOrDefault(value?.ToString() ?? "") ?? value?.ToString())" />
+            </Content>
+        </ChartTooltip>
+        <ChartLegend>
+            <Content>
+                <ChartLegendContent Props="context" />
+            </Content>
+        </ChartLegend>
+        <Bar DataKey="desktop" Fill="var(--color-desktop)" Radius="4" />
+        <Bar DataKey="mobile" Fill="var(--color-mobile)" Radius="4" />
+    </BarChart>
+</ChartContainer>
+
+@code {
+    [CascadingParameter] private Language Language { get; set; } = Language.Arabic;
+
+    private sealed record MonthVisitors(string Month, int Desktop, int Mobile);
+
+    private readonly MonthVisitors[] _chartData =
+    [
+        new("january", 186, 80),
+        new("february", 305, 200),
+        new("march", 237, 120),
+        new("april", 73, 190),
+        new("may", 209, 130),
+        new("june", 214, 140),
+    ];
+
+    private static readonly Translations<Dictionary<string, string>> Texts = new(
+        En: new()
+        {
+            ["january"] = "January", ["february"] = "February", ["march"] = "March", ["april"] = "April", ["may"] = "May",
+            ["june"] = "June", ["desktop"] = "Desktop", ["mobile"] = "Mobile",
+        },
+        Ar: new()
+        {
+            ["january"] = "يناير", ["february"] = "فبراير", ["march"] = "مارس", ["april"] = "أبريل", ["may"] = "مايو",
+            ["june"] = "يونيو", ["desktop"] = "سطح المكتب", ["mobile"] = "الجوال",
+        },
+        He: new()
+        {
+            ["january"] = "ינואר", ["february"] = "פברואר", ["march"] = "מרץ", ["april"] = "אפריל", ["may"] = "מאי",
+            ["june"] = "יוני", ["desktop"] = "מחשב", ["mobile"] = "נייד",
+        });
+
+    private static ChartConfig ChartConfigFor(Language language) => new()
+    {
+        ["desktop"] = new() { Label = Texts[language]["desktop"], Color = "var(--chart-2)" },
+        ["mobile"] = new() { Label = Texts[language]["mobile"], Color = "var(--chart-1)" },
+    };
+}

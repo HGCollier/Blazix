@@ -220,6 +220,24 @@
       ],
       "usesPrimitives": true
     },
+    "chart": {
+      "description": "Beautiful charts. Built using Blazix.Charts, a port of Recharts.",
+      "files": [
+        "Chart/ChartConfig.cs",
+        "Chart/ChartContainer.razor",
+        "Chart/ChartStyle.razor",
+        "Chart/ChartTooltip.cs",
+        "Chart/ChartTooltipContent.razor",
+        "Chart/ChartTooltipItem.cs",
+        "Chart/ChartLegendContent.razor"
+      ],
+      "dependencies": [
+        "utils"
+      ],
+      "packages": [
+        "Blazix.Charts"
+      ]
+    },
     "checkbox": {
       "description": "A control that allows the user to toggle between checked and not checked.",
       "files": [

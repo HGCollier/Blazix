@@ -136,6 +136,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\Blazix.Primitives\Blazix.Primitives.csproj"/>
+        <ProjectReference Include="..\..\src\Blazix.Charts\Blazix.Charts.csproj"/>
         <ProjectReference Include="..\..\src\Blazix.Registry\Blazix.Registry.csproj"/>
         <!-- The icons in the examples and the site, as an app writes them: <Icon Data="LucideIcons.ChevronRight" />. -->
         <ProjectReference Include="..\..\src\Blazix.Icons.Lucide\Blazix.Icons.Lucide.csproj"/>

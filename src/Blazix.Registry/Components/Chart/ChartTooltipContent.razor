@@ -1,0 +1,119 @@
+@namespace Blazix.Registry
+@using static Blazix.Registry.ClassNames
+@using Blazix.Charts
+
+@if (Props is { Active: true } props && props.Payload.Count > 0)
+{
+    var nestLabel = props.Payload.Count == 1 && Indicator != TooltipIndicator.Dot;
+    var label = TooltipLabel(props);
+    <div class="@Cn("grid min-w-32 items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl", Class)">
+        @if (!nestLabel)
+        {
+            @label
+        }
+        <div class="grid gap-1.5">
+            @for (var i = 0; i < props.Payload.Count; i++)
+            {
+                var item = props.Payload[i];
+                if (item.Type == LegendType.None)
+                {
+                    continue;
+                }
+                var key = NameKey ?? item.Name ?? item.DataKey ?? "value";
+                var itemConfig = ChartPayload.Config(Config, item, key);
+                var indicatorColor = Color ?? item.GetPayloadValue("fill") as string ?? item.Color;
+                var index = i;
+                <div class="@Cn("flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground", Indicator == TooltipIndicator.Dot ? "items-center" : null)" @key="index">
+                    @if (Formatter is not null && item.Value is not null && item.Name is not null)
+                    {
+                        @Formatter(new ChartTooltipItem(item.Value, item.Name, item, index, props.Payload))
+                    }
+                    else
+                    {
+                        @if (itemConfig?.Icon is { } icon)
+                        {
+                            @icon
+                        }
+                        else if (!HideIndicator)
+                        {
+                            <div class="@Cn("shrink-0 rounded-[2px] border-(--color-border) bg-(--color-bg)",
+                                            Indicator == TooltipIndicator.Dot ? "h-2.5 w-2.5" : null,
+                                            Indicator == TooltipIndicator.Line ? "w-1" : null,
+                                            Indicator == TooltipIndicator.Dashed ? "w-0 border-[1.5px] border-dashed bg-transparent" : null,
+                                            nestLabel && Indicator == TooltipIndicator.Dashed ? "my-0.5" : null)"
+                                 style="--color-bg: @indicatorColor; --color-border: @indicatorColor"></div>
+                        }
+                        <div class="@Cn("flex flex-1 justify-between leading-none", nestLabel ? "items-end" : "items-center")">
+                            <div class="grid gap-1.5">
+                                @if (nestLabel)
+                                {
+                                    @label
+                                }
+                                <span class="text-muted-foreground">@(itemConfig?.Label ?? item.Name)</span>
+                            </div>
+                            @if (item.Value is not null)
+                            {
+                                <span class="font-mono font-medium text-foreground tabular-nums">@ChartPayload.Format(item.Value)</span>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private ChartConfig Config { get; set; } = new();
+
+    /// <summary>What the chart passes the tooltip's <c>Content</c>.</summary>
+    [Parameter, EditorRequired] public TooltipContentContext? Props { get; set; }
+
+    [Parameter] public bool HideLabel { get; set; }
+    [Parameter] public bool HideIndicator { get; set; }
+    [Parameter] public TooltipIndicator Indicator { get; set; } = TooltipIndicator.Dot;
+
+    /// <summary>The config key (a field of each item's data point) that names each item.</summary>
+    [Parameter] public string? NameKey { get; set; }
+
+    /// <summary>The config key (a field of the data point) that names the label.</summary>
+    [Parameter] public string? LabelKey { get; set; }
+
+    /// <summary>Formats the label: gets the label and the items.</summary>
+    [Parameter] public Func<object?, IReadOnlyList<TooltipPayloadEntry>, string?>? LabelFormatter { get; set; }
+
+    /// <summary>Draws each item yourself.</summary>
+    [Parameter] public RenderFragment<ChartTooltipItem>? Formatter { get; set; }
+
+    /// <summary>The indicator colour for every item, instead of each series' own.</summary>
+    [Parameter] public string? Color { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? LabelClass { get; set; }
+
+    private RenderFragment? TooltipLabel(TooltipContentContext props)
+    {
+        if (HideLabel || props.Payload.Count == 0)
+        {
+            return null;
+        }
+        var item = props.Payload[0];
+        var key = LabelKey ?? item.DataKey ?? item.Name ?? "value";
+        var itemConfig = ChartPayload.Config(Config, item, key);
+        object? value = itemConfig?.Label;
+        if (LabelKey is null && props.Label is string text)
+        {
+            value = Config.TryGetValue(text, out var labelConfig) ? labelConfig.Label ?? text : text;
+        }
+        if (LabelFormatter is not null)
+        {
+            var formatted = LabelFormatter(value, props.Payload);
+            return @<div class="@Cn("font-medium", LabelClass)">@formatted</div>;
+        }
+        if (value is null || value is string { Length: 0 })
+        {
+            return null;
+        }
+        return @<div class="@Cn("font-medium", LabelClass)">@value</div>;
+    }
+}

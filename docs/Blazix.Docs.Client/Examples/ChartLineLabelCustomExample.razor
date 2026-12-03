@@ -1,0 +1,56 @@
+@using Blazix.Charts
+
+<Card>
+    <CardHeader>
+        <CardTitle>Line Chart - Custom Label</CardTitle>
+        <CardDescription>January - June 2024</CardDescription>
+    </CardHeader>
+    <CardContent>
+        <ChartContainer Config="_chartConfig">
+            <LineChart Data="_chartData" Margin="new Margin(24, 24, 0, 24)">
+                <CartesianGrid Vertical="false" />
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" Indicator="TooltipIndicator.Line" NameKey="visitors" HideLabel="true" />
+                    </Content>
+                </ChartTooltip>
+                <Line DataKey="visitors" Type="CurveType.Natural" Stroke="var(--color-visitors)" StrokeWidth="2" Dot="@(new ShapeOptions { Fill = "var(--color-visitors)" })" ActiveDot="@(new ShapeOptions { R = 6 })">
+                    <LabelList Position="LabelPosition.Top" Offset="12" Class="fill-foreground" font-size="12" DataKey="browser" Formatter="ConfigLabel" />
+                </Line>
+            </LineChart>
+        </ChartContainer>
+    </CardContent>
+    <CardFooter Class="flex-col items-start gap-2 text-sm">
+        <div class="flex gap-2 leading-none font-medium">
+            Trending up by 5.2% this month
+            <Icon Data="LucideIcons.TrendingUp" class="h-4 w-4" />
+        </div>
+        <div class="leading-none text-muted-foreground">Showing total visitors for the last 6 months</div>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record BrowserVisitors(string Browser, int Visitors, string Fill);
+
+    private readonly BrowserVisitors[] _chartData =
+    [
+        new("chrome", 275, "var(--color-chrome)"),
+        new("safari", 200, "var(--color-safari)"),
+        new("firefox", 187, "var(--color-firefox)"),
+        new("edge", 173, "var(--color-edge)"),
+        new("other", 90, "var(--color-other)"),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["visitors"] = new() { Label = "Visitors", Color = "var(--chart-2)" },
+        ["chrome"] = new() { Label = "Chrome", Color = "var(--chart-1)" },
+        ["safari"] = new() { Label = "Safari", Color = "var(--chart-2)" },
+        ["firefox"] = new() { Label = "Firefox", Color = "var(--chart-3)" },
+        ["edge"] = new() { Label = "Edge", Color = "var(--chart-4)" },
+        ["other"] = new() { Label = "Other", Color = "var(--chart-5)" },
+    };
+
+    private string ConfigLabel(object? value) =>
+        value is string key && _chartConfig.TryGetValue(key, out var config) ? config.Label ?? "" : "";
+}

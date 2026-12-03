@@ -1,0 +1,51 @@
+@using Blazix.Charts
+
+<Card>
+    <CardHeader>
+        <CardTitle>Line Chart - Label</CardTitle>
+        <CardDescription>January - June 2024</CardDescription>
+    </CardHeader>
+    <CardContent>
+        <ChartContainer Config="_chartConfig">
+            <LineChart Data="_chartData" Margin="new Margin(20, 12, 0, 12)">
+                <CartesianGrid Vertical="false" />
+                <XAxis DataKey="month" TickLine="false" AxisLine="false" TickMargin="8" TickFormatter="@((value, _) => value?.ToString()?[..3] ?? "")" />
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" Indicator="TooltipIndicator.Line" />
+                    </Content>
+                </ChartTooltip>
+                <Line DataKey="desktop" Type="CurveType.Natural" Stroke="var(--color-desktop)" StrokeWidth="2" Dot="@(new ShapeOptions { Fill = "var(--color-desktop)" })" ActiveDot="@(new ShapeOptions { R = 6 })">
+                    <LabelList Position="LabelPosition.Top" Offset="12" Class="fill-foreground" font-size="12" />
+                </Line>
+            </LineChart>
+        </ChartContainer>
+    </CardContent>
+    <CardFooter Class="flex-col items-start gap-2 text-sm">
+        <div class="flex gap-2 leading-none font-medium">
+            Trending up by 5.2% this month
+            <Icon Data="LucideIcons.TrendingUp" class="h-4 w-4" />
+        </div>
+        <div class="leading-none text-muted-foreground">Showing total visitors for the last 6 months</div>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record MonthVisitors(string Month, int Desktop, int Mobile);
+
+    private readonly MonthVisitors[] _chartData =
+    [
+        new("January", 186, 80),
+        new("February", 305, 200),
+        new("March", 237, 120),
+        new("April", 73, 190),
+        new("May", 209, 130),
+        new("June", 214, 140),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-1)" },
+        ["mobile"] = new() { Label = "Mobile", Color = "var(--chart-2)" },
+    };
+}

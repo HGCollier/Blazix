@@ -1,0 +1,50 @@
+@using Blazix.Charts
+
+<Card>
+    <CardHeader Class="items-center pb-4">
+        <CardTitle>Radar Chart - Lines Only</CardTitle>
+        <CardDescription>Showing total visitors for the last 6 months</CardDescription>
+    </CardHeader>
+    <CardContent Class="pb-0">
+        <ChartContainer Config="_chartConfig" Class="mx-auto aspect-square max-h-[250px]">
+            <RadarChart Data="_chartData">
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" Indicator="TooltipIndicator.Line" />
+                    </Content>
+                </ChartTooltip>
+                <PolarAngleAxis DataKey="month" />
+                <PolarGrid RadialLines="false" />
+                <Radar DataKey="desktop" Fill="var(--color-desktop)" FillOpacity="0" Stroke="var(--color-desktop)" StrokeWidth="2" />
+                <Radar DataKey="mobile" Fill="var(--color-mobile)" FillOpacity="0" Stroke="var(--color-mobile)" StrokeWidth="2" />
+            </RadarChart>
+        </ChartContainer>
+    </CardContent>
+    <CardFooter Class="flex-col gap-2 text-sm">
+        <div class="flex items-center gap-2 leading-none font-medium">
+            Trending up by 5.2% this month
+            <Icon Data="LucideIcons.TrendingUp" class="h-4 w-4" />
+        </div>
+        <div class="flex items-center gap-2 leading-none text-muted-foreground">January - June 2024</div>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record MonthVisitors(string Month, int Desktop, int Mobile);
+
+    private readonly MonthVisitors[] _chartData =
+    [
+        new("January", 186, 160),
+        new("February", 185, 170),
+        new("March", 207, 180),
+        new("April", 173, 160),
+        new("May", 160, 190),
+        new("June", 174, 204),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-1)" },
+        ["mobile"] = new() { Label = "Mobile", Color = "var(--chart-2)" },
+    };
+}

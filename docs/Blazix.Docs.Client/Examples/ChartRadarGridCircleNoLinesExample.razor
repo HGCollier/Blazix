@@ -1,0 +1,48 @@
+@using Blazix.Charts
+
+<Card>
+    <CardHeader Class="items-center pb-4">
+        <CardTitle>Radar Chart - Grid Circle - No lines</CardTitle>
+        <CardDescription>Showing total visitors for the last 6 months</CardDescription>
+    </CardHeader>
+    <CardContent Class="pb-0">
+        <ChartContainer Config="_chartConfig" Class="mx-auto aspect-square max-h-[250px]">
+            <RadarChart Data="_chartData">
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" HideLabel="true" />
+                    </Content>
+                </ChartTooltip>
+                <PolarGrid GridType="PolarGridType.Circle" RadialLines="false" />
+                <PolarAngleAxis DataKey="month" />
+                <Radar DataKey="desktop" Fill="var(--color-desktop)" FillOpacity="0.6" Dot="@(new ShapeOptions { R = 4, FillOpacity = 1 })" />
+            </RadarChart>
+        </ChartContainer>
+    </CardContent>
+    <CardFooter Class="flex-col gap-2 text-sm">
+        <div class="flex items-center gap-2 leading-none font-medium">
+            Trending up by 5.2% this month
+            <Icon Data="LucideIcons.TrendingUp" class="h-4 w-4" />
+        </div>
+        <div class="flex items-center gap-2 leading-none text-muted-foreground">January - June 2024</div>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record MonthVisitors(string Month, int Desktop);
+
+    private readonly MonthVisitors[] _chartData =
+    [
+        new("January", 186),
+        new("February", 305),
+        new("March", 237),
+        new("April", 203),
+        new("May", 209),
+        new("June", 214),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-1)" },
+    };
+}

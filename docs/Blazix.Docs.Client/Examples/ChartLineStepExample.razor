@@ -1,0 +1,48 @@
+@using Blazix.Charts
+
+<Card>
+    <CardHeader>
+        <CardTitle>Line Chart - Step</CardTitle>
+        <CardDescription>January - June 2024</CardDescription>
+    </CardHeader>
+    <CardContent>
+        <ChartContainer Config="_chartConfig">
+            <LineChart Data="_chartData" Margin="new Margin(0, 12, 0, 12)">
+                <CartesianGrid Vertical="false" />
+                <XAxis DataKey="month" TickLine="false" AxisLine="false" TickMargin="8" TickFormatter="@((value, _) => value?.ToString()?[..3] ?? "")" />
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" HideLabel="true" />
+                    </Content>
+                </ChartTooltip>
+                <Line DataKey="desktop" Type="CurveType.Step" Stroke="var(--color-desktop)" StrokeWidth="2" Dot="false" />
+            </LineChart>
+        </ChartContainer>
+    </CardContent>
+    <CardFooter Class="flex-col items-start gap-2 text-sm">
+        <div class="flex gap-2 leading-none font-medium">
+            Trending up by 5.2% this month
+            <Icon Data="LucideIcons.TrendingUp" class="h-4 w-4" />
+        </div>
+        <div class="leading-none text-muted-foreground">Showing total visitors for the last 6 months</div>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record MonthVisitors(string Month, int Desktop);
+
+    private readonly MonthVisitors[] _chartData =
+    [
+        new("January", 186),
+        new("February", 305),
+        new("March", 237),
+        new("April", 73),
+        new("May", 209),
+        new("June", 214),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-1)" },
+    };
+}

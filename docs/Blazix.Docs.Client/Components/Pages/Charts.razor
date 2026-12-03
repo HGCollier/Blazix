@@ -1,0 +1,92 @@
+@page "/charts"
+@page "/charts/{Type}"
+@using Blazix.Docs.Components.Charts
+
+<PageTitle>@PageTitleText</PageTitle>
+<HeadContent><meta name="description" content="@Description" /></HeadContent>
+
+<main id="main-content" tabindex="-1" class="flex flex-1 flex-col outline-none">
+    <section class="border-border/50 dark:border-border">
+        <div class="mx-auto w-full px-2">
+            <div class="mx-auto w-full max-w-[1400px] px-4 lg:px-8 min-[1600px]:max-w-[1536px] flex flex-col items-center gap-2 py-8 text-center md:py-16 lg:py-20 xl:gap-4">
+                <h1 class="max-w-4xl text-3xl leading-tight font-semibold tracking-tight text-balance text-primary outline-none lg:leading-[1.1] lg:font-semibold xl:text-5xl xl:tracking-tighter">
+                    @Title
+                </h1>
+                <p class="max-w-4xl text-base text-balance text-foreground sm:text-lg">@Description</p>
+                <div class="flex w-full flex-wrap items-center justify-center gap-2 pt-2 **:data-[slot=button]:shadow-none">
+                    <a href="@($"/charts/{Group.Type}#charts")" class="@ButtonVariants.Get(ButtonVariant.Default, ButtonSize.Default, "h-[35px]")">Browse Charts</a>
+                    <a href="/docs/components/chart" class="@ButtonVariants.Get(ButtonVariant.Secondary, ButtonSize.Default, "h-9")">Documentation</a>
+                </div>
+            </div>
+        </div>
+    </section>
+    <div id="charts" class="mx-auto w-full scroll-mt-24 px-2">
+        <nav aria-label="Chart types" class="mx-auto w-full max-w-[1400px] px-4 lg:px-8 min-[1600px]:max-w-[1536px] flex items-center gap-4 py-4">
+            <div class="no-scrollbar flex items-center overflow-x-auto">
+                @foreach (var group in ChartsCatalog.Groups)
+                {
+                    var active = group == Group;
+                    <a href="@($"/charts/{group.Type}#charts")" data-active="@(active ? "true" : "false")" aria-current="@(active ? "page" : null)"
+                       class="flex h-7 shrink-0 items-center justify-center px-4 text-center text-base font-medium text-muted-foreground transition-colors hover:text-primary data-[active=true]:text-primary">
+                        @group.Title
+                    </a>
+                }
+            </div>
+        </nav>
+    </div>
+    @* shadcn's container-wrapper (px-2) and container (px-4, px-8 from lg; 1400px wide, 1536px from 1600px). *@
+    <div class="mx-auto w-full flex-1 px-2">
+        <div class="mx-auto w-full max-w-[1400px] px-4 lg:px-8 min-[1600px]:max-w-[1536px] pb-6">
+            <section class="grid flex-1 gap-12 lg:gap-24">
+                <h2 class="sr-only">@Group.Title</h2>
+                <div class="grid flex-1 scroll-mt-20 items-stretch gap-10 md:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:gap-10">
+                    @* Twelve cells, as shadcn: the ones without a chart are dashed placeholders on wide screens. *@
+                    @for (var i = 0; i < Math.Max(12, Group.Charts.Count); i++)
+                    {
+                        if (i < Group.Charts.Count)
+                        {
+                            var chart = Group.Charts[i];
+                            <ChartDisplay @key="chart.Name" Name="@chart.Name" Class="@(chart.FullWidth ? "md:col-span-2 lg:col-span-3" : null)" />
+                        }
+                        else
+                        {
+                            <div @key="i" class="hidden aspect-square w-full rounded-lg border border-dashed xl:block"></div>
+                        }
+                    }
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+@code {
+    private const string Title = "Beautiful Charts & Graphs";
+
+    private const string Description =
+        "A collection of ready-to-use chart components built with Blazix Charts, a port of Recharts. From basic charts to rich data displays, copy and paste into your apps.";
+
+    /// <summary>The chart type, e.g. "bar". /charts shows the area charts.</summary>
+    [Parameter] public string? Type { get; set; }
+
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+
+    private ChartGroup Group { get; set; } = ChartsCatalog.Groups[0];
+
+    private string PageTitleText => Type is null ? $"{Title} - Blazix" : $"{Group.Title} - Blazix";
+
+    protected override void OnParametersSet()
+    {
+        if (Type is null)
+        {
+            Group = ChartsCatalog.Groups[0];
+        }
+        else if (ChartsCatalog.Find(Type) is { } group)
+        {
+            Group = group;
+        }
+        else
+        {
+            Navigation.NotFound();
+        }
+    }
+}
