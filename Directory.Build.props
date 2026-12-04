@@ -16,6 +16,8 @@
       the packages at the tag's version. Remove it at the next release of everything.
     -->
     <Version>0.6.1</Version>
+    <!-- 0.6.2 fixed only Blazix.Charts. -->
+    <Version Condition="'$(MSBuildProjectName)' == 'Blazix.Charts'">0.6.2</Version>
 
     <Authors>Halden Collier</Authors>
     <Copyright>Copyright (c) 2026 Halden Collier</Copyright>
