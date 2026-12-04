@@ -1,8 +1,7 @@
 name: release
 
-# Push a tag like v0.2.0 to publish the packages whose version (<Version> in Directory.Build.props) is the tag's:
-# Blazix.Primitives, Blazix.Charts, Blazix.Cli and the Blazix.Icons packages for a release of everything, or the one
-# package a patch fixes. The rest keep the version they have on NuGet.
+# Push a tag like v0.2.0 to publish Blazix.Primitives, Blazix.Charts, Blazix.Cli and the Blazix.Icons packages at that
+# version, which has to be their <Version> in Directory.Build.props. A package at another version isn't published.
 on:
   push:
     tags: ["v*"]
