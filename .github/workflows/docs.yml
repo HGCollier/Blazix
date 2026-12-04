@@ -2,7 +2,7 @@ name: docs
 
 # Builds the docs site as static files and deploys it to GitHub Pages (blazix-ui.com) on every push to main, and daily.
 # The docs app is a Blazor Web App whose server only prerenders, so docs/Prerender.cs saves every page as HTML;
-# WebAssembly takes over in the browser as on the real host.
+# WebAssembly takes over in the browser as on the real host. Pushes also check the docs still compile ahead of time.
 on:
   push:
     branches: [main]
@@ -29,7 +29,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      # The client is compiled ahead of time to WebAssembly when published (RunAOTCompilation), which needs this.
+      # With this, publishing relinks the WebAssembly runtime for the app, a little smaller than the prebuilt one.
       - run: dotnet workload install wasm-tools
 
       - run: dotnet publish docs/Blazix.Docs -c Release -o artifacts/docs/publish
@@ -43,6 +43,33 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: artifacts/docs/site
+
+  # The site ships without AOT (see Blazix.Docs.Client.csproj), but apps that use Blazix can compile ahead of time, so
+  # every component and example is still compiled that way here. Nothing is deployed from it. Not on the daily run,
+  # which only refreshes the star count.
+  aot:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: dotnet workload install wasm-tools
+
+      - run: dotnet publish docs/Blazix.Docs -c Release -p:DocsAot=true -o artifacts/docs/aot
+
+      # Compiled ahead of time, the runtime is over ten times its interpreted size: a smaller one means it wasn't.
+      - name: Check the publish was compiled ahead of time
+        run: |
+          size=$(stat -c %s artifacts/docs/aot/wwwroot/_framework/dotnet.native.*.wasm)
+          echo "dotnet.native.wasm: $size bytes"
+          if [ "$size" -lt 10000000 ]; then
+            echo "::error::dotnet.native.wasm is $size bytes, so the docs weren't compiled ahead of time."
+            exit 1
+          fi
 
   deploy:
     needs: build
