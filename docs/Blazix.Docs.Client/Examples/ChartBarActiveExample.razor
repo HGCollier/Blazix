@@ -1,0 +1,67 @@
+@using Blazix.Charts
+
+<Card>
+    <CardHeader>
+        <CardTitle>Bar Chart - Active</CardTitle>
+        <CardDescription>January - June 2024</CardDescription>
+    </CardHeader>
+    <CardContent>
+        <ChartContainer Config="_chartConfig">
+            <BarChart Data="_chartData">
+                <CartesianGrid Vertical="false" />
+                <XAxis DataKey="browser" TickLine="false" TickMargin="10" AxisLine="false" TickFormatter="@((value, _) => _chartConfig.GetValueOrDefault(value?.ToString() ?? "")?.Label ?? "")" />
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" HideLabel="true" />
+                    </Content>
+                </ChartTooltip>
+                <Bar DataKey="visitors" StrokeWidth="2" Radius="8">
+                    <Shape Context="bar">
+                        @if (bar.Index == ActiveIndex)
+                        {
+                            <Rectangle X="bar.X" Y="bar.Y" Width="bar.Width" Height="bar.Height" Radius="bar.Radius" Fill="@bar.Fill" StrokeWidth="bar.StrokeWidth"
+                                       AdditionalAttributes="bar.Attributes" FillOpacity="0.8" Stroke="@(bar.GetPayloadValue("fill") as string)" StrokeDasharray="4" StrokeDashoffset="4" />
+                        }
+                        else
+                        {
+                            <Rectangle X="bar.X" Y="bar.Y" Width="bar.Width" Height="bar.Height" Radius="bar.Radius" Fill="@bar.Fill" StrokeWidth="bar.StrokeWidth"
+                                       AdditionalAttributes="bar.Attributes" />
+                        }
+                    </Shape>
+                </Bar>
+            </BarChart>
+        </ChartContainer>
+    </CardContent>
+    <CardFooter Class="flex-col items-start gap-2 text-sm">
+        <div class="flex gap-2 leading-none font-medium">
+            Trending up by 5.2% this month
+            <Icon Data="LucideIcons.TrendingUp" class="h-4 w-4" />
+        </div>
+        <div class="leading-none text-muted-foreground">Showing total visitors for the last 6 months</div>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record BrowserVisitors(string Browser, int Visitors, string Fill);
+
+    private readonly BrowserVisitors[] _chartData =
+    [
+        new("chrome", 187, "var(--color-chrome)"),
+        new("safari", 200, "var(--color-safari)"),
+        new("firefox", 275, "var(--color-firefox)"),
+        new("edge", 173, "var(--color-edge)"),
+        new("other", 90, "var(--color-other)"),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["visitors"] = new ChartConfigItem { Label = "Visitors" },
+        ["chrome"] = new ChartConfigItem { Label = "Chrome", Color = "var(--chart-1)" },
+        ["safari"] = new ChartConfigItem { Label = "Safari", Color = "var(--chart-2)" },
+        ["firefox"] = new ChartConfigItem { Label = "Firefox", Color = "var(--chart-3)" },
+        ["edge"] = new ChartConfigItem { Label = "Edge", Color = "var(--chart-4)" },
+        ["other"] = new ChartConfigItem { Label = "Other", Color = "var(--chart-5)" },
+    };
+
+    private const int ActiveIndex = 2;
+}

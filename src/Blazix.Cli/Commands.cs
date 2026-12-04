@@ -149,7 +149,7 @@ internal static class Commands
             project.EnsurePackage(package, version);
         }
 
-        // A blazix.json without iconLibrary is lucide, which is what earlier versions drew with.
+        // A blazix.json without iconLibrary is Lucide, which is what earlier versions drew with.
         var previousLibrary = existing is null ? null : Icons.Library((string?)existing["iconLibrary"]);
         if (previousLibrary is not null && previousLibrary != iconLibrary)
         {
@@ -217,7 +217,7 @@ internal static class Commands
     }
 
     /// <summary>
-    /// The components' @using, in their project and, for a .Client, its host: App.razor and the layouts can use them too.
+    /// The components' @using, in their project and, for a .Client, its host: <c>App.razor</c> and the layouts can use them too.
     /// Only once there are components (see Init and Add).
     /// </summary>
     private static void AddComponentUsings(Project components, Project styles, string ns)
@@ -244,7 +244,7 @@ internal static class Commands
 
     public static int Add(Options options, string version)
     {
-        if (options.All && options.Items.Count > 0)
+        if (options is { All: true, Items.Count: > 0 })
         {
             throw new CliException("--all adds every component, so name none: run 'blazix add --all' alone");
         }
@@ -273,7 +273,7 @@ internal static class Commands
         }
 
         // As shadcn's add --all: every component, by name, with the dependencies they need resolved in.
-        var names = options.All ? Registry.All().Select(item => item.Name).Order().ToList() : options.Items;
+        var names = options.All ? [.. Registry.All().Select(item => item.Name).Order()] : options.Items;
         var plan = Registry.Resolve(names);
         var usesIcons = false;
         foreach (var item in plan)
@@ -298,6 +298,13 @@ internal static class Commands
         if (!options.SkipPackage && usesIcons)
         {
             project.EnsurePackage(Icons.Package(iconLibrary), version);
+        }
+        if (!options.SkipPackage)
+        {
+            foreach (var package in plan.SelectMany(i => i.Packages).Distinct())
+            {
+                project.EnsurePackage(package, version);
+            }
         }
 
         config["installed"] = installed;
@@ -456,12 +463,13 @@ internal static class Commands
         {
             var source = File.ReadAllText(file);
             var mapped = Rtl.Transform(file, source);
-            if (mapped != source)
+            if (mapped == source)
             {
-                File.WriteAllText(file, mapped);
-                changed++;
-                Console.WriteLine($"  migrated {Path.GetRelativePath(project.Directory, file)}");
+                continue;
             }
+            File.WriteAllText(file, mapped);
+            changed++;
+            Console.WriteLine($"  migrated {Path.GetRelativePath(project.Directory, file)}");
         }
 
         config["rtl"] = true;
@@ -509,7 +517,7 @@ internal static class Commands
         var to = options.To is { } target
             ? Icons.Library(target)
             : AskLibrary("Which icon library would you like to migrate to?", null)
-                ?? throw new CliException($"say which icon library to migrate to, e.g. --to tabler. Available: {string.Join(", ", Icons.Libraries)}");
+            ?? throw new CliException($"say which icon library to migrate to, e.g. --to tabler. Available: {string.Join(", ", Icons.Libraries)}");
         if (from == to)
         {
             throw new CliException("cannot migrate to the same icon library: choose a different one. To replace a copy that draws inline SVG, add --overwrite.");
@@ -559,14 +567,9 @@ internal static class Commands
         }
 
         Console.WriteLine();
-        if (swapped == 0)
-        {
-            Console.WriteLine($"Nothing to migrate: no {from} icons in these files.");
-        }
-        else
-        {
-            Console.WriteLine($"Migrated {swapped} icon(s) in {changed} of {files.Length} file(s) from {from} to {to}.");
-        }
+        Console.WriteLine(swapped == 0
+            ? $"Nothing to migrate: no {from} icons in these files."
+            : $"Migrated {swapped} icon(s) in {changed} of {files.Length} file(s) from {from} to {to}.");
         if (options.Items.Count == 0)
         {
             Console.WriteLine($"Set \"iconLibrary\": \"{to}\" in {ConfigFile}.");
@@ -574,13 +577,14 @@ internal static class Commands
 
         // Listed by name, as shadcn lists them: the icons of the library migrated from that the new one has no equivalent for.
         var listed = skipped.DistinctBy(item => item.Icon).ToList();
-        if (listed.Count > 0)
+        if (listed.Count == 0)
         {
-            Console.WriteLine($"Skipped {listed.Count} icon(s). These were left untouched:");
-            foreach (var item in listed)
-            {
-                Console.WriteLine($"  - {item.Icon}: {item.Reason}");
-            }
+            return 0;
+        }
+        Console.WriteLine($"Skipped {listed.Count} icon(s). These were left untouched:");
+        foreach (var item in listed)
+        {
+            Console.WriteLine($"  - {item.Icon}: {item.Reason}");
         }
         return 0;
     }
@@ -620,12 +624,12 @@ internal static class Commands
     {
         Console.Write($"{question} [Y/n] ");
         var answer = ReadAnswer()?.ToLowerInvariant();
-        if (answer is null)
+        if (answer is not null)
         {
-            Console.WriteLine();
-            return false;
+            return answer is "" or "y" or "yes";
         }
-        return answer is "" or "y" or "yes";
+        Console.WriteLine();
+        return false;
     }
 
     /// <summary>
@@ -677,7 +681,7 @@ internal static class Commands
     }
 
     /// <param name="Relative">The file's path in the project.</param>
-    /// <param name="Changes">How the project's copy differs from upstream's; null when there is no copy.</param>
+    /// <param name="Changes">How the project's copy differs from the upstream one; null when there is no copy.</param>
     private sealed record FileCheck(string Relative, LineDiff.Changes? Changes)
     {
         public bool Matches => Changes is { IsEmpty: true };
@@ -685,7 +689,7 @@ internal static class Commands
     }
 
     private static ItemCheck CheckItem(Upstream upstream, RegistryItem item) =>
-        new(item, item.Files.Select(file => CheckFile(upstream, file)).ToList());
+        new(item, [.. item.Files.Select(file => CheckFile(upstream, file))]);
 
     private static FileCheck CheckFile(Upstream upstream, string file)
     {
@@ -735,8 +739,8 @@ internal static class Commands
     {
         var root = Path.Combine(project.Directory, dir);
         return Directory.Exists(root)
-            ? Directory.EnumerateFiles(root, "*.razor", SearchOption.AllDirectories).Select(file => File.ReadAllText(file)).ToList()
-            : new List<string>();
+            ? [.. Directory.EnumerateFiles(root, "*.razor", SearchOption.AllDirectories).Select(File.ReadAllText)]
+            : [];
     }
 
     /// <summary>

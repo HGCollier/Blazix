@@ -1,0 +1,56 @@
+@using Blazix.Charts
+
+<Card>
+    <CardHeader>
+        <CardTitle>Area Chart - Stacked Expanded</CardTitle>
+        <CardDescription>Showing total visitors for the last 6months</CardDescription>
+    </CardHeader>
+    <CardContent>
+        <ChartContainer Config="_chartConfig">
+            <AreaChart Data="_chartData" Margin="new Margin(12, 12, 0, 12)" StackOffset="StackOffset.Expand">
+                <CartesianGrid Vertical="false" />
+                <XAxis DataKey="month" TickLine="false" AxisLine="false" TickMargin="8" TickFormatter="@((value, _) => value?.ToString()?[..3] ?? "")" />
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" Indicator="TooltipIndicator.Line" />
+                    </Content>
+                </ChartTooltip>
+                <Area DataKey="other" Type="CurveType.Natural" Fill="var(--color-other)" FillOpacity="0.1" Stroke="var(--color-other)" StackId="a" />
+                <Area DataKey="mobile" Type="CurveType.Natural" Fill="var(--color-mobile)" FillOpacity="0.4" Stroke="var(--color-mobile)" StackId="a" />
+                <Area DataKey="desktop" Type="CurveType.Natural" Fill="var(--color-desktop)" FillOpacity="0.4" Stroke="var(--color-desktop)" StackId="a" />
+            </AreaChart>
+        </ChartContainer>
+    </CardContent>
+    <CardFooter>
+        <div class="flex w-full items-start gap-2 text-sm">
+            <div class="grid gap-2">
+                <div class="flex items-center gap-2 leading-none font-medium">
+                    Trending up by 5.2% this month
+                    <Icon Data="LucideIcons.TrendingUp" class="h-4 w-4" />
+                </div>
+                <div class="flex items-center gap-2 leading-none text-muted-foreground">January - June 2024</div>
+            </div>
+        </div>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record MonthVisitors(string Month, int Desktop, int Mobile, int Other);
+
+    private readonly MonthVisitors[] _chartData =
+    [
+        new("January", 186, 80, 45),
+        new("February", 305, 200, 100),
+        new("March", 237, 120, 150),
+        new("April", 73, 190, 50),
+        new("May", 209, 130, 100),
+        new("June", 214, 140, 160),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "var(--chart-1)" },
+        ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "var(--chart-2)" },
+        ["other"] = new ChartConfigItem { Label = "Other", Color = "var(--chart-3)" },
+    };
+}

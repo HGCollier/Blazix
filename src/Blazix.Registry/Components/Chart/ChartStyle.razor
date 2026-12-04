@@ -1,0 +1,32 @@
+@namespace Blazix.Registry
+
+@if (Css is { } css)
+{
+    <style>@((MarkupString)css)</style>
+}
+
+@code {
+    /// <summary>The chart's <c>data-chart</c> id.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    [Parameter, EditorRequired] public ChartConfig Config { get; set; } = new();
+
+    // Each configured color as a --color-{key} variable on the chart, with the dark theme's under .dark.
+    private string? Css
+    {
+        get
+        {
+            var colored = Config.Where(kv => kv.Value.Color is not null || kv.Value.LightColor is not null || kv.Value.DarkColor is not null).ToList();
+            if (colored.Count == 0)
+            {
+                return null;
+            }
+            return Block("", item => item.LightColor ?? item.Color) + Block(".dark ", item => item.DarkColor ?? item.Color);
+
+            string Block(string prefix, Func<ChartConfigItem, string?> color) =>
+                $"\n{prefix}[data-chart={Id}] {{\n"
+                + string.Concat(colored.Select(kv => color(kv.Value) is { } c ? $"  --color-{kv.Key}: {c};\n" : ""))
+                + "}\n";
+        }
+    }
+}

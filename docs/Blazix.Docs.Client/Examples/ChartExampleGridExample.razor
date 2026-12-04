@@ -1,0 +1,29 @@
+@using Blazix.Charts
+
+<ChartContainer Config="_chartConfig" Class="min-h-[200px] w-full">
+    <BarChart Data="_chartData">
+        <CartesianGrid Vertical="false" />
+        <Bar DataKey="desktop" Fill="var(--color-desktop)" Radius="4" />
+        <Bar DataKey="mobile" Fill="var(--color-mobile)" Radius="4" />
+    </BarChart>
+</ChartContainer>
+
+@code {
+    private sealed record MonthVisitors(string Month, int Desktop, int Mobile);
+
+    private readonly MonthVisitors[] _chartData =
+    [
+        new("January", 186, 80),
+        new("February", 305, 200),
+        new("March", 237, 120),
+        new("April", 73, 190),
+        new("May", 209, 130),
+        new("June", 214, 140),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "#2563eb" },
+        ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "#60a5fa" },
+    };
+}

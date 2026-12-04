@@ -42,10 +42,18 @@
                      class="@Cn("preview relative flex min-h-72 w-full justify-center " + Padding + " data-[align=center]:items-center data-[align=end]:items-start data-[align=start]:items-start data-[chromeless=true]:min-h-0 data-[chromeless=true]:p-0 sm:data-[align=end]:items-end", PreviewClass)">
                     @if (Rtl)
                     {
-                        @* A key per language: an example reads its strings once, and some keep state (a chosen date) in them. *@
+                        @* A key per language: an example reads its strings once, and some keep state (a chosen date) in them.
+                           One that follows the language as it renders keeps its instance, so it can animate the change. *@
                         <CascadingValue Value="_language">
                             <DirectionProvider Direction="@_language.Direction">
-                                <DynamicComponent @key="_language" Type="type" />
+                                @if (KeepAcrossLanguages)
+                                {
+                                    <DynamicComponent Type="type" />
+                                }
+                                else
+                                {
+                                    <DynamicComponent @key="_language" Type="type" />
+                                }
                             </DirectionProvider>
                         </CascadingValue>
                     }
@@ -93,9 +101,9 @@
                     {
                         @if (Rtl)
                         {
-                            <p class="relative z-10 border-t bg-(--code) px-6 py-4 font-mono text-sm text-muted-foreground">
-                                // The preview sets dir and lang around this example, as your app sets them on &lt;html&gt;.
-                                // It uses components added with "rtl": true. See the <a href="/docs/rtl" class="underline underline-offset-4">RTL guide</a>.
+                            <p class="relative z-10 border-t bg-(--code) px-6 py-4 font-mono text-sm text-muted-foreground *:block *:ps-[3ch] *:-indent-[3ch]">
+                                <span>// The preview sets dir and lang around this example, as your app sets them on &lt;html&gt;.</span>
+                                <span>// It uses components added with "rtl": true. See the <a href="/docs/rtl" class="underline underline-offset-4">RTL guide</a>.</span>
                             </p>
                         }
                         <ComponentSource Example="@Name" Code="@source" CodeLanguage="@language" Collapsible="false" />
@@ -187,6 +195,13 @@ else
     }
 
     public void Dispose() => Config.Changed -= OnConfigChanged;
+
+    /// <summary>
+    /// Whether an RTL example stays the same instance when the reader picks another language, rather than starting
+    /// afresh: for one that reads the language as it renders, and animates the change (a chart's bars moving across).
+    /// </summary>
+    [Parameter]
+    public bool KeepAcrossLanguages { get; set; }
 
     /// <summary>The example's name, e.g. "button-demo" (Examples/ButtonDemoExample.razor).</summary>
     [Parameter, EditorRequired] public string Name { get; set; } = "";

@@ -1,0 +1,43 @@
+@namespace Blazix.Registry
+@using static Blazix.Registry.ClassNames
+@using Blazix.Charts
+
+@if (Props is { Payload.Count: > 0 } props)
+{
+    <div class="@Cn("flex items-center justify-center gap-4", props.VerticalAlign == VerticalAlign.Top ? "pb-3" : "pt-3", Class, props.Class)">
+        @for (var i = 0; i < props.Payload.Count; i++)
+        {
+            var item = props.Payload[i];
+            if (item.Type == LegendType.None)
+            {
+                continue;
+            }
+            var itemConfig = ChartPayload.Config(Config, item, NameKey ?? item.DataKey ?? "value");
+            <div class="flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground" @key="i">
+                @if (itemConfig?.Icon is { } icon && !HideIcon)
+                {
+                    @icon
+                }
+                else
+                {
+                    <div class="h-2 w-2 shrink-0 rounded-[2px]" style="background-color: @item.Color"></div>
+                }
+                @itemConfig?.Label
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [CascadingParameter] private ChartConfig Config { get; set; } = new();
+
+    /// <summary>What the chart passes the legend's <c>Content</c>.</summary>
+    [Parameter, EditorRequired] public LegendContentContext? Props { get; set; }
+
+    [Parameter] public bool HideIcon { get; set; }
+
+    /// <summary>The config key (a field of each item's data point) that names each item.</summary>
+    [Parameter] public string? NameKey { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}

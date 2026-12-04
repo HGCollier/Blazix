@@ -1,7 +1,8 @@
 @implements IDisposable
 @inject IJSRuntime JsRuntime
 
-<button type="button" data-slot="copy-button" data-copied="@(_copied ? "true" : "false")" @onclick="CopyAsync"
+@* The extra attributes come first, so the button keeps its own type, click and class. *@
+<button @attributes="AdditionalAttributes" type="button" data-slot="copy-button" data-copied="@(_copied ? "true" : "false")" @onclick="CopyAsync"
         class="@SiteButton.Get(SiteButton.Ghost, SiteButton.SizeIcon, Cn("absolute top-3 right-2 z-10 size-7 bg-(--code) hover:opacity-100 focus-visible:opacity-100", Class))">
     <span class="sr-only">Copy</span>
     <Icon Data="@(_copied ? LucideIcons.Check : LucideIcons.Copy)" />
@@ -15,6 +16,9 @@
 
     [Parameter, EditorRequired] public string Value { get; set; } = "";
     [Parameter] public string? Class { get; set; }
+
+    /// <summary>More attributes for the button, e.g. a tooltip trigger's.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
     private async Task CopyAsync()
     {

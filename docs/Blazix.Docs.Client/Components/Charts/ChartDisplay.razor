@@ -1,0 +1,48 @@
+@* One chart on the charts page: a toolbar (its type, copy, view code) over the chart (shadcn's ChartDisplay). *@
+@* No overflow-hidden (shadcn's clips an iframe): the card's border is a ring outside its box, and would be cut off. *@
+<div class="@Cn("group relative flex flex-col rounded-xl transition-all duration-200 ease-in-out hover:z-30", Class)">
+    <div class="relative z-20 flex items-center justify-end gap-2 px-3 py-2.5">
+        <div class="flex items-center gap-1.5 pl-1 text-[13px] text-muted-foreground [&>svg]:h-[0.9rem] [&>svg]:w-[0.9rem]">
+            <Icon Data="@Kind.Icon" />
+            @Kind.Title
+        </div>
+        <div class="ml-auto flex items-center gap-2">
+            <Tooltip>
+                <TooltipTrigger>
+                    <Render Context="trigger">
+                        <CopyButton @attributes="trigger.Attributes" Value="@(Sources.Example(Name) ?? "")"
+                                    Class="static size-6 rounded-[6px] bg-transparent text-foreground shadow-none hover:bg-muted dark:text-foreground [&_svg]:size-3" />
+                    </Render>
+                </TooltipTrigger>
+                <TooltipContent>Copy code</TooltipContent>
+            </Tooltip>
+            <Separator Orientation="Orientation.Vertical" Class="mx-0 hidden h-4! md:flex" />
+            <ChartCodeViewer Name="@Name" />
+        </div>
+    </div>
+    @* The card keeps its own height, as in shadcn's iframes: stretched to the row, it would leave space under its footer. *@
+    <div class="relative z-10 rounded-xl bg-background">
+        @if (Sources.ExampleType(Name) is { } type)
+        {
+            <DynamicComponent Type="type" />
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>The chart's example name, e.g. "chart-area-default".</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    [Parameter] public string? Class { get; set; }
+
+    private (IconData Icon, string Title) Kind => Name switch
+    {
+        _ when Name.StartsWith("chart-line", StringComparison.Ordinal) => (LucideIcons.ChartLine, "Line Chart"),
+        _ when Name.StartsWith("chart-bar", StringComparison.Ordinal) => (LucideIcons.ChartColumnBig, "Bar Chart"),
+        _ when Name.StartsWith("chart-pie", StringComparison.Ordinal) => (LucideIcons.ChartPie, "Pie Chart"),
+        _ when Name.StartsWith("chart-area", StringComparison.Ordinal) => (LucideIcons.ChartArea, "Area Chart"),
+        _ when Name.StartsWith("chart-radar", StringComparison.Ordinal) => (LucideIcons.Hexagon, "Radar Chart"),
+        _ when Name.StartsWith("chart-radial", StringComparison.Ordinal) => (LucideIcons.Radar, "Radial Chart"),
+        _ => (LucideIcons.MousePointer2, "Tooltip"),
+    };
+}

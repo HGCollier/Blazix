@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Blazix.Docs.Components.Docs;
 
-/// <summary>A page in the docs navigation.</summary>
+/// <summary>A page in the navigation of the docs.</summary>
 public sealed record DocsLink(string Title, string Href, bool IsNew = false);
 
 /// <summary>
@@ -26,12 +26,14 @@ internal static class DocsNav
     /// <summary>Where the primitives' pages are. Every other docs page is in the components' set.</summary>
     private const string PrimitivesPath = "/docs/primitives";
 
-    /// <summary>The header's links. Components and Primitives lead to the two sets.</summary>
+    /// <summary>The header's links. Docs leads to the introduction; Components and Primitives lead to the two sets.</summary>
     public static readonly IReadOnlyList<DocsLink> MainNav =
     [
         new("Home", "/"),
+        new("Docs", "/docs"),
         new("Components", "/docs/components"),
         new("Primitives", PrimitivesPath),
+        new("Charts", "/charts"),
     ];
 
     /// <summary>The styled components' getting-started pages.</summary>
@@ -65,6 +67,7 @@ internal static class DocsNav
         new("Calendar", "/docs/components/calendar"),
         new("Card", "/docs/components/card"),
         new("Carousel", "/docs/components/carousel"),
+        new("Chart", "/docs/components/chart", IsNew: true),
         new("Checkbox", "/docs/components/checkbox"),
         new("Code Block", "/docs/components/code-block", IsNew: true),
         new("Collapsible", "/docs/components/collapsible"),
@@ -209,21 +212,21 @@ internal static class DocsNav
     public static readonly DocsSet ComponentsSet = new(
         "Components", "/docs",
         [
-            new("Overview", GuidePages),
-            new("Components", Components),
-            new("Forms", Forms),
-            new("Utilities", Utilities),
+            new DocsGroup("Overview", GuidePages),
+            new DocsGroup("Components", Components),
+            new DocsGroup("Forms", Forms),
+            new DocsGroup("Utilities", Utilities),
         ],
-        [.. GuidePages, .. Components, new("Forms", "/docs/forms"), .. Forms, .. Utilities]);
+        [.. GuidePages, .. Components, new DocsLink("Forms", "/docs/forms"), .. Forms, .. Utilities]);
 
     /// <summary>The primitives: the headless <c>Blazix.Primitives</c> package.</summary>
     public static readonly DocsSet PrimitivesSet = new(
         "Primitives", PrimitivesPath,
         [
-            new("Overview", PrimitiveOverview, "Primitives Overview"),
-            new("Handbook", PrimitiveGuides, "Primitives Handbook"),
-            new("Components", Primitives, "Primitives"),
-            new("Utilities", PrimitiveUtilities, "Primitive Utilities"),
+            new DocsGroup("Overview", PrimitiveOverview, "Primitives Overview"),
+            new DocsGroup("Handbook", PrimitiveGuides, "Primitives Handbook"),
+            new DocsGroup("Components", Primitives, "Primitives"),
+            new DocsGroup("Utilities", PrimitiveUtilities, "Primitive Utilities"),
         ],
         [.. PrimitiveOverview, .. PrimitiveGuides, .. Primitives, .. PrimitiveUtilities]);
 

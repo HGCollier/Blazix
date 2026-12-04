@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Blazix.Primitives/Blazix.Primitives.csproj" />
+    <Project Path="src/Blazix.Charts/Blazix.Charts.csproj" />
     <Project Path="src/Blazix.Cli/Blazix.Cli.csproj" />
     <Project Path="src/Blazix.Registry/Blazix.Registry.csproj" />
     <Project Path="src/Blazix.Icons/Blazix.Icons.csproj" />

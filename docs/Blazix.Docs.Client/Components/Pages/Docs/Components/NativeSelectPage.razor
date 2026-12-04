@@ -1,7 +1,7 @@
 @page "/docs/components/native-select"
 
 <DocsPage Title="Native Select" Description="A styled native HTML select element with consistent design system integration.">
-    <Callout Class="translate-y-[3px]!">}&gt; For a styled select component, see the <a href="/docs/components/select">Select</a> component.</Callout>
+    <Callout Variant="info" Icon="@InfoIcon">For a styled select component, see the <a href="/docs/components/select">Select</a> component.</Callout>
     <ComponentPreview Name="native-select-demo" />
     <DocsHeading Title="Installation" />
     <InstallationTabs Name="native-select" />
@@ -36,6 +36,8 @@
 </DocsPage>
 
 @code {
+    private static readonly RenderFragment InfoIcon = @<Icon Data="LucideIcons.Info" class="translate-y-[3px]!" />;
+
     private const string UsageCode = """
         <NativeSelect>
             <NativeSelectOption value="">Select a fruit</NativeSelectOption>

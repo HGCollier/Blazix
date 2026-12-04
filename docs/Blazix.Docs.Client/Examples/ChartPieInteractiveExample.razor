@@ -1,0 +1,113 @@
+@using Blazix.Charts
+
+<Card data-chart="@Id" Class="flex flex-col">
+    <ChartStyle Id="@Id" Config="_chartConfig" />
+    <CardHeader Class="flex-row items-start space-y-0 pb-0">
+        <div class="grid gap-1">
+            <CardTitle>Pie Chart - Interactive</CardTitle>
+            <CardDescription>January - June 2024</CardDescription>
+        </div>
+        <Select Items="Months" @bind-Value="_activeMonth">
+            <SelectTrigger Size="SelectTriggerSize.Sm" Class="ml-auto w-[130px] rounded-lg pl-2.5" aria-label="Select a value">
+                <SelectValue Placeholder="Select month">
+                    <Template Context="selected">
+                        @if (selected.Count > 0)
+                        {
+                            @MonthLabel(selected[0])
+                        }
+                    </Template>
+                </SelectValue>
+            </SelectTrigger>
+            <SelectContent Align="Align.End" Class="min-w-(--anchor-width) rounded-xl">
+                <SelectGroup>
+                    @foreach (var month in _desktopData.Select(item => item.Month))
+                    {
+                        <SelectItem Value="@month" Class="rounded-lg [&_span]:flex">@MonthLabel(month)</SelectItem>
+                    }
+                </SelectGroup>
+            </SelectContent>
+        </Select>
+    </CardHeader>
+    <CardContent Class="flex flex-1 justify-center pb-0">
+        <ChartContainer Id="@Id" Config="_chartConfig" Class="mx-auto aspect-square w-full max-w-[300px]">
+            <PieChart>
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" HideLabel="true" />
+                    </Content>
+                </ChartTooltip>
+                <Pie Data="_desktopData" DataKey="desktop" NameKey="month" InnerRadius="60" StrokeWidth="5">
+                    <Shape Context="sector">
+                        @if (sector.Index == ActiveIndex)
+                        {
+                            <g>
+                                <Sector Cx="sector.Cx" Cy="sector.Cy" InnerRadius="sector.InnerRadius" OuterRadius="sector.OuterRadius + 10"
+                                        StartAngle="sector.StartAngle" EndAngle="sector.EndAngle" Fill="@sector.Fill" Stroke="@sector.Stroke"
+                                        StrokeWidth="sector.StrokeWidth" AdditionalAttributes="sector.Attributes" />
+                                <Sector Cx="sector.Cx" Cy="sector.Cy" InnerRadius="sector.OuterRadius + 12" OuterRadius="sector.OuterRadius + 25"
+                                        StartAngle="sector.StartAngle" EndAngle="sector.EndAngle" Fill="@sector.Fill" Stroke="@sector.Stroke"
+                                        StrokeWidth="sector.StrokeWidth" AdditionalAttributes="sector.Attributes" />
+                            </g>
+                        }
+                        else
+                        {
+                            <Sector Cx="sector.Cx" Cy="sector.Cy" InnerRadius="sector.InnerRadius" OuterRadius="sector.OuterRadius"
+                                    StartAngle="sector.StartAngle" EndAngle="sector.EndAngle" Fill="@sector.Fill" Stroke="@sector.Stroke"
+                                    StrokeWidth="sector.StrokeWidth" AdditionalAttributes="sector.Attributes" />
+                        }
+                    </Shape>
+                    <ChildContent>
+                        <Blazix.Charts.Label>
+                            <Content Context="label">
+                                <Text X="label.ViewBox.Cx" Y="label.ViewBox.Cy" TextAnchor="TextAnchor.Middle" VerticalAnchor="VerticalAnchor.Middle"
+                                      Class="fill-foreground text-3xl font-bold" Value="@(_desktopData[ActiveIndex].Desktop.ToString("N0"))" />
+                                <Text X="label.ViewBox.Cx" Y="label.ViewBox.Cy + 24" TextAnchor="TextAnchor.Middle" VerticalAnchor="VerticalAnchor.Middle"
+                                      Class="fill-muted-foreground" Value="Visitors" />
+                            </Content>
+                        </Blazix.Charts.Label>
+                    </ChildContent>
+                </Pie>
+            </PieChart>
+        </ChartContainer>
+    </CardContent>
+</Card>
+
+@code {
+    private const string Id = "pie-interactive";
+
+    private sealed record MonthDesktop(string Month, int Desktop, string Fill);
+
+    private readonly MonthDesktop[] _desktopData =
+    [
+        new("january", 186, "var(--color-january)"),
+        new("february", 305, "var(--color-february)"),
+        new("march", 237, "var(--color-march)"),
+        new("april", 173, "var(--color-april)"),
+        new("may", 209, "var(--color-may)"),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["visitors"] = new ChartConfigItem { Label = "Visitors" },
+        ["desktop"] = new ChartConfigItem { Label = "Desktop" },
+        ["mobile"] = new ChartConfigItem { Label = "Mobile" },
+        ["january"] = new ChartConfigItem { Label = "January", Color = "var(--chart-1)" },
+        ["february"] = new ChartConfigItem { Label = "February", Color = "var(--chart-2)" },
+        ["march"] = new ChartConfigItem { Label = "March", Color = "var(--chart-3)" },
+        ["april"] = new ChartConfigItem { Label = "April", Color = "var(--chart-4)" },
+        ["may"] = new ChartConfigItem { Label = "May", Color = "var(--chart-5)" },
+    };
+
+    private string? _activeMonth = "january";
+
+    private SelectOption[] Months => [.. _desktopData.Select(item => new SelectOption(item.Month, _chartConfig[item.Month].Label ?? item.Month))];
+
+    // A month's swatch and name, in the list and in the trigger.
+    private RenderFragment MonthLabel(string month) =>
+        @<div class="flex items-center gap-2 text-xs">
+            <span class="flex h-3 w-3 shrink-0 rounded-xs" style="background-color: @($"var(--color-{month})")"></span>
+            @_chartConfig[month].Label
+        </div>;
+
+    private int ActiveIndex => Array.FindIndex(_desktopData, item => item.Month == _activeMonth);
+}

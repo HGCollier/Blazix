@@ -23,6 +23,11 @@ src/
     Accordion/ … Tooltip/    one folder per primitive
     Core/, UseRender/        what the parts are built on
     wwwroot/                 the JS modules (core/ is shared)
+  Blazix.Charts/             → NuGet library: a port of Recharts 3 (the chart component's charts)
+    Core/                    d3's curves, scales, ticks and stacks; shapes and number formatting
+    Engine/                  recharts' selectors: axis domains, ticks, layout, the series' geometry, the tooltip
+    Components/              the chart roots and their elements (axes, series, tooltip, legend, labels, shapes)
+    wwwroot/charts.js        measures text and containers, tracks the pointer and keyboard, places the tooltip
   Blazix.Cli/                → NuGet tool (`dnx Blazix.Cli ...`): init / add / list / diff, embeds Blazix.Registry/
   Blazix.Registry/           source of truth for what the CLI copies (never packed)
     registry.json            items, files, dependencies
@@ -58,6 +63,11 @@ It's laid out as a registry that is the source of truth, a docs app that renders
   - `Primitives/` has the primitives' docs: `Pages/` (one per primitive, plus the handbook and the utilities) and `Examples/` (`<ComponentPreview Name="primitives/accordion-hero" />` shows `AccordionHeroExample.razor`). It's outside `Components/` so that only `Blazix.Primitives` is imported there: the registry's tags (`AccordionItem`, `DialogTrigger`...) would clash with the primitives'.
   - A primitive page lists each part with `<PartReference Type="typeof(AccordionRoot)">`, which reads the part's summary, element and parameters from `Blazix.Primitives` and its XML doc comments. The page lists the part's data attributes and CSS variables as `<StyleHook>` rows, since they're set across C# and JS.
 - **Icons** (`src/Blazix.Icons*`): `Blazix.Icons` has `<Icon Data="..." />` and `IconData`; each set package is generated into `obj/` on build from the set's npm tarball. `src/Blazix.Icons.Generator/IconSets.cs` pins each tarball's version and sha512. Tarballs are downloaded once into `artifacts/icon-cache` and checked on every use. Each icon is an expression-bodied property, so trimming keeps only the icons an app uses. Remix Icon stays on 4.8.0, the last Apache-2.0 release (see `IconSets.cs`).
+- **Charts** (`src/Blazix.Charts`): a port of Recharts 3.8.0, kept line for line with its source where it can be, so
+  fixes port both ways. C# computes the layout and renders the SVG (so charts prerender); the chart's elements
+  (`XAxis`, `Bar`...) register with it and render nothing themselves, and it draws them in recharts' z-order layers.
+  `charts.js` does what needs the DOM. Check changes against recharts' own output: render the same chart with recharts
+  (React in jsdom) and with Blazor's `HtmlRenderer`, and compare the SVG.
 - **Primitives** (`src/Blazix.Primitives`): edits to `.cs` files hot reload through the project reference too. After editing a JS module, refresh the page; browsers cache ES modules per page load.
 
 ## Adding things

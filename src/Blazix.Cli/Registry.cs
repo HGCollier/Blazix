@@ -5,7 +5,8 @@ using System.Text.RegularExpressions;
 namespace Blazix.Cli;
 
 /// <param name="Services">Services its components inject, which the app registers in Program.cs.</param>
-internal sealed record RegistryItem(string Name, string Description, string[] Files, string[] Dependencies, bool UsesPrimitives, string[] Services);
+/// <param name="Packages">Blazix packages its components build on (besides Blazix.Primitives), added at the CLI's version.</param>
+internal sealed record RegistryItem(string Name, string Description, string[] Files, string[] Dependencies, bool UsesPrimitives, string[] Services, string[] Packages);
 
 internal static partial class Registry
 {
@@ -31,7 +32,8 @@ internal static partial class Registry
             [.. kv.Value["files"]!.AsArray().Select(f => (string)f!)],
             kv.Value["dependencies"]?.AsArray().Select(d => (string)d!).ToArray() ?? [],
             (bool?)kv.Value["usesPrimitives"] ?? false,
-            kv.Value["services"]?.AsArray().Select(s => (string)s!).ToArray() ?? []))];
+            kv.Value["services"]?.AsArray().Select(s => (string)s!).ToArray() ?? [],
+            kv.Value["packages"]?.AsArray().Select(p => (string)p!).ToArray() ?? []))];
     }
 
     /// <summary>The requested items plus their dependencies, dependencies first.</summary>

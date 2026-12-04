@@ -1,0 +1,73 @@
+@using Blazix.Charts
+@using System.Globalization
+
+<Card Class="py-0 pb-4">
+    <CardHeader Class="flex flex-col items-stretch border-b p-0! sm:flex-row">
+        <div class="flex flex-1 flex-col justify-center gap-1 px-6 pt-4 pb-3 sm:py-0!">
+            <CardTitle>Bar Chart - Interactive</CardTitle>
+            <CardDescription>Showing total visitors for the last 3 months</CardDescription>
+        </div>
+        <div class="flex">
+            @foreach (var key in new[] { "desktop", "mobile" })
+            {
+                <button type="button" data-active="@(_activeChart == key ? "true" : "false")" aria-pressed="@(_activeChart == key ? "true" : "false")"
+                        class="relative z-30 flex flex-1 flex-col justify-center gap-1 border-t px-6 py-4 text-left even:border-l data-[active=true]:bg-muted/50 sm:border-t-0 sm:border-l sm:px-8 sm:py-6"
+                        @onclick="() => _activeChart = key">
+                    <span class="text-xs text-muted-foreground">@_chartConfig[key].Label</span>
+                    <span class="text-lg leading-none font-bold sm:text-3xl">@Total(key).ToString("N0", CultureInfo.GetCultureInfo("en-US"))</span>
+                </button>
+            }
+        </div>
+    </CardHeader>
+    <CardContent Class="px-2 sm:p-6">
+        <ChartContainer Config="_chartConfig" Class="aspect-auto h-[250px] w-full">
+            <BarChart Data="_chartData" Margin="new Margin { Left = 12, Right = 12 }">
+                <CartesianGrid Vertical="false" />
+                <XAxis DataKey="date" TickLine="false" AxisLine="false" TickMargin="8" MinTickGap="32"
+                       TickFormatter="@((value, _) => ShortDate(value))" />
+                <ChartTooltip>
+                    <Content>
+                        <ChartTooltipContent Props="context" Class="w-[150px]" NameKey="views"
+                                             LabelFormatter="@((value, _) => LongDate(value))" />
+                    </Content>
+                </ChartTooltip>
+                <Bar DataKey="@_activeChart" Fill="@($"var(--color-{_activeChart})")" />
+            </BarChart>
+        </ChartContainer>
+    </CardContent>
+</Card>
+
+@code {
+    private sealed record DayVisitors(string Date, int Desktop, int Mobile);
+
+    private string _activeChart = "desktop";
+
+    private readonly DayVisitors[] _chartData =
+    [
+        new("2024-04-01", 222, 150), new("2024-04-02", 97, 180), new("2024-04-03", 167, 120), new("2024-04-04", 242, 260),
+        new("2024-04-05", 373, 290), new("2024-04-06", 301, 340), new("2024-04-07", 245, 180), new("2024-04-08", 409, 320),
+        new("2024-04-09", 59, 110), new("2024-04-10", 261, 190), new("2024-04-11", 327, 350), new("2024-04-12", 292, 210),
+        new("2024-04-13", 342, 380), new("2024-04-14", 137, 220), new("2024-04-15", 120, 170), new("2024-04-16", 138, 190),
+        new("2024-04-17", 446, 360), new("2024-04-18", 364, 410), new("2024-04-19", 243, 180), new("2024-04-20", 89, 150),
+        new("2024-04-21", 137, 200), new("2024-04-22", 224, 170), new("2024-04-23", 138, 230), new("2024-04-24", 387, 290),
+        new("2024-04-25", 215, 250), new("2024-04-26", 75, 130), new("2024-04-27", 383, 420), new("2024-04-28", 122, 180),
+        new("2024-04-29", 315, 240), new("2024-04-30", 454, 380),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["views"] = new ChartConfigItem { Label = "Page Views" },
+        ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "var(--chart-2)" },
+        ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "var(--chart-1)" },
+    };
+
+    private int Total(string key) => _chartData.Sum(d => key == "desktop" ? d.Desktop : d.Mobile);
+
+    private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
+
+    private static string ShortDate(object? value) =>
+        DateTime.TryParse(value?.ToString(), English, out var date) ? date.ToString("MMM d", English) : "";
+
+    private static string LongDate(object? value) =>
+        DateTime.TryParse(value?.ToString(), English, out var date) ? date.ToString("MMM d, yyyy", English) : "";
+}

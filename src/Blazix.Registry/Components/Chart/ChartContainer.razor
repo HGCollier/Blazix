@@ -1,0 +1,39 @@
+@namespace Blazix.Registry
+@using static Blazix.Registry.ClassNames
+@using Blazix.Charts
+
+<CascadingValue Value="Config">
+    <div data-slot="chart" data-chart="@ChartId" @attributes="AdditionalAttributes"
+         class="@Cn(
+             "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground " +
+             "[&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border " +
+             "[&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden " +
+             "[&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted " +
+             "[&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border " +
+             "[&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
+             Class)">
+        <ChartStyle Id="@ChartId" Config="Config" />
+        <ResponsiveContainer InitialDimension="InitialDimension">
+            @ChildContent
+        </ResponsiveContainer>
+    </div>
+</CascadingValue>
+
+@code {
+    private static int _ids;
+
+    /// <summary>The series' labels, icons and colors.</summary>
+    [Parameter, EditorRequired] public ChartConfig Config { get; set; } = new();
+
+    /// <summary>The size the chart renders at before it's measured, so it prerenders.</summary>
+    [Parameter] public ChartSize InitialDimension { get; set; } = new(320, 200);
+
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string ChartId => Id is null ? field ??= $"chart-{Interlocked.Increment(ref _ids)}" : $"chart-{Id}";
+}

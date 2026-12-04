@@ -1,0 +1,65 @@
+@using System.Globalization
+@using Blazix.Charts
+
+<Card>
+    <CardHeader Class="items-center pb-4">
+        <CardTitle>Radar Chart - Custom Label</CardTitle>
+        <CardDescription>Showing total visitors for the last 6 months</CardDescription>
+    </CardHeader>
+    <CardContent Class="pb-0">
+        <ChartContainer Config="_chartConfig" Class="mx-auto aspect-square max-h-[250px]">
+            <RadarChart Data="_chartData" Margin="new Margin(10, 10, 10, 10)">
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" Indicator="TooltipIndicator.Line" />
+                    </Content>
+                </ChartTooltip>
+                <PolarAngleAxis DataKey="month">
+                    <TickContent Context="tick">
+                        @{ var data = _chartData[tick.Index]; }
+                        <text x="@Px(tick.X)" y="@Px(tick.Y + (tick.Index == 0 ? -10 : 0))" text-anchor="@tick.TextAnchor.ToString().ToLowerInvariant()"
+                              font-size="13" font-weight="500" fill="@tick.Fill">
+                            <tspan>@data.Desktop</tspan>
+                            <tspan class="fill-muted-foreground">/</tspan>
+                            <tspan>@data.Mobile</tspan>
+                            <tspan x="@Px(tick.X)" dy="1rem" font-size="12" class="fill-muted-foreground">@data.Month</tspan>
+                        </text>
+                    </TickContent>
+                </PolarAngleAxis>
+                <PolarGrid />
+                <Radar DataKey="desktop" Fill="var(--color-desktop)" FillOpacity="0.6" />
+                <Radar DataKey="mobile" Fill="var(--color-mobile)" />
+            </RadarChart>
+        </ChartContainer>
+    </CardContent>
+    <CardFooter Class="flex-col gap-2 text-sm">
+        <div class="flex items-center gap-2 leading-none font-medium">
+            Trending up by 5.2% this month
+            <Icon Data="LucideIcons.TrendingUp" class="h-4 w-4" />
+        </div>
+        <div class="flex items-center gap-2 leading-none text-muted-foreground">January - June 2024</div>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record MonthVisitors(string Month, int Desktop, int Mobile);
+
+    private readonly MonthVisitors[] _chartData =
+    [
+        new("January", 186, 80),
+        new("February", 305, 200),
+        new("March", 237, 120),
+        new("April", 73, 190),
+        new("May", 209, 130),
+        new("June", 214, 140),
+    ];
+
+    private readonly ChartConfig _chartConfig = new()
+    {
+        ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "var(--chart-1)" },
+        ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "var(--chart-2)" },
+    };
+
+    // SVG coordinates are written with a dot, whatever the culture.
+    private static string Px(double value) => value.ToString(CultureInfo.InvariantCulture);
+}
