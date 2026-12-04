@@ -122,12 +122,11 @@ dnx Blazix.Cli init && dnx Blazix.Cli add dropdown-menu
 
 ## Releasing
 
-The packages (Blazix.Primitives, Blazix.Charts, Blazix.Cli, Blazix.Icons and the six set packages) share one version (`<Version>` in `Directory.Build.props`).
-CLI `0.3.0` adds `Blazix.Primitives 0.3.0` and copies components written against exactly that version. It adds the other packages at its own version too, so a release of the CLI is a release of every package.
-A fix to one package can go out alone, with a version of its own in `Directory.Build.props` (0.6.2 was Blazix.Charts alone). Remove that version at the next release of everything.
+The packages (Blazix.Primitives, Blazix.Charts, Blazix.Cli, Blazix.Icons and the six set packages) share one version (`<Version>` in `Directory.Build.props`), and they release together.
+CLI `0.3.0` adds `Blazix.Primitives 0.3.0` and copies components written against exactly that version. It adds the other packages at its own version too, so `add` installs a fix to any package only once the CLI is released too, and the CLI needs every package at its version. That's why 0.6.2, a fix to Blazix.Charts alone, released all ten.
 Data attributes and CSS variables are public API, so treat changes to them as breaking (SemVer).
 
-Push a tag like `v0.2.0` and [`.github/workflows/release.yml`](.github/workflows/release.yml) packs the packages at that version and pushes them to NuGet with Trusted Publishing, so there's no API key to store. Packages at another version are skipped.
+Push a tag like `v0.2.0` and [`.github/workflows/release.yml`](.github/workflows/release.yml) packs the packages at that version and pushes them to NuGet with Trusted Publishing, so there's no API key to store. It fails if no package is at the tag's version, or if the CLI is and another package isn't.
 
 ## Not done yet
 
