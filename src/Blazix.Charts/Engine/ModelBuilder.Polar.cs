@@ -21,7 +21,7 @@ internal sealed partial class ModelBuilder
             Kind = AxisKind.AngleAxis,
             Id = id,
             DataKey = DataKey.Of(axis.DataKey, axis.DataKeySelector),
-            Type = axis.Type == AxisType.Auto ? (categorical ? AxisType.Category : AxisType.Number) : axis.Type,
+            Type = axis.Type == AxisType.Auto ? categorical ? AxisType.Category : AxisType.Number : axis.Type,
             Scale = axis.Scale,
             Domain = axis.Domain,
             AllowDecimals = axis.AllowDecimals,
@@ -34,7 +34,6 @@ internal sealed partial class ModelBuilder
             NiceTicks = axis.NiceTicks,
             TickFormatter = axis.TickFormatter,
             ShowTick = axis.Tick.Show,
-            Polar = axis,
         };
     }
 
@@ -55,7 +54,7 @@ internal sealed partial class ModelBuilder
             Kind = AxisKind.RadiusAxis,
             Id = id,
             DataKey = DataKey.Of(axis.DataKey, axis.DataKeySelector),
-            Type = axis.Type == AxisType.Auto ? (categorical ? AxisType.Category : AxisType.Number) : axis.Type,
+            Type = axis.Type == AxisType.Auto ? categorical ? AxisType.Category : AxisType.Number : axis.Type,
             Scale = axis.Scale,
             Domain = axis.Domain,
             AllowDecimals = axis.AllowDecimals,
@@ -69,7 +68,6 @@ internal sealed partial class ModelBuilder
             NiceTicks = axis.NiceTicks,
             TickFormatter = axis.TickFormatter,
             ShowTick = axis.Tick.Show,
-            Polar = axis,
         };
     }
 
@@ -78,7 +76,7 @@ internal sealed partial class ModelBuilder
         var maxRadius = Math.Min(
             Math.Abs(_ctx.Width - _offset.Left - _offset.Right),
             Math.Abs(_ctx.Height - _offset.Top - _offset.Bottom)) / 2;
-        var innerRadius = _ctx.InnerRadius.Resolve(maxRadius, 0);
+        var innerRadius = _ctx.InnerRadius.Resolve(maxRadius);
         var outerRadius = _ctx.OuterRadius.Resolve(maxRadius, maxRadius * 0.8);
         var viewBox = new PolarViewBox(
             _ctx.Cx.Resolve(_ctx.Width, _ctx.Width / 2),
@@ -123,7 +121,7 @@ internal sealed partial class ModelBuilder
 
         var tooltipAxis = model.Axis(TooltipAxisKind, TooltipAxisId);
         model.TooltipAxis = tooltipAxis;
-        if (tooltipAxis?.Scale is { } scale && tooltipAxis.Range is { } range)
+        if (tooltipAxis is { Scale: { } scale, Range: { } range })
         {
             var reversed = tooltipAxis.Settings.Reversed ? (range.R1, range.R0) : range;
             model.TooltipTicks = AxisTicks(tooltipAxis, scale, reversed, forTooltip: true);
@@ -161,7 +159,7 @@ internal sealed partial class ModelBuilder
             var maxPieRadius = Math.Min(width, height) / 2;
             var cx = _offset.Left + pie.Cx.Resolve(width, width / 2);
             var cy = _offset.Top + pie.Cy.Resolve(height, height / 2);
-            var inner = pie.InnerRadius.Resolve(maxPieRadius, 0);
+            var inner = pie.InnerRadius.Resolve(maxPieRadius);
             var outer = pie.OuterRadius.Resolve(maxPieRadius, maxPieRadius * 0.8);
             SectorItem? prev = null;
             for (var i = 0; i < data.Count; i++)
@@ -169,7 +167,7 @@ internal sealed partial class ModelBuilder
                 var entry = data.Items[i];
                 var raw = data.Get(entry, dataKey);
                 var val = raw is not null && JsNumber.IsNumber(raw) ? JsNumber.ToNumber(raw) : 0;
-                var name = data.Get(entry, nameKey) ?? (object)i;
+                var name = data.Get(entry, nameKey) ?? i;
                 var percent = val / sum;
                 var cell = i < pie.Cells.Count ? pie.Cells[i] : null;
                 var fill = cell?.Fill ?? data.Get(entry, FillKey) as string ?? pie.Fill ?? "#808080";
@@ -217,7 +215,7 @@ internal sealed partial class ModelBuilder
             var name = angleAxis.Settings.DataKey is null ? i : Get(entry, angleAxis.Settings.DataKey) ?? i;
             var value = Get(entry, item.DataKey);
             var angle = (angleAxis.Scale.Map(name) ?? 0) + angleBandSize;
-            object? pointValue = DataAccess.IsArray(value) ? DataAccess.Items(value) is { Count: > 0 } items ? items[^1] : null : value;
+            var pointValue = DataAccess.IsArray(value) ? DataAccess.Items(value) is { Count: > 0 } items ? items[^1] : null : value;
             var radius = pointValue is null ? 0 : radiusAxis.Scale.Map(pointValue) ?? 0;
             if (DataAccess.IsArray(value) && DataAccess.Items(value).Count >= 2)
             {
@@ -266,7 +264,7 @@ internal sealed partial class ModelBuilder
             return null;
         }
         var centric = _layout == ChartLayout.Centric;
-        var visible = items.Where(i => i.Kind == SeriesKind.RadialBar && !i.Hide
+        var visible = items.Where(i => i is { Kind: SeriesKind.RadialBar, Hide: false }
             && (centric ? i.AngleAxisId == item.AngleAxisId : i.RadiusAxisId == item.RadiusAxisId)).ToList();
         var sizeList = BarSizeList(visible, null);
         var bandSize = IsCategoricalAxis(_layout, AxisKind.RadiusAxis)
@@ -284,7 +282,7 @@ internal sealed partial class ModelBuilder
         var baseValue = BaseValueOfBar(numericAxis);
         var stacked = item.StackId is not null
             ? StackGroups(centric ? RadiusAxisSettings(item.RadiusAxisId) : AngleAxisSettings(item.AngleAxisId), tooltipAxis) is { } groups
-              && groups.TryGetValue(radialBar.SeriesId, out var series) ? series : null
+            && groups.TryGetValue(radialBar.SeriesId, out var series) ? series : null
             : null;
         var sectors = new List<SectorItem>();
         for (var index = 0; index < _data.Count; index++)
@@ -370,7 +368,7 @@ internal sealed partial class ModelBuilder
         return new RadialBarGeometry { Element = radialBar, Sectors = sectors };
     }
 
-    private void AddPolarTooltipSources(ChartModel model, IReadOnlyList<ItemRef> items)
+    private static void AddPolarTooltipSources(ChartModel model, IReadOnlyList<ItemRef> items)
     {
         foreach (var item in items)
         {

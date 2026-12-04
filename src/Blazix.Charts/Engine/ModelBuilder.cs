@@ -3,7 +3,7 @@ using Blazix.Charts.Core;
 namespace Blazix.Charts.Engine;
 
 /// <summary>
-/// Computes a <see cref="ChartModel"/> from a chart's elements: a port of recharts' selectors (axis domains, nice
+/// Computes a <see cref="ChartModel"/> from a chart's elements: a port of the recharts selectors (axis domains, nice
 /// ticks, scales, offsets, stacking, bar positions, and the series' geometry).
 /// </summary>
 internal sealed partial class ModelBuilder
@@ -16,7 +16,7 @@ internal sealed partial class ModelBuilder
     private readonly List<AxisSettings> _xAxes = [];
     private readonly List<AxisSettings> _yAxes = [];
     private readonly Dictionary<(AxisKind Kind, string Id), Dictionary<string, double[][]>?> _stackCache = [];
-    private Offset _offset = new(0, 0, 0, 0, 0, 0, 0);
+    private Offset _offset = new(0, 0, 0, 0, 0, 0);
 
     private ModelBuilder(ChartContext ctx)
     {
@@ -52,8 +52,6 @@ internal sealed partial class ModelBuilder
         return model;
     }
 
-    // ------------------------------------------------------------------ settings
-
     private static bool IsCategoricalAxis(ChartLayout layout, AxisKind axisKind) =>
         (layout == ChartLayout.Horizontal && axisKind == AxisKind.XAxis)
         || (layout == ChartLayout.Vertical && axisKind == AxisKind.YAxis)
@@ -70,8 +68,8 @@ internal sealed partial class ModelBuilder
             Kind = axis.AxisKind,
             Id = axis.AxisIdValue,
             DataKey = DataKey.Of(axis.DataKey, axis.DataKeySelector),
-            // XAxis defaults to category and YAxis to number, whatever the layout (recharts' implicit axis types).
-            Type = axis.Type == AxisType.Auto ? (isX ? AxisType.Category : AxisType.Number) : axis.Type,
+            // XAxis defaults to category and YAxis to number, whatever the layout (the implicit axis types in recharts).
+            Type = axis.Type == AxisType.Auto ? isX ? AxisType.Category : AxisType.Number : axis.Type,
             Scale = axis.Scale,
             Domain = axis.Domain,
             AllowDataOverflow = axis.AllowDataOverflow,
@@ -85,9 +83,9 @@ internal sealed partial class ModelBuilder
             Ticks = axis.Ticks,
             NiceTicks = axis.NiceTicks,
             Padding = x?.Padding ?? y!.Padding,
-            Side = isX ? (x!.Orientation == XAxisOrientation.Top ? AxisSide.Top : AxisSide.Bottom) : (y!.Orientation == YAxisOrientation.Right ? AxisSide.Right : AxisSide.Left),
+            Side = isX ? x!.Orientation == XAxisOrientation.Top ? AxisSide.Top : AxisSide.Bottom : y!.Orientation == YAxisOrientation.Right ? AxisSide.Right : AxisSide.Left,
             Height = x?.Height ?? 0,
-            Width = y is null ? 0 : (y.Width.IsAuto ? y.MeasuredWidth ?? DefaultYAxisWidth : y.Width.Pixels!.Value),
+            Width = y is null ? 0 : y.Width.IsAuto ? y.MeasuredWidth ?? DefaultYAxisWidth : y.Width.Pixels!.Value,
             Interval = axis.Interval,
             MinTickGap = axis.MinTickGap,
             Angle = axis.Angle,
@@ -125,8 +123,6 @@ internal sealed partial class ModelBuilder
     private AxisSettings XAxisSettings(string id) => _xAxes.FirstOrDefault(a => a.Id == id) ?? ImplicitXAxis(id);
     private AxisSettings YAxisSettings(string id) => _yAxes.FirstOrDefault(a => a.Id == id) ?? ImplicitYAxis(id);
 
-    // ------------------------------------------------------------------ offset
-
     private Offset ComputeOffset()
     {
         var margin = _ctx.Margin;
@@ -153,7 +149,6 @@ internal sealed partial class ModelBuilder
                 bottom += x.Height;
             }
         }
-        var brushBottom = bottom;
         var legend = _ctx.All<Legend>().FirstOrDefault();
         if (legend is not null)
         {
@@ -174,7 +169,7 @@ internal sealed partial class ModelBuilder
                 }
             }
             else if ((layout == LegendLayout.Horizontal || (layout == LegendLayout.Vertical && align == HorizontalAlign.Center))
-                && verticalAlign != VerticalAlign.Middle)
+                     && verticalAlign != VerticalAlign.Middle)
             {
                 if (verticalAlign == VerticalAlign.Top)
                 {
@@ -188,22 +183,21 @@ internal sealed partial class ModelBuilder
         }
         var width = _ctx.Width - left - right;
         var height = _ctx.Height - top - bottom;
-        return new Offset(top, right, bottom, left, Math.Max(width, 0), Math.Max(height, 0), brushBottom);
+        return new Offset(top, right, bottom, left, Math.Max(width, 0), Math.Max(height, 0));
     }
 
-    // ------------------------------------------------------------------ graphical items
-
-    private sealed record ItemRef(SeriesBase Element, SeriesKind Kind, DataKey? DataKey, string? StackId, bool Hide,
-        string XAxisId, string YAxisId, string AngleAxisId, string RadiusAxisId, Length? BarSize, double? MaxBarSize);
+    private sealed record ItemRef(
+        SeriesBase Element, SeriesKind Kind, DataKey? DataKey, string? StackId, bool Hide,
+        string XAxisId, string YAxisId, string AngleAxisId, string RadiusAxisId, Length? BarSize);
 
     private static ItemRef Ref(SeriesBase s) => s switch
     {
-        Area a => new ItemRef(a, SeriesKind.Area, DataKey.Of(a.DataKey, a.DataKeySelector), a.StackId, a.Hide, a.XAxisId, a.YAxisId, "0", "0", null, null),
-        Bar b => new ItemRef(b, SeriesKind.Bar, DataKey.Of(b.DataKey, b.DataKeySelector), b.StackId, b.Hide, b.XAxisId, b.YAxisId, "0", "0", b.BarSize, b.MaxBarSize),
-        Line l => new ItemRef(l, SeriesKind.Line, DataKey.Of(l.DataKey, l.DataKeySelector), null, l.Hide, l.XAxisId, l.YAxisId, "0", "0", null, null),
-        Radar r => new ItemRef(r, SeriesKind.Radar, DataKey.Of(r.DataKey, r.DataKeySelector), null, r.Hide, "0", "0", r.AngleAxisId, r.RadiusAxisId, null, null),
-        RadialBar rb => new ItemRef(rb, SeriesKind.RadialBar, DataKey.Of(rb.DataKey, rb.DataKeySelector), rb.StackId, rb.Hide, "0", "0", rb.AngleAxisId, rb.RadiusAxisId, rb.BarSize, rb.MaxBarSize),
-        PieBase p => new ItemRef(p, SeriesKind.Pie, DataKey.Of(p.DataKey, p.DataKeySelector), null, p.Hide, "0", "0", "0", "0", null, null),
+        Area a => new ItemRef(a, SeriesKind.Area, DataKey.Of(a.DataKey, a.DataKeySelector), a.StackId, a.Hide, a.XAxisId, a.YAxisId, "0", "0", null),
+        Bar b => new ItemRef(b, SeriesKind.Bar, DataKey.Of(b.DataKey, b.DataKeySelector), b.StackId, b.Hide, b.XAxisId, b.YAxisId, "0", "0", b.BarSize),
+        Line l => new ItemRef(l, SeriesKind.Line, DataKey.Of(l.DataKey, l.DataKeySelector), null, l.Hide, l.XAxisId, l.YAxisId, "0", "0", null),
+        Radar r => new ItemRef(r, SeriesKind.Radar, DataKey.Of(r.DataKey, r.DataKeySelector), null, r.Hide, "0", "0", r.AngleAxisId, r.RadiusAxisId, null),
+        RadialBar rb => new ItemRef(rb, SeriesKind.RadialBar, DataKey.Of(rb.DataKey, rb.DataKeySelector), rb.StackId, rb.Hide, "0", "0", rb.AngleAxisId, rb.RadiusAxisId, rb.BarSize),
+        PieBase p => new ItemRef(p, SeriesKind.Pie, DataKey.Of(p.DataKey, p.DataKeySelector), null, p.Hide, "0", "0", "0", "0", null),
         _ => throw new InvalidOperationException(),
     };
 
@@ -225,22 +219,20 @@ internal sealed partial class ModelBuilder
     private List<ItemRef> ItemsOfAxis(AxisSettings axis)
     {
         var items = axis.Kind.IsCartesian() ? CartesianItems() : PolarItems();
-        return items.Where(i => MatchesAxis(i, axis)).Where(i => axis.IncludeHidden || !i.Hide).ToList();
+        return [.. items.Where(i => MatchesAxis(i, axis)).Where(i => axis.IncludeHidden || !i.Hide)];
     }
 
-    // ------------------------------------------------------------------ axis computation
-
-    private IReadOnlyList<object?> AppliedValues(AxisSettings axis, IReadOnlyList<ItemRef> items)
+    private List<object?> AppliedValues(AxisSettings axis, IReadOnlyList<ItemRef> items)
     {
         if (axis.DataKey is not null)
         {
-            return _data.Select(e => Get(e, axis.DataKey)).ToList();
+            return [.. _data.Select(e => Get(e, axis.DataKey))];
         }
         if (items.Count > 0)
         {
-            return items.SelectMany(item => _data.Select(e => Get(e, item.DataKey))).ToList();
+            return [.. items.SelectMany(item => _data.Select(e => Get(e, item.DataKey)))];
         }
-        return _data.ToList();
+        return [.. _data];
     }
 
     private static double? MakeNumber(object? value)
@@ -280,11 +272,11 @@ internal sealed partial class ModelBuilder
         return (all.Min(d => Math.Min(d.Min, d.Max)), all.Max(d => Math.Max(d.Min, d.Max)));
     }
 
-    private static bool IsWellFormedNumberDomain(IReadOnlyList<object?>? domain) =>
+    private static bool IsWellFormedNumberDomain(List<object?>? domain) =>
         domain is { Count: 2 } && JsNumber.IsNumeric(domain[0]) && JsNumber.IsNumeric(domain[1])
         && double.IsFinite(JsNumber.ToNumber(domain[0])) && double.IsFinite(JsNumber.ToNumber(domain[1]));
 
-    /// <summary>recharts' <c>getDomainDefinition</c>: the domain, else one from <c>ticks</c>, else <c>[0, 'auto']</c>.</summary>
+    /// <summary><c>getDomainDefinition</c> from recharts: the domain, else one from <c>ticks</c>, else <c>[0, 'auto']</c>.</summary>
     private static AxisDomain DomainDefinition(AxisSettings axis)
     {
         if (axis.Domain is not null)
@@ -303,7 +295,7 @@ internal sealed partial class ModelBuilder
             }
             else
             {
-                return AxisDomain.Of(ticks.Select(t => (object?)JsNumber.ToDisplayString(t)).ToArray());
+                return AxisDomain.Of([.. ticks.Select(object? (t) => JsNumber.ToDisplayString(t))]);
             }
         }
         return AxisDomain.Range(0, DomainBound.Auto);
@@ -325,7 +317,7 @@ internal sealed partial class ModelBuilder
     private static (double, double) ExtendDomain((double Min, double Max) provided, (double Min, double Max) boundary, bool allowDataOverflow) =>
         allowDataOverflow ? provided : (Math.Min(provided.Min, boundary.Min), Math.Max(provided.Max, boundary.Max));
 
-    /// <summary>recharts' <c>parseNumericalUserDomain</c>.</summary>
+    /// <summary><c>parseNumericalUserDomain</c> from recharts.</summary>
     private static (double, double)? ParseNumericalUserDomain(AxisDomain definition, (double Min, double Max)? dataDomain, bool allowDataOverflow)
     {
         if (!allowDataOverflow && dataDomain is null)
@@ -353,10 +345,10 @@ internal sealed partial class ModelBuilder
         }
         double? Resolve(DomainBound bound, bool isMin)
         {
-            var edge = dataDomain is { } d ? (isMin ? d.Min : d.Max) : (double?)null;
+            var edge = dataDomain is { } d ? isMin ? d.Min : d.Max : (double?)null;
             if (bound.Keyword == DomainKeyword.Auto)
             {
-                return dataDomain is { } d2 ? (isMin ? Math.Min(d2.Min, d2.Max) : Math.Max(d2.Min, d2.Max)) : null;
+                return dataDomain is { } d2 ? isMin ? Math.Min(d2.Min, d2.Max) : Math.Max(d2.Min, d2.Max) : null;
             }
             if (bound.Value is { } v)
             {
@@ -423,12 +415,12 @@ internal sealed partial class ModelBuilder
                 var ordered = _ctx.ReverseStackOrder ? group.Reverse().ToList() : group.ToList();
                 var values = ordered.Select(i => (Func<object?, object?>)(row =>
                     row is Dictionary<string, object?> r && r.TryGetValue(i.Element.SeriesId, out var v) ? v : 0d)).ToList();
-                var series = Stacker.Stack(rows.Cast<object?>().ToList(), values, _ctx.StackOffset);
+                var series = Stacker.Stack([.. rows.Cast<object?>()], values, _ctx.StackOffset);
                 for (var s = 0; s < ordered.Count; s++)
                 {
                     result[ordered[s].Element.SeriesId] = series[s];
                 }
-                result["group:" + group.Key] = series.SelectMany(x => x).ToArray();
+                result["group:" + group.Key] = [.. series.SelectMany(x => x)];
             }
         }
         _stackCache[cacheKey] = result;
@@ -532,28 +524,28 @@ internal sealed partial class ModelBuilder
             var includeStacks = !_ctx.IsPolar
                 && ((_layout == ChartLayout.Vertical && axis.Kind == AxisKind.XAxis) || (_layout == ChartLayout.Horizontal && axis.Kind == AxisKind.YAxis));
             var stackDomain = includeStacks ? DomainOfStackGroups(StackGroups(axis, tooltipAxis)) : null;
-            var dataItems = _ctx.IsPolar ? items : items.Where(i => i.StackId is null || i.Kind is SeriesKind.Line or SeriesKind.Radar or SeriesKind.Pie).ToList();
+            IReadOnlyList<ItemRef> dataItems = _ctx.IsPolar ? items : [.. items.Where(i => i.StackId is null || i.Kind is SeriesKind.Line or SeriesKind.Radar or SeriesKind.Pie)];
             var dataDomain = DomainOfAppliedValues(axis, dataItems);
             var merged = includeStacks ? MergeDomains(stackDomain, dataDomain) : MergeDomains(dataDomain);
             numericalDomain = ParseNumericalUserDomain(definition, merged, axis.AllowDataOverflow);
         }
 
         // combineAxisDomain
-        IReadOnlyList<object?>? domain;
+        List<object?>? domain;
         if (_data.Count == 0 && numericalDomain is null)
         {
             domain = null;
         }
         else if (model.IsCategorical && axis.DataKey is null)
         {
-            domain = Enumerable.Range(0, _data.Count).Select(i => (object?)(double)i).ToList();
+            domain = [.. Enumerable.Range(0, _data.Count).Select(i => (object?)(double)i)];
         }
         else if (axis.Type == AxisType.Category)
         {
             var categorical = applied.Where(v => JsNumber.IsNumOrStr(v) || v is DateTime or DateTimeOffset or DateOnly).ToList();
             if (model.IsCategorical && (axis.DataKey is null || (axis.AllowDuplicatedCategory && HasDuplicate(categorical))))
             {
-                domain = Enumerable.Range(0, applied.Count).Select(i => (object?)(double)i).ToList();
+                domain = [.. Enumerable.Range(0, applied.Count).Select(i => (object?)(double)i)];
             }
             else if (axis.AllowDuplicatedCategory)
             {
@@ -562,7 +554,7 @@ internal sealed partial class ModelBuilder
             else
             {
                 var seen = new HashSet<object>(DomainKeyComparer.Instance);
-                domain = categorical.Where(v => seen.Add(DomainKeyComparer.Key(v))).ToList();
+                domain = [.. categorical.Where(v => seen.Add(DomainKeyComparer.Key(v)))];
             }
         }
         else if (_ctx.StackOffset == StackOffset.Expand)
@@ -575,7 +567,6 @@ internal sealed partial class ModelBuilder
         }
 
         var realScaleType = ChartRealScaleType(axis);
-        model.RealScaleType = realScaleType;
 
         // combineNiceTicks
         IReadOnlyList<double>? niceTicks = null;
@@ -643,7 +634,7 @@ internal sealed partial class ModelBuilder
             model.CategoricalDomain = applied;
         }
         var allData = applied;
-        if (axis.DataKey is not null && model.IsCategorical && axis.Type == AxisType.Category && axis.AllowDuplicatedCategory && HasDuplicate(allData))
+        if (axis is { DataKey: not null, Type: AxisType.Category, AllowDuplicatedCategory: true } && model.IsCategorical && HasDuplicate(allData))
         {
             model.DuplicateDomain = allData;
         }
@@ -669,33 +660,33 @@ internal sealed partial class ModelBuilder
         return offset;
     }
 
-    /// <summary>recharts' <c>combineAxisTicks</c> (and, for the tooltip, <c>combineTicksOfTooltipAxis</c>).</summary>
-    private static IReadOnlyList<TickItem> AxisTicks(AxisModel model, Scale scale, (double R0, double R1) range, bool forTooltip)
+    /// <summary><c>combineAxisTicks</c> from recharts (and, for the tooltip, <c>combineTicksOfTooltipAxis</c>).</summary>
+    private static List<TickItem> AxisTicks(AxisModel model, Scale scale, (double R0, double R1) range, bool forTooltip)
     {
         var axis = model.Settings;
         var offset = BandOffset(model, scale, range);
         var result = new List<TickItem>();
-        IReadOnlyList<object?>? ticksOrNice = forTooltip ? null : axis.Ticks ?? model.NiceTicks?.Cast<object?>().ToList();
+        var ticksOrNice = forTooltip ? null : axis.Ticks ?? model.NiceTicks?.Cast<object?>().ToList();
         if (ticksOrNice is not null)
         {
             for (var i = 0; i < ticksOrNice.Count; i++)
             {
                 var entry = ticksOrNice[i];
-                object? content = model.DuplicateDomain is { } dup ? (double)IndexOf(dup, entry) : entry;
+                var content = model.DuplicateDomain is { } dup ? (double)IndexOf(dup, entry) : entry;
                 if (Scaled(scale, content) is { } s)
                 {
-                    result.Add(new TickItem(s + offset, entry, i, offset));
+                    result.Add(new TickItem(s + offset, entry, i));
                 }
             }
             return result;
         }
-        if (model.IsCategorical && model.CategoricalDomain is { } categorical)
+        if (model is { IsCategorical: true, CategoricalDomain: { } categorical })
         {
             for (var i = 0; i < categorical.Count; i++)
             {
                 if (Scaled(scale, categorical[i]) is { } s)
                 {
-                    result.Add(new TickItem(s + offset, categorical[i], i, offset));
+                    result.Add(new TickItem(s + offset, categorical[i], i));
                 }
             }
             return result;
@@ -706,7 +697,7 @@ internal sealed partial class ModelBuilder
             {
                 if (Scaled(scale, numericTicks[i]) is { } s)
                 {
-                    result.Add(new TickItem(s + offset, numericTicks[i], i, offset));
+                    result.Add(new TickItem(s + offset, numericTicks[i], i));
                 }
             }
             return result;
@@ -719,7 +710,7 @@ internal sealed partial class ModelBuilder
                 var value = model.DuplicateDomain is { } dup && JsNumber.ToNumber(domain[i]) is var idx && idx >= 0 && idx < dup.Count
                     ? dup[(int)idx]
                     : domain[i];
-                result.Add(new TickItem(s + offset, value, i, offset));
+                result.Add(new TickItem(s + offset, value, i));
             }
         }
         return result;
@@ -738,21 +729,21 @@ internal sealed partial class ModelBuilder
         return -1;
     }
 
-    /// <summary>recharts' <c>combineGraphicalItemTicks</c>: no band offset.</summary>
-    private static IReadOnlyList<TickItem>? ItemTicks(AxisModel model, Scale scale, (double R0, double R1) range)
+    /// <summary><c>combineGraphicalItemTicks</c> from recharts: no band offset.</summary>
+    private static List<TickItem>? ItemTicks(AxisModel model, Scale scale, (double R0, double R1) range)
     {
         if (range.R0 == range.R1)
         {
             return null;
         }
         var result = new List<TickItem>();
-        if (model.IsCategorical && model.CategoricalDomain is { } categorical)
+        if (model is { IsCategorical: true, CategoricalDomain: { } categorical })
         {
             for (var i = 0; i < categorical.Count; i++)
             {
                 if (Scaled(scale, categorical[i]) is { } s)
                 {
-                    result.Add(new TickItem(s, categorical[i], i, 0));
+                    result.Add(new TickItem(s, categorical[i], i));
                 }
             }
             return result;
@@ -763,7 +754,7 @@ internal sealed partial class ModelBuilder
             {
                 if (Scaled(scale, numericTicks[i]) is { } s)
                 {
-                    result.Add(new TickItem(s, numericTicks[i], i, 0));
+                    result.Add(new TickItem(s, numericTicks[i], i));
                 }
             }
             return result;
@@ -773,13 +764,13 @@ internal sealed partial class ModelBuilder
         {
             if (Scaled(scale, domain[i]) is { } s)
             {
-                result.Add(new TickItem(s, domain[i], i, 0));
+                result.Add(new TickItem(s, domain[i], i));
             }
         }
         return result;
     }
 
-    /// <summary>recharts' <c>getBandSizeOfAxis</c>.</summary>
+    /// <summary><c>getBandSizeOfAxis</c> from recharts.</summary>
     private static double? BandSizeOfAxis(AxisModel? axis, IReadOnlyList<TickItem>? ticks, bool isBar = false)
     {
         if (axis?.Scale?.Bandwidth is { } bandwidth && (!isBar || bandwidth > 0))

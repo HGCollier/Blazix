@@ -16,13 +16,13 @@
                     <Content>
                         <ChartTooltipContent Props="context" HideLabel="true" Class="w-[180px]">
                             <Formatter Context="item">
-                                <div class="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-(--color-bg)" style="--color-bg: var(--color-@item.Name)"></div>
+                                <div class="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-(--color-bg)" style="--color-bg: @($"var(--color-{item.Name})")"></div>
                                 @(_chartConfig.TryGetValue(item.Name, out var config) ? config.Label : item.Name)
                                 <div class="ml-auto flex items-baseline gap-0.5 font-mono font-medium text-foreground tabular-nums">
                                     @item.Value
                                     <span class="font-normal text-muted-foreground">kcal</span>
                                 </div>
-                                @if (item.Index == 1 && item.Item.Payload is DayActivity day)
+                                @if (item is { Index: 1, Item.Payload: DayActivity day })
                                 {
                                     <div class="mt-1.5 flex basis-full items-center border-t pt-1.5 text-xs font-medium text-foreground">
                                         Total
@@ -56,7 +56,7 @@
 
     private readonly ChartConfig _chartConfig = new()
     {
-        ["running"] = new() { Label = "Running", Color = "var(--chart-1)" },
-        ["swimming"] = new() { Label = "Swimming", Color = "var(--chart-2)" },
+        ["running"] = new ChartConfigItem { Label = "Running", Color = "var(--chart-1)" },
+        ["swimming"] = new ChartConfigItem { Label = "Swimming", Color = "var(--chart-2)" },
     };
 }

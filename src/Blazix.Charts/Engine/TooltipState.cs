@@ -1,8 +1,9 @@
+using System.Globalization;
 using Blazix.Charts.Core;
 
 namespace Blazix.Charts.Engine;
 
-/// <summary>What the tooltip, cursor and active shapes show right now (recharts' tooltip selectors).</summary>
+/// <summary>What the tooltip, cursor and active shapes show right now (the tooltip selectors in recharts).</summary>
 internal sealed class TooltipView
 {
     public TooltipEventType EventType { get; init; }
@@ -37,7 +38,7 @@ internal static class TooltipLogic
         return ctx.ValidateTooltipEventTypes.Contains(type) ? type : ctx.DefaultTooltipEventType;
     }
 
-    private static Interaction? MouseInteraction(ChartContext ctx, TooltipEventType type, TooltipTrigger trigger) =>
+    private static Interaction MouseInteraction(ChartContext ctx, TooltipEventType type, TooltipTrigger trigger) =>
         (type, trigger) switch
         {
             (TooltipEventType.Axis, TooltipTrigger.Click) => ctx.Tooltip.AxisClick,
@@ -46,12 +47,12 @@ internal static class TooltipLogic
             _ => ctx.Tooltip.ItemHover,
         };
 
-    /// <summary>recharts' <c>combineTooltipInteractionState</c>.</summary>
+    /// <summary><c>combineTooltipInteractionState</c> from recharts.</summary>
     private static (bool Active, string? Index, ChartPoint? Coordinate, string? DataKey, string? ItemId) InteractionState(
         ChartContext ctx, TooltipEventType type, Tooltip? tooltip)
     {
         var trigger = tooltip?.Trigger ?? TooltipTrigger.Hover;
-        var mouse = MouseInteraction(ctx, type, trigger)!;
+        var mouse = MouseInteraction(ctx, type, trigger);
         if (mouse.Active)
         {
             return (true, mouse.Index, mouse.Coordinate, mouse.DataKey, mouse.GraphicalItemId);
@@ -71,19 +72,19 @@ internal static class TooltipLogic
         }
         else if (tooltip?.DefaultIndex is { } defaultIndex)
         {
-            return (true, defaultIndex.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null, null);
+            return (true, defaultIndex.ToString(CultureInfo.InvariantCulture), null, null, null);
         }
         return (false, null, mouse.Coordinate, null, null);
     }
 
-    /// <summary>recharts' <c>combineActiveTooltipIndex</c>: clamps to the data, and drops indexes outside a numeric domain.</summary>
-    public static string? ActiveIndex(ChartContext ctx, ChartModel model, string? desired)
+    /// <summary><c>combineActiveTooltipIndex</c> from recharts: clamps to the data, and drops indexes outside a numeric domain.</summary>
+    private static string? ActiveIndex(ChartContext ctx, ChartModel model, string? desired)
     {
         if (desired is null)
         {
             return null;
         }
-        if (!double.TryParse(desired, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var asNumber)
+        if (!double.TryParse(desired, NumberStyles.Float, CultureInfo.InvariantCulture, out var asNumber)
             || !double.IsFinite(asNumber))
         {
             return desired;
@@ -116,14 +117,14 @@ internal static class TooltipLogic
         return text;
     }
 
-    /// <summary>recharts' <c>combineCoordinateForDefaultIndex</c>.</summary>
-    public static ChartPoint? CoordinateForIndex(ChartContext ctx, ChartModel model, string? index, IReadOnlyList<TooltipSource> sources)
+    /// <summary><c>combineCoordinateForDefaultIndex</c> from recharts.</summary>
+    private static ChartPoint? CoordinateForIndex(ChartContext ctx, ChartModel model, string? index, IReadOnlyList<TooltipSource> sources)
     {
         if (index is null || !int.TryParse(index, out var i))
         {
             return null;
         }
-        if (sources.FirstOrDefault()?.Position?.Invoke(i) is { } position)
+        if (sources is [var first, ..] && first.Position?.Invoke(i) is { } position)
         {
             return position;
         }
@@ -138,7 +139,7 @@ internal static class TooltipLogic
             : new ChartPoint((model.Offset.Left + ctx.Width) / 2, tick.Coordinate);
     }
 
-    private static IReadOnlyList<TooltipSource> Configurations(ChartContext ctx, ChartModel model, TooltipEventType type, Tooltip? tooltip)
+    private static List<TooltipSource> Configurations(ChartContext ctx, ChartModel model, TooltipEventType type, Tooltip? tooltip)
     {
         var all = model.TooltipSources;
         if (type == TooltipEventType.Axis)
@@ -155,7 +156,7 @@ internal static class TooltipLogic
         {
             return [all[0]];
         }
-        return all.Where(s => s.Element.SeriesId == filterId).ToList();
+        return [.. all.Where(s => s.Element.SeriesId == filterId)];
     }
 
     public static TooltipView Compute(ChartContext ctx, ChartModel model)
@@ -172,11 +173,11 @@ internal static class TooltipLogic
             label = ticks[n].Value;
         }
         var payload = activeIndex is null ? [] : Payload(ctx, model, configurations, activeIndex, type == TooltipEventType.Axis ? label : null, type);
-        var isActive = (tooltip?.Active ?? (state.Active && activeIndex is not null));
-        IReadOnlyList<TooltipPayloadEntry> shown = isActive ? payload : [];
+        var isActive = tooltip?.Active ?? (state.Active && activeIndex is not null);
+        var shown = isActive ? payload : [];
         if (tooltip?.FilterNull != false && shown.Count > 0)
         {
-            shown = shown.Where(e => e.Value is not null && (!e.Hide || tooltip?.IncludeHidden == true)).ToList();
+            shown = [.. shown.Where(e => e.Value is not null && (!e.Hide || tooltip?.IncludeHidden == true))];
         }
         return new TooltipView
         {
@@ -192,13 +193,13 @@ internal static class TooltipLogic
         };
     }
 
-    /// <summary>recharts' <c>combineTooltipPayload</c>.</summary>
+    /// <summary><c>combineTooltipPayload</c> from recharts.</summary>
     private static List<TooltipPayloadEntry> Payload(ChartContext ctx, ChartModel model, IReadOnlyList<TooltipSource> sources,
         string activeIndex, object? activeLabel, TooltipEventType type)
     {
         var result = new List<TooltipPayloadEntry>();
         var tooltipAxisKey = model.TooltipAxis?.Settings.DataKey;
-        int.TryParse(activeIndex, out var index);
+        var index = int.TryParse(activeIndex, out var parsed) ? parsed : 0;
         foreach (var source in sources)
         {
             if (source.ItemPayload is not null)
@@ -254,7 +255,7 @@ internal static class TooltipLogic
         return result;
     }
 
-    /// <summary>The chart's direction, for arrow keys (recharts' <c>selectChartDirection</c>).</summary>
+    /// <summary>The chart's direction, for arrow keys (<c>selectChartDirection</c> in recharts).</summary>
     private static bool IsLeftToRight(ChartContext ctx) => ctx.Layout switch
     {
         ChartLayout.Horizontal => !ctx.All<XAxis>().Any(a => a.Reversed),
@@ -262,7 +263,7 @@ internal static class TooltipLogic
         _ => true,
     };
 
-    /// <summary>recharts' keyboard middleware: focus shows index 0, arrows move, Enter toggles, blur hides.</summary>
+    /// <summary>Keyboard middleware from recharts: focus shows index 0, arrows move, Enter toggles, blur hides.</summary>
     public static bool HandleKeyboard(ChartContext ctx, ChartModel model, string action)
     {
         if (!ctx.AccessibilityLayer)
@@ -310,7 +311,7 @@ internal static class TooltipLogic
         {
             return false;
         }
-        var nextText = next.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var nextText = next.ToString(CultureInfo.InvariantCulture);
         keyboard.Set(true, nextText, CoordinateForIndex(ctx, model, nextText, sources));
         return true;
     }

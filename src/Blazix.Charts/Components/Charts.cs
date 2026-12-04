@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Components;
 
 namespace Blazix.Charts;
 
-/// <summary>A chart with x and y axes (recharts' <c>CartesianChart</c> props).</summary>
-/// <typeparam name="TItem">The type of a data point. Series read its fields by name with <c>DataKey</c>.</typeparam>
+/// <summary>A chart with x and y axes (the <c>CartesianChart</c> props in recharts).</summary>
+/// <typeparam name="TItem">The type of each data point. Series read its fields by name with <c>DataKey</c>.</typeparam>
 public abstract class CartesianChart<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TItem> : ChartBase
 {
     /// <summary>The data points, one per category.</summary>
@@ -44,38 +44,38 @@ public abstract class CartesianChart<[DynamicallyAccessedMembers(DynamicallyAcce
     }
 }
 
-/// <summary>An area chart (recharts' <c>AreaChart</c>).</summary>
+/// <summary>An area chart (<c>AreaChart</c> in recharts).</summary>
 public sealed class AreaChart<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TItem> : CartesianChart<TItem>
 {
     private protected override ChartKind ChartKind => ChartKind.Area;
 }
 
-/// <summary>A bar chart (recharts' <c>BarChart</c>).</summary>
+/// <summary>A bar chart (<c>BarChart</c> in recharts).</summary>
 public sealed class BarChart<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TItem> : CartesianChart<TItem>
 {
     private protected override ChartKind ChartKind => ChartKind.Bar;
     private protected override TooltipEventType[] ValidateTooltipEventTypes => [TooltipEventType.Axis, TooltipEventType.Item];
 }
 
-/// <summary>A line chart (recharts' <c>LineChart</c>).</summary>
+/// <summary>A line chart (<c>LineChart</c> in recharts).</summary>
 public sealed class LineChart<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TItem> : CartesianChart<TItem>
 {
     private protected override ChartKind ChartKind => ChartKind.Line;
 }
 
-/// <summary>A chart that mixes areas, bars and lines (recharts' <c>ComposedChart</c>).</summary>
+/// <summary>A chart that mixes areas, bars and lines (<c>ComposedChart</c> in recharts).</summary>
 public sealed class ComposedChart<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TItem> : CartesianChart<TItem>
 {
     private protected override ChartKind ChartKind => ChartKind.Composed;
 }
 
-/// <summary>A chart laid out around a centre (recharts' <c>PolarChart</c> props).</summary>
+/// <summary>A chart laid out around a center (the <c>PolarChart</c> props in recharts).</summary>
 public abstract class PolarChartBase : ChartBase
 {
-    /// <summary>The centre's x: pixels or a percentage of the width.</summary>
+    /// <summary>The center's x: pixels or a percentage of the width.</summary>
     [Parameter] public Length Cx { get; set; } = "50%";
 
-    /// <summary>The centre's y: pixels or a percentage of the height.</summary>
+    /// <summary>The center's y: pixels or a percentage of the height.</summary>
     [Parameter] public Length Cy { get; set; } = "50%";
 
     [Parameter] public Length InnerRadius { get; set; } = 0;
@@ -118,7 +118,7 @@ public abstract class PolarChartBase : ChartBase
     }
 }
 
-/// <summary>A pie or donut chart (recharts' <c>PieChart</c>). Its <see cref="Pie{TItem}"/>s carry the data.</summary>
+/// <summary>A pie or donut chart (<c>PieChart</c> in recharts). Its <see cref="Pie{TItem}"/>s carry the data.</summary>
 public sealed class PieChart : PolarChartBase
 {
     private protected override ChartKind ChartKind => ChartKind.Pie;
@@ -129,7 +129,7 @@ public sealed class PieChart : PolarChartBase
     private protected override double DefaultEndAngle => 360;
 }
 
-/// <summary>A radar (spider) chart (recharts' <c>RadarChart</c>).</summary>
+/// <summary>A radar (spider) chart (<c>RadarChart</c> in recharts).</summary>
 public sealed class RadarChart<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TItem> : PolarChartBase
 {
     [Parameter] public IEnumerable<TItem>? Data { get; set; }
@@ -144,7 +144,7 @@ public sealed class RadarChart<[DynamicallyAccessedMembers(DynamicallyAccessedMe
     private protected override ChartData PolarData => ChartData.From(Data);
 }
 
-/// <summary>A radial bar chart (recharts' <c>RadialBarChart</c>).</summary>
+/// <summary>A radial bar chart (<c>RadialBarChart</c> in recharts).</summary>
 public sealed class RadialBarChart<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TItem> : PolarChartBase
 {
     [Parameter] public IEnumerable<TItem>? Data { get; set; }

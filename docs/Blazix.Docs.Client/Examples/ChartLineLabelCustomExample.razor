@@ -43,12 +43,12 @@
 
     private readonly ChartConfig _chartConfig = new()
     {
-        ["visitors"] = new() { Label = "Visitors", Color = "var(--chart-2)" },
-        ["chrome"] = new() { Label = "Chrome", Color = "var(--chart-1)" },
-        ["safari"] = new() { Label = "Safari", Color = "var(--chart-2)" },
-        ["firefox"] = new() { Label = "Firefox", Color = "var(--chart-3)" },
-        ["edge"] = new() { Label = "Edge", Color = "var(--chart-4)" },
-        ["other"] = new() { Label = "Other", Color = "var(--chart-5)" },
+        ["visitors"] = new ChartConfigItem { Label = "Visitors", Color = "var(--chart-2)" },
+        ["chrome"] = new ChartConfigItem { Label = "Chrome", Color = "var(--chart-1)" },
+        ["safari"] = new ChartConfigItem { Label = "Safari", Color = "var(--chart-2)" },
+        ["firefox"] = new ChartConfigItem { Label = "Firefox", Color = "var(--chart-3)" },
+        ["edge"] = new ChartConfigItem { Label = "Edge", Color = "var(--chart-4)" },
+        ["other"] = new ChartConfigItem { Label = "Other", Color = "var(--chart-5)" },
     };
 
     private string ConfigLabel(object? value) =>

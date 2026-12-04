@@ -9,7 +9,7 @@ internal readonly record struct NullablePoint(double? X, double? Y)
     public bool Defined => JsNumber.IsWellBehaved(X) && JsNumber.IsWellBehaved(Y);
 }
 
-/// <summary>recharts' shape paths: <c>Curve</c>'s <c>getPath</c>, <c>Rectangle</c>, <c>Sector</c>, <c>Polygon</c>, <c>Symbols</c>.</summary>
+/// <summary>Shape paths from recharts: <c>Curve</c>'s <c>getPath</c>, <c>Rectangle</c>, <c>Sector</c>, <c>Polygon</c>, <c>Symbols</c>.</summary>
 internal static class Shapes
 {
     public const double Radian = Math.PI / 180;
@@ -18,7 +18,7 @@ internal static class Shapes
         new(cx + Math.Cos(-Radian * angle) * radius, cy + Math.Sin(-Radian * angle) * radius);
 
     /// <summary>
-    /// recharts' <c>getPath</c>: a d3 line through the points, or a d3 area down to a number or to another line of points.
+    /// <c>getPath</c> from recharts: a d3 line through the points, or a d3 area down to a number or to another line of points.
     /// </summary>
     public static string? CurvePath(
         CurveType type,
@@ -39,10 +39,10 @@ internal static class Shapes
             {
                 area.Add((points[i], i < baseLine.Count ? baseLine[i] : null));
             }
-            static bool AreaDefined((NullablePoint Point, NullablePoint? Base) d) => d.Base is { Defined: true } && d.Point.Defined;
+            static bool AreaDefined((NullablePoint Point, NullablePoint? Base) d) => d is { Base.Defined: true, Point.Defined: true };
             if (connectNulls)
             {
-                area = area.Where(AreaDefined).ToList();
+                area = [.. area.Where(AreaDefined)];
             }
             var vertical = layout == ChartLayout.Vertical;
             DrawArea(curve, area.Count, i => AreaDefined(area[i]),
@@ -53,7 +53,7 @@ internal static class Shapes
             return path.IsEmpty ? null : path.ToString();
         }
 
-        var format = connectNulls ? points.Where(p => p.Defined).ToList() : points;
+        var format = connectNulls ? [.. points.Where(p => p.Defined)] : points;
         if (baseLineValue is { } b)
         {
             if (layout == ChartLayout.Vertical)
@@ -99,13 +99,13 @@ internal static class Shapes
         }
     }
 
-    /// <summary>d3's <c>area()</c>: x0/y0 are the base line, x1/y1 (when given) the top line.</summary>
+    /// <summary>d3's <c>area()</c>: x0/y0 are the baseline, x1/y1 (when given) the top line.</summary>
     private static void DrawArea(
         ICurve output, int n, Func<int, bool> defined,
         Func<int, double> x0, Func<int, double> y0, Func<int, double?>? x1, Func<int, double?>? y1)
     {
-        var x0z = new double[n];
-        var y0z = new double[n];
+        var x0Z = new double[n];
+        var y0Z = new double[n];
         var defined0 = false;
         var j = 0;
         for (var i = 0; i <= n; ++i)
@@ -126,7 +126,7 @@ internal static class Shapes
                     output.LineStart();
                     for (var k = i - 1; k >= j; --k)
                     {
-                        output.Point(x0z[k], y0z[k]);
+                        output.Point(x0Z[k], y0Z[k]);
                     }
                     output.LineEnd();
                     output.AreaEnd();
@@ -134,14 +134,14 @@ internal static class Shapes
             }
             if (defined0)
             {
-                x0z[i] = x0(i);
-                y0z[i] = y0(i);
-                output.Point(x1?.Invoke(i) ?? x0z[i], y1?.Invoke(i) ?? y0z[i]);
+                x0Z[i] = x0(i);
+                y0Z[i] = y0(i);
+                output.Point(x1?.Invoke(i) ?? x0Z[i], y1?.Invoke(i) ?? y0Z[i]);
             }
         }
     }
 
-    /// <summary>recharts' <c>getRectanglePath</c>, with a radius for every corner or one for all.</summary>
+    /// <summary><c>getRectanglePath</c> from recharts, with a radius for every corner or one for all.</summary>
     public static string RectanglePath(double x, double y, double width, double height, double[]? radii, double radius)
     {
         var roundedWidth = JsNumber.Round4(width);
@@ -160,7 +160,7 @@ internal static class Shapes
                 var value = i < radii.Length ? radii[i] : 0;
                 r[i] = value > maxRadius ? maxRadius : value;
             }
-            sb.Append("M").Append(R(x)).Append(',').Append(R(y + ySign * r[0]));
+            sb.Append('M').Append(R(x)).Append(',').Append(R(y + ySign * r[0]));
             if (r[0] > 0)
             {
                 sb.Append("A ").Append(R(r[0])).Append(',').Append(R(r[0])).Append(",0,0,").Append(clockWise).Append(',')
@@ -214,7 +214,7 @@ internal static class Shapes
         return sign * deltaAngle;
     }
 
-    /// <summary>recharts' <c>Sector</c> path, with or without rounded corners.</summary>
+    /// <summary>The <c>Sector</c> path from recharts, with or without rounded corners.</summary>
     public static string? SectorPath(
         double cx, double cy, double innerRadius, double outerRadius, double startAngle, double endAngle,
         object? cornerRadius, bool forceCornerRadius, bool cornerIsExternal)
@@ -257,17 +257,16 @@ internal static class Shapes
         return path;
     }
 
-    private static (ChartPoint Center, ChartPoint CircleTangency, ChartPoint LineTangency, double Theta) TangentCircle(
+    private static (ChartPoint CircleTangency, ChartPoint LineTangency, double Theta) TangentCircle(
         double cx, double cy, double radius, double angle, int sign, bool isExternal, double cornerRadius, bool cornerIsExternal)
     {
         var centerRadius = cornerRadius * (isExternal ? 1 : -1) + radius;
         var theta = Math.Asin(cornerRadius / centerRadius) / Radian;
         var centerAngle = cornerIsExternal ? angle : angle + sign * theta;
-        var center = PolarToCartesian(cx, cy, centerRadius, centerAngle);
         var circleTangency = PolarToCartesian(cx, cy, radius, centerAngle);
         var lineTangencyAngle = cornerIsExternal ? angle - sign * theta : angle;
         var lineTangency = PolarToCartesian(cx, cy, centerRadius * Math.Cos(theta * Radian), lineTangencyAngle);
-        return (center, circleTangency, lineTangency, theta);
+        return (circleTangency, lineTangency, theta);
     }
 
     private static string SectorWithCorner(
@@ -275,8 +274,8 @@ internal static class Shapes
         bool cornerIsExternal, double startAngle, double endAngle)
     {
         var sign = JsNumber.Sign(endAngle - startAngle);
-        var (_, soct, solt, sot) = TangentCircle(cx, cy, outerRadius, startAngle, sign, false, cornerRadius, cornerIsExternal);
-        var (_, eoct, eolt, eot) = TangentCircle(cx, cy, outerRadius, endAngle, -sign, false, cornerRadius, cornerIsExternal);
+        var (soct, solt, sot) = TangentCircle(cx, cy, outerRadius, startAngle, sign, false, cornerRadius, cornerIsExternal);
+        var (eoct, eolt, eot) = TangentCircle(cx, cy, outerRadius, endAngle, -sign, false, cornerRadius, cornerIsExternal);
         var outerArcAngle = cornerIsExternal ? Math.Abs(startAngle - endAngle) : Math.Abs(startAngle - endAngle) - sot - eot;
         if (outerArcAngle < 0)
         {
@@ -290,8 +289,8 @@ internal static class Shapes
         var path = $"M {P(solt)} A{N(cornerRadius)},{N(cornerRadius)},0,0,{sweep},{P(soct)} A{N(outerRadius)},{N(outerRadius)},0,{(outerArcAngle > 180 ? 1 : 0)},{sweep},{P(eoct)} A{N(cornerRadius)},{N(cornerRadius)},0,0,{sweep},{P(eolt)} ";
         if (innerRadius > 0)
         {
-            var (_, sict, silt, sit) = TangentCircle(cx, cy, innerRadius, startAngle, sign, true, cornerRadius, cornerIsExternal);
-            var (_, eict, eilt, eit) = TangentCircle(cx, cy, innerRadius, endAngle, -sign, true, cornerRadius, cornerIsExternal);
+            var (sict, silt, sit) = TangentCircle(cx, cy, innerRadius, startAngle, sign, true, cornerRadius, cornerIsExternal);
+            var (eict, eilt, eit) = TangentCircle(cx, cy, innerRadius, endAngle, -sign, true, cornerRadius, cornerIsExternal);
             var innerArcAngle = cornerIsExternal ? Math.Abs(startAngle - endAngle) : Math.Abs(startAngle - endAngle) - sit - eit;
             if (innerArcAngle < 0 && cornerRadius == 0)
             {
@@ -332,13 +331,13 @@ internal static class Shapes
         return segments;
     }
 
-    /// <summary>recharts' <c>getSinglePolygonPath</c>.</summary>
+    /// <summary><c>getSinglePolygonPath</c> from recharts.</summary>
     public static string PolygonPath(IReadOnlyList<NullablePoint> points, bool connectNulls)
     {
         var segments = ParsedPolygonPoints(points);
         if (connectNulls)
         {
-            segments = [segments.SelectMany(s => s).ToList()];
+            segments = [[.. segments.SelectMany(s => s)]];
         }
         var sb = new StringBuilder();
         foreach (var segment in segments)
@@ -355,7 +354,7 @@ internal static class Shapes
         return sb.ToString();
     }
 
-    /// <summary>recharts' <c>getRanglePath</c>: the outer polygon, then back along the base line.</summary>
+    /// <summary><c>getRanglePath</c> from recharts: the outer polygon, then back along the baseline.</summary>
     public static string RangePolygonPath(IReadOnlyList<NullablePoint> points, IReadOnlyList<NullablePoint> baseLinePoints, bool connectNulls)
     {
         var outer = PolygonPath(points, connectNulls);
@@ -377,7 +376,7 @@ internal static class Shapes
         return sb.ToString();
     }
 
-    /// <summary>recharts' <c>Symbols</c> path, centred on 0,0. <paramref name="sizeIsDiameter"/> is <c>sizeType="diameter"</c>.</summary>
+    /// <summary>The <c>Symbols</c> path from recharts, centered on 0,0. <paramref name="sizeIsDiameter"/> is <c>sizeType="diameter"</c>.</summary>
     public static string? SymbolPath(LegendType type, double size, bool sizeIsDiameter)
     {
         var area = sizeIsDiameter ? SymbolArea(size, type) : size;
@@ -510,7 +509,7 @@ internal static class Shapes
         var tokens = Tokenize(d);
         double length = 0, x = 0, y = 0, sx = 0, sy = 0;
         var i = 0;
-        char command = 'M';
+        var command = 'M';
         while (i < tokens.Count)
         {
             if (tokens[i] is string s)
@@ -606,7 +605,7 @@ internal static class Shapes
                 var start = i;
                 i++;
                 while (i < d.Length && (char.IsDigit(d[i]) || d[i] == '.' || d[i] is 'e' or 'E'
-                    || (d[i] is '-' or '+' && d[i - 1] is 'e' or 'E')))
+                           || (d[i] is '-' or '+' && d[i - 1] is 'e' or 'E')))
                 {
                     i++;
                 }

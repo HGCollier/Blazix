@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Blazix.Docs.Components.Docs;
 
-/// <summary>A page in the docs navigation.</summary>
+/// <summary>A page in the navigation of the docs.</summary>
 public sealed record DocsLink(string Title, string Href, bool IsNew = false);
 
 /// <summary>
@@ -212,21 +212,21 @@ internal static class DocsNav
     public static readonly DocsSet ComponentsSet = new(
         "Components", "/docs",
         [
-            new("Overview", GuidePages),
-            new("Components", Components),
-            new("Forms", Forms),
-            new("Utilities", Utilities),
+            new DocsGroup("Overview", GuidePages),
+            new DocsGroup("Components", Components),
+            new DocsGroup("Forms", Forms),
+            new DocsGroup("Utilities", Utilities),
         ],
-        [.. GuidePages, .. Components, new("Forms", "/docs/forms"), .. Forms, .. Utilities]);
+        [.. GuidePages, .. Components, new DocsLink("Forms", "/docs/forms"), .. Forms, .. Utilities]);
 
     /// <summary>The primitives: the headless <c>Blazix.Primitives</c> package.</summary>
     public static readonly DocsSet PrimitivesSet = new(
         "Primitives", PrimitivesPath,
         [
-            new("Overview", PrimitiveOverview, "Primitives Overview"),
-            new("Handbook", PrimitiveGuides, "Primitives Handbook"),
-            new("Components", Primitives, "Primitives"),
-            new("Utilities", PrimitiveUtilities, "Primitive Utilities"),
+            new DocsGroup("Overview", PrimitiveOverview, "Primitives Overview"),
+            new DocsGroup("Handbook", PrimitiveGuides, "Primitives Handbook"),
+            new DocsGroup("Components", Primitives, "Primitives"),
+            new DocsGroup("Utilities", PrimitiveUtilities, "Primitive Utilities"),
         ],
         [.. PrimitiveOverview, .. PrimitiveGuides, .. Primitives, .. PrimitiveUtilities]);
 

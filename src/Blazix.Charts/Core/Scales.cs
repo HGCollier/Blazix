@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Blazix.Charts.Core;
 
 /// <summary>
-/// recharts' <c>RechartsScale</c>: a d3 scale (linear, band or point) with the range sorted, plus <c>map</c> that can
+/// <c>RechartsScale</c> from recharts: a d3 scale (linear, band or point) with the range sorted, plus <c>map</c> that can
 /// place a value at the start, middle or end of its band.
 /// </summary>
 internal abstract class Scale
@@ -11,19 +11,13 @@ internal abstract class Scale
     /// <summary>The domain as the scale holds it (numbers for linear, distinct values for band and point).</summary>
     public abstract IReadOnlyList<object?> Domain { get; }
 
-    /// <summary>The range as configured (may run backwards).</summary>
-    public abstract (double R0, double R1) RawRange { get; }
-
-    public double RangeMin => Math.Min(RawRange.R0, RawRange.R1);
-    public double RangeMax => Math.Max(RawRange.R0, RawRange.R1);
-
     /// <summary>The band's width, for band and point scales; null for continuous ones.</summary>
     public virtual double? Bandwidth => null;
 
     /// <summary>Tick values, for continuous scales; null otherwise.</summary>
     public virtual IReadOnlyList<double>? Ticks(int? count) => null;
 
-    public abstract double? MapRaw(object? value);
+    protected abstract double? MapRaw(object? value);
 
     public double? Map(object? value, BandPosition position = BandPosition.Start)
     {
@@ -46,13 +40,6 @@ internal abstract class Scale
         }
         return v;
     }
-
-    public bool IsInRange(double value)
-    {
-        var first = RangeMin;
-        var last = RangeMax;
-        return first <= last ? value >= first && value <= last : value >= last && value <= first;
-    }
 }
 
 internal enum BandPosition
@@ -70,7 +57,7 @@ internal sealed class LinearScale : Scale
 
     public LinearScale(IEnumerable<object?> domain, double r0, double r1)
     {
-        _domain = domain.Select(JsNumber.ToNumber).ToArray();
+        _domain = [.. domain.Select(JsNumber.ToNumber)];
         if (_domain.Length == 0)
         {
             _domain = [0, 1];
@@ -81,14 +68,12 @@ internal sealed class LinearScale : Scale
 
     private object?[]? _boxedDomain;
 
-    public override IReadOnlyList<object?> Domain => _boxedDomain ??= _domain.Cast<object?>().ToArray();
-    public IReadOnlyList<double> NumericDomain => _domain;
-    public override (double R0, double R1) RawRange => (_r0, _r1);
+    public override IReadOnlyList<object?> Domain => _boxedDomain ??= [.. _domain.Cast<object?>()];
 
     public override IReadOnlyList<double> Ticks(int? count) =>
         D3Ticks.Ticks(_domain[0], _domain[^1], count ?? 10);
 
-    public override double? MapRaw(object? value)
+    protected override double? MapRaw(object? value)
     {
         if (value is null)
         {
@@ -102,7 +87,7 @@ internal sealed class LinearScale : Scale
         return MapNumber(x);
     }
 
-    public double MapNumber(double x)
+    private double MapNumber(double x)
     {
         if (_domain.Length > 2)
         {
@@ -148,18 +133,16 @@ internal sealed class LinearScale : Scale
     }
 }
 
-/// <summary>d3's <c>scaleBand</c>; <see cref="IsPoint"/> makes it <c>scalePoint</c> (padding inner 1).</summary>
+/// <summary>d3's <c>scaleBand</c>; <c>isPoint</c> makes it <c>scalePoint</c> (padding inner 1).</summary>
 internal sealed class BandScale : Scale
 {
     private readonly List<object?> _domain = [];
     private readonly Dictionary<object, int> _index = new(DomainKeyComparer.Instance);
     private readonly double[] _values;
-    private readonly double _r0, _r1;
     private readonly double _bandwidth;
 
     public BandScale(IEnumerable<object?> domain, double r0, double r1, bool isPoint)
     {
-        IsPoint = isPoint;
         foreach (var value in domain)
         {
             var key = DomainKeyComparer.Key(value);
@@ -169,11 +152,9 @@ internal sealed class BandScale : Scale
                 _domain.Add(value);
             }
         }
-        _r0 = r0;
-        _r1 = r1;
 
         double paddingInner = isPoint ? 1 : 0;
-        double paddingOuter = 0;
+        const double paddingOuter = 0;
         const double align = 0.5;
         var n = _domain.Count;
         var reverse = r1 < r0;
@@ -182,7 +163,6 @@ internal sealed class BandScale : Scale
         var step = (stop - start) / Math.Max(1, n - paddingInner + paddingOuter * 2);
         start += (stop - start - step * (n - paddingInner)) * align;
         _bandwidth = step * (1 - paddingInner);
-        Step = step;
         _values = new double[n];
         for (var i = 0; i < n; i++)
         {
@@ -194,13 +174,10 @@ internal sealed class BandScale : Scale
         }
     }
 
-    public bool IsPoint { get; }
-    public double Step { get; }
     public override IReadOnlyList<object?> Domain => _domain;
-    public override (double R0, double R1) RawRange => (_r0, _r1);
     public override double? Bandwidth => _bandwidth;
 
-    public override double? MapRaw(object? value)
+    protected override double? MapRaw(object? value)
     {
         if (_index.TryGetValue(DomainKeyComparer.Key(value), out var i) && i < _values.Length)
         {
@@ -279,7 +256,7 @@ internal static class D3Ticks
                 --i2;
             }
         }
-        if (i2 < i1 && 0.5 <= count && count < 2)
+        if (i2 < i1 && count is >= 0.5 and < 2)
         {
             return TickSpec(start, stop, count * 2);
         }
@@ -324,7 +301,7 @@ internal static class D3Ticks
     }
 }
 
-/// <summary>recharts' <c>getNiceTickValues</c> and <c>getTickValuesFixedDomain</c>, in decimal arithmetic.</summary>
+/// <summary><c>getNiceTickValues</c> and <c>getTickValuesFixedDomain</c> from recharts, in decimal arithmetic.</summary>
 internal static class NiceTickValues
 {
     private static decimal Dec(double value)
@@ -409,7 +386,7 @@ internal static class NiceTickValues
         return allowDecimals ? formatStep : Dec(Math.Ceiling(Num(formatStep)));
     }
 
-    private static IReadOnlyList<double> TickOfSingleValue(double value, int tickCount, bool allowDecimals)
+    private static List<double> TickOfSingleValue(double value, int tickCount, bool allowDecimals)
     {
         var step = 1m;
         var middle = Dec(value);
@@ -559,7 +536,7 @@ internal static class NiceTickValues
             values.Add(cormax);
             if (!allowDecimals)
             {
-                values = values.Select(v => JsNumber.Round(v)).ToList();
+                values = [.. values.Select(JsNumber.Round)];
             }
             if (min > max)
             {

@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace Blazix.Charts.Core;
 
 /// <summary>
-/// Reads a data point's fields by name, as recharts' <c>dataKey</c> does with lodash's <c>get</c>. A key matches a
+/// Reads a data point's fields by name, as <c>dataKey</c> in recharts does with lodash's <c>get</c>. A key matches a
 /// property exactly, else ignoring case (so <c>DataKey="desktop"</c> reads a <c>Desktop</c> property), or a dictionary key.
 /// Dotted keys (<c>"a.b"</c>) walk into dictionaries and JSON objects.
 /// </summary>
@@ -52,7 +52,7 @@ internal sealed class DataAccessor
         {
             return null;
         }
-        object? current = item;
+        var current = item;
         foreach (var part in key.Split('.'))
         {
             if (current is null || !TryGetDirect(current, part, out current))
@@ -101,7 +101,7 @@ internal sealed class ChartData
 {
     public static readonly ChartData Empty = new([], DataAccessor.For<object>());
 
-    public ChartData(IReadOnlyList<object?> items, DataAccessor accessor)
+    private ChartData(IReadOnlyList<object?> items, DataAccessor accessor)
     {
         Items = items;
         Accessor = accessor;
@@ -112,22 +112,16 @@ internal sealed class ChartData
     public int Count => Items.Count;
 
     public static ChartData From<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(IEnumerable<T>? data) =>
-        data is null ? Empty : new ChartData(data.Cast<object?>().ToArray(), DataAccessor.For<T>());
+        data is null ? Empty : new ChartData([.. data.Cast<object?>()], DataAccessor.For<T>());
 
     public object? Get(object? item, DataKey? key) => key?.Read(item, Accessor);
 }
 
-/// <summary>A data key: a field name, or a function of the data point (recharts' <c>dataKey</c>).</summary>
-internal sealed class DataKey : IEquatable<DataKey>
+/// <summary>A data key: a field name, or a function of the data point (<c>dataKey</c> in recharts).</summary>
+internal sealed class DataKey(string? name, Func<object?, object?>? function) : IEquatable<DataKey>
 {
-    public DataKey(string? name, Func<object?, object?>? function)
-    {
-        Name = name;
-        Function = function;
-    }
-
-    public string? Name { get; }
-    public Func<object?, object?>? Function { get; }
+    public string? Name { get; } = name;
+    private Func<object?, object?>? Function { get; } = function;
 
     public static DataKey? Of(string? name, Func<object?, object?>? function) =>
         name is null && function is null ? null : new DataKey(name, function);
@@ -162,9 +156,9 @@ internal static class DataAccess
         {
             case null or string:
                 return null;
-            case ITuple tuple when tuple.Length == 2 && JsNumber.IsNumber(tuple[0]) && JsNumber.IsNumber(tuple[1]):
+            case ITuple { Length: 2 } tuple when JsNumber.IsNumber(tuple[0]) && JsNumber.IsNumber(tuple[1]):
                 return (JsNumber.ToNumber(tuple[0]), JsNumber.ToNumber(tuple[1]));
-            case IList list when list.Count == 2 && JsNumber.IsNumber(list[0]) && JsNumber.IsNumber(list[1]):
+            case IList { Count: 2 } list when JsNumber.IsNumber(list[0]) && JsNumber.IsNumber(list[1]):
                 return (JsNumber.ToNumber(list[0]), JsNumber.ToNumber(list[1]));
             default:
                 return null;

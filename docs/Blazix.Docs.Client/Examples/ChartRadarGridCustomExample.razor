@@ -13,7 +13,7 @@
                         <ChartTooltipContent Props="context" HideLabel="true" />
                     </Content>
                 </ChartTooltip>
-                <PolarGrid RadialLines="false" PolarRadius="@(new double[] { 90 })" stroke-width="1" />
+                <PolarGrid RadialLines="false" PolarRadius="[90]" stroke-width="1" />
                 <PolarAngleAxis DataKey="month" />
                 <Radar DataKey="desktop" Fill="var(--color-desktop)" FillOpacity="0.6" />
             </RadarChart>
@@ -43,6 +43,6 @@
 
     private readonly ChartConfig _chartConfig = new()
     {
-        ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-1)" },
+        ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "var(--chart-1)" },
     };
 }

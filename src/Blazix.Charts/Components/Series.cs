@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using Blazix.Charts.Core;
 using Microsoft.AspNetCore.Components;
 
 namespace Blazix.Charts;
@@ -43,17 +45,18 @@ public abstract class SeriesBase : ChartElementWithChildren
 
     /// <summary>The delay before the animation starts, in milliseconds. Pies wait 400 by default, everything else 0.</summary>
     [Parameter] public double? AnimationBegin { get; set; }
+
     [Parameter] public double? AnimationDuration { get; set; }
     [Parameter] public AnimationEasing AnimationEasing { get; set; } = AnimationEasing.Ease;
 
-    /// <summary>Shows each data point's value as a label (recharts' <c>label</c>).</summary>
+    /// <summary>Shows each data point's value as a label (<c>label</c> in recharts).</summary>
     [Parameter] public bool Label { get; set; }
 
     /// <summary>Any other SVG attributes, for the series' shapes.</summary>
-    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
-    internal string SeriesId => Id ?? (_generatedId ??= $"recharts-{GetType().Name.ToLowerInvariant()}-{Interlocked.Increment(ref _ids)}");
-    private string? _generatedId;
+    internal string SeriesId => Id ?? (field ??= $"recharts-{GetType().Name.ToLowerInvariant()}-{Interlocked.Increment(ref _ids)}");
 }
 
 /// <summary>A cartesian series: area, bar or line.</summary>
@@ -63,7 +66,7 @@ public abstract class CartesianSeries : SeriesBase
     [Parameter] public string YAxisId { get; set; } = "0";
 }
 
-/// <summary>An area under (or between) a line (recharts' <c>Area</c>).</summary>
+/// <summary>An area under (or between) a line (<c>Area</c> in recharts).</summary>
 public sealed class Area : CartesianSeries
 {
     [Parameter] public CurveType Type { get; set; } = CurveType.Linear;
@@ -85,7 +88,7 @@ public sealed class Area : CartesianSeries
     [Parameter] public AreaBaseValue? BaseValue { get; set; }
 }
 
-/// <summary>Bars (recharts' <c>Bar</c>).</summary>
+/// <summary>Bars (<c>Bar</c> in recharts).</summary>
 public sealed class Bar : CartesianSeries
 {
     [Parameter] public string? StackId { get; set; }
@@ -106,7 +109,7 @@ public sealed class Bar : CartesianSeries
     [Parameter] public RenderFragment<BarShapeContext>? Shape { get; set; }
 }
 
-/// <summary>A line (recharts' <c>Line</c>).</summary>
+/// <summary>A line (<c>Line</c> in recharts).</summary>
 public sealed class Line : CartesianSeries
 {
     [Parameter] public CurveType Type { get; set; } = CurveType.Linear;
@@ -122,13 +125,13 @@ public sealed class Line : CartesianSeries
     [Parameter] public bool AnimateNewValues { get; set; } = true;
 }
 
-/// <summary>A pie or donut (recharts' <c>Pie</c>). It has its own data.</summary>
-/// <typeparam name="TItem">The type of a data point.</typeparam>
-public sealed class Pie<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)] TItem> : PieBase
+/// <summary>A pie or donut (<c>Pie</c> in recharts). It has its own data.</summary>
+/// <typeparam name="TItem">The type of each data point.</typeparam>
+public sealed class Pie<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TItem> : PieBase
 {
     [Parameter] public IEnumerable<TItem>? Data { get; set; }
 
-    internal override Core.ChartData PieData => Core.ChartData.From(Data);
+    internal override ChartData PieData => ChartData.From(Data);
 }
 
 /// <summary>The settings of a <see cref="Pie{TItem}"/>.</summary>
@@ -165,10 +168,10 @@ public abstract class PieBase : SeriesBase
     /// <summary>How the slice under the tooltip is drawn.</summary>
     [Parameter] public ShapeOptions ActiveShape { get; set; } = ShapeOptions.Hidden;
 
-    internal abstract Core.ChartData PieData { get; }
+    internal abstract ChartData PieData { get; }
 }
 
-/// <summary>A radar's polygon (recharts' <c>Radar</c>).</summary>
+/// <summary>A radar's polygon (<c>Radar</c> in recharts).</summary>
 public sealed class Radar : SeriesBase
 {
     [Parameter] public ShapeOptions Dot { get; set; } = ShapeOptions.Hidden;
@@ -179,7 +182,7 @@ public sealed class Radar : SeriesBase
     [Parameter] public string RadiusAxisId { get; set; } = "0";
 }
 
-/// <summary>Bars bent around a circle (recharts' <c>RadialBar</c>).</summary>
+/// <summary>Bars bent around a circle (<c>RadialBar</c> in recharts).</summary>
 public sealed class RadialBar : SeriesBase
 {
     [Parameter] public ShapeOptions Background { get; set; } = ShapeOptions.Hidden;
@@ -201,10 +204,12 @@ public sealed class Cell : ChartChild
     [Parameter] public string? Fill { get; set; }
     [Parameter] public string? Stroke { get; set; }
     [Parameter] public string? Class { get; set; }
-    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 }
 
-/// <summary>A label: on an axis, in the middle of a pie, on a radial axis (recharts' <c>Label</c>).</summary>
+/// <summary>A label: on an axis, in the middle of a pie, on a radial axis (<c>Label</c> in recharts).</summary>
 public sealed class Label : ChartChild
 {
     /// <summary>The text.</summary>
@@ -221,10 +226,12 @@ public sealed class Label : ChartChild
     [Parameter] public string? Fill { get; set; }
     [Parameter] public string? Class { get; set; }
     [Parameter] public TextAnchor? TextAnchor { get; set; }
-    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 }
 
-/// <summary>A label on every data point of a series (recharts' <c>LabelList</c>).</summary>
+/// <summary>A label on every data point of a series (<c>LabelList</c> in recharts).</summary>
 public sealed class LabelList : ChartChild
 {
     /// <summary>The field to show; defaults to the series' value.</summary>
@@ -239,10 +246,12 @@ public sealed class LabelList : ChartChild
     [Parameter] public string? Class { get; set; }
     [Parameter] public TextAnchor? TextAnchor { get; set; }
     [Parameter] public bool TextBreakAll { get; set; }
-    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 }
 
-/// <summary>The tooltip (recharts' <c>Tooltip</c>).</summary>
+/// <summary>The tooltip (<c>Tooltip</c> in recharts).</summary>
 public class Tooltip : ChartElement
 {
     /// <summary>Draws the tooltip's content yourself.</summary>
@@ -281,7 +290,7 @@ public class Tooltip : ChartElement
     [Parameter] public AnimationMode IsAnimationActive { get; set; } = AnimationMode.Auto;
     [Parameter] public double AnimationDuration { get; set; } = 400;
     [Parameter] public AnimationEasing AnimationEasing { get; set; } = AnimationEasing.Ease;
-    [Parameter] public bool UseTranslate3d { get; set; }
+    [Parameter] public bool UseTranslate3D { get; set; }
     [Parameter] public string? WrapperStyle { get; set; }
     [Parameter] public string? ContentStyle { get; set; }
     [Parameter] public string? LabelStyle { get; set; }
@@ -291,7 +300,7 @@ public class Tooltip : ChartElement
     [Parameter] public string AxisId { get; set; } = "0";
 }
 
-/// <summary>The legend (recharts' <c>Legend</c>).</summary>
+/// <summary>The legend (<c>Legend</c> in recharts).</summary>
 public class Legend : ChartElement
 {
     /// <summary>Draws the legend's content yourself.</summary>

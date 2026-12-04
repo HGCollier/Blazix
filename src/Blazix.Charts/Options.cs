@@ -1,12 +1,11 @@
 using Blazix.Charts.Core;
-using Microsoft.AspNetCore.Components;
 
 namespace Blazix.Charts;
 
 /// <summary>
 /// Shows or hides a part of a chart (a dot, a bar's background, the tooltip cursor, an axis line) and styles it.
 /// <c>false</c> hides it and <c>true</c> shows it with its defaults, as in recharts; an object sets its SVG attributes,
-/// like recharts' <c>dot={{ r: 6 }}</c>.
+/// like <c>dot={{ r: 6 }}</c> in recharts.
 /// </summary>
 public sealed class ShapeOptions
 {
@@ -67,11 +66,11 @@ public readonly record struct RectRadius
     public static implicit operator RectRadius(double all) => new() { All = all };
     public static implicit operator RectRadius(int all) => new() { All = all };
     public static implicit operator RectRadius(double[] corners) => new() { Corners = corners };
-    public static implicit operator RectRadius(int[] corners) => new() { Corners = corners.Select(c => (double)c).ToArray() };
+    public static implicit operator RectRadius(int[] corners) => new() { Corners = [.. corners.Select(c => (double)c)] };
 
     /// <summary>Equal radii are equal, whichever arrays hold them.</summary>
     public bool Equals(RectRadius other) =>
-        All == other.All && (Corners ?? []).AsSpan().SequenceEqual(other.Corners ?? []) && (Corners is null) == (other.Corners is null);
+        All == other.All && (Corners ?? []).AsSpan().SequenceEqual(other.Corners ?? []) && Corners is null == other.Corners is null;
 
     /// <inheritdoc />
     public override int GetHashCode() => HashCode.Combine(All, Corners?.Length);
@@ -114,7 +113,7 @@ public sealed class TooltipPayloadEntry
     /// <summary>The data point (row) the value came from.</summary>
     public object? Payload { get; init; }
 
-    /// <summary>The series' colour: its stroke, else its fill.</summary>
+    /// <summary>The series' color: its stroke, else its fill.</summary>
     public string? Color { get; init; }
 
     public string? Fill { get; init; }
@@ -131,7 +130,7 @@ public sealed class TooltipPayloadEntry
     /// <summary>The id of the graphical item (series) the entry belongs to.</summary>
     public string? GraphicalItemId { get; init; }
 
-    /// <summary>Reads another field of the data point, as recharts' <c>payload[key]</c> does.</summary>
+    /// <summary>Reads another field of the data point, as <c>payload[key]</c> in recharts does.</summary>
     public object? GetPayloadValue(string key) => Payload is null ? null : PayloadAccessor?.Get(Payload, key);
 
     internal DataAccessor? PayloadAccessor { get; init; }
@@ -149,7 +148,7 @@ public sealed class LegendPayloadEntry
     /// <summary>The series' data key.</summary>
     public string? DataKey { get; init; }
 
-    /// <summary>Whether the series is hidden (drawn in the inactive colour).</summary>
+    /// <summary>Whether the series is hidden (drawn in the inactive color).</summary>
     public bool Inactive { get; init; }
 
     /// <summary>For a pie, the data point the slice shows.</summary>
@@ -164,7 +163,7 @@ public sealed class LegendPayloadEntry
     public object? GetPayloadValue(string key) => Payload is null ? null : PayloadAccessor?.Get(Payload, key);
 }
 
-/// <summary>What a custom tooltip <c>Content</c> receives: recharts' <c>TooltipContentProps</c>.</summary>
+/// <summary>What a custom tooltip <c>Content</c> receives: <c>TooltipContentProps</c> in recharts.</summary>
 public sealed class TooltipContentContext
 {
     /// <summary>Whether the tooltip is showing.</summary>
@@ -176,7 +175,7 @@ public sealed class TooltipContentContext
     /// <summary>The active category (the tooltip axis' value), for axis tooltips.</summary>
     public object? Label { get; init; }
 
-    /// <summary>The index of the active data point (recharts' <c>activeIndex</c>).</summary>
+    /// <summary>The index of the active data point (<c>activeIndex</c> in recharts).</summary>
     public int? ActiveIndex { get; init; }
 
     /// <summary>Where the tooltip points, in chart pixels.</summary>
@@ -239,6 +238,7 @@ public sealed class LabelContext
 
     /// <summary>Where the default label would draw its text, and how it would anchor it.</summary>
     public double X { get; init; }
+
     public double Y { get; init; }
     public TextAnchor TextAnchor { get; init; }
     public VerticalAnchor VerticalAnchor { get; init; }
@@ -251,7 +251,7 @@ public sealed class LabelContext
     public object? GetPayloadValue(string key) => Payload is null ? null : PayloadAccessor?.Get(Payload, key);
 }
 
-/// <summary>What a custom dot receives (recharts' <c>DotProps</c>).</summary>
+/// <summary>What a custom dot receives (<c>DotProps</c> in recharts).</summary>
 public sealed class DotContext
 {
     public double Cx { get; init; }
@@ -271,7 +271,7 @@ public sealed class DotContext
     public object? GetPayloadValue(string key) => Payload is null ? null : PayloadAccessor?.Get(Payload, key);
 }
 
-/// <summary>What a custom bar shape receives (recharts' <c>BarShapeProps</c>). Draw it with <see cref="Rectangle"/>.</summary>
+/// <summary>What a custom bar shape receives (<c>BarShapeProps</c> in recharts). Draw it with <see cref="Rectangle"/>.</summary>
 public sealed class BarShapeContext
 {
     public double X { get; init; }
@@ -329,7 +329,7 @@ public sealed class SectorShapeContext
     public object? GetPayloadValue(string key) => Payload is null ? null : PayloadAccessor?.Get(Payload, key);
 }
 
-/// <summary>What a custom pie label receives (recharts' <c>PieLabelRenderProps</c>).</summary>
+/// <summary>What a custom pie label receives (<c>PieLabelRenderProps</c> in recharts).</summary>
 public sealed class PieLabelContext
 {
     /// <summary>Where the label goes: past the slice's outer edge.</summary>

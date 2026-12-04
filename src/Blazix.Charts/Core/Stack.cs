@@ -1,6 +1,6 @@
 namespace Blazix.Charts.Core;
 
-/// <summary>d3-shape's <c>stack</c> with order none and recharts' offsets (<c>getStackedData</c>).</summary>
+/// <summary>d3-shape's <c>stack</c> with order none and the offsets recharts adds (<c>getStackedData</c>).</summary>
 internal static class Stacker
 {
     /// <summary>
@@ -42,7 +42,7 @@ internal static class Stacker
                 None(series, order);
                 break;
         }
-        // A value that is itself a [low, high] range replaces the stacked pair (recharts' getStackedData).
+        // A value that is itself a [low, high] range replaces the stacked pair (getStackedData in recharts).
         for (var i = 0; i < n; i++)
         {
             for (var j = 0; j < m; j++)

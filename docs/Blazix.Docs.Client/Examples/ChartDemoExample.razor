@@ -56,9 +56,9 @@
 
     private readonly ChartConfig _chartConfig = new()
     {
-        ["views"] = new() { Label = "Page Views" },
-        ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-2)" },
-        ["mobile"] = new() { Label = "Mobile", Color = "var(--chart-1)" },
+        ["views"] = new ChartConfigItem { Label = "Page Views" },
+        ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "var(--chart-2)" },
+        ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "var(--chart-1)" },
     };
 
     private int Total(string key) => _chartData.Sum(d => key == "desktop" ? d.Desktop : d.Mobile);

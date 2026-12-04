@@ -40,7 +40,7 @@ internal sealed class ReflectContext(IPathContext context) : IPathContext
 
 internal static class Curves
 {
-    /// <summary>recharts' <c>getCurveFactory</c>: <c>monotone</c> and <c>bump</c> pick X or Y by the chart's layout.</summary>
+    /// <summary><c>getCurveFactory</c> from recharts: <c>monotone</c> and <c>bump</c> pick X or Y by the chart's layout.</summary>
     public static Func<IPathContext, ICurve> Factory(CurveType type, ChartLayout? layout)
     {
         var vertical = layout == ChartLayout.Vertical;
@@ -57,7 +57,9 @@ internal static class Curves
             CurveType.MonotoneY => c => new MonotoneCurve(new ReflectContext(c), swap: true),
             CurveType.Monotone => layout is null
                 ? c => new LinearCurve(c)
-                : vertical ? c => new MonotoneCurve(new ReflectContext(c), swap: true) : c => new MonotoneCurve(c),
+                : vertical
+                    ? c => new MonotoneCurve(new ReflectContext(c), swap: true)
+                    : c => new MonotoneCurve(c),
             CurveType.Natural => c => new NaturalCurve(c),
             CurveType.Step => c => new StepCurve(c, 0.5),
             CurveType.StepBefore => c => new StepCurve(c, 0),
@@ -417,8 +419,8 @@ internal sealed class MonotoneCurve(IPathContext context, bool swap = false) : I
         var h0 = _x1 - _x0;
         var h1 = x2 - _x1;
         // JavaScript's `h0 || h1 < 0 && -0`: a zero width divides by -0 (or 0) to give ±Infinity.
-        var d0 = h0 != 0 ? h0 : (h1 < 0 ? -0.0 : 0.0);
-        var d1 = h1 != 0 ? h1 : (h0 < 0 ? -0.0 : 0.0);
+        var d0 = h0 != 0 ? h0 : h1 < 0 ? -0.0 : 0.0;
+        var d1 = h1 != 0 ? h1 : h0 < 0 ? -0.0 : 0.0;
         var s0 = (_y1 - _y0) / d0;
         var s1 = (y2 - _y1) / d1;
         var p = (s0 * h1 + s1 * h0) / (h0 + h1);
@@ -621,7 +623,7 @@ internal sealed class StepCurve(IPathContext context, double t) : ICurve
 
     public void LineEnd()
     {
-        if (0 < _t && _t < 1 && _point == 2)
+        if (_t is > 0 and < 1 && _point == 2)
         {
             context.LineTo(_x, _y);
         }

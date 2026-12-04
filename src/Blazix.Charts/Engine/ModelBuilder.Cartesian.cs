@@ -77,7 +77,7 @@ internal sealed partial class ModelBuilder
 
         var tooltipAxis = model.Axis(TooltipAxisKind, TooltipAxisId);
         model.TooltipAxis = tooltipAxis;
-        if (tooltipAxis?.Scale is { } tooltipScale && tooltipAxis.Range is { } tooltipRange)
+        if (tooltipAxis is { Scale: { } tooltipScale, Range: { } tooltipRange })
         {
             var reversed = tooltipAxis.Settings.Reversed ? (tooltipRange.R1, tooltipRange.R0) : tooltipRange;
             model.TooltipTicks = AxisTicks(tooltipAxis, tooltipScale, reversed, forTooltip: true);
@@ -94,7 +94,7 @@ internal sealed partial class ModelBuilder
             foreach (var axis in group.OrderBy(a => a.Id, StringComparer.Ordinal))
             {
                 position ??= axis.Side == AxisSide.Top ? _offset.Top : _ctx.Height - _offset.Bottom;
-                var needSpace = (axis.Side == AxisSide.Top && !axis.Mirror) || (axis.Side == AxisSide.Bottom && axis.Mirror);
+                var needSpace = axis is { Side: AxisSide.Top, Mirror: false } or { Side: AxisSide.Bottom, Mirror: true };
                 if (model.Axis(AxisKind.XAxis, axis.Id) is { } m)
                 {
                     m.X = _offset.Left;
@@ -109,7 +109,7 @@ internal sealed partial class ModelBuilder
             foreach (var axis in group.OrderBy(a => a.Id, StringComparer.Ordinal))
             {
                 position ??= axis.Side == AxisSide.Left ? _offset.Left : _ctx.Width - _offset.Right;
-                var needSpace = (axis.Side == AxisSide.Left && !axis.Mirror) || (axis.Side == AxisSide.Right && axis.Mirror);
+                var needSpace = axis is { Side: AxisSide.Left, Mirror: false } or { Side: AxisSide.Right, Mirror: true };
                 if (model.Axis(AxisKind.YAxis, axis.Id) is { } m)
                 {
                     m.X = position.Value - (needSpace ? 1 : 0) * axis.Width;
@@ -120,13 +120,13 @@ internal sealed partial class ModelBuilder
         }
     }
 
-    /// <summary>recharts' <c>getCateCoordinateOfLine</c>.</summary>
+    /// <summary><c>getCateCoordinateOfLine</c> from recharts.</summary>
     private double? CateCoordinateOfLine(AxisModel axis, IReadOnlyList<TickItem>? ticks, double bandSize, object? entry, int index, DataKey? dataKey)
     {
         var settings = axis.Settings;
         if (settings.Type == AxisType.Category)
         {
-            if (!settings.AllowDuplicatedCategory && settings.DataKey is not null && Get(entry, settings.DataKey) is { } value)
+            if (settings is { AllowDuplicatedCategory: false, DataKey: not null } && Get(entry, settings.DataKey) is { } value)
             {
                 var key = DomainKeyComparer.Key(value);
                 var matched = ticks?.FirstOrDefault(t => DomainKeyComparer.Instance.Equals(DomainKeyComparer.Key(t.Value), key));
@@ -141,7 +141,7 @@ internal sealed partial class ModelBuilder
         return scaled is { } s && !double.IsNaN(s) ? s : null;
     }
 
-    /// <summary>recharts' <c>getCateCoordinateOfBar</c>.</summary>
+    /// <summary><c>getCateCoordinateOfBar</c> from recharts.</summary>
     private double? CateCoordinateOfBar(AxisModel axis, IReadOnlyList<TickItem> ticks, double offset, double bandSize, object? entry, int index)
     {
         if (axis.Settings.Type == AxisType.Category)
@@ -157,7 +157,7 @@ internal sealed partial class ModelBuilder
         return axis.Scale.Map(value) is { } scaled && !double.IsNaN(scaled) ? scaled - bandSize / 2 + offset : null;
     }
 
-    /// <summary>recharts' <c>getBaseValueOfBar</c>.</summary>
+    /// <summary><c>getBaseValueOfBar</c> from recharts.</summary>
     private static object? BaseValueOfBar(AxisModel numericAxis)
     {
         var domain = numericAxis.Scale!.Domain;
@@ -230,7 +230,7 @@ internal sealed partial class ModelBuilder
                 valueArray = pair is null ? null : new object?[] { pair[0], pair[1] };
                 value0 = pair?[0];
                 value1 = pair?[1];
-                if (value1 is { } v && double.IsNaN(v))
+                if (value1 is double.NaN)
                 {
                     value1 = null;
                 }
@@ -336,7 +336,7 @@ internal sealed partial class ModelBuilder
         }
 
         // selectAllVisibleBars + combineBarSizeList
-        var visibleBars = allItems.Where(i => i.Kind == SeriesKind.Bar && !i.Hide
+        var visibleBars = allItems.Where(i => i is { Kind: SeriesKind.Bar, Hide: false }
             && (horizontal ? i.XAxisId == item.XAxisId : i.YAxisId == item.YAxisId)).ToList();
         var axisSize = horizontal ? xAxis.Width : yAxis.Height;
         var sizeList = BarSizeList(visibleBars, axisSize);
@@ -430,7 +430,7 @@ internal sealed partial class ModelBuilder
                     width += delta;
                 }
             }
-            if (x is null || y is null || width is null || height is null || (bar.Shape is null && (width == 0 || height == 0)))
+            if (x is null || y is null || width is null || (bar.Shape is null && (width == 0 || height == 0)))
             {
                 continue;
             }
@@ -448,7 +448,7 @@ internal sealed partial class ModelBuilder
                 TooltipPosition = new ChartPoint(x.Value + width.Value / 2, y.Value + height.Value / 2),
                 OriginalDataIndex = index,
                 Cell = cell,
-                Fill = cell?.Fill ?? (Get(entry, FillKey) as string),
+                Fill = cell?.Fill ?? Get(entry, FillKey) as string,
             });
         }
         return new BarGeometry
@@ -496,13 +496,13 @@ internal sealed partial class ModelBuilder
             return size is { } s ? s.Resolve(totalSize ?? 0) : null;
         }
         var stacked = bars.Where(b => b.StackId is not null).GroupBy(b => b.StackId!)
-            .Select(g => new BarCategory(g.Key, g.Select(b => b.DataKey).Where(k => k is not null).Select(k => k!).ToList(), BarSizeOf(g.First().BarSize)));
+            .Select(g => new BarCategory(g.Key, [.. g.Select(b => b.DataKey).Where(k => k is not null).Select(k => k!)], BarSizeOf(g.First().BarSize)));
         var unstacked = bars.Where(b => b.StackId is null)
             .Select(b => new BarCategory(null, b.DataKey is null ? [] : [b.DataKey], BarSizeOf(b.BarSize)));
-        return stacked.Concat(unstacked).ToList();
+        return [.. stacked, .. unstacked];
     }
 
-    /// <summary>recharts' <c>combineAllBarPositions</c> and <c>getBarPositions</c>.</summary>
+    /// <summary><c>combineAllBarPositions</c> and <c>getBarPositions</c> from recharts.</summary>
     private List<BarPosition>? AllBarPositions(List<BarCategory> sizeList, double? globalMaxBarSize, double barBandSize, double? bandSize, double? childMaxBarSize)
     {
         var maxBarSize = childMaxBarSize ?? globalMaxBarSize;
@@ -564,17 +564,17 @@ internal sealed partial class ModelBuilder
         }
         if (differs)
         {
-            result = result.Select(p => p with { Offset = p.Offset - barBandSize / 2 }).ToList();
+            result = [.. result.Select(p => p with { Offset = p.Offset - barBandSize / 2 })];
         }
         return result;
     }
 
-    private void AddCartesianTooltipSources(ChartModel model, IReadOnlyList<ItemRef> items)
+    private static void AddCartesianTooltipSources(ChartModel model, IReadOnlyList<ItemRef> items)
     {
         foreach (var item in items)
         {
             var element = item.Element;
-            string? color = element switch
+            var color = element switch
             {
                 Area a => LegendColor(a.Stroke ?? "#3182bd", a.Fill ?? "#3182bd"),
                 Line l => l.Stroke ?? "#3182bd",
@@ -610,7 +610,7 @@ internal sealed partial class ModelBuilder
 
     private static string? LegendColor(string? stroke, string? fill) => stroke is not null && stroke != "none" ? stroke : fill;
 
-    /// <summary>recharts' <c>getTooltipNameProp</c>: the name, else a string data key.</summary>
+    /// <summary><c>getTooltipNameProp</c> from recharts: the name, else a string data key.</summary>
     private static string? TooltipName(string? name, DataKey? dataKey) =>
         !string.IsNullOrEmpty(name) ? name : dataKey?.Name;
 
@@ -697,11 +697,12 @@ internal sealed partial class ModelBuilder
 internal static class LodashSort
 {
     public static List<T> SortBy<T>(IEnumerable<T> items, Func<T, object?> key) =>
-        items.Select((item, index) => (item, index, key: key(item)))
+    [
+        .. items.Select((item, index) => (item, index, key: key(item)))
             .OrderBy(x => x.key, Comparer)
             .ThenBy(x => x.index)
-            .Select(x => x.item)
-            .ToList();
+            .Select(x => x.item),
+    ];
 
     private static readonly IComparer<object?> Comparer = Comparer<object?>.Create(Compare);
 

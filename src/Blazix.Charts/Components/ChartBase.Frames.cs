@@ -1,3 +1,4 @@
+using System.Globalization;
 using Blazix.Charts.Core;
 using Blazix.Charts.Engine;
 
@@ -10,16 +11,14 @@ public abstract partial class ChartBase
     {
         public static readonly DoublesComparer Instance = new();
 
-        public new bool Equals(object? x, object? y) => x is double[] a && y is double[] b && a.AsSpan().SequenceEqual(b);
+        bool IEqualityComparer<object>.Equals(object? x, object? y) => x is double[] a && y is double[] b && a.AsSpan().SequenceEqual(b);
 
         public int GetHashCode(object obj) => 0;
     }
 
-    private static double[] Signature(IEnumerable<double?> values) => values.Select(v => v ?? double.NaN).ToArray();
+    private static double[] Signature(IEnumerable<double?> values) => [.. values.Select(v => v ?? double.NaN)];
 
     private static double AnimationDuration(SeriesBase series, double fallback) => series.AnimationDuration ?? fallback;
-
-    // ---------------------------------------------------------------- area
 
     internal sealed record AreaFrame(
         IReadOnlyList<AreaPoint> Points, double? BaseLineValue, IReadOnlyList<AreaPoint>? BaseLine, double? ClipAlpha, bool ShowLabels);
@@ -35,13 +34,16 @@ public abstract partial class ChartBase
         if (clock.Previous is AreaFrame prev)
         {
             var factor = (double)prev.Points.Count / Math.Max(1, geometry.Points.Count);
-            var points = t >= 1 ? geometry.Points : geometry.Points.Select((p, i) =>
-            {
-                var prevIndex = (int)Math.Floor(i * factor);
-                return prevIndex < prev.Points.Count
-                    ? new AreaPoint { X = Easing.Interpolate(prev.Points[prevIndex].X, p.X, t), Y = Easing.Interpolate(prev.Points[prevIndex].Y, p.Y, t), Value = p.Value, Payload = p.Payload }
-                    : p;
-            }).ToList();
+            var points = t >= 1 ? geometry.Points :
+            [
+                .. geometry.Points.Select((p, i) =>
+                {
+                    var prevIndex = (int)Math.Floor(i * factor);
+                    return prevIndex < prev.Points.Count
+                        ? new AreaPoint { X = Easing.Interpolate(prev.Points[prevIndex].X, p.X, t), Y = Easing.Interpolate(prev.Points[prevIndex].Y, p.Y, t), Value = p.Value, Payload = p.Payload }
+                        : p;
+                }),
+            ];
             double? baseValue = null;
             IReadOnlyList<AreaPoint>? baseLine = null;
             if (geometry.BaseLine is null)
@@ -50,13 +52,16 @@ public abstract partial class ChartBase
             }
             else
             {
-                baseLine = geometry.BaseLine.Select((p, i) =>
-                {
-                    var prevIndex = (int)Math.Floor(i * factor);
-                    return prev.BaseLine is not null && prevIndex < prev.BaseLine.Count
-                        ? new AreaPoint { X = Easing.Interpolate(prev.BaseLine[prevIndex].X, p.X, t), Y = Easing.Interpolate(prev.BaseLine[prevIndex].Y, p.Y, t), Payload = p.Payload }
-                        : p;
-                }).ToList();
+                baseLine =
+                [
+                    .. geometry.BaseLine.Select((p, i) =>
+                    {
+                        var prevIndex = (int)Math.Floor(i * factor);
+                        return prev.BaseLine is not null && prevIndex < prev.BaseLine.Count
+                            ? new AreaPoint { X = Easing.Interpolate(prev.BaseLine[prevIndex].X, p.X, t), Y = Easing.Interpolate(prev.BaseLine[prevIndex].Y, p.Y, t), Payload = p.Payload }
+                            : p;
+                    }),
+                ];
             }
             var frame = new AreaFrame(points, baseValue, baseLine, null, showLabels);
             if (t > 0)
@@ -74,7 +79,7 @@ public abstract partial class ChartBase
         return entry;
     }
 
-    /// <summary>recharts' <c>ClipRect</c>: the area's entry animation reveals it from the start of the category axis.</summary>
+    /// <summary><c>ClipRect</c> from recharts: the area's entry animation reveals it from the start of the category axis.</summary>
     private (double X, double Y, double Width, double Height)? AreaClipRect(AreaFrame frame, AreaGeometry geometry)
     {
         var points = frame.Points;
@@ -114,8 +119,6 @@ public abstract partial class ChartBase
         return (startX < endX ? startX : startX - width, 0, width, Math.Floor(maxY + extra));
     }
 
-    // ---------------------------------------------------------------- line
-
     internal sealed record LineFrame(IReadOnlyList<AreaPoint> Points, string? StrokeDasharray, bool ShowLabels);
 
     private LineFrame LineStep(LineGeometry geometry, ChartModel model, bool browser)
@@ -130,7 +133,7 @@ public abstract partial class ChartBase
             // charts.js draws the line along its length, measuring it itself.
             return new LineFrame(geometry.Points, line.StrokeDasharray, showLabels);
         }
-        var path = Shapes.CurvePath(line.Type, geometry.Points.Select(p => new NullablePoint(p.X, p.Y)).ToList(), Context.Layout, line.ConnectNulls);
+        var path = Shapes.CurvePath(line.Type, [.. geometry.Points.Select(p => new NullablePoint(p.X, p.Y))], Context.Layout, line.ConnectNulls);
         var totalLength = Shapes.PathLength(path) + 1;
         var startingPoint = clock.StartingPoint;
         var curLength = Math.Min(Easing.Interpolate(startingPoint, totalLength + startingPoint, t), totalLength);
@@ -149,23 +152,26 @@ public abstract partial class ChartBase
         {
             clock.LongestAnimatedLength = Math.Max(clock.LongestAnimatedLength, curLength);
         }
-        IReadOnlyList<AreaPoint> points = geometry.Points;
+        var points = geometry.Points;
         if (clock.Previous is IReadOnlyList<AreaPoint> prev && t < 1)
         {
             var factor = (double)prev.Count / Math.Max(1, geometry.Points.Count);
-            points = geometry.Points.Select((p, i) =>
-            {
-                var prevIndex = (int)Math.Floor(i * factor);
-                if (prevIndex < prev.Count)
+            points =
+            [
+                .. geometry.Points.Select((p, i) =>
                 {
-                    return new AreaPoint { X = Easing.Interpolate(prev[prevIndex].X, p.X, t), Y = Easing.Interpolate(prev[prevIndex].Y, p.Y, t), Value = p.Value, Payload = p.Payload };
-                }
-                if (line.AnimateNewValues)
-                {
-                    return new AreaPoint { X = Easing.Interpolate(model.Offset.Width * 2, p.X, t), Y = Easing.Interpolate(model.Offset.Height / 2, p.Y, t), Value = p.Value, Payload = p.Payload };
-                }
-                return p;
-            }).ToList();
+                    var prevIndex = (int)Math.Floor(i * factor);
+                    if (prevIndex < prev.Count)
+                    {
+                        return new AreaPoint { X = Easing.Interpolate(prev[prevIndex].X, p.X, t), Y = Easing.Interpolate(prev[prevIndex].Y, p.Y, t), Value = p.Value, Payload = p.Payload };
+                    }
+                    if (line.AnimateNewValues)
+                    {
+                        return new AreaPoint { X = Easing.Interpolate(model.Offset.Width * 2, p.X, t), Y = Easing.Interpolate(model.Offset.Height / 2, p.Y, t), Value = p.Value, Payload = p.Payload };
+                    }
+                    return p;
+                }),
+            ];
         }
         if (t > 0 && totalLength > 0)
         {
@@ -174,11 +180,11 @@ public abstract partial class ChartBase
         return new LineFrame(points, dasharray, showLabels);
     }
 
-    /// <summary>recharts' <c>getStrokeDasharray</c>: a dashed line's pattern, cut off at the drawn length.</summary>
+    /// <summary><c>getStrokeDasharray</c> from recharts: a dashed line's pattern, cut off at the drawn length.</summary>
     private static string PatternDasharray(double length, double totalLength, string pattern)
     {
         var lines = pattern.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries)
-            .Select(s => double.TryParse(s.Replace("px", "", StringComparison.Ordinal), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0)
+            .Select(s => double.TryParse(s.Replace("px", "", StringComparison.Ordinal), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0)
             .ToList();
         var lineLength = lines.Sum();
         if (lineLength == 0)
@@ -208,8 +214,6 @@ public abstract partial class ChartBase
         return string.Join(", ", result.Select(v => JsNumber.Format(v) + "px"));
     }
 
-    // ---------------------------------------------------------------- bar
-
     internal sealed record BarFrame(IReadOnlyList<BarRect> Rects, bool ShowLabels);
 
     private BarFrame BarStep(BarGeometry geometry, bool browser)
@@ -220,28 +224,31 @@ public abstract partial class ChartBase
             bar.AnimationBegin ?? 0, AnimationDuration(bar, 400), bar.AnimationEasing, browser);
         var prev = clock.Previous as IReadOnlyList<BarRect>;
         var horizontal = Context.Layout == ChartLayout.Horizontal;
-        IReadOnlyList<BarRect> rects = t >= 1 ? geometry.Rects : geometry.Rects.Select((r, i) =>
-        {
-            var copy = Copy(r);
-            if (prev is not null && i < prev.Count)
+        var rects = t >= 1 ? geometry.Rects :
+        [
+            .. geometry.Rects.Select((r, i) =>
             {
-                copy.X = Easing.Interpolate(prev[i].X, r.X, t);
-                copy.Y = Easing.Interpolate(prev[i].Y, r.Y, t);
-                copy.Width = Easing.Interpolate(prev[i].Width, r.Width, t);
-                copy.Height = Easing.Interpolate(prev[i].Height, r.Height, t);
-            }
-            else if (horizontal)
-            {
-                copy.Height = Easing.Interpolate(0, r.Height, t);
-                copy.Y = Easing.Interpolate(r.StackedBarStart, r.Y, t);
-            }
-            else
-            {
-                copy.Width = Easing.Interpolate(0, r.Width, t);
-                copy.X = Easing.Interpolate(r.StackedBarStart, r.X, t);
-            }
-            return copy;
-        }).ToList();
+                var copy = Copy(r);
+                if (prev is not null && i < prev.Count)
+                {
+                    copy.X = Easing.Interpolate(prev[i].X, r.X, t);
+                    copy.Y = Easing.Interpolate(prev[i].Y, r.Y, t);
+                    copy.Width = Easing.Interpolate(prev[i].Width, r.Width, t);
+                    copy.Height = Easing.Interpolate(prev[i].Height, r.Height, t);
+                }
+                else if (horizontal)
+                {
+                    copy.Height = Easing.Interpolate(0, r.Height, t);
+                    copy.Y = Easing.Interpolate(r.StackedBarStart, r.Y, t);
+                }
+                else
+                {
+                    copy.Width = Easing.Interpolate(0, r.Width, t);
+                    copy.X = Easing.Interpolate(r.StackedBarStart, r.X, t);
+                }
+                return copy;
+            }),
+        ];
         if (t > 0)
         {
             clock.LastRendered = rects;
@@ -255,8 +262,6 @@ public abstract partial class ChartBase
         Payload = r.Payload, Background = r.Background, TooltipPosition = r.TooltipPosition, OriginalDataIndex = r.OriginalDataIndex,
         Cell = r.Cell, Fill = r.Fill,
     };
-
-    // ---------------------------------------------------------------- pie
 
     internal sealed record SectorFrame(IReadOnlyList<SectorItem> Sectors, bool ShowLabels);
 
@@ -290,8 +295,6 @@ public abstract partial class ChartBase
         return new SectorFrame(step, !clock.Running);
     }
 
-    // ---------------------------------------------------------------- radar
-
     internal sealed record RadarFrame(IReadOnlyList<RadarPoint> Points, IReadOnlyList<RadarPoint> BaseLine, bool ShowLabels);
 
     private RadarFrame RadarStep(RadarGeometry geometry, bool browser)
@@ -308,16 +311,19 @@ public abstract partial class ChartBase
                 return points;
             }
             var factor = previous is null ? 0 : (double)previous.Count / Math.Max(1, points.Count);
-            return points.Select((p, i) =>
-            {
-                var prevPoint = previous is not null && (int)Math.Floor(i * factor) < previous.Count ? previous[(int)Math.Floor(i * factor)] : null;
-                return new RadarPoint
+            return
+            [
+                .. points.Select((p, i) =>
                 {
-                    X = prevPoint is not null ? Easing.Interpolate(prevPoint.X, p.X, t) : Easing.Interpolate(p.Cx, p.X, t),
-                    Y = prevPoint is not null ? Easing.Interpolate(prevPoint.Y, p.Y, t) : Easing.Interpolate(p.Cy, p.Y, t),
-                    Cx = p.Cx, Cy = p.Cy, Radius = p.Radius, Angle = p.Angle, Name = p.Name, Value = p.Value, Payload = p.Payload,
-                };
-            }).ToList();
+                    var prevPoint = previous is not null && (int)Math.Floor(i * factor) < previous.Count ? previous[(int)Math.Floor(i * factor)] : null;
+                    return new RadarPoint
+                    {
+                        X = prevPoint is not null ? Easing.Interpolate(prevPoint.X, p.X, t) : Easing.Interpolate(p.Cx, p.X, t),
+                        Y = prevPoint is not null ? Easing.Interpolate(prevPoint.Y, p.Y, t) : Easing.Interpolate(p.Cy, p.Y, t),
+                        Cx = p.Cx, Cy = p.Cy, Radius = p.Radius, Angle = p.Angle, Name = p.Name, Value = p.Value, Payload = p.Payload,
+                    };
+                }),
+            ];
         }
         var frame = new RadarFrame(Interpolate(geometry.Points, prev?.Points), Interpolate(geometry.BaseLinePoints, prev?.BaseLine), !clock.Running);
         if (t > 0)
@@ -327,8 +333,6 @@ public abstract partial class ChartBase
         return frame;
     }
 
-    // ---------------------------------------------------------------- radial bar
-
     private SectorFrame RadialBarStep(RadialBarGeometry geometry, bool browser)
     {
         var radialBar = geometry.Element;
@@ -336,10 +340,13 @@ public abstract partial class ChartBase
         var (t, clock) = Context.Animate("radialBar:" + radialBar.SeriesId, signature, DoublesComparer.Instance, radialBar.IsAnimationActive,
             radialBar.AnimationBegin ?? 0, AnimationDuration(radialBar, 1500), radialBar.AnimationEasing, browser);
         var prev = clock.Previous as IReadOnlyList<SectorItem>;
-        IReadOnlyList<SectorItem> sectors = t >= 1 ? geometry.Sectors : geometry.Sectors.Select((s, i) =>
-            prev is not null && i < prev.Count
-                ? s.With(Easing.Interpolate(prev[i].StartAngle, s.StartAngle, t), Easing.Interpolate(prev[i].EndAngle, s.EndAngle, t))
-                : s.With(s.StartAngle, Easing.Interpolate(s.StartAngle, s.EndAngle, t))).ToList();
+        var sectors = t >= 1 ? geometry.Sectors :
+        [
+            .. geometry.Sectors.Select((s, i) =>
+                prev is not null && i < prev.Count
+                    ? s.With(Easing.Interpolate(prev[i].StartAngle, s.StartAngle, t), Easing.Interpolate(prev[i].EndAngle, s.EndAngle, t))
+                    : s.With(s.StartAngle, Easing.Interpolate(s.StartAngle, s.EndAngle, t))),
+        ];
         if (t > 0)
         {
             clock.LastRendered = sectors;

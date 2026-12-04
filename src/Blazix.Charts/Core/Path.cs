@@ -3,7 +3,7 @@ using System.Text;
 namespace Blazix.Charts.Core;
 
 /// <summary>
-/// d3-path's <c>Path</c>: builds an SVG path string. recharts' vendored d3-shape (victory-vendor) writes full precision;
+/// d3-path's <c>Path</c>: builds an SVG path string. The d3-shape recharts bundles (victory-vendor) writes full precision;
 /// pass <c>digits</c> to round as newer d3-shape does.
 /// </summary>
 internal sealed class PathBuilder

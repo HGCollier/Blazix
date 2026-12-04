@@ -6,7 +6,7 @@ using Microsoft.JSInterop;
 namespace Blazix.Charts;
 
 /// <summary>
-/// Sizes a chart to its container, and keeps it sized as the container resizes (recharts' <c>ResponsiveContainer</c>).
+/// Sizes a chart to its container, and keeps it sized as the container resizes (<c>ResponsiveContainer</c> in recharts).
 /// Until it has measured (while prerendering, say) it uses <see cref="InitialDimension"/>, and renders nothing without one.
 /// </summary>
 public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
@@ -21,7 +21,7 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
     private bool _measured;
     private bool _disposed;
 
-    [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
     [CascadingParameter] internal ResponsiveSize? Parent { get; set; }
 
@@ -65,8 +65,8 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
 
     private (double? Width, double? Height) Calculate(double? containerWidth, double? containerHeight)
     {
-        double? width = Width.IsPercent ? containerWidth : JsNumber.ToNumber(Width.Raw);
-        double? height = Height.IsPercent ? containerHeight : JsNumber.ToNumber(Height.Raw);
+        var width = Width.IsPercent ? containerWidth : JsNumber.ToNumber(Width.Raw);
+        var height = Height.IsPercent ? containerHeight : JsNumber.ToNumber(Height.Raw);
         if (Aspect is > 0 and var aspect)
         {
             if (width is > 0)
@@ -105,14 +105,14 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
             }
         }
         var (width, height) = Calculate(_containerWidth, _containerHeight);
-        var style = $"{(string.IsNullOrEmpty(Style) ? "" : Style.TrimEnd(';') + "; ")}width: {Css(Width)}; height: {Css(Height)}; min-width: {(MinWidth is { } mw ? Css(mw) : "0px")};"
+        var style = $"{(string.IsNullOrEmpty(Style) ? "" : Style.TrimEnd(';') + "; ")}width: {Css(Width)}; height: {Css(Height)}; min-width: {(MinWidth is { } mw ? Css(mw) : "0")};"
             + (MinHeight is { } mh ? $" min-height: {Css(mh)};" : "")
             + (MaxHeight is { } mx ? $" max-height: {JsNumber.Format(mx)}px;" : "");
         var inner = (Width.IsPercent, Height.IsPercent) switch
         {
-            (true, true) => "width: 0px; height: 0px; overflow: visible;",
-            (true, false) => "width: 0px; overflow-x: visible;",
-            (false, true) => "height: 0px; overflow-y: visible;",
+            (true, true) => "width: 0; height: 0; overflow: visible;",
+            (true, false) => "width: 0; overflow-x: visible;",
+            (false, true) => "height: 0; overflow-y: visible;",
             _ => null,
         };
         builder.OpenElement(2, "div");
@@ -148,7 +148,7 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
         }
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Charts/charts.js");
+            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Charts/charts.js");
             _self = DotNetObjectReference.Create(this);
             _observer = await _module.InvokeAsync<IJSObjectReference>("observeSize", _element, _self, Debounce);
         }

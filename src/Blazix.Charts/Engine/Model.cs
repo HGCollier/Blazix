@@ -2,11 +2,11 @@ using Blazix.Charts.Core;
 
 namespace Blazix.Charts.Engine;
 
-/// <summary>The space the axes, legend and margin take around the plot area (recharts' <c>ChartOffsetInternal</c>).</summary>
-internal sealed record Offset(double Top, double Right, double Bottom, double Left, double Width, double Height, double BrushBottom);
+/// <summary>The space the axes, legend and margin take around the plot area (<c>ChartOffsetInternal</c> in recharts).</summary>
+internal sealed record Offset(double Top, double Right, double Bottom, double Left, double Width, double Height);
 
 /// <summary>A tick: a value and where it sits on its axis.</summary>
-internal sealed record TickItem(double Coordinate, object? Value, int Index, double Offset)
+internal sealed record TickItem(double Coordinate, object? Value, int Index)
 {
     /// <summary>Where the label goes, after <c>getTicks</c> moved the first or last one inside the chart.</summary>
     public double? TickCoord { get; init; }
@@ -34,8 +34,10 @@ internal sealed class AxisSettings
     public IReadOnlyList<object?>? Ticks { get; init; }
     public NiceTicks NiceTicks { get; init; }
     public AxisPadding Padding { get; init; }
+
     /// <summary>Where a cartesian axis sits; null for the polar axes.</summary>
     public AxisSide? Side { get; init; }
+
     public double Height { get; init; }
     public double Width { get; init; }
     public AxisInterval Interval { get; init; } = AxisInterval.PreserveEnd;
@@ -45,7 +47,6 @@ internal sealed class AxisSettings
     public string? Unit { get; init; }
     public bool ShowTick { get; init; } = true;
     public CartesianAxisBase? Cartesian { get; init; }
-    public PolarAxisBase? Polar { get; init; }
 }
 
 /// <summary>An axis with its scale and ticks.</summary>
@@ -53,8 +54,7 @@ internal sealed class AxisModel
 {
     public required AxisSettings Settings { get; init; }
     public Scale? Scale { get; set; }
-    /// <summary>The scale the axis really uses: never <see cref="ScaleType.Auto"/>.</summary>
-    public ScaleType RealScaleType { get; set; }
+
     public IReadOnlyList<object?>? Domain { get; set; }
     public IReadOnlyList<double>? NiceTicks { get; set; }
     public (double R0, double R1)? Range { get; set; }
@@ -71,16 +71,16 @@ internal sealed class AxisModel
     public double Y { get; set; }
     public double Width { get; set; }
     public double Height { get; set; }
-    public bool IsCategorical { get; set; }
+    public bool IsCategorical { get; init; }
 }
 
-/// <summary>The polar chart's centre, radii and angles.</summary>
+/// <summary>The polar chart's center, radii and angles.</summary>
 internal sealed record PolarViewBox(double Cx, double Cy, double InnerRadius, double OuterRadius, double StartAngle, double EndAngle);
 
 internal sealed class AreaPoint
 {
-    public double? X { get; set; }
-    public double? Y { get; set; }
+    public double? X { get; init; }
+    public double? Y { get; init; }
     public object? Value { get; init; }
     public object? Payload { get; init; }
 }
@@ -127,10 +127,10 @@ internal sealed class SectorItem
 {
     public double Cx { get; init; }
     public double Cy { get; init; }
-    public double InnerRadius { get; set; }
-    public double OuterRadius { get; set; }
-    public double StartAngle { get; set; }
-    public double EndAngle { get; set; }
+    public double InnerRadius { get; init; }
+    public double OuterRadius { get; init; }
+    public double StartAngle { get; init; }
+    public double EndAngle { get; init; }
     public double MidAngle { get; init; }
     public double MiddleRadius { get; init; }
     public double Percent { get; init; }
@@ -162,8 +162,8 @@ internal sealed class PieGeometry
 
 internal sealed class RadarPoint
 {
-    public double X { get; set; }
-    public double Y { get; set; }
+    public double X { get; init; }
+    public double Y { get; init; }
     public double Cx { get; init; }
     public double Cy { get; init; }
     public double Radius { get; init; }

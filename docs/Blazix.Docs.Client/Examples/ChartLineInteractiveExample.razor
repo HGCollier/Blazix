@@ -135,9 +135,9 @@
 
     private readonly ChartConfig _chartConfig = new()
     {
-        ["views"] = new() { Label = "Page Views" },
-        ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-1)" },
-        ["mobile"] = new() { Label = "Mobile", Color = "var(--chart-2)" },
+        ["views"] = new ChartConfigItem { Label = "Page Views" },
+        ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "var(--chart-1)" },
+        ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "var(--chart-2)" },
     };
 
     private static readonly string[] Series = ["desktop", "mobile"];

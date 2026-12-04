@@ -172,8 +172,8 @@
     private const string ConfigCode = """
         private readonly ChartConfig _chartConfig = new()
         {
-            ["desktop"] = new() { Label = "Desktop", Color = "#2563eb" },
-            ["mobile"] = new() { Label = "Mobile", Color = "#60a5fa" },
+            ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "#2563eb" },
+            ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "#60a5fa" },
         };
         """;
 
@@ -271,18 +271,18 @@
     private const string ThemeConfigCode = """
         private readonly ChartConfig _chartConfig = new()
         {
-            ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-1)" },
-            ["mobile"] = new() { Label = "Mobile", Color = "var(--chart-2)" },
+            ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "var(--chart-1)" },
+            ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "var(--chart-2)" },
         };
         """;
 
     private const string ColorFormatsCode = """
         private readonly ChartConfig _chartConfig = new()
         {
-            ["desktop"] = new() { Label = "Desktop", Color = "#2563eb" },
-            ["mobile"] = new() { Label = "Mobile", Color = "hsl(220, 98%, 61%)" },
-            ["tablet"] = new() { Label = "Tablet", Color = "oklch(0.5 0.2 240)" },
-            ["laptop"] = new() { Label = "Laptop", Color = "var(--chart-2)" },
+            ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "#2563eb" },
+            ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "hsl(220, 98%, 61%)" },
+            ["tablet"] = new ChartConfigItem { Label = "Tablet", Color = "oklch(0.5 0.2 240)" },
+            ["laptop"] = new ChartConfigItem { Label = "Laptop", Color = "var(--chart-2)" },
         };
         """;
 
@@ -319,9 +319,9 @@
 
         private readonly ChartConfig _chartConfig = new()
         {
-            ["visitors"] = new() { Label = "Total Visitors" },
-            ["chrome"] = new() { Label = "Chrome", Color = "var(--chart-1)" },
-            ["safari"] = new() { Label = "Safari", Color = "var(--chart-2)" },
+            ["visitors"] = new ChartConfigItem { Label = "Total Visitors" },
+            ["chrome"] = new ChartConfigItem { Label = "Chrome", Color = "var(--chart-1)" },
+            ["safari"] = new ChartConfigItem { Label = "Safari", Color = "var(--chart-2)" },
         };
         """;
 
@@ -350,8 +350,8 @@
 
         private readonly ChartConfig _chartConfig = new()
         {
-            ["chrome"] = new() { Label = "Chrome", Color = "var(--chart-1)" },
-            ["safari"] = new() { Label = "Safari", Color = "var(--chart-2)" },
+            ["chrome"] = new ChartConfigItem { Label = "Chrome", Color = "var(--chart-1)" },
+            ["safari"] = new ChartConfigItem { Label = "Safari", Color = "var(--chart-2)" },
         };
         """;
 

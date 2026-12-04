@@ -8,7 +8,7 @@
     <CardContent Class="flex-1 pb-0">
         <ChartContainer Config="_chartConfig" Class="mx-auto aspect-square max-h-[250px]">
             <RadialBarChart Data="_chartData" StartAngle="0" EndAngle="250" OuterRadius="90" InnerRadius="80">
-                <PolarGrid GridType="PolarGridType.Circle" RadialLines="false" Stroke="none" Class="first:fill-muted last:fill-background" PolarRadius="@(new double[] { 90, 80 })" />
+                <PolarGrid GridType="PolarGridType.Circle" RadialLines="false" Stroke="none" Class="first:fill-muted last:fill-background" PolarRadius="[90, 80]" />
                 <RadialBar DataKey="visitors" Background="true" CornerRadius="10" />
                 <PolarRadiusAxis Tick="false" TickLine="false" AxisLine="false">
                     <Blazix.Charts.Label>
@@ -40,7 +40,7 @@
 
     private readonly ChartConfig _chartConfig = new()
     {
-        ["visitors"] = new() { Label = "Visitors" },
-        ["safari"] = new() { Label = "Safari", Color = "var(--chart-2)" },
+        ["visitors"] = new ChartConfigItem { Label = "Visitors" },
+        ["safari"] = new ChartConfigItem { Label = "Safari", Color = "var(--chart-2)" },
     };
 }

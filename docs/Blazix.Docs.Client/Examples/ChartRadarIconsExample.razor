@@ -49,8 +49,8 @@
 
     private readonly ChartConfig _chartConfig = new()
     {
-        ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-1)", Icon = IconFragment(LucideIcons.ArrowDownFromLine) },
-        ["mobile"] = new() { Label = "Mobile", Color = "var(--chart-2)", Icon = IconFragment(LucideIcons.ArrowUpFromLine) },
+        ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "var(--chart-1)", Icon = IconFragment(LucideIcons.ArrowDownFromLine) },
+        ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "var(--chart-2)", Icon = IconFragment(LucideIcons.ArrowUpFromLine) },
     };
 
     private static RenderFragment IconFragment(IconData data) => @<Icon Data="data" />;

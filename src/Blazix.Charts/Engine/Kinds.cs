@@ -1,6 +1,6 @@
 namespace Blazix.Charts.Engine;
 
-/// <summary>Which kind of chart a <see cref="ChartBase"/> is (recharts' chart names).</summary>
+/// <summary>Which kind of chart a <see cref="ChartBase"/> is (the chart names recharts uses).</summary>
 internal enum ChartKind
 {
     Area,
@@ -30,7 +30,7 @@ internal enum AxisSide
     Right,
 }
 
-/// <summary>The kind of a graphical item: a series of the chart.</summary>
+/// <summary>What kind of series a graphical item is.</summary>
 internal enum SeriesKind
 {
     Area,
@@ -81,16 +81,19 @@ internal enum AreaBaseKeyword
 
 internal static class KindNames
 {
-    /// <summary>recharts' name for the axis, as it appears in class names and the browser script.</summary>
-    public static string Name(this AxisKind kind) => kind switch
+    extension(AxisKind kind)
     {
-        AxisKind.XAxis => "xAxis",
-        AxisKind.YAxis => "yAxis",
-        AxisKind.AngleAxis => "angleAxis",
-        _ => "radiusAxis",
-    };
+        /// <summary>The name recharts gives the axis, as it appears in class names and the browser script.</summary>
+        public string Name() => kind switch
+        {
+            AxisKind.XAxis => "xAxis",
+            AxisKind.YAxis => "yAxis",
+            AxisKind.AngleAxis => "angleAxis",
+            _ => "radiusAxis",
+        };
 
-    public static bool IsCartesian(this AxisKind kind) => kind is AxisKind.XAxis or AxisKind.YAxis;
+        public bool IsCartesian() => kind is AxisKind.XAxis or AxisKind.YAxis;
+    }
 
     /// <summary>Whether ticks along this side are laid out across the width (the x axes).</summary>
     public static bool IsHorizontal(this AxisSide side) => side is AxisSide.Top or AxisSide.Bottom;

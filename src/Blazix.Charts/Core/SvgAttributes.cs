@@ -4,10 +4,8 @@ namespace Blazix.Charts.Core;
 /// An ordered set of SVG attributes, merged the way recharts spreads props: later values win, null removes nothing
 /// (it's skipped). Numbers are written as JavaScript writes them.
 /// </summary>
-internal sealed class SvgAttributes : Dictionary<string, object>
+internal sealed class SvgAttributes() : Dictionary<string, object>(StringComparer.Ordinal)
 {
-    public SvgAttributes() : base(StringComparer.Ordinal) { }
-
     public SvgAttributes Set(string name, string? value)
     {
         if (value is not null)
@@ -26,20 +24,11 @@ internal sealed class SvgAttributes : Dictionary<string, object>
         return this;
     }
 
-    public SvgAttributes Set(string name, int? value)
-    {
-        if (value is { } v)
-        {
-            this[name] = v.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        }
-        return this;
-    }
-
-    public SvgAttributes Merge(IReadOnlyDictionary<string, object>? other)
+    public void Merge(IReadOnlyDictionary<string, object>? other)
     {
         if (other is null)
         {
-            return this;
+            return;
         }
         foreach (var (key, value) in other)
         {
@@ -55,13 +44,6 @@ internal sealed class SvgAttributes : Dictionary<string, object>
                 _ => value,
             };
         }
-        return this;
-    }
-
-    public SvgAttributes With(Action<SvgAttributes> configure)
-    {
-        configure(this);
-        return this;
     }
 
     public SvgAttributes Copy()

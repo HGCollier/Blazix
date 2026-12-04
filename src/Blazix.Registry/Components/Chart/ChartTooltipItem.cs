@@ -4,6 +4,7 @@ using Blazix.Charts;
 namespace Blazix.Registry;
 
 /// <summary>What a <see cref="ChartTooltipContent"/> <c>Formatter</c> gets for each item.</summary>
+// ReSharper disable once NotAccessedPositionalProperty.Global
 public sealed record ChartTooltipItem(object Value, string Name, TooltipPayloadEntry Item, int Index, IReadOnlyList<TooltipPayloadEntry> Payload);
 
 /// <summary>Matches tooltip and legend items to the chart's config.</summary>

@@ -28,10 +28,10 @@ internal enum AnimationPhase
 internal sealed class Interaction
 {
     public bool Active { get; set; }
-    public string? Index { get; set; }
-    public ChartPoint? Coordinate { get; set; }
-    public string? DataKey { get; set; }
-    public string? GraphicalItemId { get; set; }
+    public string? Index { get; private set; }
+    public ChartPoint? Coordinate { get; private set; }
+    public string? DataKey { get; private set; }
+    public string? GraphicalItemId { get; private set; }
 
     public void Set(bool active, string? index, ChartPoint? coordinate, string? dataKey = null, string? itemId = null)
     {
@@ -43,7 +43,7 @@ internal sealed class Interaction
     }
 }
 
-/// <summary>recharts' tooltip slice: what the pointer, a click and the keyboard last did.</summary>
+/// <summary>The tooltip slice of the recharts store: what the pointer, a click and the keyboard last did.</summary>
 internal sealed class TooltipInteractions
 {
     public Interaction AxisHover { get; } = new();
@@ -90,7 +90,6 @@ internal sealed class ChartContext
     /// <summary>A unique id for clip paths and gradients.</summary>
     public string ChartId { get; set; }
 
-    // ---- options the chart root sets ----
     public ChartKind ChartKind { get; set; }
     public TooltipEventType DefaultTooltipEventType { get; set; } = TooltipEventType.Axis;
     public TooltipEventType[] ValidateTooltipEventTypes { get; set; } = [TooltipEventType.Axis];
@@ -108,7 +107,6 @@ internal sealed class ChartContext
     public AreaBaseValue? BaseValue { get; set; }
     public bool AccessibilityLayer { get; set; } = true;
 
-    // polar options
     public bool IsPolar { get; set; }
     public Length Cx { get; set; } = "50%";
     public Length Cy { get; set; } = "50%";
@@ -117,7 +115,6 @@ internal sealed class ChartContext
     public double StartAngle { get; set; }
     public double EndAngle { get; set; } = 360;
 
-    // ---- the browser ----
     public bool IsInteractive { get; set; }
     public bool PrefersReducedMotion { get; set; }
     public (double Width, double Height) LegendSize { get; set; }
@@ -160,7 +157,7 @@ internal sealed class ChartContext
     public bool SoftChangePending { get; set; }
 
     /// <summary>
-    /// An element got new objects as parameters. Outside the chart's own render they're a change; during it they're
+    /// An element got new objects as parameters. Outside the chart's own render, they're a change; during it, they're
     /// noted, and the chart redraws once after a render its own parent caused (see <c>ChartBase.OnAfterRenderAsync</c>).
     /// </summary>
     public void SoftInvalidate()
@@ -173,11 +170,10 @@ internal sealed class ChartContext
         Invalidate();
     }
 
-    // ---- text measurement (recharts' getStringSize) ----
-
     /// <summary>
-    /// A string's rendered size, as the browser measured it, or 0 × 0 until it has (which is what recharts gets while
-    /// rendering on the server). <paramref name="fontKey"/> names whose font to measure with: "" is the page default.
+    /// A string's rendered size (getStringSize in recharts), as the browser measured it, or 0 × 0 until it has (which is
+    /// what recharts gets while rendering on the server). <paramref name="fontKey"/> names whose font to measure with:
+    /// "" is the page default.
     /// </summary>
     public (double Width, double Height) MeasureText(string? text, string fontKey = "")
     {
@@ -229,9 +225,7 @@ internal sealed class ChartContext
 
     public IEnumerable<string> KnownFontKeys => _fonts.Keys;
 
-    // ---- animation ----
-
-    public static double NowMs => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
+    private static double NowMs => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
 
     /// <summary>Where the chart is in its life, which decides how its series animate.</summary>
     public AnimationPhase Phase { get; set; }
@@ -250,7 +244,7 @@ internal sealed class ChartContext
     public bool AnimatesInBrowser(AnimationMode mode, bool customShape) =>
         Phase == AnimationPhase.Live && !customShape && AnimationsAllowed(mode);
 
-    public AnimationClock Clock(string key)
+    private AnimationClock Clock(string key)
     {
         if (!_animations.TryGetValue(key, out var clock))
         {
@@ -260,13 +254,11 @@ internal sealed class ChartContext
         return clock;
     }
 
-    public void ForgetClock(string key) => _animations.Remove(key);
-
     public bool AnyAnimationRunning => _animations.Values.Any(a => a.Running);
 
     /// <summary>
     /// The progress (0–1, eased) of <paramref name="key"/>'s animation toward <paramref name="target"/>; a target
-    /// that differs from the last one starts a new animation (recharts' <c>useAnimationId</c>).
+    /// that differs from the last one starts a new animation (<c>useAnimationId</c> in recharts).
     /// </summary>
     public (double T, AnimationClock Clock) Animate(
         string key, object target, IEqualityComparer<object> comparer, AnimationMode mode, double begin, double duration,
@@ -278,7 +270,7 @@ internal sealed class ChartContext
         }
         if (Phase == AnimationPhase.Pending)
         {
-            // Before the chart is live it shows where its entry animation starts, as recharts' first frame does.
+            // Before the chart is live it shows where its entry animation starts, as recharts does in its first frame.
             return (0, new AnimationClock { Active = true, Running = true });
         }
         if (browser)
@@ -287,7 +279,7 @@ internal sealed class ChartContext
         }
         var clock = Clock(key);
         var now = NowMs;
-        var active = true;
+        const bool active = true;
         if (clock.Target is null || !comparer.Equals(clock.Target, target))
         {
             clock.Previous = clock.LastRendered;
@@ -327,6 +319,5 @@ internal sealed class ChartContext
         return (clock.Ease(elapsed / clock.Duration), clock);
     }
 
-    // ---- JS ----
     public IJSObjectReference? Controller { get; set; }
 }

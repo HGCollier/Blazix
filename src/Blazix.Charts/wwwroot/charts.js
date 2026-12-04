@@ -5,8 +5,6 @@
 
 const RADIAN = Math.PI / 180;
 
-// ------------------------------------------------------------------------------------------------ text measurement
-
 const SPAN_STYLE = {
   position: "absolute",
   top: "-20000px",
@@ -25,7 +23,7 @@ function measureText(text, style) {
   if (cached) {
     return cached;
   }
-  let size = [0, 0];
+  let size;
   try {
     let span = document.getElementById(MEASUREMENT_SPAN_ID);
     if (!span) {
@@ -54,8 +52,6 @@ function measureText(text, style) {
   stringCache.set(key, size);
   return size;
 }
-
-// ------------------------------------------------------------------------------------------------ geometry
 
 function mathSign(value) {
   return value === 0 ? 0 : value > 0 ? 1 : -1;
@@ -170,11 +166,12 @@ function inRangeOfSector(x, y, view) {
   return inRange ? { radius, angle: formatAngle + min * 360 } : null;
 }
 
-// recharts' combineActiveProps: the tick under the pointer, and where the tooltip points.
+// combineActiveProps from recharts: the tick under the pointer, and where the tooltip points.
 function activeProps(hit, pointer) {
   if (!hit || !hit.ticks || hit.ticks.length === 0 || !hit.range) {
     return null;
   }
+  const { axisType, polar } = hit;
   const ticks = hit.ticks.map(([index, coordinate]) => ({ index, coordinate }));
   const ordered = [...ticks].sort((a, b) => a.coordinate - b.coordinate);
   const { relativeX: x, relativeY: y } = pointer;
@@ -184,7 +181,7 @@ function activeProps(hit, pointer) {
       return null;
     }
     const pos = hit.layout === "horizontal" ? x : y;
-    const index = calculateActiveTickIndex(pos, ordered, ticks, hit.axisType, hit.range);
+    const index = calculateActiveTickIndex(pos, ordered, ticks, axisType, hit.range);
     const entry = ticks.find((t) => t.index === index);
     const coordinate = entry
       ? hit.layout === "horizontal"
@@ -193,17 +190,17 @@ function activeProps(hit, pointer) {
       : { x: 0, y: 0 };
     return { index, coordinate };
   }
-  if (!hit.polar) {
+  if (!polar) {
     return null;
   }
-  const range = inRangeOfSector(x, y, hit.polar);
+  const range = inRangeOfSector(x, y, polar);
   if (!range) {
     return null;
   }
   const pos = hit.layout === "centric" ? range.angle : range.radius;
-  const index = calculateActiveTickIndex(pos, ordered, ticks, hit.axisType, hit.range);
+  const index = calculateActiveTickIndex(pos, ordered, ticks, axisType, hit.range);
   const entry = ticks.find((t) => t.index === index);
-  const [cx, cy] = hit.polar;
+  const [cx, cy] = polar;
   let coordinate = { x: 0, y: 0 };
   if (entry) {
     coordinate =
@@ -213,8 +210,6 @@ function activeProps(hit, pointer) {
   }
   return { index, coordinate };
 }
-
-// ------------------------------------------------------------------------------------------------ tooltip placement
 
 function translateXY(settings, coordinate, key, offset, tooltipDimension, viewBoxStart, viewBoxDimension) {
   const position = key === "x" ? settings.positionX : settings.positionY;
@@ -247,7 +242,6 @@ const TOOLTIP_CLASSES = [
   "recharts-tooltip-wrapper-top",
 ];
 
-// ------------------------------------------------------------------------------------------------ animation
 // recharts animates by re-rendering every frame; here C# renders each shape's target once, with a data-anim
 // description, and the browser interpolates toward it from what it last drew, or the first time from recharts' entry
 // state (bars grow from their base, lines draw along their length, areas wipe in, sectors sweep, radars grow out).
@@ -313,7 +307,7 @@ function round4(value) {
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 
-// recharts' interpolate: rounds to four decimals.
+// interpolate from recharts: rounds to four decimals.
 function lerp(start, end, t) {
   return typeof start === "number" && typeof end === "number" ? round4(start + t * (end - start)) : end;
 }
@@ -370,7 +364,7 @@ function rectanglePath(x, y, width, height, radius) {
   return `M ${R(x)},${R(y)} h ${R(width)} v ${R(height)} h ${R(-width)} Z`;
 }
 
-// recharts' Sector paths.
+// Sector paths from recharts.
 function sectorPath(cx, cy, innerRadius, outerRadius, startAngle, endAngle, cornerRadius, forceCornerRadius, cornerIsExternal) {
   if (outerRadius < innerRadius || startAngle === endAngle) {
     return null;
@@ -440,7 +434,7 @@ function sectorPath(cx, cy, innerRadius, outerRadius, startAngle, endAngle, corn
   return path;
 }
 
-// recharts' Polygon paths.
+// Polygon paths from recharts.
 const validPoint = (p) => p != null && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 
 function polygonPath(points, connectNulls) {
@@ -512,10 +506,18 @@ class ReflectContext {
   }
 }
 
-class CurveLinear {
+class Curve {
   constructor(c) {
     this.c = c;
   }
+  areaStart() {}
+  areaEnd() {}
+  lineStart() {}
+  lineEnd() {}
+  point() {}
+}
+
+class CurveLinear extends Curve {
   areaStart() {
     this._line = 0;
   }
@@ -545,12 +547,7 @@ class CurveLinear {
   }
 }
 
-class CurveLinearClosed {
-  constructor(c) {
-    this.c = c;
-  }
-  areaStart() {}
-  areaEnd() {}
+class CurveLinearClosed extends Curve {
   lineStart() {
     this._point = 0;
   }
@@ -578,10 +575,7 @@ function basisPoint(that, x, y) {
   );
 }
 
-class CurveBasis {
-  constructor(c) {
-    this.c = c;
-  }
+class CurveBasis extends Curve {
   areaStart() {
     this._line = 0;
   }
@@ -767,9 +761,9 @@ function hermite(that, t0, t1) {
 }
 
 // monotoneX, or monotoneY (which runs monotoneX on reflected points).
-class CurveMonotone {
+class CurveMonotone extends Curve {
   constructor(c, reflect) {
-    this.c = reflect ? new ReflectContext(c) : c;
+    super(reflect ? new ReflectContext(c) : c);
     this.reflect = reflect;
   }
   areaStart() {
@@ -825,22 +819,22 @@ class CurveMonotone {
   }
 }
 
-function controlPoints(x) {
-  const n = x.length - 1;
+function controlPoints(values) {
+  const n = values.length - 1;
   const a = new Array(n);
   const b = new Array(n);
   const r = new Array(n);
   a[0] = 0;
   b[0] = 2;
-  r[0] = x[0] + 2 * x[1];
+  r[0] = values[0] + 2 * values[1];
   for (let i = 1; i < n - 1; ++i) {
     a[i] = 1;
     b[i] = 4;
-    r[i] = 4 * x[i] + 2 * x[i + 1];
+    r[i] = 4 * values[i] + 2 * values[i + 1];
   }
   a[n - 1] = 2;
   b[n - 1] = 7;
-  r[n - 1] = 8 * x[n - 1] + x[n];
+  r[n - 1] = 8 * values[n - 1] + values[n];
   for (let i = 1; i < n; ++i) {
     const m = a[i] / b[i - 1];
     b[i] -= m;
@@ -848,15 +842,12 @@ function controlPoints(x) {
   }
   a[n - 1] = r[n - 1] / b[n - 1];
   for (let i = n - 2; i >= 0; --i) a[i] = (r[i] - a[i + 1]) / b[i];
-  b[n - 1] = (x[n] + a[n - 1]) / 2;
-  for (let i = 0; i < n - 1; ++i) b[i] = 2 * x[i + 1] - a[i + 1];
+  b[n - 1] = (values[n] + a[n - 1]) / 2;
+  for (let i = 0; i < n - 1; ++i) b[i] = 2 * values[i + 1] - a[i + 1];
   return [a, b];
 }
 
-class CurveNatural {
-  constructor(c) {
-    this.c = c;
-  }
+class CurveNatural extends Curve {
   areaStart() {
     this._line = 0;
   }
@@ -894,9 +885,9 @@ class CurveNatural {
   }
 }
 
-class CurveStep {
+class CurveStep extends Curve {
   constructor(c, t) {
-    this.c = c;
+    super(c);
     this._t = t;
   }
   areaStart() {
@@ -942,7 +933,7 @@ class CurveStep {
   }
 }
 
-// recharts' getCurveFactory: monotone and bump pick X or Y by the layout.
+// getCurveFactory from recharts: monotone and bump pick X or Y by the layout.
 function curveFor(type, layout, context) {
   const vertical = layout === "v";
   switch (type) {
@@ -997,7 +988,7 @@ function linePath(points, type, layout, connectNulls) {
   return ctx.s || null;
 }
 
-// d3's area(): down to a number, or back along a base line of points (recharts' Curve with a baseLine).
+// d3's area(): down to a number, or back along a baseline of points (a recharts Curve with a baseLine).
 function areaPath(points, base, type, layout, connectNulls) {
   const ctx = new PathContext();
   const curve = curveFor(type, layout, ctx);
@@ -1041,7 +1032,7 @@ function areaPath(points, base, type, layout, connectNulls) {
   return ctx.s || null;
 }
 
-// recharts' animated stroke-dasharray for a line with a dash pattern of its own.
+// The stroke-dasharray recharts animates for a line with a dash pattern of its own.
 function patternDasharray(length, totalLength, pattern) {
   const lines = `${pattern}`.split(/[,\s]+/).map((n) => parseFloat(n));
   const lineLength = lines.reduce((a, b) => a + b, 0);
@@ -1254,13 +1245,14 @@ class Animator {
         const total = typeof el.getTotalLength === "function" ? el.getTotalLength() : 0;
         const startingPoint = prev ? (this.longest.get(key) ?? 0) : 0;
         const factor = prev ? prev.length / a.p.length : 0;
+        const { w: width, h: height } = a;
         return (t) => {
           let points = a.p;
           if (prev && t < 1) {
             points = a.p.map((entry, i) => {
               const from = prev[Math.floor(i * factor)];
               if (from) return stepPoint(from, entry, t);
-              return a.a && validPoint(entry) ? [lerp(a.w * 2, entry[0], t), lerp(a.h / 2, entry[1], t)] : entry;
+              return a.a && validPoint(entry) ? [lerp(width * 2, entry[0], t), lerp(height / 2, entry[1], t)] : entry;
             });
             el.setAttribute("d", linePath(points, a.c, a.l, a.n) ?? "");
           } else if (prev) {
@@ -1280,8 +1272,8 @@ class Animator {
         const paths = [fill, ...curves];
         const finals = paths.map((p) => p?.getAttribute("d"));
         if (!prev) {
-          // The entry: recharts' ClipRect opens along the category axis.
-          const rect = el.querySelector("clipPath rect");
+          // The entry opens the clip rect along the category axis, as recharts does.
+          const rect = el.getElementsByTagName("clipPath")[0]?.querySelector("rect");
           if (!rect) {
             shown.set(key, { p: a.p, b: a.b });
             return null;
@@ -1328,7 +1320,7 @@ class Animator {
         const single = el.querySelector("path.recharts-polygon");
         const paths = [...el.querySelectorAll(".recharts-polygon > path")];
         const finals = single ? [single.getAttribute("d")] : paths.map((p) => p.getAttribute("d"));
-        // Entry grows each point out from the centre; an update moves it from where it was.
+        // Entry grows each point out from the middle; an update moves it from where it was.
         const step = (target, previous, t) => {
           if (!target) return null;
           const factor = previous ? previous.length / target.length : 0;
@@ -1379,8 +1371,6 @@ class Animator {
     this.running.clear();
   }
 }
-
-// ------------------------------------------------------------------------------------------------ the chart controller
 
 class ChartController {
   constructor(wrapper, dotnet) {
@@ -1463,6 +1453,7 @@ class ChartController {
     this.dotnet.invokeMethodAsync(method, ...args).catch(() => {});
   }
 
+  // noinspection JSUnusedGlobalSymbols
   prefersReducedMotion() {
     return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
@@ -1578,7 +1569,8 @@ class ChartController {
       this.frame = 0;
     }
     this.pendingPointer = null;
-    if (this.hit?.trigger === "click") {
+    const hit = this.hit;
+    if (hit && hit.trigger === "click") {
       return;
     }
     this.leaveAxis();
@@ -1661,6 +1653,7 @@ class ChartController {
     return `${style.fontSize}|${style.letterSpacing}`;
   }
 
+  // noinspection JSUnusedGlobalSymbols
   sync(payload) {
     this.hit = payload.hit ?? null;
     this.tooltip = payload.tooltip ?? null;
@@ -1707,6 +1700,7 @@ class ChartController {
     return { sizes, fonts, yAxisWidths, legend };
   }
 
+  // noinspection JSUnusedGlobalSymbols
   dispose() {
     this.disposed = true;
     if (this.frame) {
@@ -1727,16 +1721,13 @@ class ChartController {
   }
 }
 
+// noinspection JSUnusedGlobalSymbols
 export function createChart(wrapper, dotnet) {
   return new ChartController(wrapper, dotnet);
 }
 
-// ------------------------------------------------------------------------------------------------ ResponsiveContainer
-
 class ResizeController {
   constructor(element, dotnet, debounce) {
-    this.element = element;
-    this.dotnet = dotnet;
     this.timer = 0;
     this.last = null;
     const report = (width, height) => {
@@ -1771,12 +1762,14 @@ class ResizeController {
     this.observer.observe(element);
   }
 
+  // noinspection JSUnusedGlobalSymbols
   dispose() {
     clearTimeout(this.timer);
     this.observer.disconnect();
   }
 }
 
+// noinspection JSUnusedGlobalSymbols
 export function observeSize(element, dotnet, debounce) {
   return new ResizeController(element, dotnet, debounce);
 }

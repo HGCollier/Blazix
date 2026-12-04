@@ -8,7 +8,7 @@ namespace Blazix.Charts;
 /// <summary>
 /// The <c>data-anim</c> descriptions charts.js animates from: each shape's target geometry, with its series' timing.
 /// C# renders the target once; the browser interpolates toward it from what it last drew (or, the first time, from
-/// recharts' entry state), so animation frames never round-trip through .NET.
+/// the entry state recharts uses), so animation frames never round-trip through .NET.
 /// </summary>
 public abstract partial class ChartBase
 {
@@ -29,7 +29,7 @@ public abstract partial class ChartBase
 
     private static string N(double? value) => value is { } v && double.IsFinite(v) ? JsNumber.Format(v) : "null";
 
-    private static string Str(string? value) => value is null ? "null" : "\"" + JsonEncodedText.Encode(value).ToString() + "\"";
+    private static string Str(string? value) => value is null ? "null" : "\"" + JsonEncodedText.Encode(value) + "\"";
 
     private static string EasingName(AnimationEasing easing) => easing switch
     {
@@ -52,7 +52,7 @@ public abstract partial class ChartBase
     }
 
     private static string PointsJson(IEnumerable<(double? X, double? Y)> points) =>
-        "[" + string.Join(',', points.Select(p => p.X is { } x && p.Y is { } y && double.IsFinite(x) && double.IsFinite(y) ? $"[{N(x)},{N(y)}]" : "null")) + "]";
+        "[" + string.Join(',', points.Select(p => p is { X: { } x, Y: { } y } && double.IsFinite(x) && double.IsFinite(y) ? $"[{N(x)},{N(y)}]" : "null")) + "]";
 
     private static string Radius(RectRadius radius) =>
         radius.Corners is { } c ? "[" + string.Join(',', c.Select(v => N(v))) + "]" : N(radius.All);
@@ -161,7 +161,7 @@ public abstract partial class ChartBase
             .Append('}').ToString();
     }
 
-    /// <summary>A dot that follows its series' points; radar dots enter from the centre.</summary>
+    /// <summary>A dot that follows its series' points; radar dots enter from the center.</summary>
     private string? DotAnim(SeriesBase series, int index, double cx, double cy, ChartPoint? origin)
     {
         if (!InBrowser(series))

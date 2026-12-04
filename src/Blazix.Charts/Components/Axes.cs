@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace Blazix.Charts;
 
-/// <summary>The settings x- and y-axes share (recharts' <c>CartesianAxis</c> props).</summary>
+/// <summary>The settings x- and y-axes share (the <c>CartesianAxis</c> props in recharts).</summary>
 public abstract class CartesianAxisBase : ChartElementWithChildren
 {
     /// <summary>The field of each data point the axis shows. Category axes need it; value axes take it from their series.</summary>
@@ -61,13 +61,14 @@ public abstract class CartesianAxisBase : ChartElementWithChildren
     [Parameter] public string? Class { get; set; }
 
     /// <summary>SVG attributes for the axis' lines and labels (<c>font-size</c>, <c>fill</c>...).</summary>
-    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
     internal abstract AxisKind AxisKind { get; }
     internal abstract string AxisIdValue { get; }
 }
 
-/// <summary>A chart's x-axis (recharts' <c>XAxis</c>).</summary>
+/// <summary>A chart's x-axis (<c>XAxis</c> in recharts).</summary>
 public sealed class XAxis : CartesianAxisBase
 {
     /// <summary>Which x-axis this is, for charts with more than one. Series pick theirs with <c>XAxisId</c>.</summary>
@@ -85,7 +86,7 @@ public sealed class XAxis : CartesianAxisBase
     internal override string AxisIdValue => XAxisId;
 }
 
-/// <summary>A chart's y-axis (recharts' <c>YAxis</c>).</summary>
+/// <summary>A chart's y-axis (<c>YAxis</c> in recharts).</summary>
 public sealed class YAxis : CartesianAxisBase
 {
     /// <summary>Which y-axis this is, for charts with more than one. Series pick theirs with <c>YAxisId</c>.</summary>
@@ -106,7 +107,7 @@ public sealed class YAxis : CartesianAxisBase
     internal double? MeasuredWidth { get; set; }
 }
 
-/// <summary>Grid lines behind a cartesian chart (recharts' <c>CartesianGrid</c>).</summary>
+/// <summary>Grid lines behind a cartesian chart (<c>CartesianGrid</c> in recharts).</summary>
 public sealed class CartesianGrid : ChartElement
 {
     /// <summary>Draws horizontal lines (at the y-axis' ticks).</summary>
@@ -134,15 +135,16 @@ public sealed class CartesianGrid : ChartElement
     [Parameter] public double? Height { get; set; }
     [Parameter] public string? Class { get; set; }
 
-    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 }
 
-/// <summary>The grid of a polar chart: rings and spokes (recharts' <c>PolarGrid</c>).</summary>
+/// <summary>The grid of a polar chart: rings and spokes (<c>PolarGrid</c> in recharts).</summary>
 public sealed class PolarGrid : ChartElement
 {
     [Parameter] public PolarGridType GridType { get; set; } = PolarGridType.Polygon;
 
-    /// <summary>Draws the spokes from the centre to each angle.</summary>
+    /// <summary>Draws the spokes from the center to each angle.</summary>
     [Parameter] public bool RadialLines { get; set; } = true;
 
     /// <summary>The angles of the spokes, instead of the angle axis' ticks.</summary>
@@ -159,7 +161,8 @@ public sealed class PolarGrid : ChartElement
     [Parameter] public string RadiusAxisId { get; set; } = "0";
     [Parameter] public string? Class { get; set; }
 
-    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 }
 
 /// <summary>Settings polar axes share.</summary>
@@ -185,10 +188,11 @@ public abstract class PolarAxisBase : ChartElementWithChildren
     [Parameter] public string? Name { get; set; }
     [Parameter] public string? Class { get; set; }
 
-    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 }
 
-/// <summary>The axis around a polar chart (recharts' <c>PolarAngleAxis</c>).</summary>
+/// <summary>The axis around a polar chart (<c>PolarAngleAxis</c> in recharts).</summary>
 public sealed class PolarAngleAxis : PolarAxisBase
 {
     [Parameter] public string AngleAxisId { get; set; } = "0";
@@ -200,7 +204,7 @@ public sealed class PolarAngleAxis : PolarAxisBase
     [Parameter] public double TickSize { get; set; } = 8;
 }
 
-/// <summary>The axis out from the centre of a polar chart (recharts' <c>PolarRadiusAxis</c>).</summary>
+/// <summary>The axis out from the center of a polar chart (<c>PolarRadiusAxis</c> in recharts).</summary>
 public sealed class PolarRadiusAxis : PolarAxisBase
 {
     public PolarRadiusAxis()

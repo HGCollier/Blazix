@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Blazix.Charts.Core;
 using Blazix.Charts.Engine;
 using Microsoft.AspNetCore.Components;
@@ -105,35 +106,33 @@ public abstract partial class ChartBase
 
     private static string? FormatValue(object? value) => value is null ? null : JsNumber.ToDisplayString(value);
 
-    // ---------------------------------------------------------------- grid ticks
-
-    /// <summary>recharts' <c>getTicksOfAxis(axis, isGrid = true)</c>.</summary>
-    private static IReadOnlyList<TickItem> GridTicks(AxisModel axis, IReadOnlyList<object?>? values)
+    /// <summary><c>getTicksOfAxis(axis, isGrid = true)</c> from recharts.</summary>
+    private static List<TickItem> GridTicks(AxisModel axis, IReadOnlyList<object?>? values)
     {
         var scale = axis.Scale!;
         var settings = axis.Settings;
         var offset = settings.Type == AxisType.Category && scale.Bandwidth is { } bw ? bw / 2 : 0;
         var result = new List<TickItem>();
-        IReadOnlyList<object?>? ticks = values ?? settings.Ticks ?? axis.NiceTicks?.Cast<object?>().ToList();
+        var ticks = values ?? settings.Ticks ?? axis.NiceTicks?.Cast<object?>().ToList();
         if (ticks is not null)
         {
             for (var i = 0; i < ticks.Count; i++)
             {
-                object? content = axis.DuplicateDomain is { } dup ? (double)dup.ToList().IndexOf(ticks[i]) : ticks[i];
+                var content = axis.DuplicateDomain is { } dup ? (double)dup.ToList().IndexOf(ticks[i]) : ticks[i];
                 if (scale.Map(content) is { } s && double.IsFinite(s))
                 {
-                    result.Add(new TickItem(s + offset, ticks[i], i, offset));
+                    result.Add(new TickItem(s + offset, ticks[i], i));
                 }
             }
             return result;
         }
-        if (axis.IsCategorical && axis.CategoricalDomain is { } categorical)
+        if (axis is { IsCategorical: true, CategoricalDomain: { } categorical })
         {
             for (var i = 0; i < categorical.Count; i++)
             {
                 if (scale.Map(categorical[i]) is { } s && double.IsFinite(s))
                 {
-                    result.Add(new TickItem(s + offset, categorical[i], i, offset));
+                    result.Add(new TickItem(s + offset, categorical[i], i));
                 }
             }
             return result;
@@ -144,7 +143,7 @@ public abstract partial class ChartBase
             {
                 if (scale.Map(numeric[i]) is { } s && double.IsFinite(s))
                 {
-                    result.Add(new TickItem(s + offset, numeric[i], i, offset));
+                    result.Add(new TickItem(s + offset, numeric[i], i));
                 }
             }
             return result;
@@ -154,13 +153,13 @@ public abstract partial class ChartBase
         {
             if (scale.Map(domain[i]) is { } s && double.IsFinite(s))
             {
-                result.Add(new TickItem(s + offset, domain[i], i, offset));
+                result.Add(new TickItem(s + offset, domain[i], i));
             }
         }
         return result;
     }
 
-    private IReadOnlyList<double> GridCoordinates(AxisModel? axis, IReadOnlyList<object?>? values, bool syncWithTicks, double min, double max, ChartModel model)
+    private List<double> GridCoordinates(AxisModel? axis, IReadOnlyList<object?>? values, bool syncWithTicks, double min, double max, ChartModel model)
     {
         if (axis?.Scale is null)
         {
@@ -172,7 +171,7 @@ public abstract partial class ChartBase
             s.TickFormatter, s.Unit, s.Angle, (0, 0, model.Width, model.Height), "");
         if (syncWithTicks || values is not null)
         {
-            return ticks.Select(t => t.Coordinate).ToList();
+            return [.. ticks.Select(t => t.Coordinate)];
         }
         var coordinates = ticks.Select(t => t.Coordinate).ToList();
         if (!coordinates.Contains(min))
@@ -185,8 +184,6 @@ public abstract partial class ChartBase
         }
         return coordinates;
     }
-
-    // ---------------------------------------------------------------- axes
 
     private sealed record AxisTickRender(TickItem Tick, double X1, double Y1, double X2, double Y2, double Tx, double Ty, string Text, int Index);
 
@@ -260,11 +257,9 @@ public abstract partial class ChartBase
         return (list, textAnchor, verticalAnchor);
     }
 
-    // ---------------------------------------------------------------- labels
-
     private sealed record LabelPlacement(double X, double Y, TextAnchor TextAnchor, VerticalAnchor VerticalAnchor, double? Width);
 
-    /// <summary>recharts' <c>getCartesianPosition</c> (with <c>clamp</c>).</summary>
+    /// <summary><c>getCartesianPosition</c> from recharts (with <c>clamp</c>).</summary>
     private static LabelPlacement CartesianLabelPosition(
         (double X, double Y, double Width, double Height) box, LabelPosition position, double offset,
         (double X, double Y, double Width, double Height)? parent)
@@ -287,36 +282,36 @@ public abstract partial class ChartBase
         switch (position)
         {
             case LabelPosition.Top:
-                return new(upperX + upperWidth / 2, y - verticalOffset, TextAnchor.Middle, verticalEnd, parent is not null ? upperWidth : null);
+                return new LabelPlacement(upperX + upperWidth / 2, y - verticalOffset, TextAnchor.Middle, verticalEnd, parent is not null ? upperWidth : null);
             case LabelPosition.Bottom:
-                return new(lowerX + lowerWidth / 2, y + height + verticalOffset, TextAnchor.Middle, verticalStart, parent is not null ? lowerWidth : null);
+                return new LabelPlacement(lowerX + lowerWidth / 2, y + height + verticalOffset, TextAnchor.Middle, verticalStart, parent is not null ? lowerWidth : null);
             case LabelPosition.Left:
             {
                 var lx = middleX - horizontalOffset;
-                return new(lx, y + height / 2, horizontalEnd, VerticalAnchor.Middle, parent is { } p ? Math.Max(lx - p.X, 0) : null);
+                return new LabelPlacement(lx, y + height / 2, horizontalEnd, VerticalAnchor.Middle, parent is { } p ? Math.Max(lx - p.X, 0) : null);
             }
             case LabelPosition.Right:
             {
                 var rx = middleX + midHeightWidth + horizontalOffset;
-                return new(rx, y + height / 2, horizontalStart, VerticalAnchor.Middle, parent is { } p ? Math.Max(p.X + p.Width - rx, 0) : null);
+                return new LabelPlacement(rx, y + height / 2, horizontalStart, VerticalAnchor.Middle, parent is { } p ? Math.Max(p.X + p.Width - rx, 0) : null);
             }
         }
         double? sized = parent is not null ? midHeightWidth : null;
         return position switch
         {
-            LabelPosition.InsideLeft => new(middleX + horizontalOffset, y + height / 2, horizontalStart, VerticalAnchor.Middle, sized),
-            LabelPosition.InsideRight => new(middleX + midHeightWidth - horizontalOffset, y + height / 2, horizontalEnd, VerticalAnchor.Middle, sized),
-            LabelPosition.InsideTop => new(upperX + upperWidth / 2, y + verticalOffset, TextAnchor.Middle, verticalStart, sized),
-            LabelPosition.InsideBottom => new(lowerX + lowerWidth / 2, y + height - verticalOffset, TextAnchor.Middle, verticalEnd, sized),
-            LabelPosition.InsideTopLeft => new(upperX + horizontalOffset, y + verticalOffset, horizontalStart, verticalStart, sized),
-            LabelPosition.InsideTopRight => new(upperX + upperWidth - horizontalOffset, y + verticalOffset, horizontalEnd, verticalStart, sized),
-            LabelPosition.InsideBottomLeft => new(lowerX + horizontalOffset, y + height - verticalOffset, horizontalStart, verticalEnd, sized),
-            LabelPosition.InsideBottomRight => new(lowerX + lowerWidth - horizontalOffset, y + height - verticalOffset, horizontalEnd, verticalEnd, sized),
-            _ => new(centerX, y + height / 2, TextAnchor.Middle, VerticalAnchor.Middle, sized),
+            LabelPosition.InsideLeft => new LabelPlacement(middleX + horizontalOffset, y + height / 2, horizontalStart, VerticalAnchor.Middle, sized),
+            LabelPosition.InsideRight => new LabelPlacement(middleX + midHeightWidth - horizontalOffset, y + height / 2, horizontalEnd, VerticalAnchor.Middle, sized),
+            LabelPosition.InsideTop => new LabelPlacement(upperX + upperWidth / 2, y + verticalOffset, TextAnchor.Middle, verticalStart, sized),
+            LabelPosition.InsideBottom => new LabelPlacement(lowerX + lowerWidth / 2, y + height - verticalOffset, TextAnchor.Middle, verticalEnd, sized),
+            LabelPosition.InsideTopLeft => new LabelPlacement(upperX + horizontalOffset, y + verticalOffset, horizontalStart, verticalStart, sized),
+            LabelPosition.InsideTopRight => new LabelPlacement(upperX + upperWidth - horizontalOffset, y + verticalOffset, horizontalEnd, verticalStart, sized),
+            LabelPosition.InsideBottomLeft => new LabelPlacement(lowerX + horizontalOffset, y + height - verticalOffset, horizontalStart, verticalEnd, sized),
+            LabelPosition.InsideBottomRight => new LabelPlacement(lowerX + lowerWidth - horizontalOffset, y + height - verticalOffset, horizontalEnd, verticalEnd, sized),
+            _ => new LabelPlacement(centerX, y + height / 2, TextAnchor.Middle, VerticalAnchor.Middle, sized),
         };
     }
 
-    /// <summary>recharts' <c>getAttrsOfPolarLabel</c>.</summary>
+    /// <summary><c>getAttrsOfPolarLabel</c> from recharts.</summary>
     private static LabelPlacement PolarLabelPosition(LabelViewBox box, LabelPosition position, double offset)
     {
         var midAngle = (box.StartAngle + box.EndAngle) / 2;
@@ -325,24 +320,23 @@ public abstract partial class ChartBase
             case LabelPosition.Outside:
             {
                 var p = Shapes.PolarToCartesian(box.Cx, box.Cy, box.OuterRadius + offset, midAngle);
-                return new(p.X, p.Y, p.X >= box.Cx ? TextAnchor.Start : TextAnchor.End, VerticalAnchor.Middle, null);
+                return new LabelPlacement(p.X, p.Y, p.X >= box.Cx ? TextAnchor.Start : TextAnchor.End, VerticalAnchor.Middle, null);
             }
             case LabelPosition.Center:
-                return new(box.Cx, box.Cy, TextAnchor.Middle, VerticalAnchor.Middle, null);
+                return new LabelPlacement(box.Cx, box.Cy, TextAnchor.Middle, VerticalAnchor.Middle, null);
             case LabelPosition.CenterTop:
-                return new(box.Cx, box.Cy, TextAnchor.Middle, VerticalAnchor.Start, null);
+                return new LabelPlacement(box.Cx, box.Cy, TextAnchor.Middle, VerticalAnchor.Start, null);
             case LabelPosition.CenterBottom:
-                return new(box.Cx, box.Cy, TextAnchor.Middle, VerticalAnchor.End, null);
+                return new LabelPlacement(box.Cx, box.Cy, TextAnchor.Middle, VerticalAnchor.End, null);
         }
         var r = (box.InnerRadius + box.OuterRadius) / 2;
         var point = Shapes.PolarToCartesian(box.Cx, box.Cy, r, midAngle);
-        return new(point.X, point.Y, TextAnchor.Middle, VerticalAnchor.Middle, null);
+        return new LabelPlacement(point.X, point.Y, TextAnchor.Middle, VerticalAnchor.Middle, null);
     }
 
-    /// <summary>recharts' <c>renderRadialLabel</c>: a label along a sector's arc.</summary>
-    private static string RadialLabelPath(LabelViewBox box, LabelPosition position, double offset, out bool valid)
+    /// <summary><c>renderRadialLabel</c> from recharts: a label along a sector's arc.</summary>
+    private static string RadialLabelPath(LabelViewBox box, LabelPosition position, double offset)
     {
-        valid = true;
         var radius = (box.InnerRadius + box.OuterRadius) / 2;
         var sign0 = JsNumber.Sign(box.EndAngle - box.StartAngle);
         var deltaAngle = sign0 * Math.Min(Math.Abs(box.EndAngle - box.StartAngle), 360);
@@ -371,19 +365,17 @@ public abstract partial class ChartBase
         return $"M{JsNumber.Format(start.X)},{JsNumber.Format(start.Y)} A{JsNumber.Format(radius)},{JsNumber.Format(radius)},0,1,{(direction ? 0 : 1)}, {JsNumber.Format(end.X)},{JsNumber.Format(end.Y)}";
     }
 
-    // ---------------------------------------------------------------- legend
-
     private string LegendStyle(Legend legend, double chartWidth, double chartHeight)
     {
         var margin = Context.Margin;
         var (boxWidth, boxHeight) = Context.LegendSize;
         var wrapper = legend.WrapperStyle ?? "";
-        bool Has(string prop) => System.Text.RegularExpressions.Regex.IsMatch(wrapper, $@"(^|;|\s){prop}\s*:",
-            System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(100));
+        bool Has(string prop) => Regex.IsMatch(wrapper, $@"(^|;|\s){prop}\s*:",
+            RegexOptions.None, TimeSpan.FromMilliseconds(100));
         var parts = new List<string> { "position: absolute" };
         var maxWidth = chartWidth - margin.Left - margin.Right;
         string width = "auto", height = "auto";
-        if (legend.Layout == LegendLayout.Vertical && legend.Height is { } h)
+        if (legend is { Layout: LegendLayout.Vertical, Height: { } h })
         {
             height = $"{JsNumber.Format(h)}px";
         }
@@ -403,7 +395,7 @@ public abstract partial class ChartBase
         parts.Add($"height: {height}");
         if (!Has("left") && !Has("right"))
         {
-            if (legend.Align == HorizontalAlign.Center && legend.Layout == LegendLayout.Vertical)
+            if (legend is { Align: HorizontalAlign.Center, Layout: LegendLayout.Vertical })
             {
                 parts.Add($"left: {JsNumber.Format((chartWidth - boxWidth) / 2)}px");
             }
@@ -447,8 +439,6 @@ public abstract partial class ChartBase
             _ => null,
         };
     }
-
-    // ---------------------------------------------------------------- tooltip
 
     private static string TooltipItemText(object? value) => value is null ? "" : JsNumber.ToDisplayString(value);
 }

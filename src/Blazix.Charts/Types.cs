@@ -9,11 +9,14 @@ public enum ChartLayout
 {
     /// <summary>The category axis is horizontal (x), values go up.</summary>
     Horizontal,
+
     /// <summary>The category axis is vertical (y), values go across.</summary>
     Vertical,
+
     /// <summary>Categories go around the circle (radar charts).</summary>
     Centric,
-    /// <summary>Categories go out from the centre (radial bar charts).</summary>
+
+    /// <summary>Categories go out from the center (radial bar charts).</summary>
     Radial,
 }
 
@@ -25,11 +28,13 @@ public enum CurveType
     Basis,
     BasisClosed,
     BasisOpen,
+
     /// <summary><see cref="BumpX"/> or <see cref="BumpY"/>, by the chart's layout.</summary>
     Bump,
     BumpX,
     BumpY,
     Natural,
+
     /// <summary><see cref="MonotoneX"/> or <see cref="MonotoneY"/>, by the chart's layout.</summary>
     Monotone,
     MonotoneX,
@@ -75,23 +80,28 @@ public enum NiceTicks
 {
     /// <summary>Round ticks for linear scales whose domain is computed from the data.</summary>
     Auto,
+
     /// <summary>No rounding: ticks come straight from the domain.</summary>
     None,
     Adaptive,
+
     /// <summary>Steps of 1, 2, 2.5 or 5 times a power of ten.</summary>
     Snap125,
 }
 
-/// <summary>How stacked series offset from each other: d3-shape's stack offsets, and recharts' sign and positive.</summary>
+/// <summary>How stacked series offset from each other: d3-shape's stack offsets, and the sign and positive offsets recharts adds.</summary>
 public enum StackOffset
 {
     None,
+
     /// <summary>Normalizes each stack to 0–1 (percentages).</summary>
     Expand,
     Silhouette,
     Wiggle,
+
     /// <summary>Positive values stack up from zero and negative ones down.</summary>
     Sign,
+
     /// <summary>Only positive values stack; negative ones are dropped.</summary>
     Positive,
 }
@@ -109,6 +119,7 @@ public enum LegendType
     Star,
     Triangle,
     Wye,
+
     /// <summary>Hides the series from the legend and tooltip.</summary>
     None,
 }
@@ -238,7 +249,7 @@ public enum TooltipIndicator
 /// <summary>The space around a chart's plot area, in pixels.</summary>
 public readonly record struct Margin(double Top, double Right, double Bottom, double Left)
 {
-    /// <summary>recharts' default: 5 on every side.</summary>
+    /// <summary>The default in recharts: 5 on every side.</summary>
     public static readonly Margin Default = new(5, 5, 5, 5);
 
     /// <summary>The same margin on every side.</summary>
@@ -252,8 +263,8 @@ public readonly record struct Margin(double Top, double Right, double Bottom, do
 public readonly record struct ChartPoint(double X, double Y);
 
 /// <summary>
-/// Which ticks an axis keeps when they don't all fit: a number shows every (n + 1)th tick, the named strategies drop
-/// ticks whose labels would overlap. recharts' <c>interval</c>.
+/// Which ticks an axis keeps when they don't all fit: a number n shows every (n + 1)th tick, the named strategies drop
+/// ticks whose labels would overlap (<c>interval</c> in recharts).
 /// </summary>
 public readonly record struct AxisInterval
 {
@@ -291,7 +302,9 @@ public readonly record struct AxisInterval
 /// <summary>One end of an axis domain: a number, <c>auto</c>, the data's min or max, optionally padded, or a function of it.</summary>
 public sealed class DomainBound
 {
-    private DomainBound() { }
+    private DomainBound()
+    {
+    }
 
     internal double? Value { get; private init; }
     internal DomainKeyword? Keyword { get; private init; }
@@ -322,10 +335,10 @@ public sealed class DomainBound
     /// <summary>A function of the data's min (for the lower bound) or max (for the upper).</summary>
     public static implicit operator DomainBound(Func<double, double> function) => new() { Function = function };
 
-    /// <summary>recharts' string forms: <c>auto</c>, <c>dataMin</c>, <c>dataMax</c>, <c>dataMin - 5</c>, <c>dataMax + 5</c>.</summary>
+    /// <summary>The string forms recharts takes: <c>auto</c>, <c>dataMin</c>, <c>dataMax</c>, <c>dataMin - 5</c>, <c>dataMax + 5</c>.</summary>
     public static implicit operator DomainBound(string value) => Parse(value);
 
-    /// <summary>Parses recharts' string forms, or a number.</summary>
+    /// <summary>Parses the string forms recharts takes, or a number.</summary>
     public static DomainBound Parse(string value)
     {
         var compact = value.Replace(" ", "", StringComparison.Ordinal);
@@ -358,11 +371,13 @@ public sealed class DomainBound
 
 /// <summary>
 /// An axis's domain: a numeric range whose ends are <see cref="DomainBound"/>s, a list of categories, or a function of
-/// the data's extent. recharts' <c>domain</c>.
+/// the data's extent (<c>domain</c> in recharts).
 /// </summary>
 public sealed class AxisDomain
 {
-    private AxisDomain() { }
+    private AxisDomain()
+    {
+    }
 
     internal DomainBound? Min { get; private init; }
     internal DomainBound? Max { get; private init; }
@@ -408,18 +423,18 @@ public readonly record struct AxisPadding
 }
 
 /// <summary>
-/// Where an area fills down to: a number, or the low or high end of its value axis. recharts' <c>baseValue</c>.
-/// Leave it unset for recharts' default: zero, or the end of the axis nearest zero.
+/// Where an area fills down to: a number, or the low or high end of its value axis (<c>baseValue</c> in recharts).
+/// Leave it unset for what recharts does by default: zero, or the end of the axis nearest zero.
 /// </summary>
 public readonly record struct AreaBaseValue
 {
     internal double? Value { get; private init; }
     internal AreaBaseKeyword? Keyword { get; private init; }
 
-    /// <summary>The low end of the value axis (recharts' <c>"dataMin"</c>).</summary>
+    /// <summary>The low end of the value axis (<c>"dataMin"</c> in recharts).</summary>
     public static AreaBaseValue DataMin { get; } = new() { Keyword = AreaBaseKeyword.DataMin };
 
-    /// <summary>The high end of the value axis (recharts' <c>"dataMax"</c>).</summary>
+    /// <summary>The high end of the value axis (<c>"dataMax"</c> in recharts).</summary>
     public static AreaBaseValue DataMax { get; } = new() { Keyword = AreaBaseKeyword.DataMax };
 
     /// <summary>A fixed value.</summary>
@@ -429,14 +444,14 @@ public readonly record struct AreaBaseValue
     public static implicit operator AreaBaseValue(int value) => new() { Value = value };
 }
 
-/// <summary>A size or position given in pixels or as a percentage, like recharts' <c>number | `${number}%`</c>.</summary>
+/// <summary>A size or position given in pixels or as a percentage, like <c>number | `${number}%`</c> in recharts.</summary>
 public readonly record struct Length
 {
     internal object Raw { get; }
 
     private Length(object raw) => Raw = raw;
 
-    /// <summary>Resolves against <paramref name="total"/>, as recharts' <c>getPercentValue</c> does.</summary>
+    /// <summary>Resolves against <paramref name="total"/>, as <c>getPercentValue</c> in recharts does.</summary>
     internal double Resolve(double total, double fallback = 0, bool validate = false) =>
         JsNumber.GetPercentValue(Raw, total, fallback, validate);
 

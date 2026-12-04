@@ -2,7 +2,7 @@
 @using static Blazix.Registry.ClassNames
 @using Blazix.Charts
 
-@if (Props is { Active: true } props && props.Payload.Count > 0)
+@if (Props is { Active: true, Payload.Count: > 0 } props)
 {
     var nestLabel = props.Payload.Count == 1 && Indicator != TooltipIndicator.Dot;
     var label = TooltipLabel(props);
@@ -22,11 +22,10 @@
                 var key = NameKey ?? item.Name ?? item.DataKey ?? "value";
                 var itemConfig = ChartPayload.Config(Config, item, key);
                 var indicatorColor = Color ?? item.GetPayloadValue("fill") as string ?? item.Color;
-                var index = i;
-                <div class="@Cn("flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground", Indicator == TooltipIndicator.Dot ? "items-center" : null)" @key="index">
+                <div class="@Cn("flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground", Indicator == TooltipIndicator.Dot ? "items-center" : null)" @key="i">
                     @if (Formatter is not null && item.Value is not null && item.Name is not null)
                     {
-                        @Formatter(new ChartTooltipItem(item.Value, item.Name, item, index, props.Payload))
+                        @Formatter(new ChartTooltipItem(item.Value, item.Name, item, i, props.Payload))
                     }
                     else
                     {
@@ -85,7 +84,7 @@
     /// <summary>Draws each item yourself.</summary>
     [Parameter] public RenderFragment<ChartTooltipItem>? Formatter { get; set; }
 
-    /// <summary>The indicator colour for every item, instead of each series' own.</summary>
+    /// <summary>The indicator color for every item, instead of each series' own.</summary>
     [Parameter] public string? Color { get; set; }
 
     [Parameter] public string? Class { get; set; }
@@ -110,7 +109,7 @@
             var formatted = LabelFormatter(value, props.Payload);
             return @<div class="@Cn("font-medium", LabelClass)">@formatted</div>;
         }
-        if (value is null || value is string { Length: 0 })
+        if (value is null or string { Length: 0 })
         {
             return null;
         }

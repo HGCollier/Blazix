@@ -3,13 +3,13 @@ using Blazix.Charts.Core;
 
 namespace Blazix.Charts.Engine;
 
-/// <summary>A line of text, as recharts' <c>Text</c> breaks it.</summary>
+/// <summary>A line of text, as <c>Text</c> in recharts breaks it.</summary>
 internal sealed record TextLine(IReadOnlyList<string> Words, double? Width);
 
-/// <summary>recharts' text measuring and layout: <c>getTicks</c> (dropping overlapping tick labels) and <c>Text</c>'s word wrapping.</summary>
+/// <summary>Text measuring and layout from recharts: <c>getTicks</c> (dropping overlapping tick labels) and <c>Text</c>'s word wrapping.</summary>
 internal static partial class TextLayout
 {
-    [GeneratedRegex(@"[ \f\n\r\t\v  ]+")]
+    [GeneratedRegex("""[ \f\n\r\t\v\u2028\u2029]+""")]
     private static partial Regex BreakingSpaces();
 
     private static double AngledWidth(double width, double height, double angle)
@@ -41,9 +41,9 @@ internal static partial class TextLayout
         }
         if (n == 1)
         {
-            return ticks.ToList();
+            return [.. ticks];
         }
-        var result = new List<TickItem>();
+        List<TickItem> result = [];
         for (var i = 0; i < ticks.Count; i += n)
         {
             result.Add(ticks[i]);
@@ -51,7 +51,7 @@ internal static partial class TextLayout
         return result;
     }
 
-    /// <summary>recharts' <c>getTicks</c>: the ticks whose labels fit, per the axis' interval.</summary>
+    /// <summary><c>getTicks</c> from recharts: the ticks whose labels fit, per the interval of the axis.</summary>
     public static IReadOnlyList<TickItem> GetTicks(
         ChartContext ctx, IReadOnlyList<TickItem>? ticks, bool showTick, AxisInterval interval, double minTickGap,
         AxisSide side, Func<object?, int, string>? tickFormatter, string? unit, double angle,
@@ -71,12 +71,12 @@ internal static partial class TextLayout
             return EveryNth(ticks, 1);
         }
         var isWidth = side.IsHorizontal();
-        var unitSize = !string.IsNullOrEmpty(unit) && isWidth ? ctx.MeasureText(unit, fontKey) : (0, 0);
+        var unitSize = !string.IsNullOrEmpty(unit) && isWidth ? ctx.MeasureText(unit, fontKey) : (Width: 0, Height: 0);
         double TickSize(TickItem content, int index)
         {
             var value = tickFormatter is not null ? tickFormatter(content.Value, index) : JsNumber.ToDisplayString(content.Value);
             var size = ctx.MeasureText(value, fontKey);
-            return isWidth ? AngledWidth(size.Width + unitSize.Item1, size.Height + unitSize.Item2, angle) : size.Height;
+            return isWidth ? AngledWidth(size.Width + unitSize.Width, size.Height + unitSize.Height, angle) : size.Height;
         }
         var sign = ticks.Count >= 2 ? JsNumber.Sign(ticks[1].Coordinate - ticks[0].Coordinate) : 1;
         double start, end;
@@ -94,8 +94,8 @@ internal static partial class TextLayout
         {
             AxisIntervalMode.EquidistantPreserveStart => EquidistantStart(sign, start, end, TickSize, ticks, minTickGap),
             AxisIntervalMode.EquidistantPreserveEnd => EquidistantEnd(sign, start, end, TickSize, ticks, minTickGap),
-            AxisIntervalMode.PreserveStart or AxisIntervalMode.PreserveStartEnd => TicksStart(sign, start, end, TickSize, ticks, minTickGap, interval.Mode == AxisIntervalMode.PreserveStartEnd).Where(t => t.IsShow).ToList(),
-            _ => TicksEnd(sign, start, end, TickSize, ticks, minTickGap).Where(t => t.IsShow).ToList(),
+            AxisIntervalMode.PreserveStart or AxisIntervalMode.PreserveStartEnd => [.. TicksStart(sign, start, end, TickSize, ticks, minTickGap, interval.Mode == AxisIntervalMode.PreserveStartEnd).Where(t => t.IsShow)],
+            _ => [.. TicksEnd(sign, start, end, TickSize, ticks, minTickGap).Where(t => t.IsShow)],
         };
     }
 
@@ -173,7 +173,7 @@ internal static partial class TextLayout
         return result;
     }
 
-    private static IReadOnlyList<TickItem> EquidistantStart(int sign, double initialStart, double end, Func<TickItem, int, double> getTickSize, IReadOnlyList<TickItem> ticks, double minTickGap)
+    private static List<TickItem> EquidistantStart(int sign, double initialStart, double end, Func<TickItem, int, double> getTickSize, IReadOnlyList<TickItem> ticks, double minTickGap)
     {
         var index = 0;
         var stepsize = 1;
@@ -204,7 +204,7 @@ internal static partial class TextLayout
         return [];
     }
 
-    private static IReadOnlyList<TickItem> EquidistantEnd(int sign, double initialStart, double end, Func<TickItem, int, double> getTickSize, IReadOnlyList<TickItem> ticks, double minTickGap)
+    private static List<TickItem> EquidistantEnd(int sign, double initialStart, double end, Func<TickItem, int, double> getTickSize, IReadOnlyList<TickItem> ticks, double minTickGap)
     {
         var len = ticks.Count;
         for (var stepsize = 1; stepsize <= len; stepsize++)
@@ -239,8 +239,6 @@ internal static partial class TextLayout
         return [];
     }
 
-    // ------------------------------------------------------------------ Text
-
     private sealed class LineBuilder
     {
         public List<string> Words { get; } = [];
@@ -249,7 +247,7 @@ internal static partial class TextLayout
 
     private static (List<(string Word, double Width)> Words, double SpaceWidth) WordWidths(ChartContext ctx, string text, bool breakAll, string fontKey)
     {
-        var words = breakAll ? text.Select(c => c.ToString()).ToArray() : BreakingSpaces().Split(text);
+        var words = breakAll ? [.. text.Select(c => c.ToString())] : BreakingSpaces().Split(text);
         var measured = words.Select(w => (w, ctx.MeasureText(w, fontKey).Width)).ToList();
         var spaceWidth = breakAll ? 0 : ctx.MeasureText(" ", fontKey).Width;
         return (measured, spaceWidth);
@@ -276,7 +274,7 @@ internal static partial class TextLayout
         return result;
     }
 
-    /// <summary>recharts' <c>getWordsByLines</c>: wraps at <paramref name="width"/> when given, else one line.</summary>
+    /// <summary><c>getWordsByLines</c> from recharts: wraps at <paramref name="width"/> when given, else one line.</summary>
     public static IReadOnlyList<TextLine> WordsByLines(ChartContext ctx, string? text, double? width, bool scaleToFit, bool breakAll, int? maxLines, string fontKey = "")
     {
         if ((width is not null || scaleToFit) && ctx.IsInteractive)
@@ -323,13 +321,13 @@ internal static partial class TextLayout
                     original = trimmed ?? original;
                 }
             }
-            return original.Select(l => new TextLine(l.Words, l.Width)).ToList();
+            return [.. original.Select(l => new TextLine(l.Words, l.Width))];
         }
         var all = text is null ? [] : BreakingSpaces().Split(text);
         return [new TextLine(all, null)];
     }
 
-    /// <summary>The <c>dy</c> of a text's first line, by its vertical anchor (recharts' <c>Text</c>).</summary>
+    /// <summary>The <c>dy</c> of a text's first line, by its vertical anchor (<c>Text</c> in recharts).</summary>
     public static string StartDy(VerticalAnchor anchor, int lineCount, string lineHeight = "1em", string capHeight = "0.71em") => anchor switch
     {
         VerticalAnchor.Start => CssCalc.Reduce($"calc({capHeight})"),

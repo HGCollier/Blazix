@@ -21,9 +21,8 @@
 
 @code {
     private static int _ids;
-    private readonly string _generatedId = $"chart-{Interlocked.Increment(ref _ids)}";
 
-    /// <summary>The series' labels, icons and colours.</summary>
+    /// <summary>The series' labels, icons and colors.</summary>
     [Parameter, EditorRequired] public ChartConfig Config { get; set; } = new();
 
     /// <summary>The size the chart renders at before it's measured, so it prerenders.</summary>
@@ -36,5 +35,5 @@
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
-    private string ChartId => Id is null ? _generatedId : $"chart-{Id}";
+    private string ChartId => Id is null ? field ??= $"chart-{Interlocked.Increment(ref _ids)}" : $"chart-{Id}";
 }

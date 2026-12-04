@@ -1,3 +1,4 @@
+using System.Collections;
 using Blazix.Charts.Engine;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -6,7 +7,7 @@ namespace Blazix.Charts;
 
 /// <summary>
 /// A part of a chart that describes what to draw (an axis, a series, the tooltip) rather than drawing it where it's
-/// written: it registers with the chart, which lays everything out and renders the SVG in recharts' order.
+/// written: it registers with the chart, which lays everything out and renders the SVG in the same order as recharts.
 /// </summary>
 public abstract class ChartElement : ComponentBase, IDisposable
 {
@@ -277,7 +278,7 @@ internal sealed class ParameterSnapshot
         {
             return a.Equals(b) ? ParameterChange.None : ParameterChange.Real;
         }
-        if (a is System.Collections.IEnumerable ea && b is System.Collections.IEnumerable eb)
+        if (a is IEnumerable ea && b is IEnumerable eb)
         {
             var la = ea.Cast<object?>().ToList();
             var lb = eb.Cast<object?>().ToList();

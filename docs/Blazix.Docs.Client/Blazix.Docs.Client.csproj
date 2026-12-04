@@ -13,16 +13,19 @@
         <StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>
         <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
         <!--
-          Compiled ahead of time to WebAssembly when published, the host or this project (trimmed, as WebAssembly
-          apps always are), which needs `dotnet workload install wasm-tools`. Set only in the WebAssembly SDK's nested
-          publish, the one build that AOT compiles, so a plain build (CI's `dotnet build -c Release`) needs no workload.
-        -->
-        <RunAOTCompilation Condition="'$(WasmBuildingForNestedPublish)' == 'true'">true</RunAOTCompilation>
-        <!--
           Every culture's data, not only the shard the browser's locale picks: the RTL examples format dates and
           numbers in Arabic and Hebrew whatever language the reader's browser is in.
         -->
         <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+    </PropertyGroup>
+
+    <!--
+      Compiled ahead of time to WebAssembly when published, the host or this project (trimmed, as WebAssembly
+      apps always are), which needs `dotnet workload install wasm-tools`. Set only in the WebAssembly SDK's nested
+      publish, the one build that AOT compiles, so a plain build (CI's `dotnet build -c Release`) needs no workload.
+    -->
+    <PropertyGroup Condition="'$(WasmBuildingForNestedPublish)' == 'true'">
+        <RunAOTCompilation>true</RunAOTCompilation>
     </PropertyGroup>
 
     <ItemGroup>

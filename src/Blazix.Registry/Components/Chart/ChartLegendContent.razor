@@ -13,8 +13,7 @@
                 continue;
             }
             var itemConfig = ChartPayload.Config(Config, item, NameKey ?? item.DataKey ?? "value");
-            var index = i;
-            <div class="flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground" @key="index">
+            <div class="flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground" @key="i">
                 @if (itemConfig?.Icon is { } icon && !HideIcon)
                 {
                     @icon

@@ -17,7 +17,8 @@ public abstract class SvgShape : ComponentBase
     [Parameter] public string? Class { get; set; }
 
     /// <summary>Any other SVG attributes.</summary>
-    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
     internal SvgAttributes Presentation(string baseClass)
     {
@@ -35,7 +36,7 @@ public abstract class SvgShape : ComponentBase
     }
 }
 
-/// <summary>A rectangle, with rounded corners (recharts' <c>Rectangle</c>). Draws a bar.</summary>
+/// <summary>A rectangle, with rounded corners (<c>Rectangle</c> in recharts). Draws a bar.</summary>
 public sealed class Rectangle : SvgShape
 {
     [Parameter] public double X { get; set; }
@@ -65,7 +66,7 @@ public sealed class Rectangle : SvgShape
     }
 }
 
-/// <summary>A ring or pie slice (recharts' <c>Sector</c>). Draws a pie slice or radial bar.</summary>
+/// <summary>A ring or pie slice (<c>Sector</c> in recharts). Draws a pie slice or radial bar.</summary>
 public sealed class Sector : SvgShape
 {
     [Parameter] public double Cx { get; set; }
@@ -97,7 +98,7 @@ public sealed class Sector : SvgShape
     }
 }
 
-/// <summary>A circle at a data point (recharts' <c>Dot</c>).</summary>
+/// <summary>A circle at a data point (<c>Dot</c> in recharts).</summary>
 public sealed class Dot : SvgShape
 {
     [Parameter] public double? Cx { get; set; }
@@ -119,7 +120,7 @@ public sealed class Dot : SvgShape
     }
 }
 
-/// <summary>A line through points, with a curve (recharts' <c>Curve</c>).</summary>
+/// <summary>A line through points, with a curve (<c>Curve</c> in recharts).</summary>
 public sealed class Curve : SvgShape
 {
     [Parameter] public IReadOnlyList<ChartPoint>? Points { get; set; }
@@ -134,7 +135,7 @@ public sealed class Curve : SvgShape
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         var d = Points is { Count: > 0 }
-            ? Shapes.CurvePath(Type, Points.Select(p => new NullablePoint(p.X, p.Y)).ToList(), Layout, ConnectNulls)
+            ? Shapes.CurvePath(Type, [.. Points.Select(p => new NullablePoint(p.X, p.Y))], Layout, ConnectNulls)
             : Path;
         if (d is null && Points is not { Count: > 0 })
         {
@@ -148,7 +149,7 @@ public sealed class Curve : SvgShape
     }
 }
 
-/// <summary>A legend or scatter symbol (recharts' <c>Symbols</c>).</summary>
+/// <summary>A legend or scatter symbol (<c>Symbols</c> in recharts).</summary>
 public sealed class Symbols : SvgShape
 {
     [Parameter] public double Cx { get; set; }
@@ -172,7 +173,7 @@ public sealed class Symbols : SvgShape
 }
 
 /// <summary>
-/// SVG text that can wrap to a width, anchor vertically and rotate (recharts' <c>Text</c>). Wrapping measures words
+/// SVG text that can wrap to a width, anchor vertically and rotate (<c>Text</c> in recharts). Wrapping measures words
 /// in the browser, so it applies once the chart is interactive.
 /// </summary>
 public sealed class Text : SvgShape

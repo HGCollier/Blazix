@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Blazix.Charts.Core;
 
-/// <summary>recharts' animation easing (<c>configBezier</c>, <c>configSpring</c>) and <c>interpolate</c>.</summary>
+/// <summary>Animation easing from recharts (<c>configBezier</c>, <c>configSpring</c>) and <c>interpolate</c>.</summary>
 internal static class Easing
 {
     private const double Accuracy = 1e-4;
@@ -91,14 +91,14 @@ internal static class Easing
         }, duration);
     }
 
-    /// <summary>recharts' <c>interpolate</c>: rounds to four decimals.</summary>
+    /// <summary><c>interpolate</c> from recharts: rounds to four decimals.</summary>
     public static double Interpolate(double start, double end, double t) => JsNumber.Round4(start + t * (end - start));
 
     public static double? Interpolate(double? start, double? end, double t) =>
         start is { } s && end is { } e && !double.IsNaN(s) && !double.IsNaN(e) ? Interpolate(s, e, t) : end;
 }
 
-/// <summary>recharts' <c>reduceCSSCalc</c>, for the <c>dy</c> of multi-line text.</summary>
+/// <summary><c>reduceCSSCalc</c> from recharts, for the <c>dy</c> of multi-line text.</summary>
 internal static partial class CssCalc
 {
     [GeneratedRegex(@"(-?\d+(?:\.\d+)?[a-zA-Z%]*)([*/])(-?\d+(?:\.\d+)?[a-zA-Z%]*)")]
@@ -107,7 +107,7 @@ internal static partial class CssCalc
     [GeneratedRegex(@"(-?\d+(?:\.\d+)?[a-zA-Z%]*)([+-])(-?\d+(?:\.\d+)?[a-zA-Z%]*)")]
     private static partial Regex AddOrSubtract();
 
-    [GeneratedRegex(@"^(px|cm|vh|vw|em|rem|%|mm|in|pt|pc|ex|ch|vmin|vmax|Q)$")]
+    [GeneratedRegex("^(px|cm|vh|vw|em|rem|%|mm|in|pt|pc|ex|ch|vmin|vmax|Q)$")]
     private static partial Regex LengthUnit();
 
     [GeneratedRegex(@"(-?\d+(?:\.\d+)?)([a-zA-Z%]+)?")]

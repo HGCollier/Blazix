@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using Blazix.Charts.Core;
+using System.Text.Json.Serialization;
 using Blazix.Charts.Engine;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -8,7 +8,7 @@ using Microsoft.JSInterop;
 namespace Blazix.Charts;
 
 /// <summary>
-/// The root of every chart (recharts' <c>CategoricalChart</c> and <c>RechartsWrapper</c>): it lays out its elements
+/// The root of every chart (<c>CategoricalChart</c> and <c>RechartsWrapper</c> in recharts): it lays out its elements
 /// and renders the wrapper, the SVG surface, the legend and the tooltip.
 /// </summary>
 public abstract partial class ChartBase : IAsyncDisposable
@@ -36,7 +36,7 @@ public abstract partial class ChartBase : IAsyncDisposable
         ? string.Join('|', view.IsActive, view.ActiveIndex, view.ActiveDataKey, view.ActiveGraphicalItemId, view.Coordinate?.X, view.Coordinate?.Y)
         : null);
 
-    [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
     /// <summary>The size a <see cref="ResponsiveContainer"/> gives the chart.</summary>
     [CascadingParameter] internal ResponsiveSize? ResponsiveSize { get; set; }
@@ -72,7 +72,8 @@ public abstract partial class ChartBase : IAsyncDisposable
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     /// <summary>Any other attributes, for the SVG surface.</summary>
-    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
     internal ChartContext Context { get; } = new();
 
@@ -113,7 +114,7 @@ public abstract partial class ChartBase : IAsyncDisposable
         Context.ChartKind = ChartKind;
         Context.DefaultTooltipEventType = DefaultTooltipEventType;
         Context.ValidateTooltipEventTypes = ValidateTooltipEventTypes;
-        Context.Margin = Margin ?? Blazix.Charts.Margin.Default;
+        Context.Margin = Margin ?? Charts.Margin.Default;
         Context.Width = ChartWidth;
         Context.Height = ChartHeight;
         Context.AccessibilityLayer = AccessibilityLayer;
@@ -189,7 +190,7 @@ public abstract partial class ChartBase : IAsyncDisposable
     {
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
             _interop = DotNetObjectReference.Create(new ChartInterop(this));
             Context.Controller = await _module.InvokeAsync<IJSObjectReference>("createChart", _wrapper, _interop);
             Context.PrefersReducedMotion = await Context.Controller.InvokeAsync<bool>("prefersReducedMotion");
@@ -275,14 +276,14 @@ public abstract partial class ChartBase : IAsyncDisposable
             var pending = Context.TakePendingMeasurements();
             var payload = new SyncPayload
             {
-                Measure = pending.Select(p => new MeasureRequest { Text = p.Text, FontKey = p.FontKey }).ToArray(),
-                FontKeys = Context.KnownFontKeys.Concat(pending.Select(p => p.FontKey)).Where(k => k.Length > 0).Distinct().ToArray(),
-                AutoYAxes = Context.All<YAxis>().Where(y => y.Width.IsAuto).Select(y => AxisKind.YAxis.Name() + ":" + y.YAxisId).ToArray(),
+                Measure = [.. pending.Select(p => new MeasureRequest { Text = p.Text, FontKey = p.FontKey })],
+                FontKeys = [.. Context.KnownFontKeys.Concat(pending.Select(p => p.FontKey)).Where(k => k.Length > 0).Distinct()],
+                AutoYAxes = [.. Context.All<YAxis>().Where(y => y.Width.IsAuto).Select(y => AxisKind.YAxis.Name() + ":" + y.YAxisId)],
                 Hit = BuildHitModel(_model),
                 Tooltip = BuildTooltipSettings(),
             };
             _syncedVersion = _modelVersion;
-            var result = await controller.InvokeAsync<SyncResult>("sync", payload);
+            var result = await controller.InvokeAsync<SyncResult?>("sync", payload);
             if (_disposed || result is null)
             {
                 return;
@@ -348,7 +349,7 @@ public abstract partial class ChartBase : IAsyncDisposable
     {
         var ticks = model.TooltipTicks ?? [];
         var range = model.TooltipAxis?.Range is { } r
-            ? (model.TooltipAxis.Settings.Reversed ? new[] { r.R1, r.R0 } : new[] { r.R0, r.R1 })
+            ? model.TooltipAxis.Settings.Reversed ? new[] { r.R1, r.R0 } : new[] { r.R0, r.R1 }
             : null;
         return new HitModel
         {
@@ -356,7 +357,7 @@ public abstract partial class ChartBase : IAsyncDisposable
             Trigger = Context.All<Tooltip>().FirstOrDefault()?.Trigger == TooltipTrigger.Click ? "click" : "hover",
             Layout = Context.Layout.ToString().ToLowerInvariant(),
             Offset = [model.Offset.Left, model.Offset.Top, model.Offset.Width, model.Offset.Height],
-            Ticks = ticks.Select(t => new[] { t.Index, t.Coordinate }).ToArray(),
+            Ticks = [.. ticks.Select(t => new[] { t.Index, t.Coordinate })],
             AxisType = model.TooltipAxis?.Settings.Kind.Name(),
             Range = range,
             Polar = model.PolarViewBox is { } p ? [p.Cx, p.Cy, p.InnerRadius, p.OuterRadius, p.StartAngle, p.EndAngle] : null,
@@ -380,7 +381,7 @@ public abstract partial class ChartBase : IAsyncDisposable
             ReverseY = tooltip.ReverseDirection.Y,
             PositionX = tooltip.Position?.X,
             PositionY = tooltip.Position?.Y,
-            UseTranslate3d = tooltip.UseTranslate3d,
+            UseTranslate3D = tooltip.UseTranslate3D,
             Animate = tooltip.IsAnimationActive switch
             {
                 AnimationMode.Off => false,
@@ -400,14 +401,12 @@ public abstract partial class ChartBase : IAsyncDisposable
         };
     }
 
-    // ---- callbacks from the browser ----
-
     internal void OnAxisPointer(bool click, int? index, double x, double y)
     {
         var interaction = click ? Context.Tooltip.AxisClick : Context.Tooltip.AxisHover;
         if (index is null)
         {
-            if (!interaction.Active && interaction.Index is null)
+            if (interaction is { Active: false, Index: null })
             {
                 return;
             }
@@ -435,7 +434,7 @@ public abstract partial class ChartBase : IAsyncDisposable
         }
         var model = Model;
         var source = model.TooltipSources.FirstOrDefault(s => s.Element.SeriesId == itemId);
-        ChartPoint? coordinate = source?.Position?.Invoke(index);
+        var coordinate = source?.Position?.Invoke(index);
         if (coordinate is null)
         {
             var bar = model.Bars.FirstOrDefault(b => b.Element.SeriesId == itemId);
@@ -532,7 +531,7 @@ internal sealed class TooltipSettingsPayload
     public bool ReverseY { get; set; }
     public double? PositionX { get; set; }
     public double? PositionY { get; set; }
-    public bool UseTranslate3d { get; set; }
+    [JsonPropertyName("useTranslate3d")] public bool UseTranslate3D { get; set; }
     public bool Animate { get; set; }
     public double Duration { get; set; }
     public string Easing { get; set; } = "ease";
@@ -551,11 +550,11 @@ internal sealed class SyncPayload
 internal sealed class SyncResult
 {
     public double[][]? Sizes { get; set; }
-    public Dictionary<string, string>? Fonts { get; set; }
-    public Dictionary<string, double[]>? YAxisWidths { get; set; }
+    public IReadOnlyDictionary<string, string>? Fonts { get; set; }
+    public IReadOnlyDictionary<string, double[]>? YAxisWidths { get; set; }
     public double[]? Legend { get; set; }
 }
 
-/// <summary>The size a <see cref="ResponsiveContainer"/> measured, cascaded to its chart.</summary>
-/// <summary>A <see cref="ResponsiveContainer"/>'s size; <paramref name="Measured"/> is false while it's the initial one.</summary>
+/// <summary>The size a <see cref="ResponsiveContainer"/> measured, cascaded to its chart; <paramref name="Measured"/> is
+/// false while it's the initial one.</summary>
 internal sealed record ResponsiveSize(double Width, double Height, bool Measured = true);

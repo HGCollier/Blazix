@@ -11,7 +11,7 @@
 
     [Parameter, EditorRequired] public ChartConfig Config { get; set; } = new();
 
-    // Each configured colour as a --color-{key} variable on the chart, with the dark theme's under .dark.
+    // Each configured color as a --color-{key} variable on the chart, with the dark theme's under .dark.
     private string? Css
     {
         get
@@ -21,11 +21,12 @@
             {
                 return null;
             }
+            return Block("", item => item.LightColor ?? item.Color) + Block(".dark ", item => item.DarkColor ?? item.Color);
+
             string Block(string prefix, Func<ChartConfigItem, string?> color) =>
                 $"\n{prefix}[data-chart={Id}] {{\n"
                 + string.Concat(colored.Select(kv => color(kv.Value) is { } c ? $"  --color-{kv.Key}: {c};\n" : ""))
                 + "}\n";
-            return Block("", item => item.LightColor ?? item.Color) + Block(".dark ", item => item.DarkColor ?? item.Color);
         }
     }
 }

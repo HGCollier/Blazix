@@ -56,7 +56,7 @@
 @code {
     private sealed record DayVisitors(string Date, int Desktop, int Mobile);
 
-    private readonly DayVisitors[] _chartData =
+    private static readonly DayVisitors[] ChartData =
     [
         new("2024-04-01", 222, 150),
         new("2024-04-02", 97, 180),
@@ -153,9 +153,9 @@
 
     private readonly ChartConfig _chartConfig = new()
     {
-        ["visitors"] = new() { Label = "Visitors" },
-        ["desktop"] = new() { Label = "Desktop", Color = "var(--chart-1)" },
-        ["mobile"] = new() { Label = "Mobile", Color = "var(--chart-2)" },
+        ["visitors"] = new ChartConfigItem { Label = "Visitors" },
+        ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "var(--chart-1)" },
+        ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "var(--chart-2)" },
     };
 
     private static readonly SelectOption[] TimeRanges =
@@ -178,7 +178,7 @@
                 _ => 90,
             };
             var startDate = new DateOnly(2024, 6, 30).AddDays(-daysToSubtract);
-            return [.. _chartData.Where(item => DateOnly.Parse(item.Date, CultureInfo.InvariantCulture) >= startDate)];
+            return [.. ChartData.Where(item => DateOnly.Parse(item.Date, CultureInfo.InvariantCulture) >= startDate)];
         }
     }
 

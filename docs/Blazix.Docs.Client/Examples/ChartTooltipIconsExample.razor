@@ -37,8 +37,8 @@
 
     private readonly ChartConfig _chartConfig = new()
     {
-        ["running"] = new() { Label = "Running", Color = "var(--chart-1)", Icon = IconFragment(LucideIcons.Footprints) },
-        ["swimming"] = new() { Label = "Swimming", Color = "var(--chart-2)", Icon = IconFragment(LucideIcons.Waves) },
+        ["running"] = new ChartConfigItem { Label = "Running", Color = "var(--chart-1)", Icon = IconFragment(LucideIcons.Footprints) },
+        ["swimming"] = new ChartConfigItem { Label = "Swimming", Color = "var(--chart-2)", Icon = IconFragment(LucideIcons.Waves) },
     };
 
     private static RenderFragment IconFragment(IconData data) => @<Icon Data="data" />;

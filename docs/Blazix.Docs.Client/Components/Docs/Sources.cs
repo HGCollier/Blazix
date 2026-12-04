@@ -13,7 +13,7 @@ internal static class Sources
     private static readonly Lazy<IReadOnlyDictionary<string, RegistryItem>> Items = new(() =>
     {
         using var stream = Assembly.GetManifestResourceStream("registry.json")
-                           ?? throw new InvalidOperationException("registry.json isn't embedded.");
+            ?? throw new InvalidOperationException("registry.json isn't embedded.");
         using var document = JsonDocument.Parse(stream);
         var items = new Dictionary<string, RegistryItem>();
         foreach (var item in document.RootElement.GetProperty("items").EnumerateObject())
@@ -89,11 +89,9 @@ internal static class Sources
             return ($"Blazix.Docs.Primitives.Examples.{primitive}Example", $"primitive-examples/{primitive}Example.razor");
         }
         var example = Pascal(name);
-        if (name.EndsWith(RtlSuffix, StringComparison.Ordinal))
-        {
-            return ($"Blazix.Docs.RtlExamples.{example}Example", $"rtl-examples/{example}Example.razor");
-        }
-        return ($"Blazix.Docs.Examples.{example}Example", $"examples/{example}Example.razor");
+        return name.EndsWith(RtlSuffix, StringComparison.Ordinal)
+            ? ($"Blazix.Docs.RtlExamples.{example}Example", $"rtl-examples/{example}Example.razor")
+            : ($"Blazix.Docs.Examples.{example}Example", $"examples/{example}Example.razor");
     }
 
     /// <summary>A registry file's source, as the CLI copies it.</summary>
@@ -128,7 +126,7 @@ internal static class Sources
     }
 
     private static string[] Strings(JsonElement element, string property) =>
-        element.TryGetProperty(property, out var array) ? array.EnumerateArray().Select(e => e.GetString() ?? "").ToArray() : [];
+        element.TryGetProperty(property, out var array) ? [.. array.EnumerateArray().Select(e => e.GetString() ?? "")] : [];
 }
 
 /// <summary>An entry in src/Blazix.Registry/registry.json.</summary>

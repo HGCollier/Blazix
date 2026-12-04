@@ -35,7 +35,7 @@ internal static class JsNumber
         {
             r = r[1..];
         }
-        int exponent = 0;
+        var exponent = 0;
         var e = r.IndexOfAny(['E', 'e']);
         if (e >= 0)
         {
@@ -74,11 +74,11 @@ internal static class JsNumber
         {
             sb.Append(digits).Append('0', n - k);
         }
-        else if (0 < n && n <= 21)
+        else if (n is > 0 and <= 21)
         {
             sb.Append(digits, 0, n).Append('.').Append(digits, n, k - n);
         }
-        else if (-6 < n && n <= 0)
+        else if (n is > -6 and <= 0)
         {
             sb.Append("0.").Append('0', -n).Append(digits);
         }
@@ -98,14 +98,14 @@ internal static class JsNumber
     /// <summary>JavaScript's <c>Math.round</c>: halves round toward positive infinity.</summary>
     public static double Round(double value) => Math.Floor(value + 0.5);
 
-    /// <summary>recharts' <c>round()</c>: four decimals, and never negative zero.</summary>
+    /// <summary><c>round()</c> from recharts: four decimals, and never negative zero.</summary>
     public static double Round4(double value)
     {
         var rounded = Round(value * 10000) / 10000;
         return rounded == 0 ? 0 : rounded;
     }
 
-    /// <summary>A value as recharts' <c>round()</c> leaves it, formatted for a path.</summary>
+    /// <summary>A value as <c>round()</c> in recharts leaves it, formatted for a path.</summary>
     public static string R4(double value) => Format(Round4(value));
 
     /// <summary>JavaScript's <c>Number(value)</c>, for the values charts read from data.</summary>
@@ -141,20 +141,20 @@ internal static class JsNumber
         return double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : double.NaN;
     }
 
-    /// <summary>recharts' <c>isNumber</c>: a number that isn't NaN.</summary>
+    /// <summary><c>isNumber</c> from recharts: a number that isn't NaN.</summary>
     public static bool IsNumber(object? value) => IsNumeric(value) && !double.IsNaN(ToNumber(value));
 
     /// <summary>A CLR numeric type (what JavaScript calls <c>typeof x === 'number'</c>).</summary>
     public static bool IsNumeric(object? value) => value is double or float or int or long or decimal or short or byte
         or sbyte or ushort or uint or ulong;
 
-    /// <summary>recharts' <c>isNumOrStr</c>.</summary>
+    /// <summary><c>isNumOrStr</c> from recharts.</summary>
     public static bool IsNumOrStr(object? value) => value is string || IsNumber(value);
 
-    /// <summary>recharts' <c>isWellBehavedNumber</c>: finite.</summary>
+    /// <summary><c>isWellBehavedNumber</c> from recharts: finite.</summary>
     public static bool IsWellBehaved(double? value) => value is { } v && double.IsFinite(v);
 
-    /// <summary><c>Math.sign</c>, as recharts' <c>mathSign</c> uses it (0 for 0).</summary>
+    /// <summary><c>Math.sign</c>, as <c>mathSign</c> in recharts uses it (0 for 0).</summary>
     public static int Sign(double value) => value == 0 ? 0 : value > 0 ? 1 : -1;
 
     /// <summary>JavaScript's <c>String(value)</c>, for labels and tooltip text.</summary>
@@ -169,7 +169,7 @@ internal static class JsNumber
     };
 
     /// <summary>
-    /// recharts' <c>getPercentValue</c>: a number, or a percentage string of <paramref name="totalValue"/>, else the default.
+    /// <c>getPercentValue</c> from recharts: a number, or a percentage string of <paramref name="totalValue"/>, else the default.
     /// </summary>
     public static double GetPercentValue(object? percent, double totalValue, double defaultValue = 0, bool validate = false)
     {
