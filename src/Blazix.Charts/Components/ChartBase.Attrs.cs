@@ -57,35 +57,61 @@ public abstract partial class ChartBase
 
     private string ClipPathId => Context.ChartId + "-clip";
 
+    /// <summary>
+    /// A chart rendered only on the server, in a <see cref="ResponsiveContainer"/>: laid out at its initial size, its
+    /// surface scales (through the viewBox) to fit the container, and the legend takes its own room beside it.
+    /// </summary>
+    private bool Fit => ResponsiveSize is { Fit: true };
+
     private string WrapperStyle(double width, double height)
     {
         var style = "position: relative; cursor: default;";
-        if (width > 0)
+        if (Fit)
         {
-            style += $" width: {JsNumber.Format(width)}px;";
+            style += $" width: 100%; height: 100%; display: flex; flex-direction: {FitDirection(Context.All<Legend>().FirstOrDefault())};";
         }
-        if (height > 0)
+        else
         {
-            style += $" height: {JsNumber.Format(height)}px;";
+            if (width > 0)
+            {
+                style += $" width: {JsNumber.Format(width)}px;";
+            }
+            if (height > 0)
+            {
+                style += $" height: {JsNumber.Format(height)}px;";
+            }
         }
         return string.IsNullOrEmpty(Style) ? style : style + " " + Style;
     }
+
+    /// <summary>Where a fitted chart's legend goes: after the surface, or before it for a top or left legend.</summary>
+    private static string FitDirection(Legend? legend) => legend switch
+    {
+        { Layout: LegendLayout.Vertical, Align: HorizontalAlign.Left } => "row-reverse",
+        { Layout: LegendLayout.Vertical } => "row",
+        { VerticalAlign: VerticalAlign.Top } => "column-reverse",
+        _ => "column",
+    };
 
     private SvgAttributes SurfaceAttributes(double width, double height)
     {
         var attrs = new SvgAttributes();
         attrs.Merge(AdditionalAttributes);
-        if (!attrs.ContainsKey("role") && AccessibilityLayer)
+        // Keyboard navigation needs the browser module, which a chart rendered only on the server never loads.
+        var keyboard = AccessibilityLayer && !_staticOnly;
+        if (!attrs.ContainsKey("role") && keyboard)
         {
             attrs["role"] = "application";
         }
-        if (!attrs.ContainsKey("tabindex") && AccessibilityLayer)
+        if (!attrs.ContainsKey("tabindex") && keyboard)
         {
             attrs["tabindex"] = "0";
         }
         attrs["class"] = Classes.Join("recharts-surface", attrs.GetValueOrDefault("class") as string);
         attrs.Set("width", width).Set("height", height);
-        attrs["style"] = "width: 100%; height: 100%; display: block;";
+        attrs["style"] = Fit
+            ? "flex: 1 1 0%; min-width: 0; min-height: 0; width: 100%; height: 100%; display: block;"
+            : "width: 100%; height: 100%; display: block;";
         attrs["viewBox"] = $"0 0 {JsNumber.Format(width)} {JsNumber.Format(height)}";
         return attrs;
     }
@@ -370,6 +396,30 @@ public abstract partial class ChartBase
         var margin = Context.Margin;
         var (boxWidth, boxHeight) = Context.LegendSize;
         var wrapper = legend.WrapperStyle ?? "";
+        if (Fit)
+        {
+            // In the flow beside the surface (see WrapperStyle), at its own size: the chart can't measure it to make room.
+            var fit = new List<string> { "flex: none" };
+            if (legend.Width is { } fitWidth && fitWidth != 0)
+            {
+                fit.Add($"width: {JsNumber.Format(fitWidth)}px");
+            }
+            if (legend.Height is { } fitHeight)
+            {
+                fit.Add($"height: {JsNumber.Format(fitHeight)}px");
+            }
+            if (legend.Layout == LegendLayout.Vertical)
+            {
+                fit.Add(legend.VerticalAlign switch
+                {
+                    VerticalAlign.Top => "align-self: flex-start",
+                    VerticalAlign.Bottom => "align-self: flex-end",
+                    _ => "align-self: center",
+                });
+            }
+            var fitStyle = string.Join("; ", fit) + ";";
+            return string.IsNullOrEmpty(wrapper) ? fitStyle : fitStyle + " " + wrapper;
+        }
         bool Has(string prop) => Regex.IsMatch(wrapper, $@"(^|;|\s){prop}\s*:",
             RegexOptions.None, TimeSpan.FromMilliseconds(100));
         var parts = new List<string> { "position: absolute" };

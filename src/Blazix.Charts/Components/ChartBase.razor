@@ -725,7 +725,7 @@
     {
         var activeIndex = view.ActiveIndex;
         var baseAttrs = SeriesAttrs(pie, "#808080", null, "#fff");
-        return @<g class="@Classes.Join("recharts-layer", "recharts-pie", pie.Class)" tabindex="0">
+        return @<g class="@Classes.Join("recharts-layer", "recharts-pie", pie.Class)" tabindex="@(_staticOnly ? null : "0")">
             <g class="recharts-layer" data-anim="@(pie.Shape is null ? PieAnim(pie, geometry.Sectors) : null)">
                 @for (var i = 0; i < frame.Sectors.Count; i++)
                 {
