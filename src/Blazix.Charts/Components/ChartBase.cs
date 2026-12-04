@@ -26,9 +26,6 @@ public abstract partial class ChartBase : IAsyncDisposable
     private bool _syncing;
     private bool _parametersChanged;
 
-    // Rendered only on the server (static rendering): nothing in the browser will measure, animate or respond.
-    private bool _staticOnly;
-
     // What the stamped regions re-render on: the chart's parameters (its children), and anything but the tooltip (its
     // layers). The tooltip's state is part of the stamp of the layers that follow it.
     private long _parametersStamp;
@@ -94,10 +91,9 @@ public abstract partial class ChartBase : IAsyncDisposable
     protected override void OnInitialized()
     {
         Context.IsInteractive = RendererInfo.IsInteractive;
-        // A chart that will become interactive (or is) waits for the browser to animate; one rendered only on the
-        // server draws its series where they end.
-        _staticOnly = !RendererInfo.IsInteractive && AssignedRenderMode is null;
-        Context.Phase = _staticOnly ? AnimationPhase.Static : AnimationPhase.Pending;
+        // The browser draws the chart, once it has measured it. Until then (prerendering, say) the surface is empty, as
+        // recharts draws nothing on the server, and rendered statically it stays empty: there's no browser to draw it.
+        Context.Phase = AnimationPhase.Pending;
         Context.OnInvalidate = () =>
         {
             if (!_disposed)
@@ -130,7 +126,10 @@ public abstract partial class ChartBase : IAsyncDisposable
         _contentChanged = true;
     }
 
-    /// <summary>Whether the chart is still waiting to draw: prerendering, or interactive before the browser has measured it.</summary>
+    /// <summary>
+    /// Whether the chart is waiting to draw: rendered on the server (prerendering, or statically, where it never
+    /// draws), or interactive before the browser has measured it.
+    /// </summary>
     private bool Measuring => Context.Phase == AnimationPhase.Pending;
 
     private ChartModel Model
@@ -561,8 +560,4 @@ internal sealed class SyncResult
 
 /// <summary>The size a <see cref="ResponsiveContainer"/> measured, cascaded to its chart; <paramref name="Measured"/> is
 /// false while it's the initial one.</summary>
-/// <summary>
-/// The size a <see cref="ResponsiveContainer"/> gives its chart. <paramref name="Fit"/> marks a chart rendered only on
-/// the server: laid out at this size, its surface scales to fit the container, since nothing will measure it.
-/// </summary>
-internal sealed record ResponsiveSize(double Width, double Height, bool Measured = true, bool Fit = false);
+internal sealed record ResponsiveSize(double Width, double Height, bool Measured = true);
