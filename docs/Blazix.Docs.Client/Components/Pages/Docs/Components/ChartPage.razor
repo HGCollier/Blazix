@@ -10,6 +10,7 @@
     <CodeFigure Code="@ComponentCode" LineNumbers="true" />
     <p>We do not wrap Blazix.Charts. This means you're not locked into an abstraction: anything Recharts can do with a component, you can do with its Blazix.Charts counterpart.</p>
     <p>Layout runs in C#, so charts prerender. A small JavaScript module, loaded when the chart becomes interactive, measures text and the container, and drives the tooltip.</p>
+    <p>Charts work with static server rendering too, where that module never loads. With nothing to measure the container, the chart is laid out at the <code>InitialDimension</code> you give <code>ChartContainer</code> (320×200 by default) and scales to fit, text included, so set it close to the size the chart usually shows at. The tooltip needs an interactive render mode: give one to the component that holds the chart, and the rest of the page can stay static.</p>
     <p><strong>The components are yours</strong>.</p>
     <DocsHeading Title="Installation" />
     <InstallationTabs Name="chart" />

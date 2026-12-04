@@ -8,6 +8,8 @@ namespace Blazix.Charts;
 /// <summary>
 /// Sizes a chart to its container, and keeps it sized as the container resizes (<c>ResponsiveContainer</c> in recharts).
 /// Until it has measured (while prerendering, say) it uses <see cref="InitialDimension"/>, and renders nothing without one.
+/// Rendered only on the server (static rendering), it never measures: the chart is laid out at
+/// <see cref="InitialDimension"/> and scales to fit the container.
 /// </summary>
 public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
 {
@@ -38,7 +40,10 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
     [Parameter] public Length? MinHeight { get; set; }
     [Parameter] public double? MaxHeight { get; set; }
 
-    /// <summary>The size to render at before the container is measured, so the chart prerenders.</summary>
+    /// <summary>
+    /// The size to render at before the container is measured, so the chart prerenders. With static rendering, the size
+    /// the chart is laid out at before it scales to fit, text included.
+    /// </summary>
     [Parameter] public ChartSize? InitialDimension { get; set; }
 
     /// <summary>Waits this many milliseconds after a resize before redrawing.</summary>
@@ -105,10 +110,12 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
             }
         }
         var (width, height) = Calculate(_containerWidth, _containerHeight);
-        var style = $"{(string.IsNullOrEmpty(Style) ? "" : Style.TrimEnd(';') + "; ")}width: {Css(Width)}; height: {Css(Height)}; min-width: {(MinWidth is { } mw ? Css(mw) : "0")};"
+        // Rendered only on the server, nothing will measure the container: the chart scales to fit it instead.
+        var fit = !RendererInfo.IsInteractive && AssignedRenderMode is null && width is > 0 && height is > 0;
+        var style =$"{(string.IsNullOrEmpty(Style) ? "" : Style.TrimEnd(';') + "; ")}width: {Css(Width)}; height: {Css(Height)}; min-width: {(MinWidth is { } mw ? Css(mw) : "0")};"
             + (MinHeight is { } mh ? $" min-height: {Css(mh)};" : "")
             + (MaxHeight is { } mx ? $" max-height: {JsNumber.Format(mx)}px;" : "");
-        var inner = (Width.IsPercent, Height.IsPercent) switch
+        var inner = fit ? "width: 100%; height: 100%;" : (Width.IsPercent, Height.IsPercent) switch
         {
             (true, true) => "width: 0; height: 0; overflow: visible;",
             (true, false) => "width: 0; overflow-x: visible;",
@@ -125,16 +132,16 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
         if (width is > 0 && height is > 0)
         {
             // Until the browser has measured the container the size is the initial one, and the chart waits to animate.
-            Cascade(builder, 9, width.Value, height.Value, _measured || !RendererInfo.IsInteractive);
+            Cascade(builder, 9, width.Value, height.Value, _measured || !RendererInfo.IsInteractive, fit);
         }
         builder.CloseElement();
         builder.CloseElement();
     }
 
-    private void Cascade(RenderTreeBuilder builder, int sequence, double width, double height, bool measured)
+    private void Cascade(RenderTreeBuilder builder, int sequence, double width, double height, bool measured, bool fit = false)
     {
         builder.OpenComponent<CascadingValue<ResponsiveSize>>(sequence);
-        builder.AddComponentParameter(sequence + 1, "Value", new ResponsiveSize(width, height, measured));
+        builder.AddComponentParameter(sequence + 1, "Value", new ResponsiveSize(width, height, measured, fit));
         builder.AddComponentParameter(sequence + 2, "ChildContent", ChildContent);
         builder.CloseComponent();
     }

@@ -26,6 +26,9 @@ public abstract partial class ChartBase : IAsyncDisposable
     private bool _syncing;
     private bool _parametersChanged;
 
+    // Rendered only on the server (static rendering): nothing in the browser will measure, animate or respond.
+    private bool _staticOnly;
+
     // What the stamped regions re-render on: the chart's parameters (its children), and anything but the tooltip (its
     // layers). The tooltip's state is part of the stamp of the layers that follow it.
     private long _parametersStamp;
@@ -93,7 +96,8 @@ public abstract partial class ChartBase : IAsyncDisposable
         Context.IsInteractive = RendererInfo.IsInteractive;
         // A chart that will become interactive (or is) waits for the browser to animate; one rendered only on the
         // server draws its series where they end.
-        Context.Phase = RendererInfo.IsInteractive || AssignedRenderMode is not null ? AnimationPhase.Pending : AnimationPhase.Static;
+        _staticOnly = !RendererInfo.IsInteractive && AssignedRenderMode is null;
+        Context.Phase = _staticOnly ? AnimationPhase.Static : AnimationPhase.Pending;
         Context.OnInvalidate = () =>
         {
             if (!_disposed)
@@ -557,4 +561,8 @@ internal sealed class SyncResult
 
 /// <summary>The size a <see cref="ResponsiveContainer"/> measured, cascaded to its chart; <paramref name="Measured"/> is
 /// false while it's the initial one.</summary>
-internal sealed record ResponsiveSize(double Width, double Height, bool Measured = true);
+/// <summary>
+/// The size a <see cref="ResponsiveContainer"/> gives its chart. <paramref name="Fit"/> marks a chart rendered only on
+/// the server: laid out at this size, its surface scales to fit the container, since nothing will measure it.
+/// </summary>
+internal sealed record ResponsiveSize(double Width, double Height, bool Measured = true, bool Fit = false);
