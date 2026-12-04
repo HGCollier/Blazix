@@ -131,7 +131,7 @@ Push a tag like `v0.2.0` and [`.github/workflows/release.yml`](.github/workflows
 
 ## Not done yet
 
-- **The components built on third-party libraries**: Chart, Sonner (Toast covers it) and Code Block's Markdown example (it needs Streamdown), and primitives for those libraries.
+- **The components built on third-party libraries**: Sonner (Toast covers it) and Code Block's Markdown example (it needs Streamdown), and primitives for those libraries.
 - **Automated tests.** Browser checks of every primitive (keyboard, focus, ARIA, state sync, animations) and of the docs site ran while building this, but they aren't in the repo yet. bUnit for ARIA output and state, and Playwright for .NET for keyboard, focus and positioning, would need no Node.
 - **Interactive Auto: what's untested.** Auto was checked by hand in Chromium and Firefox in apps from `dotnet new blazor --interactivity Auto`, with per-page and global (`--all-interactive`) interactivity and a trimmed Release publish. The checks covered the first load on Server, reloads on WebAssembly, navigating with a popup open, and a Server island over a WebAssembly page. Not covered: AOT in an Auto app (CI compiles the docs ahead of time for WebAssembly, but nothing runs that build), Safari, reconnecting a circuit after a long disconnect, and a server with several instances behind a load balancer.
 - **Platforms.** Tested on Windows x64. Tailwind asset names for macOS and Linux follow the release naming. Alpine/musl needs `<TailwindExecutable>`.
