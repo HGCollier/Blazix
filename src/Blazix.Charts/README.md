@@ -14,12 +14,12 @@ radial bar charts, with axes, grids, tooltips, legends and labels.
 </ResponsiveContainer>
 ```
 
-Layout (scales, ticks, stacking, shapes) runs in C#, so charts prerender. A small JavaScript module, loaded on demand,
-measures text and containers, tracks the pointer and keyboard, and places the tooltip.
+Layout (scales, ticks, stacking, shapes) runs in C#. A small JavaScript module, loaded on demand, measures text and
+containers, tracks the pointer and keyboard, and places the tooltip.
 
-With static server rendering, where that module never loads, a chart in a `ResponsiveContainer` is laid out at its
-`InitialDimension` and scales to fit the container, with its legend beside it. The tooltip needs an interactive render
-mode.
+So charts need an interactive render mode, as recharts needs the browser. Prerendered, a chart is empty until it's
+interactive, and rendered statically it draws nothing. In a static page, give the component that holds the chart a
+render mode, and the rest of the page can stay static.
 
 See [blazix-ui.com/docs/components/chart](https://blazix-ui.com/docs/components/chart) for the styled `chart` component
 that `dnx Blazix.Cli add chart` copies, which builds on this package.

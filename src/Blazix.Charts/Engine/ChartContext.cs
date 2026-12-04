@@ -14,10 +14,12 @@ internal enum TooltipEventType
 /// <summary>How a chart animates right now.</summary>
 internal enum AnimationPhase
 {
-    /// <summary>Rendered once on the server, with no browser to animate in: series are drawn where they end.</summary>
+    /// <summary>Interactive, but the browser module didn't load: series are drawn where they end.</summary>
     Static,
 
-    /// <summary>Prerendering, or interactive before the browser module loads: series are drawn where they start.</summary>
+    /// <summary>
+    /// Not drawn yet: rendered on the server, or interactive before the browser has measured the chart.
+    /// </summary>
     Pending,
 
     /// <summary>Interactive with the browser module: series animate.</summary>
