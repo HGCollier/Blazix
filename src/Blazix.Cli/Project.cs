@@ -113,14 +113,14 @@ internal sealed partial class Project
         var hosts = projects
             .Where(p => p.WebAssemblyClient() is { } client && projects.Any(other => SamePath(other.FilePath, client.FilePath)))
             .ToList();
-        if (hosts is [var host])
+        if (hosts is not [var host])
         {
-            Console.WriteLine($"Using {host.Name}, the Blazor Web App in this folder");
-            return host.FilePath;
+            return projects.Count > 1
+                ? throw new CliException($"several projects in this folder's subfolders ({string.Join(", ", projects.Select(p => p.Name))}). Pass --project <path>.")
+                : null;
         }
-        return projects.Count > 1
-            ? throw new CliException($"several projects in this folder's subfolders ({string.Join(", ", projects.Select(p => p.Name))}). Pass --project <path>.")
-            : null;
+        Console.WriteLine($"Using {host.Name}, the Blazor Web App in this folder");
+        return host.FilePath;
     }
 
     /// <summary>The project's Program.cs, if it has one.</summary>
@@ -267,7 +267,9 @@ internal sealed partial class Project
     public void EnsurePackage(string id, string version)
     {
         // A PackageReference specifically: init's <Using Include="Blazix.Primitives" /> names it too.
-        var reference = new Regex($@"<PackageReference\s[^>]*Include\s*=\s*""{Regex.Escape(id)}""", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        var reference = new Regex($"""
+            <PackageReference\s[^>]*Include\s*=\s*"{Regex.Escape(id)}"
+            """, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         if (reference.IsMatch(File.ReadAllText(FilePath)))
         {
             return;
@@ -323,10 +325,14 @@ internal sealed partial class Project
     [GeneratedRegex(@"[^\p{L}\p{Nd}_]", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NonIdentifierChar { get; }
 
-    [GeneratedRegex(@"<Project\s+Sdk\s*=\s*""Microsoft\.NET\.Sdk\.BlazorWebAssembly""", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""
+        <Project\s+Sdk\s*=\s*"Microsoft\.NET\.Sdk\.BlazorWebAssembly"
+        """, RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex WebAssemblySdk { get; }
 
-    [GeneratedRegex(@"<ProjectReference\s[^>]*Include\s*=\s*""([^""]+)""", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""
+        <ProjectReference\s[^>]*Include\s*=\s*"([^"]+)"
+        """, RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ProjectReferenceElement { get; }
 
     [GeneratedRegex(@"^.*\b(\w+)\s*=\s*WebApplication\.CreateBuilder\([^)]*\);[^\n]*\n", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]

@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -13,7 +14,12 @@ internal static partial class Commands
 {
     private const string DocsSite = "https://blazix-ui.com";
 
-    private static readonly JsonSerializerOptions InfoJson = new() { WriteIndented = true };
+    // An agent reads the output as text: apostrophes and angle brackets stay as they are, not \u0027 and \u003C.
+    private static readonly JsonSerializerOptions InfoJson = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     /// <summary>
     /// The docs pages that aren't a registry item's: the guides, and the component pages composed of other items.
@@ -182,13 +188,14 @@ internal static partial class Commands
         Console.WriteLine($"  Icons         {info["iconLibrary"]} ({info["icons"]!["package"]}): <Icon Data=\"{info["icons"]!["className"]}.Name\" />");
         Console.WriteLine($"  RTL           {((bool)info["rtl"]! ? "yes" : "no")}");
         Console.WriteLine($"  Theme         {paths["themeCss"]}");
-        Console.WriteLine($"\n  For an agent, or a script: dnx Blazix.Cli info --json");
+        Console.WriteLine("\n  For an agent, or a script: dnx Blazix.Cli info --json");
     }
 
     public static int Docs(Options options)
     {
         var components = Registry.All().Where(item => item.Name != "utils")
-            .Select(item => (item.Name, Path: $"/docs/components/{item.Name}", Title: item.Description));
+            .Select(item => (item.Name, Path: $"/docs/components/{item.Name}", Title: item.Description))
+            .ToList();
         var pages = components.Concat(GuidePages).ToDictionary(page => page.Name, StringComparer.OrdinalIgnoreCase);
 
         // With no names, the guides: what to read beyond a component's own page.
@@ -201,7 +208,7 @@ internal static partial class Commands
 
         if (options.Json)
         {
-            var array = new JsonArray([.. wanted.Select(page => (JsonNode)new JsonObject
+            var array = new JsonArray([.. wanted.Select(JsonNode (page) => new JsonObject
             {
                 ["name"] = page.Name, ["url"] = DocsSite + page.Path, ["description"] = page.Title,
             })]);
@@ -224,6 +231,8 @@ internal static partial class Commands
         return 0;
     }
 
-    [GeneratedRegex(@"<Routes\b[^>]*@rendermode\s*=\s*""@?([\w.]+)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""
+        <Routes\b[^>]*@rendermode\s*=\s*"@?([\w.]+)"
+        """, RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RoutesRenderMode { get; }
 }
