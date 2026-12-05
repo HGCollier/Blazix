@@ -51,6 +51,16 @@
     <DocsHeading Title="list" />
     <p>Use the <code>list</code> command to see the components you can add. The ones you&apos;ve added are marked.</p>
     <CliCommand Args="list" />
+
+    <DocsHeading Title="info" />
+    <p>Use the <code>info</code> command to see your project as the CLI sees it: the components project and its server host, the render modes it enables, the settings in <code>blazix.json</code>, the icon library, the components you&apos;ve added, and the paths of your theme, <code>_Imports.razor</code> and <code>Program.cs</code> files.</p>
+    <CliCommand Args="info" />
+    <p>Pass <code>--json</code> for agents and scripts. It always prints JSON, even outside a project: a problem finding one is in its <code>error</code> field. The <a href="/docs/skills">Blazix skill</a> reads it on every interaction.</p>
+    <CliCommand Args="info --json" />
+
+    <DocsHeading Title="docs" />
+    <p>Use the <code>docs</code> command to get the docs page of each component you name, with its examples and API reference. With no components, it lists the guides: installation, theming, forms and the rest. <code>--json</code> prints them as JSON.</p>
+    <CliCommand Args="docs button dialog select" />
 </DocsPage>
 
 @code {

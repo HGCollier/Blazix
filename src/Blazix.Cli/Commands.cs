@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace Blazix.Cli;
 
-internal static class Commands
+internal static partial class Commands
 {
     public const string Usage = """
         blazix — copy Blazix components into your Blazor project as source you own.
@@ -13,6 +13,8 @@ internal static class Commands
           blazix add <item...> | --all [--project <path>] [--overwrite] [--skip-package]
           blazix diff [item...] [--project <path>]
           blazix list [--project <path>]
+          blazix info [--json] [--project <path>]
+          blazix docs [item...] [--json]
           blazix migrate rtl [path] [--project <path>] [--yes]
           blazix migrate icons [path] [--from <name>] [--to <name>] [--yes] [--project <path>]
 
@@ -32,6 +34,12 @@ internal static class Commands
 
         diff shows what add --overwrite would change before you run it. With no items, it says whether each component
         you've added still matches. With items, it shows the changes to their files: - lines are yours, + lines are blazix's.
+
+        info shows the project as the CLI sees it: blazix.json, the components you've added, the icon set, the render
+        modes and the paths of the files you'd edit. --json prints it for agents and scripts, even when there's no project.
+
+        docs prints the docs page of each component (with its examples and API reference) or guide you name, and with no
+        names, the guides.
 
         Run without installing:  dnx Blazix.Cli <command>
         """;

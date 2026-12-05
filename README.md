@@ -59,6 +59,13 @@ dotnet add package Blazix.Icons.Lucide
 
 No Node.js, npm or `package.json` required. Tailwind runs through its standalone CLI as part of `dotnet build`.
 
+**Agent skill.** Teach AI coding agents (Claude Code, Codex, Cursor...) your project's setup and the components' patterns.
+See [Skills](https://blazix-ui.com/docs/skills):
+
+```bash
+npx skills add HGCollier/Blazix
+```
+
 ## Accessibility
 
 Blazix aims for WCAG 2.2 AA and follows the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) patterns, but it hasn't been tested with screen readers or voice control, and it hasn't been audited.

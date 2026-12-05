@@ -20,7 +20,7 @@ internal sealed partial class Project
     public string Directory { get; }
     public string Name { get; }
     public string RootNamespace { get; }
-    private string FilePath { get; }
+    public string FilePath { get; }
 
     /// <summary>A Blazor WebAssembly project: a standalone app, or the .Client of a Blazor Web App (Auto/WebAssembly).</summary>
     public bool IsWebAssembly => WebAssemblySdk.IsMatch(File.ReadAllText(FilePath));
@@ -246,9 +246,12 @@ internal sealed partial class Project
         Console.WriteLine($"  linked {href} in wwwroot/index.html");
     }
 
+    /// <summary>The _Imports.razor the components' @using goes in (Components/ first), whether or not it exists yet.</summary>
+    public string ImportsFile => ImportsCandidates.Select(Full).FirstOrDefault(File.Exists) ?? Full(ImportsCandidates[0]);
+
     public void AddRazorUsings(params string[] namespaces)
     {
-        var imports = ImportsCandidates.Select(Full).FirstOrDefault(File.Exists) ?? Full(ImportsCandidates[0]);
+        var imports = ImportsFile;
         var text = File.Exists(imports) ? File.ReadAllText(imports) : "";
         var lines = text.Split('\n').Select(line => line.TrimEnd()).ToHashSet(StringComparer.Ordinal);
         var missing = namespaces.Where(n => !lines.Contains($"@using {n}")).ToList();
