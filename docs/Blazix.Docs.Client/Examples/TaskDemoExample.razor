@@ -1,0 +1,151 @@
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            @* Each update adds a task again: the latest with each id is the task. *@
+            var tasks = turn.Contents.OfType<TaskContent>().GroupBy(task => task.Id).Select(updates => updates.Last()).ToList();
+            <Message>
+                <MessageContent Class="gap-4">
+                    @if (tasks.Count > 0)
+                    {
+                        <Trace>
+                            @foreach (var task in tasks)
+                            {
+                                var steps = task.Steps.Select(step => (step.Title, Status: StepStatus(step, turn.Streaming))).ToList();
+                                var status = TaskLineStatus([.. steps.Select(step => step.Status)]);
+                                <TraceCollapsible @key="task.Id" Open="@IsOpen(task.Id, status)" OpenChanged="@(open => _open[task.Id] = open)">
+                                    <TraceCollapsibleTrigger>
+                                        <TraceLine Status="@status">
+                                            <TraceIcon><Icon Data="@StatusIcon(status)" class="@(status == TraceLineStatus.Running ? "animate-spin" : null)" /></TraceIcon>
+                                            <TraceTitle>@task.Title</TraceTitle>
+                                        </TraceLine>
+                                    </TraceCollapsibleTrigger>
+                                    <TraceCollapsibleContent KeepMounted="@true">
+                                        <Trace>
+                                            @foreach (var step in steps)
+                                            {
+                                                <TraceLine @key="step.Title" Status="@step.Status">
+                                                    <TraceTitle>@step.Title</TraceTitle>
+                                                </TraceLine>
+                                            }
+                                        </Trace>
+                                    </TraceCollapsibleContent>
+                                </TraceCollapsible>
+                            }
+                        </Trace>
+                    }
+                    @if (turn.Text is { Length: > 0 } text)
+                    {
+                        <p>@text</p>
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    /// <summary>A task the agent works on: a content of our own type, which the reply streams like any other.</summary>
+    private sealed class TaskContent(string id, string title, IReadOnlyList<TaskStep> steps) : AIContent
+    {
+        public string Id { get; } = id;
+        public string Title { get; } = title;
+        public IReadOnlyList<TaskStep> Steps { get; } = steps;
+    }
+
+    private sealed record TaskStep(string Title, bool Done);
+
+    /// <summary>A task's titles and its steps' titles, each while it runs and once it's done.</summary>
+    private sealed record ScriptedTask(string Id, (string Running, string Done) Title, (string Running, string Done)[] Steps)
+    {
+        /// <summary>The task with <paramref name="done"/> steps done and the next one running.</summary>
+        public TaskContent At(int done) => new(
+            Id,
+            done < Steps.Length ? Title.Running : Title.Done,
+            [.. Steps.Take(done + 1).Select((step, index) => new TaskStep(index < done ? step.Done : step.Running, index < done))]);
+    }
+
+    private static readonly ScriptedTask[] Tasks =
+    [
+        new("find", ("Finding the project files", "Found the project files"),
+        [
+            ("Searching for generateMetadata", "Searched for generateMetadata"),
+            ("Reading app/layout.tsx", "Read app/layout.tsx"),
+            ("Reading app/page.tsx", "Read app/page.tsx"),
+        ]),
+        new("update", ("Updating the page metadata", "Updated the page metadata"),
+        [
+            ("Editing app/layout.tsx", "Edited app/layout.tsx"),
+            ("Editing app/page.tsx", "Edited app/page.tsx"),
+        ]),
+    ];
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Add Open Graph metadata to the home page.")
+        .Assistant(writer =>
+        {
+            foreach (var task in Tasks)
+            {
+                for (var done = 0; done <= task.Steps.Length; done++)
+                {
+                    writer.Content(task.At(done)).Sleep(900);
+                }
+            }
+            writer.Text("Added Open Graph defaults to app/layout.tsx and a title, description and image for the home page in app/page.tsx.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
+    private readonly Dictionary<string, bool> _open = [];
+
+    /// <summary>A step that isn't done is running while the reply streams, and failed if the reply stopped first.</summary>
+    private static TraceLineStatus StepStatus(TaskStep step, bool streaming) => step switch
+    {
+        { Done: true } => TraceLineStatus.None,
+        _ when streaming => TraceLineStatus.Running,
+        _ => TraceLineStatus.Error,
+    };
+
+    private static TraceLineStatus TaskLineStatus(TraceLineStatus[] steps)
+    {
+        if (steps.Contains(TraceLineStatus.Error))
+        {
+            return TraceLineStatus.Error;
+        }
+        return steps.Contains(TraceLineStatus.Running) ? TraceLineStatus.Running : TraceLineStatus.None;
+    }
+
+    /// <summary>The running task is open, and each closes once it's done, unless the person opened or closed it.</summary>
+    private bool IsOpen(string id, TraceLineStatus status) =>
+        _open.TryGetValue(id, out var open) ? open : status == TraceLineStatus.Running;
+
+    private static IconData StatusIcon(TraceLineStatus status) => status switch
+    {
+        TraceLineStatus.Running => LucideIcons.LoaderCircle,
+        TraceLineStatus.Error => LucideIcons.CircleAlert,
+        _ => LucideIcons.CircleCheck,
+    };
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        _open.Clear();
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

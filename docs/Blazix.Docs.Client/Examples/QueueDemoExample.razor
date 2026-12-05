@@ -1,0 +1,147 @@
+@using System.Text.Json
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            @* Each call sends the whole list: the last call is the list. *@
+            var todos = turn.Contents.OfType<FunctionCallContent>().LastOrDefault(call => call.Name == "writeTodos") is { } write
+                ? Todos(write)
+                : null;
+            <Message>
+                <MessageContent Class="gap-4">
+                    @if (todos is not null)
+                    {
+                        var pending = todos.Where(todo => todo.Status != "completed").ToList();
+                        var completed = todos.Where(todo => todo.Status == "completed").ToList();
+                        <Trace>
+                            @if (pending.Count > 0)
+                            {
+                                <TraceCollapsible Open="true">
+                                    <TraceCollapsibleTrigger>
+                                        <TraceLine>
+                                            <TraceIcon><Icon Data="LucideIcons.ListTodo" /></TraceIcon>
+                                            <TraceTitle>@pending.Count to do</TraceTitle>
+                                        </TraceLine>
+                                    </TraceCollapsibleTrigger>
+                                    <TraceCollapsibleContent>
+                                        <Trace>
+                                            @foreach (var todo in pending)
+                                            {
+                                                @TodoLine(todo, turn.Streaming)
+                                            }
+                                        </Trace>
+                                    </TraceCollapsibleContent>
+                                </TraceCollapsible>
+                            }
+                            @if (completed.Count > 0)
+                            {
+                                <TraceCollapsible Open="true">
+                                    <TraceCollapsibleTrigger>
+                                        <TraceLine>
+                                            <TraceIcon><Icon Data="LucideIcons.ListChecks" /></TraceIcon>
+                                            <TraceTitle>@completed.Count completed</TraceTitle>
+                                        </TraceLine>
+                                    </TraceCollapsibleTrigger>
+                                    <TraceCollapsibleContent>
+                                        <Trace>
+                                            @foreach (var todo in completed)
+                                            {
+                                                @TodoLine(todo, turn.Streaming)
+                                            }
+                                        </Trace>
+                                    </TraceCollapsibleContent>
+                                </TraceCollapsible>
+                            }
+                        </Trace>
+                    }
+                    @if (turn.Text is { Length: > 0 } text)
+                    {
+                        <p>@text</p>
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    /// <summary>An item on the agent's list, as the agent writes it: its status is "pending", "in_progress" or "completed".</summary>
+    private sealed record Todo(string Content, string Status);
+
+    private static readonly string[] Contents =
+    [
+        "Add a dark variant to the theme tokens",
+        "Read the theme from a cookie",
+        "Add a toggle to the settings page",
+        "Check contrast on the charts",
+    ];
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Add dark mode to the settings page.")
+        .Assistant(writer =>
+        {
+            for (var index = 0; index < Contents.Length; index++)
+            {
+                writer.Tool("writeTodos", new Dictionary<string, object?> { ["todos"] = TodosAt(index) }).Output("Updated the todo list.");
+                writer.Sleep(1400);
+            }
+            writer.Tool("writeTodos", new Dictionary<string, object?> { ["todos"] = TodosAt(Contents.Length) }).Output("Updated the todo list.");
+            writer.Text("Dark mode is in. The toggle is under Settings, Appearance.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
+
+    /// <summary>The list with the todos before <paramref name="current"/> completed.</summary>
+    private static Todo[] TodosAt(int current) =>
+    [
+        .. Contents.Select((content, index) => new Todo(content, index.CompareTo(current) switch
+        {
+            < 0 => "completed",
+            0 => "in_progress",
+            _ => "pending",
+        })),
+    ];
+
+    /// <summary>The call's todos. Its arguments are parsed from JSON.</summary>
+    private static Todo[] Todos(FunctionCallContent call) =>
+        call.Arguments?.TryGetValue("todos", out var todos) == true && todos is JsonElement json
+            ? json.Deserialize<Todo[]>(AIJsonUtilities.DefaultOptions) ?? []
+            : [];
+
+    /// <summary>An item's line. The item in progress shimmers while the reply streams.</summary>
+    private static RenderFragment TodoLine(Todo todo, bool streaming) =>
+        @<TraceLine Status="@(streaming && todo.Status == "in_progress" ? TraceLineStatus.Running : TraceLineStatus.None)">
+            <TraceIcon><Icon Data="@TodoIcon(todo)" /></TraceIcon>
+            <TraceTitle>@todo.Content</TraceTitle>
+        </TraceLine>;
+
+    private static IconData TodoIcon(Todo todo) => todo.Status switch
+    {
+        "completed" => LucideIcons.CircleCheck,
+        "in_progress" => LucideIcons.CircleDot,
+        _ => LucideIcons.Circle,
+    };
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

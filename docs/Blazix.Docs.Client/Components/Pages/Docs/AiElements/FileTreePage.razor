@@ -1,0 +1,44 @@
+@page "/docs/ai-elements/file-tree"
+
+<DocsPage Title="File Tree" Description="The files the agent changed, as a folder tree.">
+    <ComponentPreview Name="file-tree-demo" PreviewClass="min-h-0" />
+    <p>File Tree is the files the agent changed, shown as folders you can open. A folder is a <a href="/docs/components/collapsible">Collapsible</a>. A file is a <a href="/docs/components/button">Button</a>. For a single file the agent read or edited, use a <a href="/docs/ai-elements/tool">Tool</a> line instead.</p>
+    <DocsHeading Title="Installation" />
+    <p>File Tree is built with the <a href="/docs/components/collapsible">Collapsible</a> and <a href="/docs/components/button">Button</a> components.</p>
+    <InstallationTabs Name="collapsible" With="button" />
+    <DocsHeading Title="Usage" />
+    <p>Render nodes recursively. Nest each folder's children in its <code>CollapsibleContent</code>.</p>
+    <CodeFigure Code="@FolderCode" LineNumbers="true" />
+    <CodeFigure Code="@FileCode" LineNumbers="true" />
+    <p>See <a href="/docs/components/collapsible#file-tree">Collapsible</a>.</p>
+</DocsPage>
+
+@code {
+    private const string FolderCode = """
+        @if (node.Children is { } children)
+        {
+            <Collapsible Open="true">
+                <CollapsibleTrigger Class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.Sm, "group w-full justify-start")">
+                    <Icon Data="LucideIcons.ChevronRight" class="transition-transform group-data-panel-open:rotate-90" />
+                    <Icon Data="LucideIcons.Folder" />
+                    @node.Name
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <div class="ml-4 flex flex-col">
+                        @foreach (var child in children)
+                        {
+                            <FileTreeNode @key="child.Path" Node="child" />
+                        }
+                    </div>
+                </CollapsibleContent>
+            </Collapsible>
+        }
+        """;
+
+    private const string FileCode = """
+        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Sm" Class="w-full justify-start" @onclick="() => OnSelect.InvokeAsync(node.Path)">
+            <Icon Data="LucideIcons.File" />
+            @node.Name
+        </Button>
+        """;
+}

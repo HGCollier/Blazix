@@ -1,0 +1,93 @@
+@page "/docs/ai-elements/task"
+
+<DocsPage Title="Task" Description="Displays the steps the agent takes, as it takes them.">
+    <ComponentPreview Name="task-demo" PreviewClass="min-h-0" />
+    <p>Task is a piece of work the agent is doing, such as finding the project files or updating a page. Each step, like a search, a read or an edit, appears under the task when the agent takes it.</p>
+    <p>Task is built with <code>Trace</code> with a <code>TraceCollapsible</code> for each task.</p>
+    <DocsHeading Title="Task or Plan" />
+    <p>Both are a list of steps under a collapsible line. The difference is when the steps are known.</p>
+    <p>Use <a href="/docs/ai-elements/plan">Plan</a> when the agent decides the steps before it starts. Use Task when the steps come from the work itself, and the agent only knows the next one once it has taken the last.</p>
+    <DocsTable>
+        <table>
+            <thead><tr><td></td><th>Plan</th><th>Task</th></tr></thead>
+            <tbody>
+                <tr><td>Steps</td><td>Every step, from the start</td><td>Each step, once the agent takes it</td></tr>
+                <tr><td>Pending steps</td><td>Yes, waiting their turn</td><td>None</td></tr>
+                <tr><td>Title</td><td>The goal, with progress: "2 of 4 done"</td><td>What the agent is doing, then what it did</td></tr>
+                <tr><td>Per reply</td><td>One plan</td><td>One or more tasks, each closing when it is done</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <DocsHeading Title="Installation" />
+    <p>Task is built with the <a href="/docs/components/trace">Trace</a> component.</p>
+    <InstallationTabs Name="trace" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Status" />
+    <p>Set the task's status from its steps. Write the title in the present tense while the task runs, and in the past tense once it is done.</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Steps</th><th><code>Status</code></th><th>Title</th></tr></thead>
+            <tbody>
+                <tr><td>A step is still running</td><td><code>Running</code></td><td>Updating the page metadata</td></tr>
+                <tr><td>A step failed</td><td><code>Error</code></td><td>Failed to update the page metadata</td></tr>
+                <tr><td>Every step is done</td><td><code>None</code></td><td>Updated the page metadata</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <p>Put several tasks in one <code>Trace</code>. Keep the running task open, and close each task once it is done.</p>
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Microsoft.Extensions.AI has no data parts. Stream each task as a content of your own with its own <code>Id</code>: a class that derives from <code>AIContent</code>. See <a href="/docs/ai-elements/plan#microsoft-extensions-ai">Plan</a>.</p>
+    <CodeFigure Code="@ContentCode" Language="csharp" LineNumbers="true" />
+    <p>Nothing replaces a task as it changes. Each update adds it again, with its new step, so render the latest one with each <code>Id</code>:</p>
+    <CodeFigure Code="@RenderCode" Language="csharp" LineNumbers="true" />
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Trace>
+            <TraceCollapsible Open="true">
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceTitle>Found the project files</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent KeepMounted="@true">
+                    <Trace>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.Search" /></TraceIcon>
+                            <TraceTitle>Searched for app/page.tsx</TraceTitle>
+                        </TraceLine>
+                        <a href="/files/app/page.tsx">
+                            <TraceLine>
+                                <TraceIcon><Icon Data="LucideIcons.FileText" /></TraceIcon>
+                                <TraceTitle>Read app/page.tsx</TraceTitle>
+                            </TraceLine>
+                        </a>
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string ContentCode = """
+        public sealed class TaskContent(string id, string title, IReadOnlyList<TaskStep> steps) : AIContent
+        {
+            public string Id { get; } = id;
+            public string Title { get; } = title;
+            public IReadOnlyList<TaskStep> Steps { get; } = steps;
+        }
+
+        yield return new ChatResponseUpdate(ChatRole.Assistant, [new TaskContent("update", title, steps)]);
+        """;
+
+    private const string RenderCode = """
+        var tasks = message.Contents
+            .OfType<TaskContent>()
+            .GroupBy(task => task.Id)
+            .Select(updates => updates.Last())
+            .ToList();
+        """;
+}

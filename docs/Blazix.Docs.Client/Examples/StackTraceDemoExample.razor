@@ -1,0 +1,186 @@
+@using System.Text.Json
+@using System.Text.RegularExpressions
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            var calls = turn.Contents.OfType<FunctionCallContent>().Where(call => call.Name == "runCommand").ToList();
+            <Message>
+                <MessageContent Class="gap-4">
+                    @if (calls.Count > 0)
+                    {
+                        <Trace>
+                            @foreach (var call in calls)
+                            {
+                                var command = Argument(call, "command");
+                                var result = turn.Result(call.CallId);
+                                if (result?.Exception is { } exception)
+                                {
+                                    @* The command failed, and the function threw with its error output, a Node.js stack. *@
+                                    @StackTrace(call.CallId, exception.Message)
+                                }
+                                else if (result is not null)
+                                {
+                                    <TraceCollapsible @key="call.CallId">
+                                        <TraceCollapsibleTrigger>
+                                            <TraceLine>
+                                                <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                                                <TraceTitle>Ran @command</TraceTitle>
+                                            </TraceLine>
+                                        </TraceCollapsibleTrigger>
+                                        <TraceCollapsibleContent>
+                                            <CodeBlock Size="CodeBlockSize.Sm">
+                                                <CodeBlockContent Wrap="true" Class="max-h-64" Code="@(Output<CommandOutput>(result).Stdout)" />
+                                            </CodeBlock>
+                                        </TraceCollapsibleContent>
+                                    </TraceCollapsible>
+                                }
+                                else
+                                {
+                                    <TraceLine @key="call.CallId" Status="@(turn.Streaming ? TraceLineStatus.Running : TraceLineStatus.Error)">
+                                        <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                                        <TraceTitle>@(turn.Streaming ? "Running" : "Failed to run") @command</TraceTitle>
+                                    </TraceLine>
+                                }
+                            }
+                        </Trace>
+                    }
+                    @if (turn.Text is { Length: > 0 } text)
+                    {
+                        <p>@text</p>
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    private sealed record CommandOutput(string Stdout);
+
+    private const string Stack = """
+        TypeError: Cannot read properties of undefined (reading 'email')
+            at seedUsers (prisma/seed.ts:27:34)
+            at main (prisma/seed.ts:51:9)
+            at Module._compile (node:internal/modules/cjs/loader:1554:14)
+            at Object.transformer (node_modules/tsx/dist/register.cjs:3:1104)
+            at Module.load (node:internal/modules/cjs/loader:1289:32)
+            at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        """;
+
+    private const string Migrations = """
+        Database reset successful
+        The following migrations have been applied:
+        migrations/
+          └─ 20260912_init/
+          └─ 20260920_add_profiles/
+        """;
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Reset the database and seed it.")
+        .Assistant(writer =>
+        {
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "pnpm prisma migrate reset --skip-seed" })
+                .Sleep(900)
+                .Output(new CommandOutput(Migrations));
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "pnpm prisma db seed" })
+                .Sleep(1200)
+                .Error(Stack);
+            writer.Text("The migrations ran, but the seed failed in seedUsers. One fixture has no profile, so profile.email is undefined.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
+
+    private sealed record Frame(string Line, string? Name, string? File, string? LineNumber, bool Internal);
+
+    private static readonly Regex FramePattern = new(@"^at (.+) \((.+):(\d+):(\d+)\)$", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+    private static Frame ParseFrame(string line)
+    {
+        var match = FramePattern.Match(line);
+        return new Frame(
+            line,
+            match.Success ? match.Groups[1].Value : null,
+            match.Success ? match.Groups[2].Value : null,
+            match.Success ? match.Groups[3].Value : null,
+            line.Contains("node_modules", StringComparison.Ordinal) || line.Contains("node:", StringComparison.Ordinal));
+    }
+
+    /// <summary>A failed call: the error is its title, and it opens to the frames, your own first.</summary>
+    private static RenderFragment StackTrace(string key, string stack)
+    {
+        var lines = stack.Split('\n').Select(line => line.Trim()).ToList();
+        var error = lines[0];
+        var frames = lines.Skip(1).Select(ParseFrame).ToList();
+        var internalFrames = frames.Where(frame => frame.Internal).ToList();
+        return @<TraceCollapsible @key="key" Open="true">
+            <TraceCollapsibleTrigger>
+                <TraceLine Status="TraceLineStatus.Error">
+                    <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                    <TraceTitle>Failed: @error</TraceTitle>
+                </TraceLine>
+            </TraceCollapsibleTrigger>
+            <TraceCollapsibleContent Class="flex flex-col gap-2">
+                <p class="font-mono text-xs text-destructive">@error</p>
+                <Trace>
+                    @foreach (var frame in frames.Where(frame => !frame.Internal))
+                    {
+                        <a @key="frame.Line" href="@($"#{frame.File}:{frame.LineNumber}")">
+                            <TraceLine>
+                                <TraceIcon><Icon Data="LucideIcons.FileCode" /></TraceIcon>
+                                <TraceTitle>@frame.Name in @frame.File:@frame.LineNumber</TraceTitle>
+                            </TraceLine>
+                        </a>
+                    }
+                    <TraceCollapsible>
+                        <TraceCollapsibleTrigger>
+                            <TraceLine>
+                                <TraceIcon><Icon Data="LucideIcons.Layers" /></TraceIcon>
+                                <TraceTitle>@internalFrames.Count framework frames</TraceTitle>
+                            </TraceLine>
+                        </TraceCollapsibleTrigger>
+                        <TraceCollapsibleContent>
+                            <ol class="flex flex-col gap-1 overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">
+                                @foreach (var line in internalFrames.Select(frame => frame.Line))
+                                {
+                                    <li @key="line" class="whitespace-nowrap">@line</li>
+                                }
+                            </ol>
+                        </TraceCollapsibleContent>
+                    </TraceCollapsible>
+                </Trace>
+            </TraceCollapsibleContent>
+        </TraceCollapsible>;
+    }
+
+    /// <summary>An argument the model passed, as text. Its arguments are parsed from JSON.</summary>
+    private static string? Argument(FunctionCallContent call, string name) =>
+        call.Arguments?.TryGetValue(name, out var value) == true ? value?.ToString() : null;
+
+    /// <summary>What the tool returned: JSON, as functions from <c>AIFunctionFactory</c> return it.</summary>
+    private static T Output<T>(FunctionResultContent result) =>
+        ((JsonElement)result.Result!).Deserialize<T>(AIJsonUtilities.DefaultOptions)!;
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

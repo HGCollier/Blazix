@@ -1,0 +1,117 @@
+<Trace Class="max-w-sm">
+    <TraceCollapsible Open="true">
+        <TraceCollapsibleTrigger>
+            <TraceLine Status="@(Summary.Failed > 0 ? TraceLineStatus.Error : TraceLineStatus.None)">
+                <TraceIcon><Icon Data="LucideIcons.FlaskConical" /></TraceIcon>
+                <TraceTitle>Ran @Summary</TraceTitle>
+            </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent KeepMounted="@true">
+            <Trace>
+                @foreach (var suite in Suites)
+                {
+                    var counts = Count(suite.Tests);
+                    <TraceCollapsible @key="suite.Name" Open="@(counts.Failed > 0)">
+                        <TraceCollapsibleTrigger>
+                            <TraceLine Status="@(counts.Failed > 0 ? TraceLineStatus.Error : TraceLineStatus.None)">
+                                <TraceIcon><Icon Data="LucideIcons.FileCode" /></TraceIcon>
+                                <TraceTitle>@suite.Name, @counts</TraceTitle>
+                            </TraceLine>
+                        </TraceCollapsibleTrigger>
+                        <TraceCollapsibleContent KeepMounted="@true">
+                            <Trace>
+                                @foreach (var test in suite.Tests)
+                                {
+                                    @TestLine(test)
+                                }
+                            </Trace>
+                        </TraceCollapsibleContent>
+                    </TraceCollapsible>
+                }
+            </Trace>
+        </TraceCollapsibleContent>
+    </TraceCollapsible>
+</Trace>
+
+@code {
+    private enum TestStatus
+    {
+        Passed,
+        Failed,
+        Skipped,
+    }
+
+    private sealed record TestCase(string Name, TestStatus Status, string? Error = null);
+    private sealed record TestSuite(string Name, IReadOnlyList<TestCase> Tests);
+
+    /// <summary>How many tests ran, failed and were skipped: "8 tests, 2 failed, 1 skipped".</summary>
+    private sealed record TestCounts(int Total, int Failed, int Skipped)
+    {
+        public override string ToString() => string.Join(", ", new[]
+        {
+            $"{Total} tests",
+            Failed > 0 ? $"{Failed} failed" : null,
+            Skipped > 0 ? $"{Skipped} skipped" : null,
+        }.OfType<string>());
+    }
+
+    private static readonly TestSuite[] Suites =
+    [
+        new("auth.test.ts",
+        [
+            new TestCase("logs in with valid credentials", TestStatus.Passed),
+            new TestCase("rejects an invalid password", TestStatus.Passed),
+            new TestCase("refreshes an expired token", TestStatus.Passed),
+        ]),
+        new("user-api.test.ts",
+        [
+            new TestCase("creates a user", TestStatus.Passed),
+            new TestCase("updates a user profile", TestStatus.Failed,
+                "Expected status 200, received 500\n  at Object.<anonymous> (src/user-api.test.ts:45:12)"),
+            new TestCase("deletes a user", TestStatus.Skipped),
+        ]),
+        new("db.test.ts",
+        [
+            new TestCase("connects to the database", TestStatus.Passed),
+            new TestCase("times out a slow query", TestStatus.Failed,
+                "Exceeded timeout of 5000 ms for a test.\n  at Object.<anonymous> (src/db.test.ts:22:3)"),
+        ]),
+    ];
+
+    private static readonly TestCounts Summary = Count(Suites.SelectMany(suite => suite.Tests));
+
+    private static TestCounts Count(IEnumerable<TestCase> tests)
+    {
+        var list = tests.ToList();
+        return new TestCounts(
+            list.Count,
+            list.Count(test => test.Status == TestStatus.Failed),
+            list.Count(test => test.Status == TestStatus.Skipped));
+    }
+
+    /// <summary>A failed test opens to show its error. The others are a line.</summary>
+    private static RenderFragment TestLine(TestCase test)
+    {
+        if (test.Status == TestStatus.Failed)
+        {
+            return @<TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceLine Status="TraceLineStatus.Error">
+                        <TraceIcon><Icon Data="LucideIcons.X" /></TraceIcon>
+                        <TraceTitle>@test.Name</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <CodeBlock Size="CodeBlockSize.Sm">
+                        <CodeBlockContent Wrap="true" Class="max-h-64" Code="@test.Error" />
+                    </CodeBlock>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>;
+        }
+        var skipped = test.Status == TestStatus.Skipped;
+        return @<TraceLine>
+            <TraceIcon><Icon Data="@(skipped ? LucideIcons.CircleDashed : LucideIcons.Check)" /></TraceIcon>
+            <TraceTitle>@(skipped ? $"Skipped {test.Name}" : test.Name)</TraceTitle>
+        </TraceLine>;
+    }
+}

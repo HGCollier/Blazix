@@ -1,0 +1,32 @@
+@page "/docs/ai-elements/suggestion"
+
+<DocsPage Title="Suggestion" Description="A short prompt you can send to the agent in one click.">
+    <ComponentPreview Name="suggestion-demo" PreviewClass="min-h-0" />
+    <p>Suggestion is a prompt you send without typing. Each one is a <a href="/docs/components/button">Button</a> with the prompt as its label. Put a row of them above the <a href="/docs/ai-elements/prompt-input">Prompt Input</a>.</p>
+    <DocsHeading Title="Installation" />
+    <p>Suggestion is built with the <a href="/docs/components/button">Button</a> component.</p>
+    <InstallationTabs Name="button" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Scrolling" />
+    <p>The row scrolls sideways when the suggestions don't fit. <a href="/docs/utils/scroll-fade"><code>scroll-fade-x</code></a> fades the edge that has more to show, and <code>shrink-0</code> keeps each label on one line.</p>
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>The label is the message. Send it as is.</p>
+    <CodeFigure Code="@SendCode" Language="csharp" LineNumbers="true" />
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <div class="flex scroll-fade-x scrollbar-none gap-2 overflow-x-auto overscroll-x-contain">
+            @foreach (var suggestion in _suggestions)
+            {
+                <Button @key="suggestion" Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="shrink-0"
+                        @onclick="() => SendAsync(suggestion)">
+                    @suggestion
+                </Button>
+            }
+        </div>
+        """;
+
+    private const string SendCode = "await SendAsync(new ChatMessage(ChatRole.User, suggestion));";
+}

@@ -1,0 +1,203 @@
+@using System.Text.Json
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            var steps = turn.Contents.OfType<FunctionCallContent>().ToList();
+            var text = turn.Text;
+            <Message>
+                <MessageContent Class="gap-4">
+                    @if (steps.Count > 0)
+                    {
+                        var running = turn.Streaming && text.Length == 0;
+                        var failed = steps.Count(step => turn.Result(step.CallId)?.Exception is not null);
+                        var status = (running, failed) switch
+                        {
+                            (true, _) => TraceLineStatus.Running,
+                            (_, > 0) => TraceLineStatus.Error,
+                            _ => TraceLineStatus.None,
+                        };
+                        <Trace>
+                            <TraceCollapsible Open="@(_open ?? running)" OpenChanged="@(open => _open = open)">
+                                <TraceCollapsibleTrigger>
+                                    <TraceLine Status="@status">
+                                        <TraceIcon><Icon Data="@StatusIcon(status)" class="@SpinWhile(status)" /></TraceIcon>
+                                        <TraceTitle>@SummaryTitle(running, steps.Count, failed)</TraceTitle>
+                                    </TraceLine>
+                                </TraceCollapsibleTrigger>
+                                <TraceCollapsibleContent KeepMounted="@true">
+                                    <Trace>
+                                        @foreach (var step in steps)
+                                        {
+                                            var result = turn.Result(step.CallId);
+                                            var stepStatus = result switch
+                                            {
+                                                null when turn.Streaming => TraceLineStatus.Running,
+                                                null or { Exception: not null } => TraceLineStatus.Error,
+                                                _ => TraceLineStatus.None,
+                                            };
+                                            RenderFragment line =
+                                                @<TraceLine Status="@stepStatus">
+                                                    <TraceIcon><Icon Data="@StatusIcon(stepStatus)" class="@SpinWhile(stepStatus)" /></TraceIcon>
+                                                    <TraceTitle>@StepTitle(step, stepStatus)</TraceTitle>
+                                                </TraceLine>;
+                                            if (result is null)
+                                            {
+                                                @line
+                                                continue;
+                                            }
+                                            <TraceCollapsible @key="step.CallId" Open="@(step.Name == "readBuildLog")">
+                                                <TraceCollapsibleTrigger>@line</TraceCollapsibleTrigger>
+                                                <TraceCollapsibleContent>
+                                                    @if (result.Exception is { } exception)
+                                                    {
+                                                        <CodeBlock Size="CodeBlockSize.Sm" Variant="CodeBlockVariant.Destructive">
+                                                            <CodeBlockContent Wrap="true" Class="max-h-64" Code="@exception.Message" />
+                                                        </CodeBlock>
+                                                    }
+                                                    else
+                                                    {
+                                                        switch (step.Name)
+                                                        {
+                                                            case "searchWeb":
+                                                                <Trace>
+                                                                    @foreach (var link in Output<WebResults>(result).Results)
+                                                                    {
+                                                                        <a @key="link.Href" href="@link.Href" target="_blank" rel="noreferrer">
+                                                                            <TraceLine>
+                                                                                <TraceIcon><Icon Data="LucideIcons.Globe" /></TraceIcon>
+                                                                                <TraceTitle>
+                                                                                    @link.Title
+                                                                                    <span class="sr-only"> (opens in a new tab)</span>
+                                                                                </TraceTitle>
+                                                                                <TraceIcon><Icon Data="LucideIcons.ArrowUpRight" /></TraceIcon>
+                                                                            </TraceLine>
+                                                                        </a>
+                                                                    }
+                                                                </Trace>
+                                                                break;
+                                                            case "readBuildLog":
+                                                                <CodeBlock Size="CodeBlockSize.Sm">
+                                                                    <CodeBlockContent Wrap="true" Class="max-h-64" Code="@(Output<BuildLog>(result).Log)" />
+                                                                </CodeBlock>
+                                                                break;
+                                                            default:
+                                                                <div class="flex flex-wrap gap-1.5">
+                                                                    @foreach (var file in Output<CodeResults>(result).Files)
+                                                                    {
+                                                                        <Badge @key="file" Variant="BadgeVariant.Secondary" Class="font-mono">@file</Badge>
+                                                                    }
+                                                                </div>
+                                                                break;
+                                                        }
+                                                    }
+                                                </TraceCollapsibleContent>
+                                            </TraceCollapsible>
+                                        }
+                                    </Trace>
+                                </TraceCollapsibleContent>
+                            </TraceCollapsible>
+                        </Trace>
+                    }
+                    @if (text.Length > 0)
+                    {
+                        <p>@text</p>
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    private sealed record BuildLog(string Log);
+    private sealed record WebResults(IReadOnlyList<WebLink> Results);
+    private sealed record WebLink(string Title, string Href);
+    private sealed record CodeResults(IReadOnlyList<string> Files);
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Why is the checkout deploy so slow?")
+        .Assistant(writer =>
+        {
+            writer.Tool("readBuildLog", new Dictionary<string, object?> { ["deployment"] = "dpl_8Kx2" })
+                .Sleep(900)
+                .Output(new BuildLog("install    41s\ncompile    38s\nimages   3m 52s"));
+            writer.Tool("searchWeb", new Dictionary<string, object?> { ["query"] = "next.js image cache key" })
+                .Sleep(900)
+                .Output(new WebResults([
+                    new WebLink("Image component | nextjs.org", "https://nextjs.org/docs/app/api-reference/components/image"),
+                    new WebLink("Build cache | vercel.com", "https://vercel.com/docs/deployments/troubleshoot-a-build"),
+                ]));
+            writer.Tool("searchCode", new Dictionary<string, object?> { ["query"] = "cacheKey" })
+                .Sleep(900)
+                .Output(new CodeResults(["next.config.ts", "scripts/optimize-images.ts"]));
+            writer.Text("Image optimization takes almost four minutes because its cache key includes the commit hash. Key it on the image directory instead.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
+    private bool? _open;
+
+    private static string SummaryTitle(bool running, int steps, int failed)
+    {
+        if (running)
+        {
+            return "Researching";
+        }
+        return failed > 0 ? $"Researched in {steps} steps, {failed} failed" : $"Researched in {steps} steps";
+    }
+
+    /// <summary>A step's title, in the tense of its status.</summary>
+    private static string StepTitle(FunctionCallContent call, TraceLineStatus status)
+    {
+        return call.Name switch
+        {
+            "searchWeb" => $"{Verb("Searching", "Searched", "Failed to search")} the web for {Argument(call, "query")}",
+            "readBuildLog" => $"{Verb("Reading", "Read", "Failed to read")} the build log for {Argument(call, "deployment")}",
+            _ => $"{Verb("Searching", "Searched", "Failed to search")} the code for {Argument(call, "query")}",
+        };
+
+        string Verb(string running, string done, string failed) =>
+            status switch { TraceLineStatus.Running => running, TraceLineStatus.Error => failed, _ => done };
+    }
+
+    /// <summary>An argument the model passed, as text. Its arguments are parsed from JSON.</summary>
+    private static string? Argument(FunctionCallContent call, string name) =>
+        call.Arguments?.TryGetValue(name, out var value) == true ? value?.ToString() : null;
+
+    /// <summary>What the tool returned: JSON, as functions from <c>AIFunctionFactory</c> return it.</summary>
+    private static T Output<T>(FunctionResultContent result) =>
+        ((JsonElement)result.Result!).Deserialize<T>(AIJsonUtilities.DefaultOptions)!;
+
+    private static IconData StatusIcon(TraceLineStatus status) => status switch
+    {
+        TraceLineStatus.Running => LucideIcons.LoaderCircle,
+        TraceLineStatus.Error => LucideIcons.CircleAlert,
+        _ => LucideIcons.CircleCheck,
+    };
+
+    private static string? SpinWhile(TraceLineStatus status) => status == TraceLineStatus.Running ? "animate-spin" : null;
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        _open = null;
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

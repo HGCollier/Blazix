@@ -1,0 +1,139 @@
+@page "/docs/ai-elements/prompt-input"
+
+<DocsPage Title="Prompt Input" Description="A message field with attachments and a send button.">
+    <ComponentPreview Name="prompt-input-demo" PreviewClass="min-h-0" />
+    <p>Prompt Input is the field the person types into to message the agent. It is an <a href="/docs/components/input-group">Input Group</a> with a textarea, a button to attach files, the <a href="/docs/ai-elements/model-selector">Model Selector</a> menus and a send button. Attached files show as <a href="/docs/components/attachment">Attachment</a> chips above the text.</p>
+    <DocsHeading Title="Installation" />
+    <p>Prompt Input is built with the <a href="/docs/components/input-group">Input Group</a>, <a href="/docs/components/attachment">Attachment</a> and <a href="/docs/components/dropdown-menu">Dropdown Menu</a> components.</p>
+    <InstallationTabs Name="input-group" With="attachment dropdown-menu" />
+    <DocsHeading Title="Usage" />
+    <p><code>PromptForm</code> is a form component of your own that sends on Enter. See <a href="#keyboard">Keyboard</a>.</p>
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Attachments" />
+    <p>The button that attaches files clicks a hidden <code>InputFile</code>. The button is the control, so hide the input with <code>aria-hidden</code> and keep it out of the tab order. Show each file as an <a href="/docs/components/attachment">Attachment</a> in an addon with <code>Align="InputGroupAddonAlign.BlockStart"</code>, with a button to remove it.</p>
+    <DocsHeading Title="Model and Effort" />
+    <p>Put the two <a href="/docs/ai-elements/model-selector">Model Selector</a> menus in the <code>BlockEnd</code> addon, before the send button. Move <code>ml-auto</code> from the send button to the first menu trigger, so both menus sit next to the send button. On a narrow screen they don't all fit on one line, so give the addon <code>flex-wrap justify-end</code>: what doesn't fit moves to a second line, on the right.</p>
+    <DocsHeading Title="Keyboard" />
+    <p>Enter sends the message. Shift+Enter adds a new line, and an Enter that ends an IME composition is left to the IME.</p>
+    <p>Blazor can't cancel a key event for some keys only, so a few lines of JavaScript next to the form do it. They also click the hidden file input, which Blazor can't do either.</p>
+    <CodeFigure Code="@ScriptCode" Language="js" Title="PromptForm.razor.js" LineNumbers="true" />
+    <CodeFigure Code="@FormCode" Title="PromptForm.razor" LineNumbers="true" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Send the text and the files in one message: a <code>TextContent</code>, and a <code>DataContent</code> for each file. <code>InputFile</code> can't read the files it picked before once the person picks more, so read each file when it's picked.</p>
+    <CodeFigure Code="@FilesCode" Language="csharp" LineNumbers="true" />
+    <p><code>OpenReadStream</code> throws past the size you allow, 500 KB by default. A file the browser has no type for has an empty <code>ContentType</code>, which <code>DataContent</code> refuses, so fall back to <code>application/octet-stream</code>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <PromptForm @ref="_form" OnSubmit="SubmitAsync">
+            <InputFile @ref="_picker" OnChange="AttachAsync" multiple class="sr-only" tabindex="-1" aria-hidden="true" />
+            <InputGroup>
+                <InputGroupTextarea Value="@_text" @oninput="@(e => _text = e.Value?.ToString() ?? "")"
+                                    placeholder="Ask the agent to change your code..." aria-label="Message" Class="p-3" />
+                <InputGroupAddon Align="InputGroupAddonAlign.BlockEnd">
+                    <InputGroupButton Size="InputGroupButtonSize.IconSm" Variant="ButtonVariant.Outline" Class="rounded-full"
+                                      aria-label="Attach files" @onclick="() => _form.ClickAsync(_picker.Element!.Value)">
+                        <Icon Data="LucideIcons.Plus" />
+                    </InputGroupButton>
+                    <InputGroupButton Type="ButtonType.Submit" Size="InputGroupButtonSize.IconSm" Variant="ButtonVariant.Default"
+                                      Class="ml-auto rounded-full" Disabled="@string.IsNullOrWhiteSpace(_text)" aria-label="Send">
+                        <Icon Data="LucideIcons.ArrowUp" />
+                    </InputGroupButton>
+                </InputGroupAddon>
+            </InputGroup>
+        </PromptForm>
+        """;
+
+    private const string ScriptCode = """
+        export function submitOnEnter(form) {
+          form.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.target instanceof HTMLTextAreaElement) {
+              event.preventDefault()
+              form.requestSubmit()
+            }
+          })
+        }
+
+        export function click(element) {
+          element.click()
+        }
+        """;
+
+    private const string FormCode = """
+        @implements IAsyncDisposable
+        @inject IJSRuntime JsRuntime
+
+        <form @ref="_form" @onsubmit="OnSubmit">
+            @ChildContent
+        </form>
+
+        @code {
+            private ElementReference _form;
+            private IJSObjectReference? _module;
+
+            [Parameter] public EventCallback OnSubmit { get; set; }
+            [Parameter] public RenderFragment? ChildContent { get; set; }
+
+            protected override async Task OnAfterRenderAsync(bool firstRender)
+            {
+                if (firstRender)
+                {
+                    _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./Components/PromptForm.razor.js");
+                    await _module.InvokeVoidAsync("submitOnEnter", _form);
+                }
+            }
+
+            public async Task ClickAsync(ElementReference element)
+            {
+                if (_module is not null)
+                {
+                    await _module.InvokeVoidAsync("click", element);
+                }
+            }
+
+            public async ValueTask DisposeAsync()
+            {
+                if (_module is not null)
+                {
+                    try
+                    {
+                        await _module.DisposeAsync();
+                    }
+                    catch (JSDisconnectedException)
+                    {
+                        // The circuit is gone, and the module with it.
+                    }
+                }
+            }
+        }
+        """;
+
+    private const string FilesCode = """
+        private readonly List<DataContent> _files = [];
+
+        private async Task AttachAsync(InputFileChangeEventArgs e)
+        {
+            foreach (var file in e.GetMultipleFiles(e.FileCount))
+            {
+                await using var stream = file.OpenReadStream(maxAllowedSize: 10_000_000);
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory);
+                var mediaType = file.ContentType is { Length: > 0 } type ? type : "application/octet-stream";
+                _files.Add(new DataContent(memory.ToArray(), mediaType) { Name = file.Name });
+            }
+        }
+
+        private async Task SubmitAsync()
+        {
+            if (string.IsNullOrWhiteSpace(_text))
+            {
+                return;
+            }
+            var message = new ChatMessage(ChatRole.User, [new TextContent(_text), .. _files]);
+            _text = "";
+            _files.Clear();
+            await SendAsync(message);
+        }
+        """;
+}

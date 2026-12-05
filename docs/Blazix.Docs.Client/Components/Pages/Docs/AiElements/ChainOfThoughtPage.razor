@@ -1,0 +1,103 @@
+@page "/docs/ai-elements/chain-of-thought"
+
+<DocsPage Title="Chain of Thought" Description="Displays a summary that expands into the steps an agent took.">
+    <ComponentPreview Name="chain-of-thought-demo" PreviewClass="min-h-0" />
+    <p>Chain of Thought is a summary line that expands into the steps an agent took. The summary says what happened, like "Researched in 3 steps". The steps sit inside it, each one a line of its own.</p>
+    <p>Chain of Thought is built with <code>Trace</code> with a <code>TraceCollapsible</code> for the summary.</p>
+    <DocsHeading Title="Installation" />
+    <p>Chain of Thought is built with the <a href="/docs/components/trace">Trace</a>, <a href="/docs/components/code-block">Code Block</a> and <a href="/docs/components/badge">Badge</a> components.</p>
+    <InstallationTabs Name="trace" With="code-block badge" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Steps" />
+    <p>Each step is a <code>TraceLine</code>. Set its <code>Status</code> and write the title in the matching tense.</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Step</th><th><code>Status</code></th><th>Title</th></tr></thead>
+            <tbody>
+                <tr><td>Running</td><td><code>Running</code></td><td>Searching for …</td></tr>
+                <tr><td>Done, with detail</td><td><code>None</code></td><td>Searched for …</td></tr>
+                <tr><td>Done, links out</td><td><code>None</code></td><td>Read the Image component docs</td></tr>
+                <tr><td>Failed</td><td><code>Error</code></td><td>Failed to search for …</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <p>Add <code>KeepMounted="@@true"</code> to the summary's <code>TraceCollapsibleContent</code>, which passes it to the collapsible panel. Steps keep their open state when the summary closes.</p>
+    <DocsHeading Title="Search Results" />
+    <p>When a step runs a web search, show the results as a <code>Badge</code> for each hostname in the step's content.</p>
+    <CodeFigure Code="@SearchCode" LineNumbers="true" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Render each <code>FunctionCallContent</code> as a step. A reply that calls tools is several messages, so collect the calls from all of them, and find each call's <code>FunctionResultContent</code> by its <code>CallId</code>. The steps run while the reply streams and before its text starts. Set the summary's status and title from the steps. The summary opens while the steps run, as in <a href="/docs/components/trace#open-state">Trace</a>.</p>
+    <CodeFigure Code="@ContentsCode" LineNumbers="true" />
+    <p><code>StepLine</code> renders one call as a <code>TraceLine</code>, as in <a href="/docs/ai-elements/tool#states">Tool</a>.</p>
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Trace>
+            <TraceCollapsible Open="true">
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                        <TraceTitle>Researched in 3 steps</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent KeepMounted="@true">
+                    <Trace>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                            <TraceTitle>Read the build log for dpl_8Kx2</TraceTitle>
+                        </TraceLine>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                            <TraceTitle>Searched the web for next.js image cache key</TraceTitle>
+                        </TraceLine>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                            <TraceTitle>Searched the code for cacheKey</TraceTitle>
+                        </TraceLine>
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string SearchCode = """
+        <TraceCollapsibleContent Class="flex flex-wrap gap-1.5">
+            @foreach (var result in results)
+            {
+                <Badge Variant="BadgeVariant.Secondary">@(new Uri(result.Url).Host)</Badge>
+            }
+        </TraceCollapsibleContent>
+        """;
+
+    private const string ContentsCode = """
+        @{
+            var calls = reply.SelectMany(message => message.Contents).OfType<FunctionCallContent>().ToList();
+            var results = reply.SelectMany(message => message.Contents).OfType<FunctionResultContent>().ToDictionary(result => result.CallId);
+            var running = streaming && reply.All(message => message.Text.Length == 0);
+            var failed = calls.Count(call => results.GetValueOrDefault(call.CallId)?.Exception is not null);
+        }
+        <TraceCollapsible Open="@(_open ?? running)" OpenChanged="@(open => _open = open)">
+            <TraceCollapsibleTrigger>
+                <TraceLine Status="@(running ? TraceLineStatus.Running : failed > 0 ? TraceLineStatus.Error : TraceLineStatus.None)">
+                    <TraceTitle>@(running ? "Researching" : $"Researched in {calls.Count} steps")</TraceTitle>
+                </TraceLine>
+            </TraceCollapsibleTrigger>
+            <TraceCollapsibleContent KeepMounted="@true">
+                <Trace>
+                    @foreach (var call in calls)
+                    {
+                        <StepLine @key="call.CallId" Call="call" Result="@results.GetValueOrDefault(call.CallId)" Streaming="streaming" />
+                    }
+                </Trace>
+            </TraceCollapsibleContent>
+        </TraceCollapsible>
+
+        @code {
+            private bool? _open;
+        }
+        """;
+}

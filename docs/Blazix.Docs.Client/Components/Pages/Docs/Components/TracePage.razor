@@ -6,22 +6,22 @@
     <p>Every line has the same shape, so reasoning, tool calls, sources and plans built from <code>Trace</code> look and behave the same.</p>
     <p>Use <code>Trace</code> for the steps an agent takes, like calling a tool, running a subagent or editing a file. Use <a href="/docs/components/message">Message</a> for its reply, and <a href="/docs/components/marker">Marker</a> for notes and dividers between turns.</p>
     <DocsHeading Title="Built with Trace" />
-    <p>Every pattern below is a composition of <code>Trace</code> parts. See AI Elements for examples and code.</p>
+    <p>Every pattern below is a composition of <code>Trace</code> parts. See <a href="/docs/ai-elements">AI Elements</a> for examples and code.</p>
     <DocsTable>
         <table>
             <thead><tr><th>Pattern</th><th>Shows</th></tr></thead>
             <tbody>
-                <tr><td>Chain of Thought</td><td>A summary that expands into the steps behind it.</td></tr>
-                <tr><td>Plan</td><td>The steps the agent plans to take, and how far it has got.</td></tr>
-                <tr><td>Queue</td><td>The agent's todo list, split into what is left and what is done.</td></tr>
-                <tr><td>Reasoning</td><td>The agent's thinking as it streams.</td></tr>
-                <tr><td>Sources</td><td>The links the agent used for a reply.</td></tr>
-                <tr><td>Stack Trace</td><td>A failed tool call and its stack frames.</td></tr>
-                <tr><td>Subagent</td><td>A subagent run, with its tool calls and result.</td></tr>
-                <tr><td>Task</td><td>The steps the agent takes, as it takes them.</td></tr>
-                <tr><td>Terminal</td><td>A command the agent runs, with its output as it streams.</td></tr>
-                <tr><td>Test Results</td><td>A test run by the agent, with its suites and failures.</td></tr>
-                <tr><td>Tool</td><td>A tool call the agent makes, from input to output.</td></tr>
+                <tr><td><a href="/docs/ai-elements/chain-of-thought">Chain of Thought</a></td><td>A summary that expands into the steps behind it.</td></tr>
+                <tr><td><a href="/docs/ai-elements/plan">Plan</a></td><td>The steps the agent plans to take, and how far it has got.</td></tr>
+                <tr><td><a href="/docs/ai-elements/queue">Queue</a></td><td>The agent's todo list, split into what is left and what is done.</td></tr>
+                <tr><td><a href="/docs/ai-elements/reasoning">Reasoning</a></td><td>The agent's thinking as it streams.</td></tr>
+                <tr><td><a href="/docs/ai-elements/sources">Sources</a></td><td>The links the agent used for a reply.</td></tr>
+                <tr><td><a href="/docs/ai-elements/stack-trace">Stack Trace</a></td><td>A failed tool call and its stack frames.</td></tr>
+                <tr><td><a href="/docs/ai-elements/subagent">Subagent</a></td><td>A subagent run, with its tool calls and result.</td></tr>
+                <tr><td><a href="/docs/ai-elements/task">Task</a></td><td>The steps the agent takes, as it takes them.</td></tr>
+                <tr><td><a href="/docs/ai-elements/terminal">Terminal</a></td><td>A command the agent runs, with its output as it streams.</td></tr>
+                <tr><td><a href="/docs/ai-elements/test-results">Test Results</a></td><td>A test run by the agent, with its suites and failures.</td></tr>
+                <tr><td><a href="/docs/ai-elements/tool">Tool</a></td><td>A tool call the agent makes, from input to output.</td></tr>
             </tbody>
         </table>
     </DocsTable>
@@ -44,7 +44,7 @@
         <li>Rows that expand, link out, or open a dialog, sheet, drawer or popover</li>
         <li><code>running</code>, <code>error</code> and <code>pending</code> states, with a shimmer while running</li>
         <li>Nested rows, so a summary expands into steps and a step into its output</li>
-        <li>Works with reasoning, tool and source parts from the AI SDK</li>
+        <li>Works with the reasoning, tool calls and citations in Microsoft.Extensions.AI messages</li>
         <li>Keyboard and screen reader support from the trigger that wraps each row</li>
         <li>Customizable styling through the <code>Class</code> parameter on every part</li>
     </ul>
@@ -93,11 +93,11 @@
     <DocsHeading Title="Sources" />
     <p>A collapsible row whose detail is a <code>Trace</code> of link rows.</p>
     <ComponentPreview Name="trace-sources" PreviewClass="min-h-0" />
-    <p>See Sources for more examples.</p>
+    <p>See <a href="/docs/ai-elements/sources">Sources</a> for more examples.</p>
     <DocsHeading Title="Chain of Thought" />
     <p>A chain of thought is a collapsible row with step rows inside. Set the parent's status and title from its children.</p>
     <ComponentPreview Name="trace-steps" PreviewClass="min-h-0" />
-    <p>See Chain of Thought and Task for more examples.</p>
+    <p>See <a href="/docs/ai-elements/chain-of-thought">Chain of Thought</a> and <a href="/docs/ai-elements/task">Task</a> for more examples.</p>
     <DocsHeading Title="Commit" />
     <p>A commit is a collapsible row with a line for each changed file. Say what changed in the title, Added, Edited or Deleted, and put the line counts in the description. Each file opens its diff in a <a href="#sheet">Sheet</a>.</p>
     <ComponentPreview Name="trace-commit" PreviewClass="min-h-0" />
@@ -105,13 +105,13 @@
     <p>Three levels: the turn, a summary, and the rows. Text between steps sits between two <code>Trace</code> lists.</p>
     <ComponentPreview Name="trace-turn" PreviewClass="min-h-0" />
     <DocsHeading Title="Reasoning" />
-    <p>Render a <code>reasoning</code> part from the AI SDK. The row is a <code>TraceLine</code> until the first text arrives. See <a href="#open-state">Open State</a>.</p>
+    <p>Render a <code>TextReasoningContent</code> from Microsoft.Extensions.AI. The row is a <code>TraceLine</code> until the first text arrives. See <a href="#open-state">Open State</a>.</p>
     <ComponentPreview Name="trace-thinking" PreviewClass="min-h-0" />
-    <p>See Reasoning for more examples.</p>
+    <p>See <a href="/docs/ai-elements/reasoning">Reasoning</a> for more examples.</p>
     <DocsHeading Title="Tool" />
-    <p>Render tool parts from the AI SDK. Map the tool part as in Tool.</p>
+    <p>Render a <code>FunctionCallContent</code> with its <code>FunctionResultContent</code> from Microsoft.Extensions.AI, as in <a href="/docs/ai-elements/tool">Tool</a>.</p>
     <ComponentPreview Name="trace-tool-calls" PreviewClass="min-h-0" />
-    <p>See Tool for more examples.</p>
+    <p>See <a href="/docs/ai-elements/tool">Tool</a> for more examples.</p>
     <DocsHeading Title="Accessibility" />
     <p><code>Trace</code> adds no roles of its own. Each line gets its semantics from the element that wraps it.</p>
     <ul>

@@ -1,0 +1,100 @@
+@page "/docs/ai-elements/queue"
+
+<DocsPage Title="Queue" Description="Displays the agent's todo list, split into what is left and what is done.">
+    <ComponentPreview Name="queue-demo" PreviewClass="min-h-0" />
+    <p>Queue is the agent's todo list. Todos sit in two sections, To do and Completed, and the icon on each todo shows its status. The agent updates the list as it works, so a todo moves from one section to the other when it is done.</p>
+    <p>Queue is built with <code>Trace</code> with a <code>TraceCollapsible</code> for each section.</p>
+    <DocsHeading Title="Installation" />
+    <p>Queue is built with the <a href="/docs/components/trace">Trace</a> component.</p>
+    <InstallationTabs Name="trace" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Descriptions" />
+    <p>A todo with a description is a <code>TraceCollapsible</code> that opens to show it. A todo without one stays a <code>TraceLine</code>.</p>
+    <ComponentPreview Name="queue-descriptions" PreviewClass="min-h-0" />
+    <CodeFigure Code="@DescriptionCode" LineNumbers="true" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>The agent writes its todos with a tool, <code>writeTodos</code> in this example. Each call sends the whole list, and a <code>FunctionCallContent</code> arrives with all of its arguments, so render the last call. Its arguments are parsed from JSON.</p>
+    <CodeFigure Code="@ContentsCode" Language="csharp" LineNumbers="true" />
+    <p>Map each todo status to a section, an icon and a <code>TraceLine</code> status. Set <code>Running</code> on the todo in progress only while the reply streams, so its title stops shimmering when the agent stops.</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Todo status</th><th>Section</th><th>Icon</th><th><code>TraceLine</code> status</th></tr></thead>
+            <tbody>
+                <tr><td><code>pending</code></td><td>To do</td><td><code>LucideIcons.Circle</code></td><td><code>None</code></td></tr>
+                <tr><td><code>in_progress</code></td><td>To do</td><td><code>LucideIcons.CircleDot</code></td><td><code>Running</code> while the reply streams</td></tr>
+                <tr><td><code>completed</code></td><td>Completed</td><td><code>LucideIcons.CircleCheck</code></td><td><code>None</code></td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Trace>
+            <TraceCollapsible Open="true">
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceIcon><Icon Data="LucideIcons.ListTodo" /></TraceIcon>
+                        <TraceTitle>2 to do</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <Trace>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.Circle" /></TraceIcon>
+                            <TraceTitle>Update the registry snapshots</TraceTitle>
+                        </TraceLine>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.Circle" /></TraceIcon>
+                            <TraceTitle>Add tests for the combobox</TraceTitle>
+                        </TraceLine>
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceIcon><Icon Data="LucideIcons.ListChecks" /></TraceIcon>
+                        <TraceTitle>1 completed</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <Trace>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                            <TraceTitle>Add a changeset</TraceTitle>
+                        </TraceLine>
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string DescriptionCode = """
+        <TraceCollapsible>
+            <TraceCollapsibleTrigger>
+                <TraceLine>
+                    <TraceIcon><Icon Data="LucideIcons.Circle" /></TraceIcon>
+                    <TraceTitle>Fix the focus ring on the select trigger</TraceTitle>
+                </TraceLine>
+            </TraceCollapsibleTrigger>
+            <TraceCollapsibleContent>
+                It is clipped by overflow-hidden on the field.
+            </TraceCollapsibleContent>
+        </TraceCollapsible>
+        """;
+
+    private const string ContentsCode = """
+        record Todo(string Content, string Status);
+
+        var todos = message.Contents
+            .OfType<FunctionCallContent>()
+            .LastOrDefault(call => call.Name == "writeTodos")?
+            .Arguments?["todos"] is JsonElement json
+            ? json.Deserialize<Todo[]>(AIJsonUtilities.DefaultOptions)
+            : null;
+        """;
+}

@@ -1,0 +1,66 @@
+@page "/docs/ai-elements/reasoning"
+
+<DocsPage Title="Reasoning" Description="Displays the agent's thinking as it streams.">
+    <ComponentPreview Name="reasoning-demo" PreviewClass="min-h-0" />
+    <p>Reasoning is a line for the agent's thinking. It reads "Thinking" and opens while the model thinks, then reads "Thought" and closes when it is done. The thinking itself sits inside, and the line can show how long it took.</p>
+    <p>Reasoning is built with <code>Trace</code> with a <code>TraceCollapsible</code> for the thinking.</p>
+    <DocsHeading Title="Installation" />
+    <p>Reasoning is built with the <a href="/docs/components/trace">Trace</a> component.</p>
+    <InstallationTabs Name="trace" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Duration" />
+    <p>Microsoft.Extensions.AI does not time reasoning. Measure it where you stream the reply, keep it with the message in <code>AdditionalProperties</code>, and show it in a <code>TraceDescription</code> after the title.</p>
+    <ComponentPreview Name="reasoning-duration" PreviewClass="min-h-0" />
+    <CodeFigure Code="@DurationCode" LineNumbers="true" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Render each <code>TextReasoningContent</code> as a line. It starts as a plain <code>TraceLine</code> and becomes a <code>TraceCollapsible</code> once text arrives, so there is nothing to open before the model has written anything. It opens while the model thinks and closes when it finishes. If the person opens or closes it, their choice wins. See <a href="/docs/components/trace#open-state">Open State</a>.</p>
+    <ComponentSource Helper="ReasoningLine.razor" />
+    <CodeFigure Code="@ContentsCode" LineNumbers="true" />
+    <p>A content has nothing that says the model is still writing it. While the reply streams, the model is writing the reply's last content, so that is the line that runs.</p>
+    <p>Reasoning that streams without a break joins into one <code>TextReasoningContent</code> when you combine the updates with <code>ToChatResponse</code> or <code>AddMessages</code>. A reply can still have several, such as one before each tool call. Each one is its own line.</p>
+    <p>Not every model sends its reasoning. Where the provider supports it, ask for it with <code>ChatOptions.Reasoning</code>:</p>
+    <CodeFigure Code="@OptionsCode" Language="csharp" LineNumbers="true" />
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Trace>
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                        <TraceTitle>Thought</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent Class="whitespace-pre-wrap">@text</TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string DurationCode = """
+        <TraceLine>
+            <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+            <TraceTitle>Thought</TraceTitle>
+            <TraceDescription>@(seconds)s</TraceDescription>
+        </TraceLine>
+        """;
+
+    private const string ContentsCode = """
+        <Trace>
+            @foreach (var reasoning in message.Contents.OfType<TextReasoningContent>())
+            {
+                <ReasoningLine Text="@reasoning.Text" Running="@(streaming && reasoning == message.Contents[^1])" />
+            }
+        </Trace>
+        """;
+
+    private const string OptionsCode = """
+        var options = new ChatOptions
+        {
+            Reasoning = new ReasoningOptions { Effort = ReasoningEffort.Medium, Output = ReasoningOutput.Summary },
+        };
+        """;
+}

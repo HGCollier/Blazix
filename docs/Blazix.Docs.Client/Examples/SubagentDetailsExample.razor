@@ -1,0 +1,29 @@
+<Trace Class="max-w-sm">
+    <TraceCollapsible Open="true">
+        <TraceCollapsibleTrigger>
+            <TraceLine>
+                <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                <TraceTitle>Ran the research agent</TraceTitle>
+                <TraceDescription>48s</TraceDescription>
+            </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent KeepMounted="@true" Class="flex flex-col gap-3">
+            <div class="flex flex-wrap gap-1.5">
+                <Badge Variant="BadgeVariant.Secondary">anthropic/claude-sonnet-4.5</Badge>
+                <Badge Variant="BadgeVariant.Outline" Class="font-mono">runCommand</Badge>
+            </div>
+            <p>Find out why image optimization reruns on every deploy.</p>
+            <Trace>
+                <TraceLine>
+                    <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                    <TraceTitle>Ran grep -rn cacheKey scripts</TraceTitle>
+                </TraceLine>
+                <TraceLine>
+                    <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                    <TraceTitle>Ran sed -n 13,15p scripts/optimize-images.ts</TraceTitle>
+                </TraceLine>
+            </Trace>
+            <p>The cache is keyed on the commit SHA.</p>
+        </TraceCollapsibleContent>
+    </TraceCollapsible>
+</Trace>

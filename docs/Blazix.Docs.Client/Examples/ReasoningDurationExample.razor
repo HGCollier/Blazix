@@ -1,0 +1,18 @@
+<Trace Class="max-w-sm">
+    <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+            <TraceLine>
+                <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                <TraceTitle>Thought</TraceTitle>
+                <TraceDescription>12s</TraceDescription>
+            </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent Class="whitespace-pre-wrap">@Reasoning</TraceCollapsibleContent>
+    </TraceCollapsible>
+</Trace>
+
+@code {
+    private const string Reasoning =
+        "The build log shows install and compile finish in under a minute. Image optimization takes almost four, and it reruns " +
+        "on every deploy because the cache key includes the commit hash.";
+}

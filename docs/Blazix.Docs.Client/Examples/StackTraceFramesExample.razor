@@ -1,0 +1,74 @@
+@using System.Text.RegularExpressions
+
+<Trace Class="max-w-sm">
+    <TraceCollapsible Open="true">
+        <TraceCollapsibleTrigger>
+            <TraceLine Status="TraceLineStatus.Error">
+                <TraceIcon><Icon Data="LucideIcons.CircleX" /></TraceIcon>
+                <TraceTitle>Failed: @Error</TraceTitle>
+            </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent KeepMounted="@true" Class="flex flex-col gap-2">
+            <p class="font-mono text-xs text-destructive">@Error</p>
+            <Trace>
+                @foreach (var frame in Frames.Where(frame => !frame.Internal))
+                {
+                    <a @key="frame.Line" href="@($"#{frame.File}:{frame.LineNumber}")">
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.FileCode" /></TraceIcon>
+                            <TraceTitle>@frame.Name in @frame.File:@frame.LineNumber</TraceTitle>
+                        </TraceLine>
+                    </a>
+                }
+                <TraceCollapsible>
+                    <TraceCollapsibleTrigger>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.Layers" /></TraceIcon>
+                            <TraceTitle>@InternalFrames.Length framework frames</TraceTitle>
+                        </TraceLine>
+                    </TraceCollapsibleTrigger>
+                    <TraceCollapsibleContent>
+                        <ol class="flex flex-col gap-1 overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">
+                            @foreach (var line in InternalFrames.Select(frame => frame.Line))
+                            {
+                                <li @key="line" class="whitespace-nowrap">@line</li>
+                            }
+                        </ol>
+                    </TraceCollapsibleContent>
+                </TraceCollapsible>
+            </Trace>
+        </TraceCollapsibleContent>
+    </TraceCollapsible>
+</Trace>
+
+@code {
+    private const string Stack = """
+        TypeError: Cannot read properties of undefined (reading 'total')
+            at formatInvoice (app/lib/billing.ts:42:31)
+            at InvoiceRow (app/components/invoice-row.tsx:18:12)
+            at renderWithHooks (node_modules/react-dom/cjs/react-dom.development.js:14985:18)
+            at beginWork (node_modules/react-dom/cjs/react-dom.development.js:19049:16)
+            at performUnitOfWork (node_modules/react-dom/cjs/react-dom.development.js:22776:12)
+            at workLoopSync (node_modules/react-dom/cjs/react-dom.development.js:22707:5)
+        """;
+
+    private sealed record Frame(string Line, string? Name, string? File, string? LineNumber, bool Internal);
+
+    private static readonly Regex FramePattern = new(@"^at (.+) \((.+):(\d+):(\d+)\)$", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+    private static readonly string[] Lines = [.. Stack.Split('\n').Select(line => line.Trim())];
+    private static readonly string Error = Lines[0];
+    private static readonly Frame[] Frames = [.. Lines.Skip(1).Select(ParseFrame)];
+    private static readonly Frame[] InternalFrames = [.. Frames.Where(frame => frame.Internal)];
+
+    private static Frame ParseFrame(string line)
+    {
+        var match = FramePattern.Match(line);
+        return new Frame(
+            line,
+            match.Success ? match.Groups[1].Value : null,
+            match.Success ? match.Groups[2].Value : null,
+            match.Success ? match.Groups[3].Value : null,
+            line.Contains("node_modules", StringComparison.Ordinal));
+    }
+}

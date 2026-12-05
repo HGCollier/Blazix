@@ -1,8 +1,10 @@
-<MessageScrollerItem MessageId="@Message.Id" ScrollAnchor="@(ScrollAnchor ?? Message.IsUser)"
-                     Class="@(Message.IsUser ? $"{Animation.Class} motion-reduce:animate-none" : null)">
-    <Message Align="@(Message.IsUser ? MessageAlign.End : MessageAlign.Start)">
+@using Microsoft.Extensions.AI
+
+<MessageScrollerItem MessageId="@Message.MessageId" ScrollAnchor="@(ScrollAnchor ?? IsUser)"
+                     Class="@(IsUser ? $"{Animation.Class} motion-reduce:animate-none" : null)">
+    <Message Align="@(IsUser ? MessageAlign.End : MessageAlign.Start)">
         <MessageContent>
-            <Bubble Variant="@(Message.IsUser ? UserVariant : AssistantVariant)">
+            <Bubble Variant="@(IsUser ? UserVariant : AssistantVariant)">
                 <BubbleContent Class="space-y-2">
                     @foreach (var paragraph in ScriptedChat.Paragraphs(Message.Text))
                     {
@@ -35,6 +37,8 @@
     [Parameter] public MessageAnimation Animation { get; set; } = Animations[1];
     [Parameter] public BubbleVariant UserVariant { get; set; } = BubbleVariant.Muted;
     [Parameter] public BubbleVariant AssistantVariant { get; set; } = BubbleVariant.Ghost;
+
+    private bool IsUser => Message.Role == ChatRole.User;
 
     public sealed record MessageAnimation(string Id, string Name, string Class);
 }

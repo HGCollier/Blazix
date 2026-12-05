@@ -1,3 +1,5 @@
+@using Microsoft.Extensions.AI
+
 <MessageScrollerProvider @ref="_scroller" DefaultScrollPosition="MessageScrollerScrollPosition.End">
     <div class="relative flex flex-col gap-4">
         <Card Class="mx-auto h-140 w-full max-w-sm gap-0">
@@ -14,9 +16,9 @@
                         <DropdownMenuContent Align="Align.End" Side="Side.Bottom" Class="w-64">
                             <DropdownMenuGroup>
                                 <DropdownMenuLabel>Conversations</DropdownMenuLabel>
-                                @foreach (var message in Messages.Where(m => m.IsUser))
+                                @foreach (var message in Messages.Where(m => m.Role == ChatRole.User))
                                 {
-                                    <DropdownMenuItem @key="message.Id" OnClick="() => JumpTo(message.Id)">
+                                    <DropdownMenuItem @key="message.MessageId" OnClick="() => JumpTo(message)">
                                         <span class="line-clamp-1 min-w-0">@Trim(message.Text)</span>
                                     </DropdownMenuItem>
                                 }
@@ -31,10 +33,10 @@
                         <MessageScrollerContent Class="p-(--card-spacing)">
                             @foreach (var message in Messages)
                             {
-                                <MessageScrollerItem @key="message.Id" MessageId="@message.Id" ScrollAnchor="@message.IsUser">
-                                    <Message Align="@(message.IsUser ? MessageAlign.End : MessageAlign.Start)">
+                                <MessageScrollerItem @key="message.MessageId" MessageId="@message.MessageId" ScrollAnchor="@(message.Role == ChatRole.User)">
+                                    <Message Align="@(message.Role == ChatRole.User ? MessageAlign.End : MessageAlign.Start)">
                                         <MessageContent>
-                                            <Bubble Variant="@(message.IsUser ? BubbleVariant.Muted : BubbleVariant.Ghost)">
+                                            <Bubble Variant="@(message.Role == ChatRole.User ? BubbleVariant.Muted : BubbleVariant.Ghost)">
                                                 <BubbleContent Class="space-y-2">
                                                     @foreach (var paragraph in ScriptedChat.Paragraphs(message.Text))
                                                     {
@@ -72,8 +74,9 @@
 
     private MessageScrollerProvider _scroller = null!;
 
-    private Task JumpTo(string id) =>
-        _scroller.ScrollToMessageAsync(id, new MessageScrollerScrollOptions(Behavior: ScrollBehavior.Smooth));
+    // Every message in the script has an id.
+    private Task JumpTo(ChatMessage message) =>
+        _scroller.ScrollToMessageAsync(message.MessageId!, new MessageScrollerScrollOptions(Behavior: ScrollBehavior.Smooth));
 
     private static string Trim(string text) => text.Length > 42 ? $"{text[..39]}..." : text;
 }

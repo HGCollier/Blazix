@@ -1,0 +1,131 @@
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            @* Each update adds the plan again: the latest is the plan. *@
+            var plan = turn.Contents.OfType<PlanContent>().LastOrDefault();
+            <Message>
+                <MessageContent Class="gap-4">
+                    @if (plan is not null)
+                    {
+                        var done = plan.Steps.Count(step => step.Status == PlanStepStatus.Done);
+                        var running = turn.Streaming && done < plan.Steps.Count;
+                        <Trace>
+                            <TraceCollapsible Open="true">
+                                <TraceCollapsibleTrigger>
+                                    <TraceLine Status="@(running ? TraceLineStatus.Running : TraceLineStatus.None)">
+                                        <TraceIcon><Icon Data="LucideIcons.Route" /></TraceIcon>
+                                        <TraceTitle>@plan.Title</TraceTitle>
+                                        <TraceDescription>@done of @plan.Steps.Count done</TraceDescription>
+                                    </TraceLine>
+                                </TraceCollapsibleTrigger>
+                                <TraceCollapsibleContent>
+                                    <Trace>
+                                        @foreach (var step in plan.Steps)
+                                        {
+                                            <TraceLine @key="step.Title" Status="@LineStatus(step, turn.Streaming)">
+                                                <TraceIcon><Icon Data="@StepIcon(step)" /></TraceIcon>
+                                                <TraceTitle>@step.Title</TraceTitle>
+                                            </TraceLine>
+                                        }
+                                    </Trace>
+                                </TraceCollapsibleContent>
+                            </TraceCollapsible>
+                        </Trace>
+                    }
+                    @if (turn.Text is { Length: > 0 } text)
+                    {
+                        <p>@text</p>
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    /// <summary>The agent's plan: a content of our own type, which the reply streams like any other.</summary>
+    private sealed class PlanContent(string title, IReadOnlyList<PlanStep> steps) : AIContent
+    {
+        public string Title { get; } = title;
+        public IReadOnlyList<PlanStep> Steps { get; } = steps;
+    }
+
+    private sealed record PlanStep(string Title, PlanStepStatus Status);
+
+    private enum PlanStepStatus
+    {
+        Done,
+        Running,
+        Pending,
+    }
+
+    private static readonly string[] StepTitles =
+    [
+        "Install @base-ui/react",
+        "Replace the Radix imports",
+        "Rename asChild to render",
+        "Run the type checker",
+    ];
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Migrate the dialog components to Base UI.")
+        .Assistant(writer =>
+        {
+            for (var index = 0; index < StepTitles.Length; index++)
+            {
+                writer.Content(PlanAt(index)).Sleep(1200);
+            }
+            writer.Content(PlanAt(StepTitles.Length));
+            writer.Text("Migrated Dialog and AlertDialog. The type checker passes.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
+
+    /// <summary>The plan with the steps before <paramref name="current"/> done.</summary>
+    private static PlanContent PlanAt(int current) => new(
+        "Plan: migrate to Base UI",
+        [.. StepTitles.Select((title, index) => new PlanStep(title, index.CompareTo(current) switch
+        {
+            < 0 => PlanStepStatus.Done,
+            0 => PlanStepStatus.Running,
+            _ => PlanStepStatus.Pending,
+        }))]);
+
+    private static TraceLineStatus LineStatus(PlanStep step, bool streaming) => step.Status switch
+    {
+        PlanStepStatus.Pending => TraceLineStatus.Pending,
+        PlanStepStatus.Running when streaming => TraceLineStatus.Running,
+        _ => TraceLineStatus.None,
+    };
+
+    private static IconData StepIcon(PlanStep step) => step.Status switch
+    {
+        PlanStepStatus.Done => LucideIcons.CircleCheck,
+        PlanStepStatus.Running => LucideIcons.CircleDot,
+        _ => LucideIcons.Circle,
+    };
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

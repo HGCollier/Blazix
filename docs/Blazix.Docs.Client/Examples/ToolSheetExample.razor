@@ -1,0 +1,123 @@
+@using System.Text.Json
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            <Message>
+                <MessageContent Class="gap-4">
+                    @foreach (var content in turn.Contents)
+                    {
+                        switch (content)
+                        {
+                            case TextContent { Text.Length: > 0 } text:
+                                <p>@text.Text</p>
+                                break;
+                            case FunctionCallContent { Name: "readFile" } call:
+                            {
+                                var result = turn.Result(call.CallId);
+                                if (result is not { Exception: null, Result: not null })
+                                {
+                                    var running = turn.Streaming && result is null;
+                                    <Trace @key="call.CallId">
+                                        <TraceLine Status="@(running ? TraceLineStatus.Running : TraceLineStatus.Error)">
+                                            <TraceIcon><Icon Data="LucideIcons.FileText" /></TraceIcon>
+                                            <TraceTitle>@(running ? "Reading" : "Failed to read") @Argument(call, "path")</TraceTitle>
+                                        </TraceLine>
+                                    </Trace>
+                                    continue;
+                                }
+                                var file = Output<FileOutput>(result);
+                                <Trace @key="call.CallId">
+                                    <Sheet>
+                                        <SheetTrigger>
+                                            <TraceLine>
+                                                <TraceIcon><Icon Data="LucideIcons.FileText" /></TraceIcon>
+                                                <TraceTitle>Read @file.Path</TraceTitle>
+                                                <TraceIcon><Icon Data="LucideIcons.ChevronRight" /></TraceIcon>
+                                            </TraceLine>
+                                        </SheetTrigger>
+                                        <SheetContent>
+                                            <SheetHeader>
+                                                <SheetTitle Class="font-mono">@file.Path</SheetTitle>
+                                                <SheetDescription>@(file.Content.Split('\n').Length) lines</SheetDescription>
+                                            </SheetHeader>
+                                            <CodeBlock Class="mx-6 mb-6 w-auto">
+                                                <CodeBlockContent LineNumbers="true" Code="@file.Content" />
+                                            </CodeBlock>
+                                        </SheetContent>
+                                    </Sheet>
+                                </Trace>
+                                break;
+                            }
+                        }
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="NextAsync">
+            @(_chat.NextMessage is null ? "Reset" : "Send message")
+        </Button>
+    }
+</div>
+
+@code {
+    private sealed record FileOutput(string Path, string Content);
+
+    private const string PackageJson = """
+        {
+          "name": "acme-chat",
+          "private": true,
+          "dependencies": {
+            "@ai-sdk/react": "^4.0.0",
+            "ai": "^7.0.0",
+            "next": "^16.3.0"
+          }
+        }
+        """;
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Which AI SDK version does this app use?")
+        .Assistant(writer =>
+        {
+            writer.Tool("readFile", new Dictionary<string, object?> { ["path"] = "package.json" })
+                .Sleep(900)
+                .Output(new FileOutput("package.json", PackageJson));
+            writer.Text("It uses ai 7 with @ai-sdk/react 4.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 0, delayMs: 20);
+
+    /// <summary>An argument the model passed, as text. Its arguments are parsed from JSON.</summary>
+    private static string? Argument(FunctionCallContent call, string name) =>
+        call.Arguments?.TryGetValue(name, out var value) == true ? value?.ToString() : null;
+
+    /// <summary>What the tool returned: JSON, as functions from <c>AIFunctionFactory</c> return it.</summary>
+    private static T Output<T>(FunctionResultContent result) =>
+        ((JsonElement)result.Result!).Deserialize<T>(AIJsonUtilities.DefaultOptions)!;
+
+    private async Task NextAsync()
+    {
+        if (_chat.NextMessage is null)
+        {
+            _chat.Reset();
+            return;
+        }
+        await _chat.SendAsync(() => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

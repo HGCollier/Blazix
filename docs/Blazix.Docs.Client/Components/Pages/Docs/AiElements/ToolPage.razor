@@ -1,0 +1,155 @@
+@page "/docs/ai-elements/tool"
+
+<DocsPage Title="Tool" Description="Displays a tool call the agent makes, from input to output.">
+    <ComponentPreview Name="tool-demo" PreviewClass="min-h-0" />
+    <p>Tool is a tool call the agent makes, such as running a command or reading a file. The line follows the call from input to output, including errors and calls that wait for approval.</p>
+    <p>Tool is built with <code>Trace</code> with a <code>TraceCollapsible</code> for each call that has output.</p>
+    <DocsHeading Title="Installation" />
+    <p>Tool is built with the <a href="/docs/components/trace">Trace</a> and <a href="/docs/components/code-block">Code Block</a> components.</p>
+    <InstallationTabs Name="trace" With="code-block" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="States" />
+    <p>Trace does not read Microsoft.Extensions.AI contents. Map each call to a <code>Status</code> and a title.</p>
+    <ComponentPreview Name="tool-states" PreviewClass="min-h-0" />
+    <DocsTable>
+        <table>
+            <thead><tr><th>Contents</th><th><code>Status</code></th><th>Title</th></tr></thead>
+            <tbody>
+                <tr><td>A <code>FunctionCallContent</code> with no result, while the reply streams</td><td><code>Running</code></td><td>Running …</td></tr>
+                <tr><td>A <code>FunctionCallContent</code> with no result, after the reply stops</td><td><code>Error</code></td><td>Failed to run …</td></tr>
+                <tr><td>A <code>ToolApprovalRequestContent</code> with no response</td><td>-</td><td>Not a line. An <code>Item</code> outside <code>Trace</code> with Approve and Deny buttons.</td></tr>
+                <tr><td>A <code>ToolApprovalResponseContent</code> that approves, before the result</td><td><code>Running</code></td><td>Running …</td></tr>
+                <tr><td>A <code>ToolApprovalResponseContent</code> that denies</td><td><code>None</code></td><td>Denied …</td></tr>
+                <tr><td>A <code>FunctionResultContent</code></td><td><code>None</code></td><td>Ran …</td></tr>
+                <tr><td>A <code>FunctionResultContent</code> with an <code>Exception</code></td><td><code>Error</code></td><td>Failed to run …</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <p>A tool is a plain <code>TraceLine</code> while it runs, and a <code>TraceCollapsible</code> once its result arrives.</p>
+    <CodeFigure Code="@ToolLineCode" Title="ToolLine.razor" LineNumbers="true" />
+    <p>A reply that calls tools is several messages: each result comes back in a <code>ChatRole.Tool</code> message. Collect the calls and results from all of them, and find each call's result by its <code>CallId</code>.</p>
+    <CodeFigure Code="@ToolLinesCode" LineNumbers="true" />
+    <p><code>Exception</code> is set only in the app that ran the function. It isn't serialized, so once you store a conversation and load it again, a failed call's result is only its text, "Error: Function failed."</p>
+    <p><code>FunctionInvokingChatClient</code> doesn't invoke an <code>AIFunctionDeclaration</code> that isn't an <code>AIFunction</code>. The reply ends with the call, and your app runs it and sends a <code>FunctionResultContent</code>. Treat that call as waiting, not failed.</p>
+    <DocsHeading Title="Output in a Sheet" />
+    <p>For long output, wrap the <code>TraceLine</code> in a <code>SheetTrigger</code> and show the output in the sheet.</p>
+    <ComponentPreview Name="tool-sheet" PreviewClass="min-h-0" />
+    <p>See <a href="/docs/components/trace#sheet">Trace</a>.</p>
+    <DocsHeading Title="Approval" />
+    <p>A pending approval is a question for the person, not a step the agent took, so it sits outside <code>Trace</code> as an <code>Item</code>. Once the person answers, the tool goes back to being a line. See <a href="/docs/ai-elements/confirmation">Confirmation</a>.</p>
+    <ComponentPreview Name="tool-approval" PreviewClass="min-h-0" />
+    <p>The example renders its reasoning with <code>ReasoningLine</code>, from <a href="/docs/ai-elements/reasoning#microsoft-extensions-ai">Reasoning</a>.</p>
+    <p>Wrap a function that needs approval in an <code>ApprovalRequiredAIFunction</code>. <code>FunctionInvokingChatClient</code> doesn't invoke it. The reply ends with a <code>ToolApprovalRequestContent</code> in place of the call.</p>
+    <CodeFigure Code="@ApprovalCode" LineNumbers="true" />
+    <p>The answer is a message of its own, sent with <code>SendAsync</code> as in <a href="/docs/ai-elements#microsoft-extensions-ai">AI Elements</a>. <code>FunctionInvokingChatClient</code> invokes the function if the person approved it, and the model goes on. It adds the call again with its result, for the model. Render the call where its request is, and skip a <code>FunctionCallContent</code> whose <code>CallId</code> belongs to a request.</p>
+    <p>A denied call gets a result too, a message that tells the model, so read <code>Approved</code> on the response, not the result. <code>FunctionInvokingChatClient</code> throws if a request has no response. When a reply asks about several calls, keep the answers until the person has answered every one, and send them together in one message.</p>
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Trace>
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                        <TraceTitle>Ran git status --short</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <CodeBlock Size="CodeBlockSize.Sm">
+                        <CodeBlockContent Wrap="true" Class="max-h-64" Code="@output" />
+                    </CodeBlock>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string ToolLineCode = """
+        @using System.Text.Json
+        @using Microsoft.Extensions.AI
+
+        @if (Denied)
+        {
+            <TraceLine>
+                <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                <TraceTitle>Denied @Command</TraceTitle>
+            </TraceLine>
+        }
+        else if (Result is { } result)
+        {
+            var failed = result.Exception is not null;
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceLine Status="@(failed ? TraceLineStatus.Error : TraceLineStatus.None)">
+                        <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                        <TraceTitle>@(failed ? "Failed to run" : "Ran") @Command</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <CodeBlock Size="CodeBlockSize.Sm">
+                        <CodeBlockContent Wrap="true" Class="max-h-64" Code="@(result.Exception?.Message ?? Stdout(result))" />
+                    </CodeBlock>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        }
+        else
+        {
+            <TraceLine Status="@(Streaming ? TraceLineStatus.Running : TraceLineStatus.Error)">
+                <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                <TraceTitle>@(Streaming ? "Running" : "Failed to run") @Command</TraceTitle>
+            </TraceLine>
+        }
+
+        @code {
+            [Parameter, EditorRequired] public FunctionCallContent Call { get; set; } = null!;
+            [Parameter] public FunctionResultContent? Result { get; set; }
+            [Parameter] public bool Denied { get; set; }
+            [Parameter] public bool Streaming { get; set; }
+
+            // The model's arguments, parsed from JSON.
+            private string? Command => Call.Arguments?.TryGetValue("command", out var command) == true ? command?.ToString() : null;
+
+            // A function from AIFunctionFactory returns JSON, here { "stdout": "..." }.
+            private static string? Stdout(FunctionResultContent result) =>
+                result.Result is JsonElement output && output.TryGetProperty("stdout", out var stdout) ? stdout.GetString() : null;
+        }
+        """;
+
+    private const string ToolLinesCode = """
+        @{
+            var contents = reply.SelectMany(message => message.Contents).ToList();
+            var results = contents.OfType<FunctionResultContent>().ToDictionary(result => result.CallId);
+        }
+        <Trace>
+            @foreach (var call in contents.OfType<FunctionCallContent>().Where(call => call.Name == "runCommand"))
+            {
+                <ToolLine @key="call.CallId" Call="call" Result="@results.GetValueOrDefault(call.CallId)" Streaming="streaming" />
+            }
+        </Trace>
+        """;
+
+    private const string ApprovalCode = """
+        @if (content is ToolApprovalRequestContent { ToolCall: FunctionCallContent call } request
+             && !contents.OfType<ToolApprovalResponseContent>().Any(response => response.RequestId == request.RequestId))
+        {
+            <Item Variant="ItemVariant.Outline" Size="ItemSize.Sm">
+                <ItemMedia Variant="ItemMediaVariant.Icon"><Icon Data="LucideIcons.Terminal" /></ItemMedia>
+                <ItemContent>
+                    <ItemTitle>Run @(call.Arguments?["command"])?</ItemTitle>
+                </ItemContent>
+                <ItemActions>
+                    <Button Size="ButtonSize.Sm" Variant="ButtonVariant.Outline" @onclick="() => RespondAsync(request, false)">Deny</Button>
+                    <Button Size="ButtonSize.Sm" @onclick="() => RespondAsync(request, true)">Approve</Button>
+                </ItemActions>
+            </Item>
+        }
+
+        @code {
+            private Task RespondAsync(ToolApprovalRequestContent request, bool approved) =>
+                SendAsync(new ChatMessage(ChatRole.User, [request.CreateResponse(approved)]));
+        }
+        """;
+}

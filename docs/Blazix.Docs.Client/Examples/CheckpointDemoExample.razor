@@ -1,0 +1,67 @@
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var message in _chat.Messages)
+    {
+        @if (message.Role == ChatRole.User)
+        {
+            <Message @key="message" Align="MessageAlign.End">
+                <MessageContent>
+                    <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                        <BubbleContent>@message.Text</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+        }
+        else
+        {
+            <Message @key="message">
+                <MessageContent>
+                    <p>@message.Text</p>
+                </MessageContent>
+            </Message>
+        }
+        @if (message.Contents.OfType<CheckpointContent>().FirstOrDefault() is { } checkpoint)
+        {
+            <Marker Variant="MarkerVariant.Separator">
+                <MarkerContent Class="inline-flex items-center gap-2">
+                    @checkpoint.Label
+                    @if (message != _chat.Messages[^1])
+                    {
+                        <Button Size="ButtonSize.Xs" Variant="ButtonVariant.Outline" aria-label="@($"Restore to {checkpoint.Label}")"
+                                @onclick="() => _chat.Restore(message)">
+                            Restore
+                        </Button>
+                    }
+                </MarkerContent>
+            </Marker>
+        }
+    }
+    @if (_chat is { IsBusy: false, NextMessage: not null })
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ContinueAsync">Continue</Button>
+    }
+</div>
+
+@code {
+    /// <summary>A point to return to: a content of our own type, on the reply that made the change.</summary>
+    private sealed class CheckpointContent(string label) : AIContent
+    {
+        public string Label { get; } = label;
+    }
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Rename the button component to action.")
+        .Assistant(writer => writer
+            .Text("Renamed Button to Action in components/ui/button.tsx.")
+            .Content(new CheckpointContent("Button renamed")))
+        .User("Update the docs to match.")
+        .Assistant("Updated the Button page to say Action.");
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 4, delayMs: 20);
+
+    private Task ContinueAsync() => _chat.SendAsync(() => InvokeAsync(StateHasChanged));
+
+    public void Dispose() => _chat.Dispose();
+}

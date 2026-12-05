@@ -1,3 +1,4 @@
+@using Microsoft.Extensions.AI
 @inject ToastManager Toasts
 <MessageScrollerProvider>
     <div class="relative flex flex-col gap-4">
@@ -25,10 +26,10 @@
                         <MessageScrollerContent Class="p-(--card-spacing)">
                             @foreach (var message in History.Skip(History.Count - _visibleCount))
                             {
-                                <MessageScrollerItem @key="message.Id" MessageId="@message.Id">
-                                    <Message Align="@(message.IsUser ? MessageAlign.End : MessageAlign.Start)">
+                                <MessageScrollerItem @key="message.MessageId" MessageId="@message.MessageId">
+                                    <Message Align="@(message.Role == ChatRole.User ? MessageAlign.End : MessageAlign.Start)">
                                         <MessageContent>
-                                            <Bubble Variant="@(message.IsUser ? BubbleVariant.Muted : BubbleVariant.Ghost)">
+                                            <Bubble Variant="@(message.Role == ChatRole.User ? BubbleVariant.Muted : BubbleVariant.Ghost)">
                                                 <BubbleContent Class="space-y-2">
                                                     @foreach (var paragraph in ScriptedChat.Paragraphs(message.Text))
                                                     {

@@ -1,0 +1,51 @@
+@page "/docs/ai-elements/inline-citation"
+
+<DocsPage Title="Inline Citation" Description="A source in the sentence that opens on hover.">
+    <ComponentPreview Name="inline-citation-demo" PreviewClass="min-h-0" />
+    <p>Inline Citation is a source that sits in the sentence it supports. It is a <a href="/docs/components/hover-card">Hover Card</a> on a <a href="/docs/components/button">Button</a>.</p>
+    <p>To show a list of sources after the reply, use <a href="/docs/ai-elements/sources">Sources</a>.</p>
+    <DocsHeading Title="Installation" />
+    <p>Inline Citation is built with the <a href="/docs/components/hover-card">Hover Card</a> and <a href="/docs/components/button">Button</a> components.</p>
+    <InstallationTabs Name="hover-card" With="button" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>A <code>CitationAnnotation</code> is the citation. It is on the content it cites, so render each text with its citations after it. Here <code>Citation</code> is a component of your own, with the markup above.</p>
+    <CodeFigure Code="@CitationsCode" LineNumbers="true" />
+    <p><code>Title</code> is optional. Fall back to the host of the URL. A citation can name a file by its <code>FileId</code> instead of a URL, so keep only the ones with a <code>Url</code>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <HoverCard>
+            <HoverCardTrigger Delay="10" CloseDelay="100">
+                <Render>
+                    <Button @attributes="context.Attributes" Variant="ButtonVariant.Secondary" Size="ButtonSize.Xs">@Url.Host</Button>
+                </Render>
+            </HoverCardTrigger>
+            <HoverCardContent Class="flex w-64 flex-col gap-1">
+                <div class="font-medium">@Title</div>
+                <a href="@Url" target="_blank" rel="noreferrer">
+                    @Url.Host
+                    <span class="sr-only"> (opens in a new tab)</span>
+                </a>
+            </HoverCardContent>
+        </HoverCard>
+        """;
+
+    private const string CitationsCode = """
+        <p>
+            @foreach (var text in message.Contents.OfType<TextContent>())
+            {
+                @text.Text
+                @foreach (var citation in text.Annotations?.OfType<CitationAnnotation>() ?? [])
+                {
+                    if (citation.Url is { } url)
+                    {
+                        <Citation Url="url" Title="@(citation.Title ?? url.Host)" />
+                    }
+                }
+            }
+        </p>
+        """;
+}

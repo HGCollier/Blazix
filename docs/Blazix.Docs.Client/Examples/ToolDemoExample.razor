@@ -1,0 +1,104 @@
+@using System.Text.Json
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            var calls = turn.Contents.OfType<FunctionCallContent>().Where(call => call.Name == "runCommand").ToList();
+            <Message>
+                <MessageContent Class="gap-4">
+                    @if (calls.Count > 0)
+                    {
+                        <Trace>
+                            @foreach (var call in calls)
+                            {
+                                var command = Argument(call, "command");
+                                if (turn.Result(call.CallId) is not { } result)
+                                {
+                                    <TraceLine @key="call.CallId" Status="@(turn.Streaming ? TraceLineStatus.Running : TraceLineStatus.Error)">
+                                        <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                                        <TraceTitle>@(turn.Streaming ? "Running" : "Failed to run") @command</TraceTitle>
+                                    </TraceLine>
+                                    continue;
+                                }
+                                var failed = result.Exception is not null;
+                                @* The failed call starts open, but not during a replay. *@
+                                <TraceCollapsible @key="call.CallId" Open="@(!_replayed && failed)">
+                                    <TraceCollapsibleTrigger>
+                                        <TraceLine Status="@(failed ? TraceLineStatus.Error : TraceLineStatus.None)">
+                                            <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                                            <TraceTitle>@(failed ? "Failed to run" : "Ran") @command</TraceTitle>
+                                        </TraceLine>
+                                    </TraceCollapsibleTrigger>
+                                    <TraceCollapsibleContent>
+                                        <CodeBlock Size="CodeBlockSize.Sm">
+                                            <CodeBlockContent Wrap="true" Class="max-h-64" Code="@(result.Exception?.Message ?? Output<CommandOutput>(result).Stdout)" />
+                                        </CodeBlock>
+                                    </TraceCollapsibleContent>
+                                </TraceCollapsible>
+                            }
+                        </Trace>
+                    }
+                    @if (turn.Text is { Length: > 0 } text)
+                    {
+                        <p>@text</p>
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    private sealed record CommandOutput(string Stdout);
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Which package managers are installed?")
+        .Assistant(writer =>
+        {
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "node --version" })
+                .Sleep(900)
+                .Output(new CommandOutput("v24.18.0"));
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "npm --version" })
+                .Sleep(900)
+                .Output(new CommandOutput("11.6.2"));
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "pnpm --version" })
+                .Sleep(900)
+                .Error("command not found: pnpm");
+            writer.Text("Node 24 and npm 11 are installed. pnpm is not.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
+    private bool _replayed;
+
+    /// <summary>An argument the model passed, as text. Its arguments are parsed from JSON.</summary>
+    private static string? Argument(FunctionCallContent call, string name) =>
+        call.Arguments?.TryGetValue(name, out var value) == true ? value?.ToString() : null;
+
+    /// <summary>What the tool returned: JSON, as functions from <c>AIFunctionFactory</c> return it.</summary>
+    private static T Output<T>(FunctionResultContent result) =>
+        ((JsonElement)result.Result!).Deserialize<T>(AIJsonUtilities.DefaultOptions)!;
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        _replayed = true;
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

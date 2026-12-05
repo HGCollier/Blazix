@@ -1,0 +1,90 @@
+@page "/docs/ai-elements/test-results"
+
+<DocsPage Title="Test Results" Description="Displays a test run by the agent, with its suites and failures.">
+    <ComponentPreview Name="test-results-demo" PreviewClass="min-h-0" />
+    <p>Test Results is a test run by the agent. The summary line counts what passed and failed. Open it to see each suite, its tests, and the error for each failure.</p>
+    <p>Test Results is built with <code>Trace</code> with a <code>TraceCollapsible</code> for the run and for each suite.</p>
+    <DocsHeading Title="Installation" />
+    <p>Test Results is built with the <a href="/docs/components/trace">Trace</a> and <a href="/docs/components/code-block">Code Block</a> components.</p>
+    <InstallationTabs Name="trace" With="code-block" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Suites" />
+    <p>Group tests by file. Each suite is a collapsible line with a <code>Trace</code> of its tests. Open the suites that have a failure.</p>
+    <ComponentPreview Name="test-results-suites" PreviewClass="min-h-0" />
+    <CodeFigure Code="@SuiteCode" LineNumbers="true" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Run the tests as a function and render its result. The calls map the same way as in <a href="/docs/ai-elements/tool#states">Tool</a>. A function from <code>AIFunctionFactory</code> returns its result as JSON, so read it back into your own types.</p>
+    <CodeFigure Code="@ResultCode" LineNumbers="true" />
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Trace>
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceLine Status="TraceLineStatus.Error">
+                        <TraceIcon><Icon Data="LucideIcons.FlaskConical" /></TraceIcon>
+                        <TraceTitle>Ran 2 tests, 1 failed</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <Trace>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.Check" /></TraceIcon>
+                            <TraceTitle>creates a user</TraceTitle>
+                        </TraceLine>
+                        <TraceCollapsible>
+                            <TraceCollapsibleTrigger>
+                                <TraceLine Status="TraceLineStatus.Error">
+                                    <TraceIcon><Icon Data="LucideIcons.X" /></TraceIcon>
+                                    <TraceTitle>updates a user profile</TraceTitle>
+                                </TraceLine>
+                            </TraceCollapsibleTrigger>
+                            <TraceCollapsibleContent>
+                                <CodeBlock Size="CodeBlockSize.Sm">
+                                    <CodeBlockContent Wrap="true" Class="max-h-64">
+                                        Expected status 200, received 500
+                                    </CodeBlockContent>
+                                </CodeBlock>
+                            </TraceCollapsibleContent>
+                        </TraceCollapsible>
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string SuiteCode = """
+        <TraceCollapsible Open="@(failed > 0)">
+            <TraceCollapsibleTrigger>
+                <TraceLine Status="@(failed > 0 ? TraceLineStatus.Error : TraceLineStatus.None)">
+                    <TraceIcon><Icon Data="LucideIcons.FileCode" /></TraceIcon>
+                    <TraceTitle>user-api.test.ts, 14 tests, 2 failed</TraceTitle>
+                </TraceLine>
+            </TraceCollapsibleTrigger>
+            <TraceCollapsibleContent>
+                <Trace>…</Trace>
+            </TraceCollapsibleContent>
+        </TraceCollapsible>
+        """;
+
+    private const string ResultCode = """
+        @{
+            var run = ((JsonElement)result.Result!).Deserialize<TestRun>(AIJsonUtilities.DefaultOptions)!;
+            var tests = run.Suites.SelectMany(suite => suite.Tests).ToList();
+            var failed = tests.Count(test => test.Status == TestStatus.Failed);
+        }
+        <TraceCollapsible Open="@(failed > 0)">
+            <TraceCollapsibleTrigger>
+                <TraceLine Status="@(failed > 0 ? TraceLineStatus.Error : TraceLineStatus.None)">
+                    <TraceIcon><Icon Data="LucideIcons.FlaskConical" /></TraceIcon>
+                    <TraceTitle>Ran @tests.Count tests@(failed > 0 ? $", {failed} failed" : "")</TraceTitle>
+                </TraceLine>
+            </TraceCollapsibleTrigger>
+            <TraceCollapsibleContent>…</TraceCollapsibleContent>
+        </TraceCollapsible>
+        """;
+}

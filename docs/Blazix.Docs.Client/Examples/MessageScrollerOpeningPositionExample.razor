@@ -1,3 +1,5 @@
+@using Microsoft.Extensions.AI
+
 <div class="relative flex flex-col gap-4">
     <Card Class="mx-auto h-140 w-full max-w-sm gap-0">
         <CardHeader Class="gap-1 border-b">
@@ -11,10 +13,10 @@
                         <MessageScrollerContent Class="p-(--card-spacing)">
                             @foreach (var message in Messages)
                             {
-                                <MessageScrollerItem @key="message.Id" MessageId="@message.Id" ScrollAnchor="@message.IsUser">
-                                    <Message Align="@(message.IsUser ? MessageAlign.End : MessageAlign.Start)">
+                                <MessageScrollerItem @key="message.MessageId" MessageId="@message.MessageId" ScrollAnchor="@(message.Role == ChatRole.User)">
+                                    <Message Align="@(message.Role == ChatRole.User ? MessageAlign.End : MessageAlign.Start)">
                                         <MessageContent>
-                                            <Bubble Variant="@(message.IsUser ? BubbleVariant.Muted : BubbleVariant.Ghost)">
+                                            <Bubble Variant="@(message.Role == ChatRole.User ? BubbleVariant.Muted : BubbleVariant.Ghost)">
                                                 <BubbleContent Class="space-y-2">
                                                     @foreach (var paragraph in ScriptedChat.Paragraphs(message.Text))
                                                     {
@@ -64,11 +66,12 @@
 
     private void SetPosition(string? value)
     {
-        if (value is not null)
+        if (value is null)
         {
-            _position = value;
-            _jump = true;
+            return;
         }
+        _position = value;
+        _jump = true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

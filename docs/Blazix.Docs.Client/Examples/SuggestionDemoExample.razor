@@ -1,0 +1,78 @@
+<div class="mx-auto flex w-full max-w-lg flex-col gap-6 py-6 text-sm">
+    @if (_turn is { } turn)
+    {
+        <div class="flex flex-col gap-4">
+            <Message Align="MessageAlign.End">
+                <MessageContent>
+                    <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                        <BubbleContent>@turn.Prompt</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+            <Message>
+                <MessageContent>
+                    <p>@turn.Reply</p>
+                </MessageContent>
+            </Message>
+        </div>
+    }
+    <div class="flex flex-col gap-2">
+        <div class="flex scroll-fade-x scrollbar-none gap-2 overflow-x-auto overscroll-x-contain">
+            @foreach (var suggestion in Suggestions.Select(suggestion => suggestion.Prompt))
+            {
+                <Button @key="suggestion" Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="shrink-0" @onclick="() => Send(suggestion)">
+                    @suggestion
+                </Button>
+            }
+        </div>
+        <PromptForm OnSubmit="Submit">
+            <InputGroup>
+                <InputGroupTextarea Value="@_text" @oninput="@(e => _text = e.Value?.ToString() ?? "")"
+                                    placeholder="Ask the agent to change your code..." aria-label="Message" Class="p-3" />
+                <InputGroupAddon Align="InputGroupAddonAlign.BlockEnd">
+                    <InputGroupButton Size="InputGroupButtonSize.IconSm" Variant="ButtonVariant.Outline" Class="rounded-full" aria-label="Attach files">
+                        <Icon Data="LucideIcons.Plus" />
+                    </InputGroupButton>
+                    <InputGroupButton Type="ButtonType.Submit" Size="InputGroupButtonSize.IconSm" Variant="ButtonVariant.Default"
+                                      Class="ml-auto rounded-full" Disabled="@(!CanSend)" aria-label="Send">
+                        <Icon Data="LucideIcons.ArrowUp" />
+                    </InputGroupButton>
+                </InputGroupAddon>
+            </InputGroup>
+        </PromptForm>
+    </div>
+</div>
+
+@code {
+    private sealed record Turn(string Prompt, string Reply);
+
+    private static readonly Turn[] Suggestions =
+    [
+        new("Add a dark mode toggle", "Added a ModeToggle to the site header. It calls setTheme from next-themes."),
+        new("Fix the failing build", "The build failed on a missing import in app/page.tsx. I added it and the build passes."),
+        new("Write tests for the form", "Added four tests in signup-form.test.tsx. They cover the empty, invalid and valid states."),
+        new("Upgrade to Next.js 16", "Ran the codemod and bumped next to 16. Two routes needed async params, so I updated them."),
+        new("Add a loading state", "Added a loading.tsx to the dashboard route. It shows skeletons while the data loads."),
+        new("Find unused dependencies", "Three packages are not imported anywhere: lodash, moment and classnames. Should I remove them?"),
+    ];
+
+    private string _text = "";
+    private Turn? _turn;
+
+    private bool CanSend => !string.IsNullOrWhiteSpace(_text);
+
+    private void Send(string prompt)
+    {
+        var reply = Suggestions.FirstOrDefault(suggestion => suggestion.Prompt == prompt)?.Reply;
+        _turn = new Turn(prompt, reply ?? "This demo only knows the suggestions. Pick one.");
+        _text = "";
+    }
+
+    private void Submit()
+    {
+        if (CanSend)
+        {
+            Send(_text.Trim());
+        }
+    }
+}

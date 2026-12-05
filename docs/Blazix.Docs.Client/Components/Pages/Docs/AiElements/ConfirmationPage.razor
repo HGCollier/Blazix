@@ -1,0 +1,44 @@
+@page "/docs/ai-elements/confirmation"
+
+<DocsPage Title="Confirmation" Description="Asks for approval before a tool runs.">
+    <ComponentPreview Name="tool-approval" PreviewClass="min-h-0" />
+    <p>Confirmation asks the person for a yes or no before a tool runs. The question is an <a href="/docs/components/item">Item</a> with Deny and Approve buttons. Once the person answers, the call becomes a <a href="/docs/ai-elements/tool">Tool</a> line.</p>
+    <DocsHeading Title="Installation" />
+    <p>Confirmation is built with the <a href="/docs/components/item">Item</a> and <a href="/docs/components/button">Button</a> components.</p>
+    <InstallationTabs Name="item" With="button" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Wrap the function in an <code>ApprovalRequiredAIFunction</code>. <code>FunctionInvokingChatClient</code> doesn't invoke it. The reply ends with a <code>ToolApprovalRequestContent</code> for the call instead.</p>
+    <CodeFigure Code="@ToolCode" Language="csharp" LineNumbers="true" />
+    <p>While the request has no <code>ToolApprovalResponseContent</code>, show the question. Answer it with <code>CreateResponse</code> and send the answer as a message of its own, with <code>SendAsync</code> as in <a href="/docs/ai-elements#microsoft-extensions-ai">AI Elements</a>.</p>
+    <CodeFigure Code="@AnswerCode" Language="csharp" LineNumbers="true" />
+    <p><code>FunctionInvokingChatClient</code> throws if a request has no response. When a reply asks about several calls, keep the answers until the person has answered every one, and send them together in one message.</p>
+    <p>Approve invokes the function and streams its result. Deny doesn't invoke it: the call gets a result that tells the model it was denied. Either way, the call becomes a Tool line.</p>
+    <p>See <a href="/docs/ai-elements/tool#approval">Tool</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Item Variant="ItemVariant.Outline" Size="ItemSize.Sm">
+            <ItemMedia Variant="ItemMediaVariant.Icon"><Icon Data="LucideIcons.Terminal" /></ItemMedia>
+            <ItemContent>
+                <ItemTitle>Run @command?</ItemTitle>
+                <ItemDescription>The command runs in this project.</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+                <Button Size="ButtonSize.Sm" Variant="ButtonVariant.Outline" @onclick="DenyAsync">Deny</Button>
+                <Button Size="ButtonSize.Sm" @onclick="ApproveAsync">Approve</Button>
+            </ItemActions>
+        </Item>
+        """;
+
+    private const string ToolCode = """
+        var options = new ChatOptions
+        {
+            Tools = [new ApprovalRequiredAIFunction(AIFunctionFactory.Create(RunCommand))],
+        };
+        """;
+
+    private const string AnswerCode = "await SendAsync(new ChatMessage(ChatRole.User, [request.CreateResponse(approved: true)]));";
+}

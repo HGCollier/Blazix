@@ -24,7 +24,7 @@
                         <MessageScrollerContent aria-busy="@(_chat.IsBusy ? "true" : "false")" Class="p-(--card-spacing)">
                             @foreach (var message in _chat.Messages)
                             {
-                                <MessageAnimated @key="message.Id" Message="message" />
+                                <MessageAnimated @key="message.MessageId" Message="message" />
                             }
                         </MessageScrollerContent>
                     </MessageScrollerViewport>

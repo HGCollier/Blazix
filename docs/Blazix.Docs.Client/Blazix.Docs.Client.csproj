@@ -136,6 +136,8 @@
         <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly"/>
         <!-- For the FluentValidation form guide's examples. -->
         <PackageReference Include="FluentValidation"/>
+        <!-- For the AI Elements examples, which render Microsoft.Extensions.AI messages. -->
+        <PackageReference Include="Microsoft.Extensions.AI"/>
     </ItemGroup>
 
     <ItemGroup>

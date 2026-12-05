@@ -1,7 +1,7 @@
 <form class="w-full" @onsubmit="Send">
     <InputGroup>
         <div class="h-14 w-full px-3 py-2.5">
-            <span class="line-clamp-2 opacity-60 data-[status=ready]:opacity-100" data-status="@Session.Status">
+            <span class="line-clamp-2 opacity-60 data-[status=ready]:opacity-100" data-status="@Session.Status.ToString().ToLowerInvariant()">
                 @if (Session.NextMessage is { } next)
                 {
                     @next.Text
