@@ -7,6 +7,8 @@ dnx Blazix.Cli init                # once: Tailwind (standalone binary), theme t
 dnx Blazix.Cli add dropdown-menu   # copies the component and its dependencies
 dnx Blazix.Cli diff dropdown-menu  # what add --overwrite would change in your copy
 dnx Blazix.Cli list                # what's available / installed
+dnx Blazix.Cli info --json         # the project as the CLI sees it, for agents and scripts
+dnx Blazix.Cli docs dialog         # the docs page of a component, or with no names, the guides
 ```
 
 `dnx` ships with the .NET 10 SDK. To pin a version per repo instead:
@@ -39,3 +41,6 @@ differ), and confirms before it writes; `--yes` skips the confirmation. It moves
 equivalent in the new library, which it leaves as they are. Copies from earlier versions draw their icons inline, as SVG:
 `migrate icons` leaves those alone, and `add --overwrite` replaces a copy with one that uses `<Icon>`s.
 For icons of your own, add the set's package: `dotnet add package Blazix.Icons.Lucide`.
+
+For AI coding agents, the Blazix skill reads `info --json` and teaches the components' patterns:
+`npx skills add HGCollier/Blazix`. See https://blazix-ui.com/docs/skills.

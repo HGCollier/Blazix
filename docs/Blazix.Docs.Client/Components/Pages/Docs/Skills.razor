@@ -1,0 +1,100 @@
+@page "/docs/skills"
+
+<DocsPage Title="Skills" Description="Give your AI assistant deep knowledge of Blazix components, patterns, and best practices.">
+    <p>
+        Skills give AI assistants like Claude Code project-aware context about Blazix. When installed, your AI assistant knows
+        how to find, install, compose, and customize components using the correct Razor APIs and patterns for your project.
+    </p>
+    <p>For example, you can ask your AI assistant to:</p>
+    <ul>
+        <li><em>&quot;Add a login form with email and password fields.&quot;</em></li>
+        <li><em>&quot;Create a settings page with a form for updating profile information.&quot;</em></li>
+        <li><em>&quot;Build a dashboard with a sidebar, stats cards, and a data table.&quot;</em></li>
+        <li><em>&quot;Add a chat view that streams the assistant&apos;s replies.&quot;</em></li>
+        <li><em>&quot;Switch my components to Tabler icons.&quot;</em></li>
+    </ul>
+    <p>
+        The assistant reads your project&apos;s configuration and uses the right namespace, icon set and render modes, then
+        writes components the way the docs do: <code>FieldGroup</code> for forms, <code>ToggleGroup</code> for option sets,
+        <code>Render</code> for custom triggers, semantic colors for everything.
+    </p>
+
+    <DocsHeading Title="Install" />
+    <CliCommandRaw Command="npx skills add HGCollier/Blazix" />
+    <p>
+        This installs the Blazix skill into your project with <a href="https://skills.sh" target="_blank" rel="noopener">skills</a>,
+        which sets it up for the agents you use (Claude Code, Codex, Cursor and others). <code>pnpm dlx</code> and
+        <code>bunx</code> work too. Once installed, your AI assistant loads it automatically when working in a Blazix project.
+    </p>
+    <p>
+        Installing is the only step that uses Node.js. Without it, copy the
+        <a href="https://github.com/HGCollier/Blazix/tree/main/skills/blazix" target="_blank" rel="noopener"><code>skills/blazix</code></a>
+        folder from the repository into your agent&apos;s skills folder, such as <code>.claude/skills/blazix</code> for Claude Code.
+    </p>
+    <Callout>
+        The skill reads your project through <code>blazix info --json</code>, which needs <code>Blazix.Cli</code> 0.7.0 or later.
+        With an earlier CLI, it reads <code>blazix.json</code> instead.
+    </Callout>
+
+    <DocsHeading Title="What&apos;s Included" />
+    <p>The skill gives your AI assistant knowledge of:</p>
+
+    <DocsHeading Level="3" Title="Project Context" />
+    <p>
+        On every interaction, the skill runs <code>blazix info --json</code> to get your project&apos;s configuration: the
+        components project and its server host, the render modes <code>Program.cs</code> enables and whether <code>App.razor</code> makes every page
+        interactive, the components&apos; namespace and folder, the icon library and its class, whether components are
+        right-to-left, the installed components, and the paths of the files it may edit.
+    </p>
+    <CliCommand Args="info --json" />
+
+    <DocsHeading Level="3" Title="CLI Commands" />
+    <p>
+        Full reference for <code>init</code>, <code>add</code>, <code>diff</code>, <code>list</code>, <code>info</code>,
+        <code>docs</code> and the <code>migrate</code> commands, including when to ask before overwriting files you&apos;ve
+        changed. <code>docs</code> gives it each component&apos;s page, with examples and API reference, to read before it writes code.
+    </p>
+    <CliCommand Args="docs button dialog select" />
+
+    <DocsHeading Level="3" Title="Razor and Blazor" />
+    <p>
+        What changes from shadcn/ui&apos;s React examples: <code>Class</code> on components and <code>class</code> on elements,
+        PascalCase parameters and enum members (<code>Variant=&quot;ButtonVariant.Outline&quot;</code>), <code>Render</code>
+        with <code>context.Attributes</code> for custom triggers, <code>@@bind-Value</code>, render modes, and registering
+        services in each <code>Program.cs</code>.
+    </p>
+
+    <DocsHeading Level="3" Title="Forms, Composition and Icons" />
+    <p>
+        Rules with incorrect and correct examples: <code>Field</code> layouts and validation with <code>EditForm</code>,
+        <code>InputGroup</code>, items inside their groups, titles on dialogs, toasts with <code>ToastManager</code>,
+        <code>data-icon</code> and labels on icons from your icon library, and the chat components.
+    </p>
+
+    <DocsHeading Level="3" Title="Theming and Customization" />
+    <p>
+        The theme tokens in <code>Styles/theme.css</code>, adding tokens, radius, contrast, dark mode, right-to-left, and when to
+        change your copy of a component.
+    </p>
+
+    <DocsHeading Title="How It Works" />
+    <ol>
+        <li><strong>Project detection</strong>: the skill activates when it finds a <code>blazix.json</code> file in your project, or when you ask for Blazix.</li>
+        <li><strong>Context injection</strong>: it runs <code>blazix info --json</code> to load your project&apos;s configuration.</li>
+        <li><strong>Pattern enforcement</strong>: the AI follows Blazix&apos;s composition rules, such as <code>FieldGroup</code> for forms, <code>Render</code> for custom triggers, and semantic colors.</li>
+        <li><strong>Component discovery</strong>: it uses <code>blazix list</code> and <code>blazix docs</code> to find components and read their docs before writing code.</li>
+    </ol>
+    <p>
+        The skill is open source, in
+        <a href="https://github.com/HGCollier/Blazix/tree/main/skills/blazix" target="_blank" rel="noopener"><code>skills/blazix</code></a>.
+    </p>
+
+    <DocsHeading Title="Learn More" />
+    <ul>
+        <li><a href="/docs/cli">CLI</a>: the commands the skill uses.</li>
+        <li><a href="/docs/blazix-json">blazix.json</a>: the configuration it reads.</li>
+        <li><a href="/docs/theming">Theming</a>: the tokens it edits.</li>
+        <li><a href="/docs/forms">Forms</a>: the form patterns it follows.</li>
+        <li><a href="https://skills.sh" target="_blank" rel="noopener">skills.sh</a>: more about skills.</li>
+    </ul>
+</DocsPage>

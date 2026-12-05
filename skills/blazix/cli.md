@@ -1,0 +1,147 @@
+# Blazix CLI
+
+`Blazix.Cli` is a .NET tool. `dnx -y Blazix.Cli <command>` runs the latest without installing it (`-y` skips the
+download prompt). A repo that pins a version has it in `.config/dotnet-tools.json`: run `dotnet blazix <command>` there.
+Every command takes `-p, --project <path>` for a folder with several projects. Full docs: https://blazix-ui.com/docs/cli
+
+## Contents
+
+- init
+- add
+- diff
+- list
+- info
+- docs
+- migrate icons
+- migrate rtl
+
+---
+
+## init
+
+Sets up a Blazor project: Tailwind (the standalone CLI, no Node.js), theme tokens, usings, packages and `blazix.json`.
+
+```bash
+dnx -y Blazix.Cli init [--dir Components/UI] [--rtl] [--icon-library <set>] [--skip-package]
+```
+
+- `--dir`: where components go (default `Components/UI`). The namespace follows: `MyApp.Components.UI`.
+- `--rtl`: copy components right-to-left ready (`"rtl": true`).
+- `--icon-library`: `lucide` (default), `tabler`, `hugeicons`, `phosphor`, `remixicon`, `fontawesome`.
+- `--skip-package`: don't add package references.
+
+What it changes, all plain files the user owns:
+
+- `Tailwind.targets`, imported in the .csproj: Tailwind builds `Styles/app.css` into `wwwroot/app.css` on each build.
+- `TailwindWatcher.cs` and a line in Program.cs: recompiles during `dotnet watch` (not in a standalone WebAssembly app).
+- `Styles/app.css` (entry point), `Styles/theme.css` (tokens), `Styles/Vendor/*` (animations, variants). An existing `wwwroot/app.css` moves to `Styles/site.css` and is imported.
+- A global using for `Blazix.Primitives`; the components' `@using` goes in `_Imports.razor` with the first component.
+- The `Blazix.Primitives` and icon packages.
+
+In a Blazor Web App with a `.Client` project, run it in either project or the solution folder: components,
+`blazix.json` and packages go in the `.Client`, Tailwind in the server project. Running `init` again updates the build
+files and vendored CSS, and never overwrites `theme.css` or `app.css`.
+
+`wwwroot/app.css` is build output: the user can add it to `.gitignore`.
+
+---
+
+## add
+
+```bash
+dnx -y Blazix.Cli add <component...> [--overwrite] [--skip-package]
+dnx -y Blazix.Cli add --all
+```
+
+Copies each component to `componentsDir/<Component>/`, with the components it depends on, rewriting the namespace,
+icons (for `iconLibrary`) and classes (for `rtl`). Adds `Blazix.Primitives` and the icon package when needed.
+Prints each service a component injects that a Program.cs doesn't register yet.
+
+An existing file is kept unless `--overwrite` is passed, which replaces the user's copy: only with their approval, after `diff`.
+
+---
+
+## diff
+
+```bash
+dnx -y Blazix.Cli diff               # which added components differ from this version's copy
+dnx -y Blazix.Cli diff <component>   # the changes, as a unified diff: - lines are the user's, + lines are Blazix's
+```
+
+It keeps no record of what was copied, so the user's edits and upstream changes both show as differences.
+
+---
+
+## list
+
+```bash
+dnx -y Blazix.Cli list
+```
+
+Every component with a one-line description; the added ones are marked `✓`. Works outside a project too.
+
+---
+
+## info
+
+```bash
+dnx -y Blazix.Cli info           # readable
+dnx -y Blazix.Cli info --json    # for agents and scripts
+```
+
+With `--json` it always prints JSON and exits 0; a problem finding the project is in `error`.
+
+| Field | Meaning |
+|---|---|
+| `cliVersion` | The CLI that answered. |
+| `initialized` | Whether `blazix.json` exists. `false`: run `init`. |
+| `error` | Only when no project was found: why, e.g. several projects (pass `--project`). |
+| `project` | `name`, `path`, `rootNamespace` of the components project (the `.Client` in a Web App with one). |
+| `host` | The server project that serves the CSS and runs Tailwind, when it's a different project; else `null`. |
+| `framework` | `blazor-web-app` or `blazor-webassembly` (standalone). |
+| `interactivity` | `server` / `webAssembly`: whether Program.cs enables those render modes. `global`: the mode `App.razor` gives `<Routes>` (every page interactive), or `null` when pages set their own. |
+| `namespace` | The components' namespace (from `blazix.json`). |
+| `componentsDir` | Where components are, relative to the project. |
+| `version` | The CLI version that set the project up. |
+| `rtl` | Components are copied with logical classes. |
+| `iconLibrary` | The icon set. |
+| `icons` | `package` (NuGet), `namespace` (for `@using`), `className` (what `Data=` names, e.g. `LucideIcons`). |
+| `installed` | Added components, each with the version it came from. |
+| `resolvedPaths` | Absolute paths: `blazixJson`, `components`, `imports` (`_Imports.razor`), `appCss`, `themeCss`, `programs` (each Program.cs that registers services). |
+| `docs` | The docs site. |
+
+---
+
+## docs
+
+```bash
+dnx -y Blazix.Cli docs button dialog   # each component's page: examples with their code, and the API reference
+dnx -y Blazix.Cli docs                 # the guides
+dnx -y Blazix.Cli docs field --json
+```
+
+Accepts component names and guides: `installation`, `cli`, `blazix-json`, `theming`, `dark-mode`, `icons`, `rtl`,
+`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `charts` (the chart
+gallery), and the composed pages `data-table`, `date-picker`, `typography`. Fetch the URLs it prints.
+
+---
+
+## migrate icons
+
+```bash
+dnx -y Blazix.Cli migrate icons --to <set> [--from <set>] [--yes] [path]
+```
+
+Moves the added components' `<Icon>`s to another set, installs its package and sets `iconLibrary`. Lists icons with no
+equivalent and leaves them. Asks for confirmation unless `--yes`. With a path, migrates only those files and leaves
+`blazix.json` alone. Icons the user wrote themselves that no component uses aren't paired: migrate those by hand.
+
+---
+
+## migrate rtl
+
+```bash
+dnx -y Blazix.Cli migrate rtl [path] [--yes]
+```
+
+Converts added components to logical classes and sets `"rtl": true`. Run it once: `--yes` runs it again when `rtl` is already true.

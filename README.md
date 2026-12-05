@@ -9,7 +9,7 @@
 <div align="center">
 
 Unstyled Blazor primitives and beautifully designed components you copy into your app.
-Built with .NET, Tailwind CSS and JavaScript modules for browser behaviour, with no Node.js or npm. Open Source. Open Code.
+Built with .NET, Tailwind CSS and JavaScript modules for browser behavior, with no Node.js or npm. Open Source. Open Code.
 
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Blazix.Primitives](https://img.shields.io/nuget/v/Blazix.Primitives.svg?label=Blazix.Primitives)](https://www.nuget.org/packages/Blazix.Primitives)
@@ -37,7 +37,7 @@ dnx Blazix.Cli init
 dnx Blazix.Cli add dropdown-menu
 ```
 
-**Headless primitives.** Behaviour and accessibility, zero styles:
+**Headless primitives.** Behavior and accessibility, zero styles:
 
 ```bash
 dotnet add package Blazix.Primitives
@@ -59,11 +59,20 @@ dotnet add package Blazix.Icons.Lucide
 
 No Node.js, npm or `package.json` required. Tailwind runs through its standalone CLI as part of `dotnet build`.
 
+**Agent skill.** Teach AI coding agents (Claude Code, Codex, Cursor...) your project's setup and the components' patterns.
+See [Skills](https://blazix-ui.com/docs/skills):
+
+```bash
+npx skills add HGCollier/Blazix
+```
+
+That's the one step that uses Node.js. Without it, copy [`skills/blazix`](skills/blazix) into your agent's skills folder.
+
 ## Accessibility
 
 Blazix aims for WCAG 2.2 AA and follows the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) patterns, but it hasn't been tested with screen readers or voice control, and it hasn't been audited.
 
-What has been checked: keyboard use, focus management, ARIA state and [axe](https://github.com/dequelabs/axe-core) scans, in Chromium and Firefox. Automated checks like axe find only some issues.
+Checked so far: keyboard use, focus management, ARIA state and [axe](https://github.com/dequelabs/axe-core) scans, in Chromium and Firefox. Automated checks like axe find only some issues.
 
 If your project needs to be accessible, use Blazix at your own risk and test it yourself with the assistive technology your users have. If you find a problem, please [open an issue](https://github.com/HGCollier/Blazix/issues).
 

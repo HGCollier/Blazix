@@ -1,0 +1,77 @@
+{
+  "skill_name": "blazix",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "In my Blazor Web App (Blazix initialized, tabler icons, pages set their own render mode), create a settings page with fields for full name, email address, and notification preferences (email, SMS, push). Validate that name and email are required.",
+      "expected_output": "A Razor page using EditForm + EditContext, FieldGroup/Field, Switch or Checkbox in a FieldSet, data-invalid/aria-invalid as strings, FieldError, tabler icons, and a render mode.",
+      "files": [],
+      "expectations": [
+        "Uses FieldGroup and Field for layout instead of a raw div with space-y",
+        "Groups the notification options in a FieldSet with a FieldLegend",
+        "Validates with EditForm and an EditContext (DataAnnotationsValidator or FluentValidation)",
+        "Sets data-invalid on Field and aria-invalid on the control, as the strings \"true\"/\"false\", and shows the message with FieldError",
+        "Puts @rendermode on the page, since the app has no global render mode",
+        "The submit button has Type=\"ButtonType.Submit\"",
+        "Any icons use TablerIcons, not LucideIcons",
+        "Uses gap-* instead of space-y-* and semantic tokens instead of raw colors"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Add a dialog for editing a user profile, opened from an outline Edit button: the user's avatar at the top, inputs for name and bio, and Save/Cancel buttons with icons. The project uses Blazix with lucide icons.",
+      "expected_output": "A Razor component with DialogTrigger/DialogClose using Render + context.Attributes, DialogTitle, Avatar + AvatarFallback, data-icon icons without sizing classes.",
+      "files": [],
+      "expectations": [
+        "Uses <Render> with @attributes=\"context.Attributes\" on the Button inside DialogTrigger and DialogClose (no asChild, no button nested in the trigger)",
+        "Includes DialogTitle (visible or Class=\"sr-only\")",
+        "Avatar includes AvatarFallback",
+        "Icons in buttons use data-icon=\"inline-start\" or \"inline-end\"",
+        "No sizing classes on icons inside components",
+        "Uses Variant=\"ButtonVariant.Outline\" (enum member), not a string",
+        "Uses Textarea inside a Field for the bio"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Build a dashboard section with 4 stat cards in a grid. Each card has a title, a large number, a percentage change and a loading skeleton state. Blazix, lucide icons.",
+      "expected_output": "Cards with CardHeader/CardTitle/CardContent, Badge for change, Skeleton while loading, semantic colors, gap-*, Class on components.",
+      "files": [],
+      "expectations": [
+        "Uses full Card composition (CardHeader, CardTitle, CardDescription or CardAction, CardContent)",
+        "Uses Skeleton for the loading state, not custom animate-pulse divs",
+        "Shows the percentage change with Badge or semantic tokens (text-destructive), not raw colors like text-green-600",
+        "Uses Class (capitalized) on Blazix components and class on HTML elements",
+        "Uses grid/flex with gap-* rather than space-y-*",
+        "Uses size-* when width and height are equal"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Add a toolbar where the user picks a view (List, Board, Calendar) and a search box with a clear button inside it, in my Blazix app.",
+      "expected_output": "ToggleGroup for the views, InputGroup with InputGroupInput and InputGroupButton in an InputGroupAddon.",
+      "files": [],
+      "expectations": [
+        "Uses ToggleGroup + ToggleGroupItem for the views, not looped Buttons with active state",
+        "Binds the ToggleGroup value as IReadOnlyList<string>",
+        "Uses InputGroup with InputGroupInput (not Input) for the search box",
+        "Puts the clear button in an InputGroupAddon as an InputGroupButton, with an aria-label",
+        "Does not position a button over the input with absolute classes"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "When the user deletes a project, ask them to confirm, then show a toast saying it was deleted with an Undo action. Blazix is set up in a Blazor Web App with a .Client project and Interactive Auto per page.",
+      "expected_output": "AlertDialog with AlertDialogTitle, ToastManager injected, ToastOptions with ActionLabel/OnAction, Toaster placed in an interactive part, ToastManager registered in both Program.cs.",
+      "files": [],
+      "expectations": [
+        "Uses AlertDialog (not Dialog) with AlertDialogTitle and AlertDialogDescription",
+        "Injects ToastManager and calls Toasts.Add(new ToastOptions { ... }) with ActionLabel and OnAction",
+        "Registers ToastManager in both the server and .Client Program.cs",
+        "Places the Toaster where it is interactive (e.g. <Toaster @rendermode=\"InteractiveAuto\" />), not in a static layout",
+        "Puts the page in the .Client project with @rendermode InteractiveAuto",
+        "Adds missing components with the CLI (dnx Blazix.Cli add alert-dialog toast) rather than writing them by hand"
+      ]
+    }
+  ]
+}

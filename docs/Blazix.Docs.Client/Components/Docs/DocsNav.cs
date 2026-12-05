@@ -49,6 +49,7 @@ internal static class DocsNav
         new("Dark Mode", "/docs/dark-mode"),
         new("RTL", "/docs/rtl"),
         new("CLI", "/docs/cli"),
+        new("Skills", "/docs/skills", IsNew: true),
     ];
 
     public static readonly IReadOnlyList<DocsLink> Components =

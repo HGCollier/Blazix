@@ -20,7 +20,7 @@ internal sealed partial class Project
     public string Directory { get; }
     public string Name { get; }
     public string RootNamespace { get; }
-    private string FilePath { get; }
+    public string FilePath { get; }
 
     /// <summary>A Blazor WebAssembly project: a standalone app, or the .Client of a Blazor Web App (Auto/WebAssembly).</summary>
     public bool IsWebAssembly => WebAssemblySdk.IsMatch(File.ReadAllText(FilePath));
@@ -113,14 +113,14 @@ internal sealed partial class Project
         var hosts = projects
             .Where(p => p.WebAssemblyClient() is { } client && projects.Any(other => SamePath(other.FilePath, client.FilePath)))
             .ToList();
-        if (hosts is [var host])
+        if (hosts is not [var host])
         {
-            Console.WriteLine($"Using {host.Name}, the Blazor Web App in this folder");
-            return host.FilePath;
+            return projects.Count > 1
+                ? throw new CliException($"several projects in this folder's subfolders ({string.Join(", ", projects.Select(p => p.Name))}). Pass --project <path>.")
+                : null;
         }
-        return projects.Count > 1
-            ? throw new CliException($"several projects in this folder's subfolders ({string.Join(", ", projects.Select(p => p.Name))}). Pass --project <path>.")
-            : null;
+        Console.WriteLine($"Using {host.Name}, the Blazor Web App in this folder");
+        return host.FilePath;
     }
 
     /// <summary>The project's Program.cs, if it has one.</summary>
@@ -217,7 +217,7 @@ internal sealed partial class Project
 
     /// <summary>
     /// Links a stylesheet from wwwroot/index.html, a standalone WebAssembly app's page.
-    /// A Blazor Web App's App.razor links app.css already.
+    /// A Blazor Web App's <c>App.razor</c> links <c>app.css</c> already.
     /// </summary>
     public void LinkStylesheetInIndexHtml(string href)
     {
@@ -246,9 +246,12 @@ internal sealed partial class Project
         Console.WriteLine($"  linked {href} in wwwroot/index.html");
     }
 
+    /// <summary>The <c>_Imports.razor</c> the components' <c>@using</c> goes in (<c>Components/</c> first), even if it doesn't exist yet.</summary>
+    public string ImportsFile => ImportsCandidates.Select(Full).FirstOrDefault(File.Exists) ?? Full(ImportsCandidates[0]);
+
     public void AddRazorUsings(params string[] namespaces)
     {
-        var imports = ImportsCandidates.Select(Full).FirstOrDefault(File.Exists) ?? Full(ImportsCandidates[0]);
+        var imports = ImportsFile;
         var text = File.Exists(imports) ? File.ReadAllText(imports) : "";
         var lines = text.Split('\n').Select(line => line.TrimEnd()).ToHashSet(StringComparer.Ordinal);
         var missing = namespaces.Where(n => !lines.Contains($"@using {n}")).ToList();
@@ -264,7 +267,9 @@ internal sealed partial class Project
     public void EnsurePackage(string id, string version)
     {
         // A PackageReference specifically: init's <Using Include="Blazix.Primitives" /> names it too.
-        var reference = new Regex($@"<PackageReference\s[^>]*Include\s*=\s*""{Regex.Escape(id)}""", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        var reference = new Regex($"""
+            <PackageReference\s[^>]*Include\s*=\s*"{Regex.Escape(id)}"
+            """, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         if (reference.IsMatch(File.ReadAllText(FilePath)))
         {
             return;
@@ -297,7 +302,7 @@ internal sealed partial class Project
 
     /// <summary>
     /// The dotnet executable by absolute path, so nothing earlier on PATH can stand in for it:
-    /// DOTNET_HOST_PATH when set, otherwise the install whose runtime is running this tool
+    /// <c>DOTNET_HOST_PATH</c> when set, otherwise the installation whose runtime is running this tool
     /// (it lives in &lt;dotnet root&gt;/shared/Microsoft.NETCore.App/&lt;version&gt;/).
     /// </summary>
     private static string? FindDotnet()
@@ -320,10 +325,14 @@ internal sealed partial class Project
     [GeneratedRegex(@"[^\p{L}\p{Nd}_]", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NonIdentifierChar { get; }
 
-    [GeneratedRegex(@"<Project\s+Sdk\s*=\s*""Microsoft\.NET\.Sdk\.BlazorWebAssembly""", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""
+        <Project\s+Sdk\s*=\s*"Microsoft\.NET\.Sdk\.BlazorWebAssembly"
+        """, RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex WebAssemblySdk { get; }
 
-    [GeneratedRegex(@"<ProjectReference\s[^>]*Include\s*=\s*""([^""]+)""", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""
+        <ProjectReference\s[^>]*Include\s*=\s*"([^"]+)"
+        """, RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ProjectReferenceElement { get; }
 
     [GeneratedRegex(@"^.*\b(\w+)\s*=\s*WebApplication\.CreateBuilder\([^)]*\);[^\n]*\n", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
