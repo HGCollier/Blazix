@@ -32,7 +32,7 @@
         folder from the repository into your agent&apos;s skills folder, such as <code>.claude/skills/blazix</code> for Claude Code.
     </p>
     <Callout>
-        The skill reads your project through <code>blazix info --json</code>, which needs <code>Blazix.Cli</code> 0.6.0 or later.
+        The skill reads your project through <code>blazix info --json</code>, which needs <code>Blazix.Cli</code> 0.7.0 or later.
         With an earlier CLI, it reads <code>blazix.json</code> instead.
     </Callout>
 
@@ -42,7 +42,7 @@
     <DocsHeading Level="3" Title="Project Context" />
     <p>
         On every interaction, the skill runs <code>blazix info --json</code> to get your project&apos;s configuration: the
-        components project and its server host, the render modes Program.cs enables and whether App.razor makes every page
+        components project and its server host, the render modes <code>Program.cs</code> enables and whether <code>App.razor</code> makes every page
         interactive, the components&apos; namespace and folder, the icon library and its class, whether components are
         right-to-left, the installed components, and the paths of the files it may edit.
     </p>
@@ -61,7 +61,7 @@
         What changes from shadcn/ui&apos;s React examples: <code>Class</code> on components and <code>class</code> on elements,
         PascalCase parameters and enum members (<code>Variant=&quot;ButtonVariant.Outline&quot;</code>), <code>Render</code>
         with <code>context.Attributes</code> for custom triggers, <code>@@bind-Value</code>, render modes, and registering
-        services in each Program.cs.
+        services in each <code>Program.cs</code>.
     </p>
 
     <DocsHeading Level="3" Title="Forms, Composition and Icons" />

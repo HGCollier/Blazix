@@ -105,8 +105,9 @@ Blazix follows shadcn/ui's Base UI variant: a part that renders its own element 
 ```
 
 Same for `SheetTrigger`, `DrawerTrigger`, `PopoverTrigger`, `TooltipTrigger`, `DropdownMenuTrigger`, `DialogClose`,
-`AlertDialogCancel` and the rest. Put `@attributes` first so your own parameters win over the spread ones.
+`AlertDialogTrigger` and the rest. Put `@attributes` first so your own parameters win over the spread ones.
 Without `Render`, a trigger renders a plain, unstyled `<button>`: use `Render` whenever it should look like a `Button`.
+`AlertDialogCancel` and `AlertDialogAction` are buttons already: style them with `Variant` and `Size`, not `Render`.
 
 ---
 
@@ -131,6 +132,7 @@ Inside an `EditForm`, see [forms.md](./forms.md#validate-with-editform).
 ## Render modes
 
 The components need interactivity: in static server rendering they render but menus, dialogs and the rest don't respond.
+A `Chart` needs it too: prerendered, it's empty until it's interactive, and rendered statically it draws nothing.
 Read `interactivity` from the project context:
 
 - `global` set (e.g. `InteractiveServer`): every page is interactive. Nothing to add.

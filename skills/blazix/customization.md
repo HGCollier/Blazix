@@ -85,14 +85,14 @@ The default tokens meet WCAG 2.2 AA in both modes. When changing them, keep:
 ## Dark mode
 
 Tokens switch under a `.dark` class, on `<html>` for the whole app or on any element for part of it. The setup (a
-`<head>` script in App.razor so the saved theme applies before paint, a small JS module, and a toggle) is in
+`<head>` script in `App.razor` so the saved theme applies before paint, a small JS module, and a toggle) is in
 `dnx -y Blazix.Cli docs dark-mode`. Write components with tokens and they follow; no `dark:` color classes.
 
 ---
 
 ## Fonts
 
-`theme.css` asks for Inter and falls back to the system font. Its top comment shows how to load Inter in App.razor's `<head>`.
+`theme.css` asks for Inter and falls back to the system font. Its top comment shows how to load Inter in the `<head>` of `App.razor`.
 To use another font, load it there and change `--font-sans` in `theme.css`.
 
 ---

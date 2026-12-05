@@ -16,7 +16,7 @@ internal static partial class Commands
     private static readonly JsonSerializerOptions InfoJson = new() { WriteIndented = true };
 
     /// <summary>
-    /// The docs pages that aren't a registry item's: the guides, and the component pages composed from other items.
+    /// The docs pages that aren't a registry item's: the guides, and the component pages composed of other items.
     /// Every registry item but utils has a page at /docs/components/&lt;name&gt;.
     /// </summary>
     private static readonly (string Name, string Path, string Title)[] GuidePages =
@@ -35,6 +35,7 @@ internal static partial class Commands
         ("scroll-fade", "/docs/utils/scroll-fade", "The scroll-fade utility"),
         ("shimmer", "/docs/utils/shimmer", "The shimmer utility"),
         ("skills", "/docs/skills", "The Blazix skill for AI coding agents"),
+        ("charts", "/charts", "The chart gallery: area, bar, line, pie, radar and radial charts and tooltips, with their code"),
         ("data-table", "/docs/components/data-table", "Tables with sorting, filtering and pagination, built on Table"),
         ("date-picker", "/docs/components/date-picker", "Date pickers built from Popover and Calendar"),
         ("typography", "/docs/components/typography", "Styles for headings, paragraphs, lists and more"),
@@ -136,7 +137,7 @@ internal static partial class Commands
     }
 
     /// <summary>
-    /// The render mode App.razor gives Routes, which makes every page interactive: InteractiveServer, InteractiveAuto...
+    /// The render mode <c>App.razor</c> gives <c>Routes</c>, which makes every page interactive: InteractiveServer, InteractiveAuto...
     /// Null when pages choose their own (the layout then renders statically).
     /// </summary>
     private static string? GlobalRenderMode(Project server)

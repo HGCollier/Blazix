@@ -16,7 +16,7 @@ written as Razor: `<Button Variant="ButtonVariant.Outline">`, not `<Button varia
 
 ## Current Project Context
 
-```json
+```
 !`dnx -y Blazix.Cli info --json`
 ```
 
@@ -28,7 +28,7 @@ component's docs URL.
 ## Principles
 
 1. **Use existing components first.** Check `dnx -y Blazix.Cli list` before writing custom UI.
-2. **Compose, don't reinvent.** Settings page = Tabs + Card + Field controls. Dashboard = Sidebar + Card + Table + Badge.
+2. **Compose, don't reinvent.** Settings page = Tabs + Card + Field controls. Dashboard = Sidebar + Card + Chart + Table.
 3. **Use built-in variants before custom styles.** `Variant="ButtonVariant.Outline"`, `Size="ButtonSize.Sm"`.
 4. **Use semantic colors.** `bg-primary`, `text-muted-foreground`, never raw values like `bg-blue-500`.
 
@@ -144,6 +144,7 @@ These rules are **always enforced**. Each links to a file with Incorrect/Correct
 | Toggle between 2–7 options | `ToggleGroup` + `ToggleGroupItem`                                                                           |
 | Dates                      | `Calendar`; a date picker is `Popover` + `Calendar` (see `docs date-picker`)                                |
 | Data display               | `Table` (data table: `docs data-table`), `Card`, `Badge`, `Avatar`, `Item`, `Kbd`                           |
+| Charts                     | `Chart`: `ChartContainer` with Blazix.Charts, a port of Recharts 3 (examples: `docs chart charts`)           |
 | Navigation                 | `Sidebar`, `NavigationMenu`, `Breadcrumb`, `Tabs`, `Pagination`, `Menubar`                                  |
 | Overlays                   | `Dialog` (modal), `Sheet` (side panel), `Drawer` (bottom sheet), `AlertDialog` (confirmation)               |
 | Feedback                   | `Toaster` + `ToastManager`, `Alert`, `Progress`, `Skeleton`, `Spinner`                                      |
@@ -162,7 +163,7 @@ The injected project context contains these fields:
 
 - **`namespace`** → the components' namespace. `_Imports.razor` (`resolvedPaths.imports`) has its `@using` once a component is added; use it in `.cs` files.
 - **`project` / `host`** → where components live and where Tailwind runs. In a Web App with a `.Client`, components and the pages that use them go in the `.Client` project (`project`); the server project (`host`) serves the CSS.
-- **`interactivity`** → `server` / `webAssembly`: the render modes Program.cs enables. `global`: the mode App.razor gives every page, or `null` when pages set their own. See [blazor.md](./rules/blazor.md#render-modes).
+- **`interactivity`** → `server` / `webAssembly`: the render modes Program.cs enables. `global`: the mode `App.razor` gives every page, or `null` when pages set their own. See [blazor.md](./rules/blazor.md#render-modes).
 - **`installed`** → components already added. Only use these; add the rest with the CLI.
 - **`iconLibrary`** and **`icons`** → `icons.className` (e.g. `LucideIcons`, `TablerIcons`) is what `Data=` names; `icons.namespace` is its `@using`; `icons.package` is its NuGet package.
 - **`rtl`** → when `true`, write logical classes (`ms-2`, `ps-4`, `start-0`, `text-start`) and add `rtl:rotate-180` to directional icons.

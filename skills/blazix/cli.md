@@ -99,7 +99,7 @@ With `--json` it always prints JSON and exits 0; a problem finding the project i
 | `project` | `name`, `path`, `rootNamespace` of the components project (the `.Client` in a Web App with one). |
 | `host` | The server project that serves the CSS and runs Tailwind, when it's a different project; else `null`. |
 | `framework` | `blazor-web-app` or `blazor-webassembly` (standalone). |
-| `interactivity` | `server` / `webAssembly`: whether Program.cs enables those render modes. `global`: the mode App.razor gives `<Routes>` (every page interactive), or `null` when pages set their own. |
+| `interactivity` | `server` / `webAssembly`: whether Program.cs enables those render modes. `global`: the mode `App.razor` gives `<Routes>` (every page interactive), or `null` when pages set their own. |
 | `namespace` | The components' namespace (from `blazix.json`). |
 | `componentsDir` | Where components are, relative to the project. |
 | `version` | The CLI version that set the project up. |
@@ -121,8 +121,8 @@ dnx -y Blazix.Cli docs field --json
 ```
 
 Accepts component names and guides: `installation`, `cli`, `blazix-json`, `theming`, `dark-mode`, `icons`, `rtl`,
-`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, and the composed pages
-`data-table`, `date-picker`, `typography`. Fetch the URLs it prints.
+`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `charts` (the chart
+gallery), and the composed pages `data-table`, `date-picker`, `typography`. Fetch the URLs it prints.
 
 ---
 

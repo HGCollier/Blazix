@@ -11,7 +11,7 @@ Tailwind finds classes by scanning the project's `.razor` and `.cs` files, so wr
 - Built-in variants first
 - Class for layout only
 - No space-x-* / space-y-*
-- size-* when equal
+- `size-*` when equal
 - truncate
 - No manual dark: color overrides
 - Cn() for conditional classes
@@ -114,7 +114,7 @@ or (for a change the whole app wants) the component's copy in `resolvedPaths.com
 
 ---
 
-## size-* when equal
+## `size-*` when equal
 
 `size-10`, not `w-10 h-10`. For avatars, skeletons, icons of your own.
 

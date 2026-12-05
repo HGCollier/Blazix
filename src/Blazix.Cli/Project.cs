@@ -217,7 +217,7 @@ internal sealed partial class Project
 
     /// <summary>
     /// Links a stylesheet from wwwroot/index.html, a standalone WebAssembly app's page.
-    /// A Blazor Web App's App.razor links app.css already.
+    /// A Blazor Web App's <c>App.razor</c> links <c>app.css</c> already.
     /// </summary>
     public void LinkStylesheetInIndexHtml(string href)
     {
@@ -246,7 +246,7 @@ internal sealed partial class Project
         Console.WriteLine($"  linked {href} in wwwroot/index.html");
     }
 
-    /// <summary>The _Imports.razor the components' @using goes in (Components/ first), whether or not it exists yet.</summary>
+    /// <summary>The <c>_Imports.razor</c> the components' <c>@using</c> goes in (<c>Components/</c> first), even if it doesn't exist yet.</summary>
     public string ImportsFile => ImportsCandidates.Select(Full).FirstOrDefault(File.Exists) ?? Full(ImportsCandidates[0]);
 
     public void AddRazorUsings(params string[] namespaces)
@@ -300,7 +300,7 @@ internal sealed partial class Project
 
     /// <summary>
     /// The dotnet executable by absolute path, so nothing earlier on PATH can stand in for it:
-    /// DOTNET_HOST_PATH when set, otherwise the install whose runtime is running this tool
+    /// <c>DOTNET_HOST_PATH</c> when set, otherwise the installation whose runtime is running this tool
     /// (it lives in &lt;dotnet root&gt;/shared/Microsoft.NETCore.App/&lt;version&gt;/).
     /// </summary>
     private static string? FindDotnet()
