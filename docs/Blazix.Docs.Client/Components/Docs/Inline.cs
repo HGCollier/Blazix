@@ -13,13 +13,13 @@ internal static partial class Inline
     /// <summary>The text without its backticks.</summary>
     public static string Plain(string text) => text.Replace("`", "");
 
-    /// <summary>Heading ids: whitespace to "-", apostrophes and question marks dropped, lower case.</summary>
+    /// <summary>Heading ids: whitespace and dots to "-", apostrophes and question marks dropped, lower case.</summary>
     public static string Slug(string text) =>
-        Whitespace().Replace(Plain(text).Trim(), "-").Replace("'", "").Replace("?", "").ToLowerInvariant();
+        Separators().Replace(Plain(text).Trim(), "-").Replace("'", "").Replace("?", "").ToLowerInvariant();
 
     [GeneratedRegex("`([^`]+)`")]
     private static partial Regex Backticks();
 
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Whitespace();
+    [GeneratedRegex(@"[\s.]+")]
+    private static partial Regex Separators();
 }

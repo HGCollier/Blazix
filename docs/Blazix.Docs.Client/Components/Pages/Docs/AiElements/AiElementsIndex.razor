@@ -15,7 +15,7 @@
             </a>
         }
     </div>
-    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <DocsHeading Title="Microsoft.Extensions.AI" Id="microsoft-extensions-ai" />
     <p>An <code>IChatClient</code> streams a reply as <code>ChatResponseUpdate</code>s. Keep the conversation in a list of <code>ChatMessage</code>s, show the updates as they arrive, and add the reply's messages to the list once it ends:</p>
     <CodeFigure Code="@StreamingCode" LineNumbers="true" />
     <p><code>ToChatResponse</code> joins the updates into messages: text and reasoning that stream without a break become one content each. A reply that calls a tool is several messages. The call is in the assistant's message, its result comes back in a <code>ChatRole.Tool</code> message, and the model answers it in a new assistant message.</p>
