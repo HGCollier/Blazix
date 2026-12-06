@@ -1,0 +1,60 @@
+@page "/docs/ai-elements/chat"
+
+<DocsPage Title="Chat" Description="The thread. Message Scroller keeps your place while the reply streams.">
+    <ComponentPreview Name="chat-demo" PreviewClass="min-h-0 p-0 theme-blue" />
+    <p>Chat is the thread of a conversation with the agent. Each turn is a <a href="/docs/ai-elements/message">Message</a> inside <a href="/docs/components/message-scroller">Message Scroller</a>. The person's message is the scroll anchor, so a new question settles near the top and the reply streams in under it. The field is a <a href="/docs/ai-elements/prompt-input">Prompt Input</a>.</p>
+    <DocsHeading Title="Installation" />
+    <p>Chat is built with the <a href="/docs/components/message-scroller">Message Scroller</a>, <a href="/docs/components/message">Message</a>, <a href="/docs/components/bubble">Bubble</a>, <a href="/docs/components/input-group">Input Group</a> and <a href="/docs/components/markdown">Markdown</a> components.</p>
+    <InstallationTabs Name="message-scroller" With="message bubble input-group markdown" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <p><code>ScrollAnchor</code> goes on the person's turn. <code>AutoScroll</code> follows the reply while the person stays at the live edge.</p>
+    <p>See <a href="/docs/components/message-scroller">Message Scroller</a>.</p>
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Stream the reply as <a href="/docs/ai-elements#microsoft-extensions-ai">AI Elements</a> shows, and render the conversation by turn: the person's message, then the reply's messages in one item under it. A reply can be several messages, since a tool's result comes back in a message of its own.</p>
+    <p>Each <code>MessageScrollerItem</code> needs an id. Set <code>MessageId</code> on the messages the person sends, and key the reply's item by its turn, as <code>{id}-reply</code>, since a provider may send its messages without one.</p>
+    <CodeFigure Code="@TurnCode" LineNumbers="true" />
+    <p>The example streams from a scripted <code>IChatClient</code>, with reasoning, a tool call and a reply in each turn. Send fills the field with the script's next message, and a reply of its own answers once the script runs out.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <MessageScrollerProvider AutoScroll="true">
+            <MessageScroller>
+                <MessageScrollerViewport>
+                    <MessageScrollerContent>
+                        <MessageScrollerItem MessageId="@id" ScrollAnchor="true">
+                            <Message Align="MessageAlign.End">
+                                <MessageContent>
+                                    <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                                        <BubbleContent>@text</BubbleContent>
+                                    </Bubble>
+                                </MessageContent>
+                            </Message>
+                        </MessageScrollerItem>
+                    </MessageScrollerContent>
+                </MessageScrollerViewport>
+                <MessageScrollerButton />
+            </MessageScroller>
+        </MessageScrollerProvider>
+        """;
+
+    private const string TurnCode = """
+        <MessageScrollerItem @key="request.MessageId" MessageId="@request.MessageId" ScrollAnchor="true">
+            <Message Align="MessageAlign.End">
+                <MessageContent>
+                    <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                        <BubbleContent>@request.Text</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+        </MessageScrollerItem>
+        <MessageScrollerItem @key="@($"{request.MessageId}-reply")" MessageId="@($"{request.MessageId}-reply")">
+            <Message>
+                <MessageContent>
+                    <Markdown Text="@string.Concat(reply.Select(message => message.Text))" Streaming="@streaming" />
+                </MessageContent>
+            </Message>
+        </MessageScrollerItem>
+        """;
+}

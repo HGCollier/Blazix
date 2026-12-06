@@ -1,0 +1,85 @@
+@page "/docs/ai-elements/message"
+
+<DocsPage Title="Message" Description="One turn. The person's message, and the agent's reply with its actions.">
+    <ComponentPreview Name="message-pattern" PreviewClass="min-h-0" />
+    <p>Use Message for one turn in a thread. The person's text is a <a href="/docs/components/bubble">Bubble</a> on a <a href="/docs/components/message">Message</a> with <code>Align="MessageAlign.End"</code>. The agent's reply is <a href="/docs/components/markdown">Markdown</a> on a Message, with actions under it. A thread of these turns is <a href="/docs/ai-elements/chat">Chat</a>.</p>
+    <DocsHeading Title="Installation" />
+    <p>Message is built with the <a href="/docs/components/message">Message</a>, <a href="/docs/components/bubble">Bubble</a>, <a href="/docs/components/tooltip">Tooltip</a> and <a href="/docs/components/markdown">Markdown</a> components.</p>
+    <InstallationTabs Name="message" With="bubble tooltip button markdown" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <p>See <a href="/docs/components/message">Message</a>.</p>
+    <DocsHeading Title="Actions" />
+    <p>Put actions in <code>MessageFooter</code>. It follows the message alignment, so on the person's turn the actions sit on the right. Use ghost icon buttons with a tooltip for each.</p>
+    <ul>
+        <li><strong>Copy</strong> writes the reply to the clipboard and swaps to a check for two seconds.</li>
+        <li><strong>Good response</strong> and <strong>Bad response</strong> are toggles. Set <code>aria-pressed</code> so screen readers announce the state.</li>
+        <li><strong>Retry</strong> runs the turn again.</li>
+        <li><strong>Edit</strong> on the person's turn puts the text back in the field.</li>
+    </ul>
+    <DocsHeading Title="Markdown" />
+    <p>The reply streams as Markdown. Render it with <a href="/docs/components/markdown">Markdown</a>, which hides unfinished syntax while it streams and puts fenced code in a <a href="/docs/components/code-block">Code Block</a>, with line numbers and a copy button.</p>
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Branch on the message's role. The person's turn is the bubble. The agent's turn is the reply.</p>
+    <CodeFigure Code="@RoleCode" LineNumbers="true" />
+    <p>Microsoft.Extensions.AI has no way to run a turn again. Remove the turn's reply, the messages after the person's message, and stream a new one from the messages left.</p>
+    <CodeFigure Code="@RetryCode" Language="csharp" LineNumbers="true" />
+    <p><code>StreamReplyAsync</code> is the loop from <a href="/docs/ai-elements#microsoft-extensions-ai">AI Elements</a>, without adding a message first.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>How do I add a settings dialog?</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        <Message>
+            <MessageContent Class="gap-2">
+                <p>Add Dialog, then open it from the gear button.</p>
+                <MessageFooter>
+                    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSm" aria-label="Copy">
+                        <Icon Data="LucideIcons.Copy" />
+                    </Button>
+                </MessageFooter>
+            </MessageContent>
+        </Message>
+        """;
+
+    private const string RoleCode = """
+        @if (message.Role == ChatRole.User)
+        {
+            <Message Align="MessageAlign.End">
+                <MessageContent>
+                    <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                        <BubbleContent>@message.Text</BubbleContent>
+                    </Bubble>
+                </MessageContent>
+            </Message>
+        }
+        else
+        {
+            <Message>
+                <MessageContent Class="gap-2">
+                    <Markdown Text="@message.Text" Streaming="@streaming" />
+                    <MessageFooter>
+                        <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSm" aria-label="Retry" @onclick="() => RetryAsync(message)">
+                            <Icon Data="LucideIcons.RefreshCcw" />
+                        </Button>
+                    </MessageFooter>
+                </MessageContent>
+            </Message>
+        }
+        """;
+
+    private const string RetryCode = """
+        private async Task RetryAsync(ChatMessage reply)
+        {
+            var request = _messages.FindLastIndex(_messages.IndexOf(reply), message => message.Role == ChatRole.User);
+            _messages.RemoveRange(request + 1, _messages.Count - request - 1);
+            await StreamReplyAsync();
+        }
+        """;
+}

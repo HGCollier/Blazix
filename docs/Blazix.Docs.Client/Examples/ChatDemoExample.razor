@@ -1,0 +1,253 @@
+@using System.Text.Json
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<MessageScrollerProvider>
+    <div class="relative flex w-full flex-col bg-background">
+        <div class="flex h-200 w-full flex-col gap-4">
+            <div class="flex items-start justify-between gap-4 p-4 pb-2 sm:p-8 sm:pb-4">
+                <div class="flex flex-col gap-1">
+                    <div class="font-medium">New Thread</div>
+                    <div class="text-sm text-muted-foreground">Ask the agent to change your code.</div>
+                </div>
+                <Tooltip>
+                    <TooltipTrigger>
+                        <Render>
+                            <Button @attributes="context.Attributes" Variant="ButtonVariant.Outline" Size="ButtonSize.Icon" aria-label="Reset conversation"
+                                    Disabled="@_chat.IsBusy" @onclick="Reset">
+                                <Icon Data="LucideIcons.RotateCw" />
+                            </Button>
+                        </Render>
+                    </TooltipTrigger>
+                    <TooltipContent><p>Reset</p></TooltipContent>
+                </Tooltip>
+            </div>
+            <div class="min-h-0 flex-1">
+                @if (_chat.Messages.Count == 0)
+                {
+                    <Empty Class="h-full">
+                        <EmptyHeader>
+                            <EmptyMedia Variant="EmptyMediaVariant.Icon"><Icon Data="LucideIcons.MessageCircleDashed" /></EmptyMedia>
+                            <EmptyTitle>What should we build?</EmptyTitle>
+                            <EmptyDescription>The agent can read your code, run commands and make changes. Press send to start.</EmptyDescription>
+                        </EmptyHeader>
+                    </Empty>
+                }
+                else
+                {
+                    <MessageScroller>
+                        <MessageScrollerViewport>
+                            <MessageScrollerContent aria-busy="@(_chat.IsBusy ? "true" : "false")" Class="gap-6 px-4 py-0 sm:px-8">
+                                @foreach (var turn in _chat.Turns)
+                                {
+                                    var id = turn.Request.MessageId ?? "";
+                                    <MessageScrollerItem @key="id" MessageId="@id" ScrollAnchor="true" Class="@SlideUp">
+                                        <Message Align="MessageAlign.End">
+                                            <MessageContent>
+                                                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                                                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                                                </Bubble>
+                                            </MessageContent>
+                                        </Message>
+                                    </MessageScrollerItem>
+                                    @* The reply's item comes with its first update *@
+                                    @if (turn.Reply.Count == 0)
+                                    {
+                                        continue;
+                                    }
+                                    var steps = turn.Contents.Where(content => content is TextReasoningContent or FunctionCallContent).ToList();
+                                    <MessageScrollerItem @key="@($"{id}-reply")" MessageId="@($"{id}-reply")">
+                                        <Message>
+                                            <MessageContent Class="gap-3">
+                                                @if (steps.Count > 0)
+                                                {
+                                                    <Trace>
+                                                        @foreach (var step in steps)
+                                                        {
+                                                            @Step(turn, step)
+                                                        }
+                                                    </Trace>
+                                                }
+                                                @if (turn.Text.Length > 0)
+                                                {
+                                                    <Markdown Text="@turn.Text" Streaming="@turn.Streaming" />
+                                                }
+                                            </MessageContent>
+                                        </Message>
+                                    </MessageScrollerItem>
+                                }
+                            </MessageScrollerContent>
+                        </MessageScrollerViewport>
+                        <MessageScrollerButton />
+                    </MessageScroller>
+                }
+            </div>
+            <div class="p-4 pt-0 sm:p-8 sm:pt-0">
+                <PromptForm OnSubmit="SendAsync" Class="w-full">
+                    <InputGroup>
+                        <InputGroupTextarea Value="@ComposerText" @oninput="@(e => _draft = e.Value?.ToString() ?? "")"
+                                            placeholder="Ask the agent..." aria-label="Message" Class="min-h-14" />
+                        <InputGroupAddon Align="InputGroupAddonAlign.BlockEnd" Class="pt-1">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger>
+                                    <Render>
+                                        <InputGroupButton @attributes="context.Attributes" aria-label="Add context" Size="InputGroupButtonSize.IconSm"
+                                                          Variant="ButtonVariant.Outline">
+                                            <Icon Data="LucideIcons.Plus" />
+                                        </InputGroupButton>
+                                    </Render>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent Align="Align.Start" Side="Side.Top" Class="w-44">
+                                    <DropdownMenuItem><Icon Data="LucideIcons.Paperclip" /> Add Photos &amp; Files</DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem><Icon Data="LucideIcons.Telescope" /> Deep Research</DropdownMenuItem>
+                                    <DropdownMenuItem><Icon Data="LucideIcons.Globe" /> Web Search</DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                            <InputGroupButton Type="ButtonType.Submit" Variant="ButtonVariant.Default" Size="InputGroupButtonSize.IconSm"
+                                              Disabled="@(!CanSend)" Class="ml-auto">
+                                <Icon Data="LucideIcons.ArrowUp" />
+                                <span class="sr-only">Send</span>
+                            </InputGroupButton>
+                        </InputGroupAddon>
+                    </InputGroup>
+                </PromptForm>
+            </div>
+        </div>
+    </div>
+</MessageScrollerProvider>
+
+@code {
+    private const string SlideUp =
+        "animate-in fade-in slide-in-from-bottom-2.5 duration-260 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none";
+
+    private sealed record CommandOutput(string Stdout);
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Add a dark mode toggle to the settings page.")
+        .Sleep(600)
+        .Assistant(writer =>
+        {
+            writer.Reasoning("I need to know how themes are set up before I add a toggle. If next-themes is already in the layout, the toggle only has to call setTheme.");
+            writer.Sleep(400);
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "rg -l ThemeProvider app" })
+                .Sleep(800)
+                .Output(new CommandOutput("app/layout.tsx"));
+            writer.Sleep(500);
+            writer.Text("""
+                next-themes is already set up in `app/layout.tsx`, so the toggle only has to call `setTheme`.
+
+                **Changes**
+
+                - Added `components/mode-toggle.tsx` with a Light and Dark option.
+                - Put `<ModeToggle />` next to the Appearance heading in `app/settings/page.tsx`.
+
+                ```tsx
+                const { setTheme } = useTheme()
+                ```
+                """);
+        })
+        .User("Make it follow the system setting by default.")
+        .Sleep(600)
+        .Assistant(writer =>
+        {
+            writer.Reasoning("The default theme lives on the ThemeProvider. I should check what it is set to now.");
+            writer.Sleep(400);
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "rg -n defaultTheme app/layout.tsx" })
+                .Sleep(800)
+                .Output(new CommandOutput("12:  <ThemeProvider attribute=\"class\" defaultTheme=\"light\">"));
+            writer.Sleep(500);
+            writer.Text("""
+                It was set to `light`. I updated the `ThemeProvider` in `app/layout.tsx`:
+
+                ```tsx
+                <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+                ```
+
+                New visitors now get the theme from their OS. The toggle also has a **System** option, so anyone who picked Light or Dark can switch back.
+                """);
+        })
+        .User("Run the build before I ship it.")
+        .Sleep(600)
+        .Assistant(writer =>
+        {
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "pnpm build" })
+                .Sleep(1600)
+                .Output(new CommandOutput("▲ Next.js 16.0.0\n\n✓ Compiled successfully in 4.2s\n✓ Linting and checking validity of types\n✓ Generating static pages (12/12)"));
+            writer.Sleep(500);
+            writer.Text("""
+                The build passes, so it is ready to ship.
+
+                - Compiled in **4.2s**.
+                - No lint or type errors.
+                - Generated all **12** static pages.
+                """);
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 0, delayMs: 16,
+        fallback: "This demo only knows the scripted turns. Press reset to start over.");
+
+    // What the person typed, or null to offer the script's next message
+    private string? _draft;
+
+    private string ComposerText => _draft ?? _chat.NextMessage?.Text ?? "";
+
+    private bool CanSend => ComposerText.Trim().Length > 0 && !_chat.IsBusy;
+
+    private async Task SendAsync()
+    {
+        if (!CanSend)
+        {
+            return;
+        }
+        var message = _draft is null && _chat.NextMessage is { } next
+            ? next
+            : new ChatMessage(ChatRole.User, ComposerText.Trim()) { MessageId = $"draft-{Guid.NewGuid():N}" };
+        _draft = null;
+        await _chat.SendAsync(message, () => InvokeAsync(StateHasChanged));
+    }
+
+    private void Reset()
+    {
+        _chat.Reset();
+        _draft = null;
+    }
+
+    // A reasoning or tool line
+    private static RenderFragment Step(ChatTurn turn, AIContent step) => step switch
+    {
+        TextReasoningContent reasoning => @<ReasoningLine Text="@reasoning.Text" Running="@turn.IsStreaming(reasoning)" />,
+        FunctionCallContent call => ToolLine(turn, call),
+        _ => _ => { },
+    };
+
+    private static RenderFragment ToolLine(ChatTurn turn, FunctionCallContent call)
+    {
+        var command = call.Arguments?.TryGetValue("command", out var value) == true ? value?.ToString() : null;
+        if (turn.Result(call.CallId) is not { } result)
+        {
+            return @<TraceLine Status="@(turn.Streaming ? TraceLineStatus.Running : TraceLineStatus.Error)">
+                <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                <TraceTitle>@(turn.Streaming ? "Running" : "Failed to run") @command</TraceTitle>
+            </TraceLine>;
+        }
+        var failed = result.Exception is not null;
+        var output = result.Exception?.Message
+            ?? ((JsonElement)result.Result!).Deserialize<CommandOutput>(AIJsonUtilities.DefaultOptions)!.Stdout;
+        return @<TraceCollapsible>
+            <TraceCollapsibleTrigger>
+                <TraceLine Status="@(failed ? TraceLineStatus.Error : TraceLineStatus.None)">
+                    <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                    <TraceTitle>@(failed ? "Failed to run" : "Ran") @command</TraceTitle>
+                </TraceLine>
+            </TraceCollapsibleTrigger>
+            <TraceCollapsibleContent>
+                <CodeBlock Size="CodeBlockSize.Sm">
+                    <CodeBlockContent Wrap="true" Class="max-h-64" Code="@output" />
+                </CodeBlock>
+            </TraceCollapsibleContent>
+        </TraceCollapsible>;
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

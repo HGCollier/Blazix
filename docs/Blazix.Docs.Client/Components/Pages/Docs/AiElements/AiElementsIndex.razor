@@ -2,7 +2,7 @@
 
 <DocsPage Title="AI Elements" Description="Patterns for agentic interfaces, built from Blazix components.">
     <p>AI Elements are patterns for building agentic interfaces. Each one is a composition of Blazix components that you copy into your project. There is no package to install. The code is yours.</p>
-    <p>A chat is a list of <a href="/docs/components/message">Message</a> turns inside a <a href="/docs/components/message-scroller">Message Scroller</a>. The steps an agent takes inside a turn, like <a href="/docs/ai-elements/reasoning">Reasoning</a>, <a href="/docs/ai-elements/tool">Tool</a> and <a href="/docs/ai-elements/plan">Plan</a>, are built on <a href="/docs/components/trace">Trace</a>, so every step has the same shape.</p>
+    <p>A <a href="/docs/ai-elements/chat">Chat</a> is a list of <a href="/docs/ai-elements/message">Message</a> turns inside a <a href="/docs/components/message-scroller">Message Scroller</a>. The steps an agent takes inside a turn, like <a href="/docs/ai-elements/reasoning">Reasoning</a>, <a href="/docs/ai-elements/tool">Tool</a> and <a href="/docs/ai-elements/plan">Plan</a>, are built on <a href="/docs/components/trace">Trace</a>, so every step has the same shape.</p>
     <p>The patterns render the messages of <a href="https://learn.microsoft.com/dotnet/ai/microsoft-extensions-ai">Microsoft.Extensions.AI</a>. Each page has a section on the contents it renders. See <a href="#microsoft-extensions-ai">Microsoft.Extensions.AI</a> below.</p>
     <DocsHeading Title="Patterns" />
     <div class="mt-6 grid gap-4 sm:grid-cols-2">
@@ -36,11 +36,13 @@
     private static readonly (string Title, string Slug, string Description)[] Patterns =
     [
         ("Chain of Thought", "chain-of-thought", "A summary that expands into the steps an agent took."),
+        ("Chat", "chat", "The thread. Message Scroller keeps your place while the reply streams."),
         ("Checkpoint", "checkpoint", "A point in the conversation you can return to."),
         ("Confirmation", "confirmation", "A prompt to approve or deny a tool before it runs."),
         ("Context", "context", "How much of the context window the conversation has used."),
         ("File Tree", "file-tree", "The files the agent changed, as a folder tree."),
         ("Inline Citation", "inline-citation", "A source in the sentence that opens on hover."),
+        ("Message", "message", "One turn. The person's message, and the agent's reply with its actions."),
         ("Model Selector", "model-selector", "Two menus. One picks the model the agent runs, the other picks how hard it thinks."),
         ("Plan", "plan", "The steps the agent plans to take, and how far it has got."),
         ("Prompt Input", "prompt-input", "A message field with attachments and a send button."),

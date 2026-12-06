@@ -128,11 +128,13 @@ internal static class DocsNav
     private static readonly IReadOnlyList<DocsLink> AiElements =
     [
         new("Chain of Thought", "/docs/ai-elements/chain-of-thought"),
+        new("Chat", "/docs/ai-elements/chat"),
         new("Checkpoint", "/docs/ai-elements/checkpoint"),
         new("Confirmation", "/docs/ai-elements/confirmation"),
         new("Context", "/docs/ai-elements/context"),
         new("File Tree", "/docs/ai-elements/file-tree"),
         new("Inline Citation", "/docs/ai-elements/inline-citation"),
+        new("Message", "/docs/ai-elements/message"),
         new("Model Selector", "/docs/ai-elements/model-selector"),
         new("Plan", "/docs/ai-elements/plan"),
         new("Prompt Input", "/docs/ai-elements/prompt-input"),

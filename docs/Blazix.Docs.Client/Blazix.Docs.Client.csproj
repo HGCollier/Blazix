@@ -64,7 +64,8 @@
             <EmbeddedResource Include="@(_DocsRegistryFile)" LogicalName="registry/%(_DocsRegistryFile.ResourcePath)" WithCulture="false"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\registry.json" LogicalName="registry.json"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\Vendor\typeset.css" LogicalName="setup/typeset.css"/>
-            <EmbeddedResource Include="@(_DocsPage)" LogicalName="pages/%(_DocsPage.Filename)%(_DocsPage.Extension)" WithCulture="false"/>
+            <!-- With their folder: AiElements/MessagePage.razor is another page than Components/MessagePage.razor. -->
+            <EmbeddedResource Include="@(_DocsPage)" LogicalName="pages/%(_DocsPage.RecursiveDir)%(_DocsPage.Filename)%(_DocsPage.Extension)" WithCulture="false"/>
             <!-- Their own folder: Primitives/Pages/AccordionPage.razor is another page than Components/AccordionPage.razor. -->
             <EmbeddedResource Include="@(_DocsPrimitivePage)" LogicalName="pages/primitives/%(_DocsPrimitivePage.Filename)%(_DocsPrimitivePage.Extension)" WithCulture="false"/>
         </ItemGroup>

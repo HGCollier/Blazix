@@ -1,0 +1,105 @@
+@inject IJSRuntime JsRuntime
+@implements IDisposable
+
+<div class="mx-auto flex w-full max-w-md flex-col gap-8 py-6 text-sm">
+    <Message Align="MessageAlign.End">
+        <MessageContent Class="gap-2">
+            <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                <BubbleContent>@Question</BubbleContent>
+            </Bubble>
+            <MessageFooter>
+                @Action("Copy", LucideIcons.Copy)
+                @Action("Edit", LucideIcons.Pencil)
+            </MessageFooter>
+        </MessageContent>
+    </Message>
+    <Message>
+        <MessageContent Class="gap-2">
+            <Markdown Text="@Reply" />
+            <MessageFooter Class="px-0">
+                @Action(_copied ? "Copied" : "Copy", _copied ? LucideIcons.Check : LucideIcons.Copy, CopyAsync)
+                @Action("Good response", LucideIcons.ThumbsUp, () => ToggleAsync(Feedback.Good), _feedback == Feedback.Good)
+                @Action("Bad response", LucideIcons.ThumbsDown, () => ToggleAsync(Feedback.Bad), _feedback == Feedback.Bad)
+                @Action("Retry", LucideIcons.RefreshCcw)
+            </MessageFooter>
+        </MessageContent>
+    </Message>
+</div>
+
+@code {
+    private const string Question = "How do I add a settings dialog? It should open from the gear icon in the header.";
+
+    private const string Reply = """
+        Add Dialog, then open it from the gear button in `SiteHeader.razor`.
+
+        ```bash
+        dnx Blazix.Cli add dialog
+        ```
+
+        Wrap the button in a `DialogTrigger` and put the settings form in `DialogContent`. Focus moves into the dialog when it opens, and **Esc** closes it.
+        """;
+
+    private enum Feedback
+    {
+        None,
+        Good,
+        Bad,
+    }
+
+    private Feedback _feedback;
+    private bool _copied;
+    private CancellationTokenSource? _reset;
+
+    // An icon button with a tooltip that says what it does. A pressed state is a toggle's.
+    private RenderFragment Action(string label, IconData icon, Func<Task>? onClick = null, bool? pressed = null) =>
+        @<Tooltip>
+            <TooltipTrigger>
+                <Render>
+                    <Button @attributes="context.Attributes" Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSm" aria-label="@label"
+                            aria-pressed="@(pressed switch { true => "true", false => "false", null => null })" @onclick="@(() => onClick?.Invoke() ?? Task.CompletedTask)">
+                        <Icon Data="@icon" class="@(pressed == true ? "fill-current" : null)" />
+                    </Button>
+                </Render>
+            </TooltipTrigger>
+            <TooltipContent><p>@label</p></TooltipContent>
+        </Tooltip>;
+
+    private Task ToggleAsync(Feedback feedback)
+    {
+        _feedback = _feedback == feedback ? Feedback.None : feedback;
+        return Task.CompletedTask;
+    }
+
+    // The button swaps to a check for two seconds
+    private async Task CopyAsync()
+    {
+        if (!await BrowserClipboard.CopyAsync(JsRuntime, Reply))
+        {
+            return;
+        }
+        _copied = true;
+        // Past its first await, a handler renders on its own only when it ends, after the wait below
+        StateHasChanged();
+        if (_reset is not null)
+        {
+            await _reset.CancelAsync();
+            _reset.Dispose();
+        }
+        _reset = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(2000, _reset.Token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+        _copied = false;
+    }
+
+    public void Dispose()
+    {
+        _reset?.Cancel();
+        _reset?.Dispose();
+    }
+}
