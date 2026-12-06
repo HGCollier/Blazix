@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@inject IJSRuntime JS
 
 <TooltipProvider Delay="0">
     <div data-slot="layout" class="group/layout relative z-10 flex min-h-svh flex-col overscroll-none bg-background">
@@ -14,10 +15,25 @@
         <Toaster />
     </div>
 
+    @* Blazor shows this by setting display: block. App.razor's startup script sets data-docs-leaving on <html> while the
+       page unloads, when the downloads it cancels would show it for nothing, and data-docs-failed when the page didn't load. *@
     <div id="blazor-error-ui" data-nosnippet
-         class="fixed inset-x-0 bottom-0 z-1000 hidden items-center gap-3 border-t bg-background px-5 py-3 text-sm text-destructive shadow-lg">
-        An unhandled error has occurred.
+         class="fixed inset-x-0 bottom-0 z-1000 hidden items-center gap-3 border-t bg-background px-5 py-3 text-sm text-destructive shadow-lg
+                [[data-docs-leaving]_&]:hidden!">
+        <span class="[[data-docs-failed]_&]:hidden">An unhandled error has occurred.</span>
+        <span class="hidden [[data-docs-failed]_&]:inline">This page couldn&apos;t finish loading.</span>
         <a href="." class="reload font-medium underline underline-offset-4">Reload</a>
         <button type="button" class="dismiss ml-auto text-muted-foreground hover:text-foreground" aria-label="Dismiss">✕</button>
     </div>
 </TooltipProvider>
+
+@code {
+    // The page responds from here on: App.razor's startup script hides the loading indicator (#docs-boot).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("docsBoot.ready");
+        }
+    }
+}

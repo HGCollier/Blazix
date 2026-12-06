@@ -2,7 +2,7 @@
 @* The page shell. The site tokens below are on <body> as Tailwind arbitrary properties:
    the site uses no stylesheet of its own, only the one Tailwind compiles from Styles/app.css (and the CSS
    isolation bundle, which only the primitives' examples use). *@
-<html lang="en" class="@HtmlClasses">
+<html lang="en" class="@HtmlClasses @(PageRenderMode is null ? null : LoadingClasses)">
 
 <head>
     <meta charset="utf-8" />
@@ -18,6 +18,56 @@
             document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
             if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#09090b');
         } catch (_) {}
+    </script>
+    @* Startup, inline so that it comes with the page even when its other files don't. The page is prerendered, so it
+       shows before WebAssembly runs it; MainLayout calls docsBoot.ready() once it responds (#docs-boot says it's loading
+       until then). Blazor shows #blazor-error-ui when a download fails, which happens twice without a bug in the page:
+       - The page unloads mid-start (a refresh, a link). The browser cancels its downloads, and Firefox fails each one
+         while the old page stays on screen until the next arrives. data-docs-leaving hides the banner from then on.
+       - A deploy replaced the files that a cached copy of this page asks for, so they 404, its stylesheet and site.js
+         included. Reloading fetches the new page: so a failed start, or a failed stylesheet or script of the site's own,
+         reloads once; if that doesn't help, data-docs-failed says the page didn't load. *@
+    <script>
+        (() => {
+            const root = document.documentElement;
+            const retryKey = 'docs-boot-retry';
+            const leave = () => root.setAttribute('data-docs-leaving', '');
+            addEventListener('beforeunload', leave);
+            addEventListener('pagehide', leave);
+            addEventListener('pageshow', (e) => { if (e.persisted) root.removeAttribute('data-docs-leaving'); });
+
+            const failed = () => {
+                if (['data-docs-ready', 'data-docs-leaving', 'data-docs-failed'].some((a) => root.hasAttribute(a))) return;
+                // At most one reload a minute, so a failure that reloading doesn't fix can't loop. Without storage, none.
+                try {
+                    if (Date.now() - Number(sessionStorage.getItem(retryKey)) > 60000) {
+                        sessionStorage.setItem(retryKey, String(Date.now()));
+                        location.reload();
+                        return;
+                    }
+                } catch (_) {}
+                root.setAttribute('data-docs-failed', '');
+            };
+
+            addEventListener('error', (e) => {
+                const el = e.target;
+                const url = el instanceof HTMLScriptElement ? el.src : el instanceof HTMLLinkElement && el.rel === 'stylesheet' ? el.href : '';
+                if (url && new URL(url).origin === location.origin) failed();
+            }, true);
+
+            const banner = new MutationObserver(() => {
+                if (document.getElementById('blazor-error-ui')?.style.display === 'block') failed();
+            });
+            banner.observe(root, { subtree: true, attributes: true, attributeFilter: ['style'] });
+
+            window.docsBoot = {
+                ready() {
+                    banner.disconnect();
+                    root.setAttribute('data-docs-ready', '');
+                    try { sessionStorage.removeItem(retryKey); } catch (_) {}
+                },
+            };
+        })();
     </script>
     <ResourcePreloader />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -38,6 +88,22 @@
              @SiteTheme
              selection:bg-foreground selection:text-background">
     <Routes @rendermode="PageRenderMode" />
+    @if (PageRenderMode is not null)
+    {
+        @* The prerendered page shows before WebAssembly runs it, and nothing on it responds until then: this says it's
+           still loading, with how much Blazor has downloaded (--blazor-load-percentage-text). It fades in after a
+           moment, so a quick start never shows it, and out once the page responds (data-docs-ready). *@
+        <div id="docs-boot" role="status"
+             class="pointer-events-none fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-full border bg-popover py-2 pr-4 pl-3
+                    text-sm font-medium text-popover-foreground shadow-lg
+                    animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-backwards [--tw-animation-delay:600ms] duration-300
+                    [transition:opacity_200ms,visibility_0s_200ms]
+                    [[data-docs-ready]_&]:invisible [[data-docs-ready]_&]:opacity-0 [[data-docs-failed]_&]:hidden">
+            <Icon Data="LucideIcons.LoaderCircle" class="size-4 animate-spin" aria-hidden="true" />
+            Loading
+            <span aria-hidden="true" class="min-w-[4ch] text-muted-foreground tabular-nums after:content-(--blazor-load-percentage-text)"></span>
+        </div>
+    }
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
@@ -54,6 +120,9 @@
     private const string HtmlClasses =
         "[--header-height:calc(var(--spacing)*14)] lg:[--header-height:calc(var(--spacing)*16)] scroll-pt-(--header-height) overscroll-y-none " +
         "[&[data-theme-switching]_*]:transition-none! [&[data-theme-switching]_*::before]:transition-none! [&[data-theme-switching]_*::after]:transition-none!";
+
+    // Until the page responds (data-docs-ready, set by the startup script), its buttons do nothing yet: they show the progress cursor.
+    private const string LoadingClasses = "[&:not([data-docs-ready],[data-docs-failed])_:is(button,[role=button],summary)]:cursor-progress";
 
     // The site's colors on top of the neutral theme: black text and primary in
     // light mode, a lighter accent in dark mode, and blue charts. The home page's cards go back to neutral (CardsDemo).
