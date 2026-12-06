@@ -43,7 +43,7 @@
     /// </summary>
     [Parameter] public bool ParseIncompleteMarkdown { get; set; } = true;
 
-    /// <summary>Which completions the healing makes. Every one is on by default.</summary>
+    /// <summary>Which completions the healing makes. By default, every one but <c>InlineKatex</c>.</summary>
     [Parameter] public RemendOptions? RemendOptions { get; set; }
 
     [Parameter] public string? Class { get; set; }
