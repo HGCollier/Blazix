@@ -1,5 +1,5 @@
 @inherits LayoutComponentBase
-@inject IJSRuntime JS
+@inject IJSRuntime JsRuntime
 
 <TooltipProvider Delay="0">
     <div data-slot="layout" class="group/layout relative z-10 flex min-h-svh flex-col overscroll-none bg-background">
@@ -33,7 +33,7 @@
     {
         if (firstRender)
         {
-            await JS.InvokeVoidAsync("docsBoot.ready");
+            await JsRuntime.InvokeVoidAsync("docsBoot.ready");
         }
     }
 }
