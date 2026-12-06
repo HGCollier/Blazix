@@ -1,0 +1,135 @@
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            <Message>
+                <MessageContent Class="gap-4">
+                    @* The calls render where the model asked for approval. The calls and results that follow the answers are for the model. *@
+                    @foreach (var content in turn.Contents)
+                    {
+                        switch (content)
+                        {
+                            case TextReasoningContent reasoning:
+                                <Trace>
+                                    <ReasoningLine Text="@reasoning.Text" Running="@turn.IsStreaming(reasoning)" />
+                                </Trace>
+                                break;
+                            case TextContent { Text.Length: > 0 } text:
+                                <p>@text.Text</p>
+                                break;
+                            case ToolApprovalRequestContent { ToolCall: FunctionCallContent call } request:
+                            {
+                                var command = Argument(call, "command");
+                                if (turn.Response(request) is not { } response)
+                                {
+                                    @* A pending approval is a prompt, not activity, so it sits outside Trace. *@
+                                    <Item @key="request.RequestId" Variant="ItemVariant.Outline" Size="ItemSize.Sm">
+                                        <ItemMedia Variant="ItemMediaVariant.Icon"><Icon Data="LucideIcons.Terminal" /></ItemMedia>
+                                        <ItemContent>
+                                            <ItemTitle>Run @command?</ItemTitle>
+                                            <ItemDescription>The command runs in this project.</ItemDescription>
+                                        </ItemContent>
+                                        <ItemActions>
+                                            <Button Size="ButtonSize.Sm" Variant="ButtonVariant.Outline" @onclick="() => RespondAsync(request, approved: false)">Deny</Button>
+                                            <Button Size="ButtonSize.Sm" @onclick="() => RespondAsync(request, approved: true)">Approve</Button>
+                                        </ItemActions>
+                                    </Item>
+                                    continue;
+                                }
+                                var result = turn.Result(call.CallId);
+                                var status = (response.Approved, result) switch
+                                {
+                                    (false, _) => TraceLineStatus.None,
+                                    (true, null) => turn.Streaming ? TraceLineStatus.Running : TraceLineStatus.Error,
+                                    (true, { Exception: not null }) => TraceLineStatus.Error,
+                                    _ => TraceLineStatus.None,
+                                };
+                                <Trace @key="request.RequestId">
+                                    <TraceLine Status="@status">
+                                        <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                                        <TraceTitle>@Verb(response.Approved, status) @command</TraceTitle>
+                                    </TraceLine>
+                                </Trace>
+                                break;
+                            }
+                        }
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="NextAsync">
+            @(_chat.NextMessage is null ? "Reset" : "Send message")
+        </Button>
+    }
+</div>
+
+@code {
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Clean up the build folder.")
+        .Sleep(600)
+        .Assistant(writer =>
+        {
+            writer.Reasoning("The build output lives in dist. Deleting it cannot be undone, so I should ask before I run the command.");
+            writer.Sleep(400);
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "rm -rf dist" }, needsApproval: true).Output(new { stdout = "" });
+        })
+        .Assistant((writer, approved) =>
+        {
+            writer.Sleep(600);
+            writer.Text(approved ? "Removed the dist folder." : "Okay, I left the dist folder in place.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 0, delayMs: 20);
+
+    /// <summary>An argument the model passed, as text. Its arguments are parsed from JSON.</summary>
+    private static string? Argument(FunctionCallContent call, string name) =>
+        call.Arguments?.TryGetValue(name, out var value) == true ? value?.ToString() : null;
+
+    /// <summary>The call's title: denied, or in the tense of its status.</summary>
+    private static string Verb(bool approved, TraceLineStatus status)
+    {
+        if (!approved)
+        {
+            return "Denied";
+        }
+        return status switch
+        {
+            TraceLineStatus.Running => "Running",
+            TraceLineStatus.Error => "Failed to run",
+            _ => "Ran",
+        };
+    }
+
+    /// <summary>
+    /// Sends the person's answer as a message of its own. FunctionInvokingChatClient invokes the function if they
+    /// approved it, and the model goes on.
+    /// </summary>
+    private Task RespondAsync(ToolApprovalRequestContent request, bool approved) =>
+        _chat.RespondAsync(request.CreateResponse(approved), () => InvokeAsync(StateHasChanged));
+
+    private async Task NextAsync()
+    {
+        if (_chat.NextMessage is null)
+        {
+            _chat.Reset();
+            return;
+        }
+        await _chat.SendAsync(() => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

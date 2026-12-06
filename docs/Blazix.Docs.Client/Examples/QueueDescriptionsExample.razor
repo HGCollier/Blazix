@@ -1,0 +1,68 @@
+<Trace Class="max-w-sm">
+    <TraceCollapsible Open="true">
+        <TraceCollapsibleTrigger>
+            <TraceLine>
+                <TraceIcon><Icon Data="LucideIcons.ListTodo" /></TraceIcon>
+                <TraceTitle>@Pending.Length to do</TraceTitle>
+            </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent KeepMounted="@true">
+            <Trace>
+                @foreach (var todo in Pending)
+                {
+                    @Row(todo)
+                }
+            </Trace>
+        </TraceCollapsibleContent>
+    </TraceCollapsible>
+    <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+            <TraceLine>
+                <TraceIcon><Icon Data="LucideIcons.ListChecks" /></TraceIcon>
+                <TraceTitle>@Completed.Length completed</TraceTitle>
+            </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent KeepMounted="@true">
+            <Trace>
+                @foreach (var todo in Completed)
+                {
+                    @Row(todo)
+                }
+            </Trace>
+        </TraceCollapsibleContent>
+    </TraceCollapsible>
+</Trace>
+
+@code {
+    private sealed record Todo(string Title, string? Description, bool Done);
+
+    private static readonly Todo[] Todos =
+    [
+        new("Write the migration guide", "Cover the renamed props and the new data attributes.", true),
+        new("Add a changeset", null, true),
+        new("Fix the focus ring on the select trigger", "It is clipped by overflow-hidden on the field.", false),
+        new("Update the registry snapshots", null, false),
+        new("Add tests for the combobox", "Typing, clearing and keyboard selection.", false),
+    ];
+
+    private static readonly Todo[] Pending = [.. Todos.Where(todo => !todo.Done)];
+    private static readonly Todo[] Completed = [.. Todos.Where(todo => todo.Done)];
+
+    /// <summary>An item with a description opens to show it. One without stays a line.</summary>
+    private static RenderFragment Row(Todo todo)
+    {
+        RenderFragment line =
+            @<TraceLine>
+                <TraceIcon><Icon Data="@(todo.Done ? LucideIcons.CircleCheck : LucideIcons.Circle)" /></TraceIcon>
+                <TraceTitle>@todo.Title</TraceTitle>
+            </TraceLine>;
+        if (todo.Description is null)
+        {
+            return line;
+        }
+        return @<TraceCollapsible>
+            <TraceCollapsibleTrigger>@line</TraceCollapsibleTrigger>
+            <TraceCollapsibleContent>@todo.Description</TraceCollapsibleContent>
+        </TraceCollapsible>;
+    }
+}

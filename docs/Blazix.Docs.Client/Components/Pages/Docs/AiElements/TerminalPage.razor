@@ -1,0 +1,85 @@
+@page "/docs/ai-elements/terminal"
+
+<DocsPage Title="Terminal" Description="Displays a command the agent runs, with its output as it streams.">
+    <ComponentPreview Name="terminal-demo" PreviewClass="min-h-0" />
+    <p>Terminal is a shell command the agent runs, such as a lint, a test run or a build. The line shows the command, and its output streams in underneath while it runs.</p>
+    <p>Terminal is built with <code>Trace</code> with a <code>TraceCollapsible</code> for each command.</p>
+    <DocsHeading Title="Installation" />
+    <p>Terminal is built with the <a href="/docs/components/trace">Trace</a> and <a href="/docs/components/code-block">Code Block</a> components.</p>
+    <InstallationTabs Name="trace" With="code-block" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Exit Code" />
+    <p>A command that exits with any code other than <code>0</code> failed. Set <code>Status="TraceLineStatus.Error"</code>.</p>
+    <ComponentPreview Name="terminal-error" PreviewClass="min-h-0" />
+    <DocsTable>
+        <table>
+            <thead><tr><th>Command</th><th><code>Status</code></th><th>Title</th></tr></thead>
+            <tbody>
+                <tr><td>Running</td><td><code>Running</code></td><td>Running pnpm build</td></tr>
+                <tr><td>Exited with <code>0</code></td><td><code>None</code></td><td>Ran pnpm build</td></tr>
+                <tr><td>Exited with another code</td><td><code>Error</code></td><td>pnpm lint exited with code 1</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <p>The command is a tool call, so its states map the same way as in <a href="/docs/ai-elements/tool#states">Tool</a>.</p>
+    <DocsHeading Title="Open While Running" />
+    <p>Open the line once the first output arrives, so the output is visible while the command runs. Leave it open or closed after that, as in <a href="/docs/components/trace#open-state">Trace</a>.</p>
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>A <code>FunctionResultContent</code> arrives only once the command exits, and Microsoft.Extensions.AI has no way to stream a function's progress. A function that runs in your app can update the page itself, though. Create it in the component, find the call's id in <code>FunctionInvokingChatClient.CurrentContext</code>, and keep the output by id as it grows.</p>
+    <CodeFigure Code="@FunctionCode" Language="csharp" LineNumbers="true" />
+    <p>Return the whole output in the result too. The result stays in the conversation, and the output you kept is gone once the page reloads. Show the result's output once it arrives, and the output you kept until then.</p>
+    <CodeFigure Code="@OutputCode" Language="csharp" LineNumbers="true" />
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Trace>
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                        <TraceTitle>Ran pnpm build</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <CodeBlock Size="CodeBlockSize.Sm">
+                        <CodeBlockContent Wrap="true" Class="max-h-64" Code="@output" />
+                    </CodeBlock>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string FunctionCode = """
+        record CommandResult(int ExitCode, string Output);
+
+        private readonly Dictionary<string, string> _output = [];
+
+        private AIFunction RunCommand() => AIFunctionFactory.Create(async (string command) =>
+        {
+            var callId = FunctionInvokingChatClient.CurrentContext!.CallContent.CallId;
+            var output = new StringBuilder();
+            // Run the command your own way, with a callback for each line it writes.
+            var exitCode = await Shell.RunAsync(command, async line =>
+            {
+                var text = output.AppendLine(line).ToString();
+                await InvokeAsync(() =>
+                {
+                    _output[callId] = text;
+                    StateHasChanged();
+                });
+            });
+            return new CommandResult(exitCode, output.ToString());
+        }, "runCommand");
+        """;
+
+    private const string OutputCode = """
+        private string Output(FunctionCallContent call, FunctionResultContent? result) =>
+            result?.Result is JsonElement json && json.TryGetProperty("output", out var output)
+                ? output.GetString() ?? ""
+                : _output.GetValueOrDefault(call.CallId, "");
+        """;
+}

@@ -1,0 +1,185 @@
+@using System.Text.Json
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            var calls = turn.Contents.OfType<FunctionCallContent>().Where(call => call.Name == "runTests").ToList();
+            <Message>
+                <MessageContent Class="gap-4">
+                    @if (calls.Count > 0)
+                    {
+                        <Trace>
+                            @foreach (var call in calls)
+                            {
+                                var result = turn.Result(call.CallId);
+                                if (result is not { Exception: null, Result: not null })
+                                {
+                                    var running = turn.Streaming && result is null;
+                                    <TraceLine @key="call.CallId" Status="@(running ? TraceLineStatus.Running : TraceLineStatus.Error)">
+                                        <TraceIcon><Icon Data="LucideIcons.FlaskConical" /></TraceIcon>
+                                        <TraceTitle>@(running ? "Running" : "Failed to run") @Argument(call, "command")</TraceTitle>
+                                    </TraceLine>
+                                    continue;
+                                }
+                                var suites = Output<TestRun>(result).Suites;
+                                var summary = Count(suites.SelectMany(suite => suite.Tests));
+                                <TraceCollapsible @key="call.CallId" Open="@(summary.Failed > 0)">
+                                    <TraceCollapsibleTrigger>
+                                        <TraceLine Status="@(summary.Failed > 0 ? TraceLineStatus.Error : TraceLineStatus.None)">
+                                            <TraceIcon><Icon Data="LucideIcons.FlaskConical" /></TraceIcon>
+                                            <TraceTitle>Ran @summary</TraceTitle>
+                                        </TraceLine>
+                                    </TraceCollapsibleTrigger>
+                                    <TraceCollapsibleContent KeepMounted="@true">
+                                        <Trace>
+                                            @foreach (var suite in suites)
+                                            {
+                                                var counts = Count(suite.Tests);
+                                                <TraceCollapsible @key="suite.Name" Open="@(counts.Failed > 0)">
+                                                    <TraceCollapsibleTrigger>
+                                                        <TraceLine Status="@(counts.Failed > 0 ? TraceLineStatus.Error : TraceLineStatus.None)">
+                                                            <TraceIcon><Icon Data="LucideIcons.FileCode" /></TraceIcon>
+                                                            <TraceTitle>@suite.Name, @counts</TraceTitle>
+                                                        </TraceLine>
+                                                    </TraceCollapsibleTrigger>
+                                                    <TraceCollapsibleContent KeepMounted="@true">
+                                                        <Trace>
+                                                            @foreach (var test in suite.Tests)
+                                                            {
+                                                                @TestLine(test)
+                                                            }
+                                                        </Trace>
+                                                    </TraceCollapsibleContent>
+                                                </TraceCollapsible>
+                                            }
+                                        </Trace>
+                                    </TraceCollapsibleContent>
+                                </TraceCollapsible>
+                            }
+                        </Trace>
+                    }
+                    @if (turn.Text is { Length: > 0 } text)
+                    {
+                        <p>@text</p>
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    private enum TestStatus
+    {
+        Passed,
+        Failed,
+        Skipped,
+    }
+
+    private sealed record TestCase(string Name, TestStatus Status, string? Error = null);
+    private sealed record TestSuite(string Name, IReadOnlyList<TestCase> Tests);
+    private sealed record TestRun(IReadOnlyList<TestSuite> Suites);
+
+    /// <summary>How many tests ran, failed and were skipped: "5 tests, 1 failed".</summary>
+    private sealed record TestCounts(int Total, int Failed, int Skipped)
+    {
+        public override string ToString() => string.Join(", ", new[]
+        {
+            $"{Total} tests",
+            Failed > 0 ? $"{Failed} failed" : null,
+            Skipped > 0 ? $"{Skipped} skipped" : null,
+        }.OfType<string>());
+    }
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Run the checkout tests.")
+        .Assistant(writer =>
+        {
+            writer.Tool("runTests", new Dictionary<string, object?> { ["command"] = "pnpm test checkout" })
+                .Sleep(1500)
+                .Output(new TestRun(
+                [
+                    new TestSuite("cart.test.ts",
+                    [
+                        new TestCase("adds an item", TestStatus.Passed),
+                        new TestCase("removes an item", TestStatus.Passed),
+                        new TestCase("applies a discount code", TestStatus.Passed),
+                    ]),
+                    new TestSuite("payment.test.ts",
+                    [
+                        new TestCase("charges the saved card", TestStatus.Passed),
+                        new TestCase("retries a declined card", TestStatus.Failed,
+                            "Expected 2 charge attempts, received 1\n\n  at Object.<anonymous> (src/payment.test.ts:58:22)"),
+                    ]),
+                ]));
+            writer.Text("One test failed. The payment client does not retry a declined card, so the second charge attempt never happens.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
+
+    private static TestCounts Count(IEnumerable<TestCase> tests)
+    {
+        var list = tests.ToList();
+        return new TestCounts(
+            list.Count,
+            list.Count(test => test.Status == TestStatus.Failed),
+            list.Count(test => test.Status == TestStatus.Skipped));
+    }
+
+    /// <summary>A failed test opens to show its error. The others are a line.</summary>
+    private static RenderFragment TestLine(TestCase test)
+    {
+        if (test.Status == TestStatus.Failed)
+        {
+            return @<TraceCollapsible Open="true">
+                <TraceCollapsibleTrigger>
+                    <TraceLine Status="TraceLineStatus.Error">
+                        <TraceIcon><Icon Data="LucideIcons.X" /></TraceIcon>
+                        <TraceTitle>@test.Name</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <CodeBlock Size="CodeBlockSize.Sm">
+                        <CodeBlockContent Wrap="true" Class="max-h-64" Code="@test.Error" />
+                    </CodeBlock>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>;
+        }
+        var skipped = test.Status == TestStatus.Skipped;
+        return @<TraceLine>
+            <TraceIcon><Icon Data="@(skipped ? LucideIcons.CircleDashed : LucideIcons.Check)" /></TraceIcon>
+            <TraceTitle>@(skipped ? $"Skipped {test.Name}" : test.Name)</TraceTitle>
+        </TraceLine>;
+    }
+
+    /// <summary>An argument the model passed, as text. Its arguments are parsed from JSON.</summary>
+    private static string? Argument(FunctionCallContent call, string name) =>
+        call.Arguments?.TryGetValue(name, out var value) == true ? value?.ToString() : null;
+
+    /// <summary>What the tool returned: JSON, as functions from <c>AIFunctionFactory</c> return it.</summary>
+    private static T Output<T>(FunctionResultContent result) =>
+        ((JsonElement)result.Result!).Deserialize<T>(AIJsonUtilities.DefaultOptions)!;
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

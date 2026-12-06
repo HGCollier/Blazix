@@ -1,0 +1,86 @@
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            var sources = turn.Contents
+                .SelectMany(content => content.Annotations ?? [])
+                .OfType<CitationAnnotation>()
+                .Where(citation => citation.Url is not null)
+                .DistinctBy(citation => citation.Url)
+                .ToList();
+            <Message>
+                <MessageContent Class="gap-4">
+                    @if (turn.Text is { Length: > 0 } text)
+                    {
+                        <p>@text</p>
+                    }
+                    @if (sources.Count > 0)
+                    {
+                        <Trace>
+                            <TraceCollapsible Open="true">
+                                <TraceCollapsibleTrigger>
+                                    <TraceLine>
+                                        <TraceIcon><Icon Data="LucideIcons.Globe" /></TraceIcon>
+                                        <TraceTitle>Used @sources.Count sources</TraceTitle>
+                                    </TraceLine>
+                                </TraceCollapsibleTrigger>
+                                <TraceCollapsibleContent>
+                                    <Trace>
+                                        @foreach (var source in sources)
+                                        {
+                                            <a @key="source.Url" href="@source.Url" target="_blank" rel="noreferrer">
+                                                <TraceLine>
+                                                    <TraceTitle>
+                                                        @(source.Title ?? source.Url!.Host)
+                                                        <span class="sr-only"> (opens in a new tab)</span>
+                                                    </TraceTitle>
+                                                    <TraceIcon><Icon Data="LucideIcons.ArrowUpRight" /></TraceIcon>
+                                                </TraceLine>
+                                            </a>
+                                        }
+                                    </Trace>
+                                </TraceCollapsibleContent>
+                            </TraceCollapsible>
+                        </Trace>
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("How do I start an Astro project with pnpm?")
+        .Assistant(writer => writer
+            .Text("Run pnpm create astro@latest and follow the prompts. It scaffolds the project and installs the dependencies.")
+            .Source("https://docs.astro.build/en/install-and-setup/", "Install Astro | docs.astro.build")
+            .Source("https://www.npmjs.com/package/create-astro", "create-astro | npmjs.com")
+            .Source("https://docs.astro.build/en/install-and-setup/", "Install Astro | docs.astro.build")
+            .Source("https://pnpm.io/cli/create", "pnpm create | pnpm.io"));
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

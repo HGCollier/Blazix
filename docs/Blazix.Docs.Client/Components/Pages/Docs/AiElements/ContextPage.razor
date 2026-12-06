@@ -1,0 +1,55 @@
+@page "/docs/ai-elements/context"
+
+<DocsPage Title="Context" Description="How much of the context window the conversation has used.">
+    <ComponentPreview Name="context-demo" PreviewClass="min-h-0" />
+    <p>Context shows how much of the model's context window the conversation has used. It is a <a href="/docs/components/hover-card">Hover Card</a> with a <a href="/docs/components/progress">Progress</a> bar.</p>
+    <DocsHeading Title="Installation" />
+    <p>Context is built with the <a href="/docs/components/hover-card">Hover Card</a>, <a href="/docs/components/progress">Progress</a> and <a href="/docs/components/button">Button</a> components.</p>
+    <InstallationTabs Name="hover-card" With="progress button" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Usage streams in a <code>UsageContent</code>. <code>AddMessages</code> leaves it out of the messages, so read it from the updates. <code>ToChatResponse</code> adds it up in <code>Usage</code>.</p>
+    <p>With tools, <code>FunctionInvokingChatClient</code> sends a request for each round of calls, and each request's input counts the whole conversation so far. Their total counts the conversation more than once, so read only the last request: the updates after the last tool result.</p>
+    <CodeFigure Code="@ReadCode" Language="csharp" LineNumbers="true" />
+    <CodeFigure Code="@PercentCode" Language="csharp" LineNumbers="true" />
+    <p>Reasoning tokens are part of <code>OutputTokenCount</code>, and cached tokens are part of <code>InputTokenCount</code>, so don't add them again. <code>Limit</code> is the model's context window. Microsoft.Extensions.AI doesn't report it, so set it from the model you use.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <HoverCard>
+            <HoverCardTrigger Delay="10" CloseDelay="100">
+                <Render>
+                    <Button @attributes="context.Attributes" Variant="ButtonVariant.Outline" Size="ButtonSize.Sm">@percent% context</Button>
+                </Render>
+            </HoverCardTrigger>
+            <HoverCardContent Class="flex w-64 flex-col gap-3">
+                <div class="flex items-center justify-between gap-3 text-sm">
+                    <span class="font-medium">Context</span>
+                    <span class="text-muted-foreground">@used / @Limit</span>
+                </div>
+                <Progress Value="percent" aria-label="Context used" />
+            </HoverCardContent>
+        </HoverCard>
+        """;
+
+    private const string ReadCode = """
+        List<ChatResponseUpdate> updates = [];
+        await foreach (var update in ChatClient.GetStreamingResponseAsync(_messages))
+        {
+            updates.Add(update);
+        }
+        _messages.AddMessages(updates);
+
+        var lastRequest = updates.Skip(updates.FindLastIndex(update => update.Role == ChatRole.Tool) + 1);
+        _usage = lastRequest.ToChatResponse().Usage;
+        """;
+
+    private const string PercentCode = """
+        private const long Limit = 128_000;
+
+        var used = (_usage?.InputTokenCount ?? 0) + (_usage?.OutputTokenCount ?? 0);
+        var percent = (int)Math.Round(used * 100.0 / Limit);
+        """;
+}

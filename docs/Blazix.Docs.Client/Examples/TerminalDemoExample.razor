@@ -1,0 +1,160 @@
+@using System.Text.Json
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            var calls = turn.Contents.OfType<FunctionCallContent>().Where(call => call.Name == "runCommand").ToList();
+            <Message>
+                <MessageContent Class="gap-4">
+                    @if (calls.Count > 0)
+                    {
+                        <Trace>
+                            @foreach (var call in calls)
+                            {
+                                var result = turn.Result(call.CallId);
+                                var exit = result is { Exception: null, Result: not null } ? Read<CommandResult>(result) : null;
+                                @* The output the tool reported while it ran, until its result has all of it. *@
+                                var output = exit?.Output ?? _chat.Progress.GetValueOrDefault(call.CallId) as string ?? "";
+                                var running = turn.Streaming && result is null;
+                                var status = (running, exit) switch
+                                {
+                                    (true, _) => TraceLineStatus.Running,
+                                    (_, { ExitCode: 0 }) => TraceLineStatus.None,
+                                    _ => TraceLineStatus.Error,
+                                };
+                                <TraceCollapsible @key="call.CallId" Open="@IsOpen(call.CallId, running, output.Length > 0, call == calls[^1])"
+                                                  OpenChanged="@(open => _open[call.CallId] = open)">
+                                    <TraceCollapsibleTrigger>
+                                        <TraceLine Status="@status">
+                                            <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                                            <TraceTitle>@Title(Argument(call, "command"), running, exit)</TraceTitle>
+                                        </TraceLine>
+                                    </TraceCollapsibleTrigger>
+                                    <TraceCollapsibleContent>
+                                        <CodeBlock Size="CodeBlockSize.Sm">
+                                            <CodeBlockContent Wrap="true" Class="max-h-64" Code="@(result?.Exception?.Message ?? output)" />
+                                        </CodeBlock>
+                                    </TraceCollapsibleContent>
+                                </TraceCollapsible>
+                            }
+                        </Trace>
+                    }
+                    @if (turn.Text is { Length: > 0 } text)
+                    {
+                        <p>@text</p>
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    private sealed record CommandResult(int ExitCode, string Output);
+
+    private static readonly (string Id, string Command, string[] Output)[] Commands =
+    [
+        ("lint", "pnpm lint", ["> acme-chat@0.1.0 lint", "> eslint ."]),
+        ("test", "pnpm test",
+        [
+            "> acme-chat@0.1.0 test",
+            "> vitest run",
+            "",
+            " ✓ lib/ai.test.ts (6 tests) 41ms",
+            " ✓ components/chat.test.tsx (9 tests) 212ms",
+            "",
+            " Test Files  2 passed (2)",
+            "      Tests  15 passed (15)",
+        ]),
+        ("build", "pnpm build",
+        [
+            "> acme-chat@0.1.0 build",
+            "> next build",
+            "",
+            "   ▲ Next.js 16.3.0",
+            "   Creating an optimized production build ...",
+            " ✓ Compiled successfully in 4.2s",
+            " ✓ Generating static pages (12/12)",
+            "",
+            "Route (app)                Size  First Load JS",
+            "┌ ○ /                     1.9 kB       112 kB",
+            "└ ƒ /api/chat              141 B       102 kB",
+        ]),
+    ];
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Run the checks, then build the app.")
+        .Assistant(writer =>
+        {
+            foreach (var (id, command, output) in Commands)
+            {
+                var call = writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = command }, callId: id);
+                // The tool reports its output as it grows, and returns all of it once the command exits.
+                for (var lines = 1; lines <= output.Length; lines++)
+                {
+                    call.Progress(string.Join('\n', output.Take(lines))).Sleep(200);
+                }
+                call.Output(new CommandResult(0, string.Join('\n', output)));
+            }
+            writer.Text("Lint and tests pass, and the build compiled both routes.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
+    private readonly Dictionary<string, bool> _open = [];
+    private bool _replayed;
+
+    /// <summary>
+    /// The last command starts open. During a replay, a command opens once its output arrives and closes when it
+    /// exits. Either way, the person's choice wins once they open or close it.
+    /// </summary>
+    private bool IsOpen(string callId, bool running, bool hasOutput, bool last)
+    {
+        if (_open.TryGetValue(callId, out var open))
+        {
+            return open;
+        }
+        return _replayed ? running && hasOutput : last;
+    }
+
+    private static string Title(string? command, bool running, CommandResult? exit)
+    {
+        if (exit is not null)
+        {
+            return exit.ExitCode == 0 ? $"Ran {command}" : $"{command} exited with code {exit.ExitCode}";
+        }
+        return running ? $"Running {command}" : $"Failed to run {command}";
+    }
+
+    /// <summary>An argument the model passed, as text. Its arguments are parsed from JSON.</summary>
+    private static string? Argument(FunctionCallContent call, string name) =>
+        call.Arguments?.TryGetValue(name, out var value) == true ? value?.ToString() : null;
+
+    /// <summary>What the tool returned: JSON, as functions from <c>AIFunctionFactory</c> return it.</summary>
+    private static T Read<T>(FunctionResultContent result) =>
+        ((JsonElement)result.Result!).Deserialize<T>(AIJsonUtilities.DefaultOptions)!;
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        _open.Clear();
+        _replayed = true;
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

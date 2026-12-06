@@ -1,0 +1,89 @@
+@page "/docs/ai-elements/subagent"
+
+<DocsPage Title="Subagent" Description="Displays a subagent run, with its tool calls and result.">
+    <ComponentPreview Name="subagent-demo" PreviewClass="min-h-0" />
+    <p>Subagent is a line for work the agent hands to a subagent. The run is the title, like "Ran the research agent". Open it for the tool calls the subagent made and what it found.</p>
+    <p>Subagent is built with <code>Trace</code> with a <code>TraceCollapsible</code> for the run and a nested <code>Trace</code> for its tool calls.</p>
+    <DocsHeading Title="Installation" />
+    <p>Subagent is built with the <a href="/docs/components/trace">Trace</a>, <a href="/docs/components/code-block">Code Block</a> and <a href="/docs/components/badge">Badge</a> components.</p>
+    <InstallationTabs Name="trace" With="code-block badge" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Running" />
+    <p>While the subagent runs, the line has <code>Status="TraceLineStatus.Running"</code> and its content shows the tool calls so far. Add the result when the subagent finishes.</p>
+    <ComponentPreview Name="subagent-running" PreviewClass="min-h-0" />
+    <DocsHeading Title="Details" />
+    <p>Put the task the subagent was given at the top of the content, with its model and tools as <a href="/docs/components/badge">Badge</a> items. Show how long it ran in a <code>TraceDescription</code> after the title.</p>
+    <ComponentPreview Name="subagent-details" PreviewClass="min-h-0" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>With Microsoft.Extensions.AI, a subagent is a function that runs a chat of its own, with its own <code>IChatClient</code> and tools. The function returns the subagent's messages. Render the call as the line and the messages' contents as the nested <code>Trace</code>, and map each nested call as in <a href="/docs/ai-elements/tool#states">Tool</a>.</p>
+    <p>The result arrives only once the subagent finishes. To show its calls while it runs, keep its messages by the call's id as they stream, the way <a href="/docs/ai-elements/terminal#microsoft-extensions-ai">Terminal</a> keeps a command's output.</p>
+    <CodeFigure Code="@FunctionCode" Language="csharp" LineNumbers="true" />
+    <p>Show the messages you kept until the result arrives, then the result's. The result is JSON, so read the messages back with <code>AIJsonUtilities.DefaultOptions</code>, which knows each content's type.</p>
+    <CodeFigure Code="@MessagesCode" Language="csharp" LineNumbers="true" />
+    <p>The messages you kept aren't a result, so the line stays <code>Running</code> until the <code>FunctionResultContent</code> arrives.</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Call</th><th><code>TraceLine</code> status</th><th>Title</th></tr></thead>
+            <tbody>
+                <tr><td>No result, while the reply streams</td><td><code>Running</code></td><td>Running …</td></tr>
+                <tr><td>A <code>FunctionResultContent</code></td><td><code>None</code></td><td>Ran …</td></tr>
+                <tr><td>A result with an <code>Exception</code>, or no result after the reply stops</td><td><code>Error</code></td><td>Failed to run …</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Trace>
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                        <TraceTitle>Ran the research agent</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent KeepMounted="@true" Class="flex flex-col gap-3">
+                    <Trace>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                            <TraceTitle>Ran grep -rn cacheKey scripts</TraceTitle>
+                        </TraceLine>
+                    </Trace>
+                    <p>The cache is keyed on the commit SHA.</p>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string FunctionCode = """
+        private readonly Dictionary<string, IList<ChatMessage>> _subagents = [];
+
+        private AIFunction ResearchAgent() => AIFunctionFactory.Create(async (string task) =>
+        {
+            var callId = FunctionInvokingChatClient.CurrentContext!.CallContent.CallId;
+            List<ChatResponseUpdate> updates = [];
+            // The subagent's own client and options, with its own tools.
+            await foreach (var update in _researcher.GetStreamingResponseAsync(task, _researcherOptions))
+            {
+                updates.Add(update);
+                var messages = updates.ToChatResponse().Messages;
+                await InvokeAsync(() =>
+                {
+                    _subagents[callId] = messages;
+                    StateHasChanged();
+                });
+            }
+            return updates.ToChatResponse().Messages;
+        }, "researchAgent");
+        """;
+
+    private const string MessagesCode = """
+        IList<ChatMessage> messages = result?.Result is JsonElement json
+            ? json.Deserialize<List<ChatMessage>>(AIJsonUtilities.DefaultOptions)!
+            : _subagents.GetValueOrDefault(call.CallId, []);
+        """;
+}

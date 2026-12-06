@@ -1,0 +1,36 @@
+<Trace Class="max-w-sm">
+    <TraceLine>
+        <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+        <TraceTitle>Ran pnpm install</TraceTitle>
+    </TraceLine>
+    <TraceCollapsible Open="true">
+        <TraceCollapsibleTrigger>
+            <TraceLine Status="TraceLineStatus.Error">
+                <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                <TraceTitle>pnpm lint exited with code 1</TraceTitle>
+            </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent>
+            <CodeBlock Size="CodeBlockSize.Sm">
+                <CodeBlockContent Wrap="true" Class="max-h-64" Code="@LintOutput" />
+            </CodeBlock>
+        </TraceCollapsibleContent>
+    </TraceCollapsible>
+</Trace>
+
+@code {
+    private const string LintOutput = """
+        > acme-chat@0.1.0 lint
+        > eslint .
+
+        app/api/chat/route.ts
+          14:7  error  'model' is assigned a value but never used  no-unused-vars
+
+        components/chat.tsx
+          42:5  error  React Hook useEffect has a missing dependency: 'messages'  react-hooks/exhaustive-deps
+
+        ✖ 2 problems (2 errors, 0 warnings)
+
+         ELIFECYCLE  Command failed with exit code 1.
+        """;
+}

@@ -1,0 +1,62 @@
+@page "/docs/ai-elements/stack-trace"
+
+<DocsPage Title="Stack Trace" Description="Displays a failed tool call and its stack frames.">
+    <ComponentPreview Name="stack-trace-demo" PreviewClass="min-h-0" />
+    <p>Stack Trace is a line for a tool call that failed. The error is the title, like "Failed: TypeError". Open it for the stack frames, which can link to the file and line.</p>
+    <p>Stack Trace is built with <code>Trace</code> with a <code>TraceCollapsible</code> for the frames.</p>
+    <DocsHeading Title="Installation" />
+    <p>Stack Trace is built with the <a href="/docs/components/trace">Trace</a> and <a href="/docs/components/code-block">Code Block</a> components.</p>
+    <InstallationTabs Name="trace" With="code-block" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <p>The title truncates, so repeat the full error at the top of the content. Frames from <code>node_modules</code> stay muted, so your own frames stand out.</p>
+    <DocsHeading Title="Frame Links" />
+    <p>Turn your own frames into links that open the file at the line. Fold the framework frames into a collapsible line of their own, so the frames you can fix come first.</p>
+    <ComponentPreview Name="stack-trace-frames" PreviewClass="min-h-0" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>When a function throws, <code>FunctionInvokingChatClient</code> catches the exception and keeps it in the result's <code>Exception</code>. By default, the model gets only "Error: Function failed." The demo's function runs a command, so its exception's message is the command's error output, a Node.js stack. A .NET exception has its frames in <code>StackTrace</code>, one per line: <code>at Acme.Seeder.SeedUsers() in Seeder.cs:line 27</code>.</p>
+    <CodeFigure Code="@ErrorCode" LineNumbers="true" />
+    <p>A stack shows file paths from your server, so only render it in development. <code>Exception</code> isn't serialized either, so a conversation you store and load again has only the result's text.</p>
+    <p>Map the other calls as in <a href="/docs/ai-elements/tool#states">Tool</a>.</p>
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        @{
+            var lines = stack.Split('\n').Select(line => line.Trim()).ToList();
+            var (error, frames) = (lines[0], lines.Skip(1));
+        }
+        <Trace>
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceLine Status="TraceLineStatus.Error">
+                        <TraceIcon><Icon Data="LucideIcons.CircleX" /></TraceIcon>
+                        <TraceTitle>Failed: @error</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <div class="flex flex-col gap-2 rounded-md bg-muted p-3 font-mono text-xs">
+                        <p class="text-destructive">@error</p>
+                        <ol>
+                            @foreach (var frame in frames)
+                            {
+                                <li class="@(frame.Contains("node_modules") ? null : "text-foreground")">@frame</li>
+                            }
+                        </ol>
+                    </div>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string ErrorCode = """
+        @if (result.Exception is { } exception)
+        {
+            var lines = exception.Message.Split('\n').Select(line => line.Trim()).ToList();
+            var (error, frames) = (lines[0], lines.Skip(1));
+            <TraceCollapsible>…</TraceCollapsible>
+        }
+        """;
+}

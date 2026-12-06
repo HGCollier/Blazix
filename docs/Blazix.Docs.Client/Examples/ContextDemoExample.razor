@@ -1,0 +1,48 @@
+@using System.Globalization
+@using Microsoft.Extensions.AI
+
+<div class="flex justify-center py-12">
+    <HoverCard>
+        <HoverCardTrigger Delay="10" CloseDelay="100">
+            <Render>
+                <Button @attributes="context.Attributes" Variant="ButtonVariant.Outline" Size="ButtonSize.Sm">@Percent% context</Button>
+            </Render>
+        </HoverCardTrigger>
+        <HoverCardContent Class="flex w-64 flex-col gap-3">
+            <div class="flex items-center justify-between gap-3 text-sm">
+                <span class="font-medium">Context</span>
+                <span class="text-muted-foreground">@Tokens(Used) / @Tokens(Limit)</span>
+            </div>
+            <Progress Value="Percent" aria-label="Context used" />
+            <div class="flex flex-col gap-1 text-sm">
+                <div class="flex justify-between gap-3">
+                    <span class="text-muted-foreground">Input</span>
+                    <span>@Tokens(Usage.InputTokenCount ?? 0)</span>
+                </div>
+                <div class="flex justify-between gap-3">
+                    <span class="text-muted-foreground">Output</span>
+                    <span>@Tokens(Usage.OutputTokenCount ?? 0)</span>
+                </div>
+                <div class="flex justify-between gap-3 ps-3">
+                    <span class="text-muted-foreground">Reasoning</span>
+                    <span>@Tokens(Usage.ReasoningTokenCount ?? 0)</span>
+                </div>
+            </div>
+        </HoverCardContent>
+    </HoverCard>
+</div>
+
+@code {
+    /// <summary>The usage of the reply's last request. Its reasoning tokens are part of its output.</summary>
+    private static readonly UsageDetails Usage = new() { InputTokenCount = 8420, OutputTokenCount = 2240, ReasoningTokenCount = 980 };
+
+    /// <summary>The model's context window. Microsoft.Extensions.AI doesn't report it.</summary>
+    private const long Limit = 128_000;
+
+    private static readonly long Used = (Usage.InputTokenCount ?? 0) + (Usage.OutputTokenCount ?? 0);
+
+    private static readonly int Percent = (int)Math.Round(Used * 100.0 / Limit);
+
+    private static string Tokens(long value) =>
+        value < 1000 ? value.ToString(CultureInfo.InvariantCulture) : (value / 1000.0).ToString("0.#", CultureInfo.InvariantCulture) + "k";
+}

@@ -1,0 +1,83 @@
+@page "/docs/ai-elements/model-selector"
+
+<DocsPage Title="Model Selector" Description="Two menus. One picks the model the agent runs, the other picks how hard it thinks.">
+    <ComponentPreview Name="model-selector-demo" PreviewClass="min-h-0" />
+    <DocsHeading Title="Installation" />
+    <p>Model Selector is built with the <a href="/docs/components/dropdown-menu">Dropdown Menu</a> and <a href="/docs/components/input-group">Input Group</a> components.</p>
+    <InstallationTabs Name="dropdown-menu" With="input-group" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Send the effort in the <code>ChatOptions</code>, as <code>Reasoning.Effort</code>. A provider maps it to its own setting as best it can, and can ignore it when the model doesn't support it.</p>
+    <p>Pick the model by its client. Register a client for each model under the model's id:</p>
+    <CodeFigure Code="@ClientsCode" Language="csharp" LineNumbers="true" />
+    <p>Then stream from the client the person picked, with the options. <code>Services</code> is the <code>IServiceProvider</code>, injected.</p>
+    <CodeFigure Code="@SendCode" Language="csharp" LineNumbers="true" />
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <InputGroup>
+            <InputGroupTextarea placeholder="Ask the agent to change your code..." aria-label="Message" />
+            <InputGroupAddon Align="InputGroupAddonAlign.BlockEnd">
+                <DropdownMenu>
+                    <DropdownMenuTrigger>
+                        <Render>
+                            <InputGroupButton @attributes="context.Attributes" Size="InputGroupButtonSize.Sm">
+                                GPT-5
+                                <Icon Data="LucideIcons.ChevronDown" />
+                            </InputGroupButton>
+                        </Render>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent Align="Align.Start">
+                        <DropdownMenuRadioGroup @bind-Value="_model">
+                            <DropdownMenuGroup>
+                                <DropdownMenuLabel>OpenAI</DropdownMenuLabel>
+                                <DropdownMenuRadioItem Value="gpt-5" CloseOnClick="true">GPT-5</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem Value="gpt-5-mini" CloseOnClick="true">GPT-5 mini</DropdownMenuRadioItem>
+                            </DropdownMenuGroup>
+                        </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <DropdownMenu>
+                    <DropdownMenuTrigger>
+                        <Render>
+                            <InputGroupButton @attributes="context.Attributes" Size="InputGroupButtonSize.Sm">
+                                Medium
+                                <Icon Data="LucideIcons.ChevronDown" />
+                            </InputGroupButton>
+                        </Render>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent Align="Align.Start">
+                        <DropdownMenuRadioGroup @bind-Value="_effort">
+                            <DropdownMenuRadioItem Value="Low" CloseOnClick="true">Low</DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem Value="Medium" CloseOnClick="true">Medium</DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem Value="High" CloseOnClick="true">High</DropdownMenuRadioItem>
+                        </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <InputGroupButton Type="ButtonType.Submit" Variant="ButtonVariant.Default" Class="ml-auto" aria-label="Send">
+                    <Icon Data="LucideIcons.ArrowUp" />
+                </InputGroupButton>
+            </InputGroupAddon>
+        </InputGroup>
+        """;
+
+    private const string ClientsCode = """
+        // Program.cs, with an OpenAIClient from the OpenAI package
+        builder.Services.AddKeyedChatClient("gpt-5", openAI.GetChatClient("gpt-5").AsIChatClient());
+        builder.Services.AddKeyedChatClient("gpt-5-mini", openAI.GetChatClient("gpt-5-mini").AsIChatClient());
+        """;
+
+    private const string SendCode = """
+        var client = Services.GetRequiredKeyedService<IChatClient>(_model);
+        var options = new ChatOptions
+        {
+            Reasoning = new() { Effort = Enum.Parse<ReasoningEffort>(_effort) },
+        };
+        await foreach (var update in client.GetStreamingResponseAsync(_messages, options))
+        {
+            updates.Add(update);
+        }
+        """;
+}

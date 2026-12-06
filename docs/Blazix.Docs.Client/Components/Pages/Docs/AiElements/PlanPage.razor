@@ -1,0 +1,74 @@
+@page "/docs/ai-elements/plan"
+
+<DocsPage Title="Plan" Description="Displays the steps the agent plans to take, and how far it has got.">
+    <ComponentPreview Name="plan-demo" PreviewClass="min-h-0" />
+    <p>Plan is the list of steps the agent decides on before it starts, such as the steps of a migration. Each step is done, running or pending, and the title counts how many are done.</p>
+    <p>Plan is built with <code>Trace</code> with a <code>TraceCollapsible</code> for the plan.</p>
+    <p>When the steps are not known up front, use <a href="/docs/ai-elements/task#task-or-plan">Task</a> instead.</p>
+    <DocsHeading Title="Installation" />
+    <p>Plan is built with the <a href="/docs/components/trace">Trace</a> component.</p>
+    <InstallationTabs Name="trace" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Details" />
+    <p>Put a description above the steps, inside <code>TraceCollapsibleContent</code>.</p>
+    <ComponentPreview Name="plan-description" PreviewClass="min-h-0" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Microsoft.Extensions.AI has no data parts. Stream the plan as a content of your own: a class that derives from <code>AIContent</code>, in a <code>ChatResponseUpdate</code> from wherever your reply streams, such as a <code>DelegatingChatClient</code>.</p>
+    <CodeFigure Code="@ContentCode" Language="csharp" LineNumbers="true" />
+    <p>Nothing replaces the plan as it changes. Each update adds it again, so render the latest one:</p>
+    <CodeFigure Code="@RenderCode" Language="csharp" LineNumbers="true" />
+    <p>If your messages are serialized, such as when you store them or send them from a server, register the type so it round-trips:</p>
+    <CodeFigure Code="@RegisterCode" Language="csharp" LineNumbers="true" />
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Trace>
+            <TraceCollapsible Open="true">
+                <TraceCollapsibleTrigger>
+                    <TraceLine Status="TraceLineStatus.Running">
+                        <TraceIcon><Icon Data="LucideIcons.Route" /></TraceIcon>
+                        <TraceTitle>Plan: migrate to Base UI</TraceTitle>
+                        <TraceDescription>2 of 5 done</TraceDescription>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <Trace>
+                        <TraceLine>
+                            <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                            <TraceTitle>Replace the Radix imports</TraceTitle>
+                        </TraceLine>
+                        <TraceLine Status="TraceLineStatus.Running">
+                            <TraceIcon><Icon Data="LucideIcons.CircleDot" /></TraceIcon>
+                            <TraceTitle>Rename asChild to render</TraceTitle>
+                        </TraceLine>
+                        <TraceLine Status="TraceLineStatus.Pending">
+                            <TraceIcon><Icon Data="LucideIcons.Circle" /></TraceIcon>
+                            <TraceTitle>Run the type checker</TraceTitle>
+                        </TraceLine>
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string ContentCode = """
+        public sealed class PlanContent(string title, IReadOnlyList<PlanStep> steps) : AIContent
+        {
+            public string Title { get; } = title;
+            public IReadOnlyList<PlanStep> Steps { get; } = steps;
+        }
+
+        yield return new ChatResponseUpdate(ChatRole.Assistant, [new PlanContent(title, steps)]);
+        """;
+
+    private const string RenderCode = "var plan = message.Contents.OfType<PlanContent>().LastOrDefault();";
+
+    private const string RegisterCode = """
+        var options = new JsonSerializerOptions(AIJsonUtilities.DefaultOptions);
+        options.AddAIContentType<PlanContent>("plan");
+        """;
+}

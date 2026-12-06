@@ -1,0 +1,185 @@
+@using System.Text.Json
+@using Microsoft.Extensions.AI
+@implements IDisposable
+
+<div class="flex min-h-72 w-full max-w-sm flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            var agents = turn.Contents.OfType<FunctionCallContent>().Where(call => call.Name == "researchAgent").Select(call => call.CallId).ToList();
+            <Message>
+                <MessageContent Class="gap-4">
+                    @if (agents.Count > 0)
+                    {
+                        <Trace>
+                            @foreach (var callId in agents)
+                            {
+                                var result = turn.Result(callId);
+                                var status = result switch
+                                {
+                                    { Exception: null, Result: not null } => TraceLineStatus.None,
+                                    null when turn.Streaming => TraceLineStatus.Running,
+                                    _ => TraceLineStatus.Error,
+                                };
+                                @* The subagent's messages: what it reported while it ran, until its result has all of them. *@
+                                var messages = status == TraceLineStatus.None
+                                    ? Read<List<ChatMessage>>(result!)
+                                    : _chat.Progress.GetValueOrDefault(callId) as IReadOnlyList<ChatMessage> ?? [];
+                                RenderFragment line =
+                                    @<TraceLine Status="@status">
+                                        <TraceIcon><Icon Data="@StatusIcon(status)" class="@SpinWhile(status)" /></TraceIcon>
+                                        <TraceTitle>@Verb(status) the research subagent</TraceTitle>
+                                    </TraceLine>;
+                                if (messages.Count == 0)
+                                {
+                                    @line
+                                    continue;
+                                }
+                                var contents = messages.SelectMany(message => message.Contents).ToList();
+                                var report = string.Concat(messages.Where(message => message.Role == ChatRole.Assistant).Select(message => message.Text));
+                                <TraceCollapsible @key="callId" Open="true">
+                                    <TraceCollapsibleTrigger>@line</TraceCollapsibleTrigger>
+                                    <TraceCollapsibleContent KeepMounted="@true" Class="flex flex-col gap-3">
+                                        <Trace>
+                                            @foreach (var step in contents.OfType<FunctionCallContent>())
+                                            {
+                                                @StepLine(step, contents, running: status == TraceLineStatus.Running)
+                                            }
+                                        </Trace>
+                                        @if (report.Length > 0)
+                                        {
+                                            <p>@report</p>
+                                        }
+                                    </TraceCollapsibleContent>
+                                </TraceCollapsible>
+                            }
+                        </Trace>
+                    }
+                    @if (turn.Text is { Length: > 0 } text)
+                    {
+                        <p>@text</p>
+                    }
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    private static readonly (string Command, string Stdout)[] Steps =
+    [
+        ("grep -rn cacheKey scripts", "scripts/optimize-images.ts:14:  const cacheKey = process.env.COMMIT_SHA"),
+        ("sed -n 13,15p scripts/optimize-images.ts",
+            "const cacheDir = \".next/cache/images\"\nconst cacheKey = process.env.COMMIT_SHA\nconst cached = await restoreCache(cacheDir, cacheKey)"),
+        ("ls public/images | wc -l", "1240"),
+    ];
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("Why does image optimization rerun on every deploy?")
+        .Assistant(writer =>
+        {
+            var agent = writer.Tool("researchAgent", new Dictionary<string, object?> { ["task"] = "Find out why image optimization reruns on every deploy." })
+                .Sleep(600);
+            // The subagent's own chat: the function reports its messages as they stream, and returns them all.
+            for (var done = 0; done < Steps.Length; done++)
+            {
+                agent.Progress(SubagentAt(done)).Sleep(1000);
+            }
+            agent.Output(SubagentAt(Steps.Length, "The cache is keyed on the commit SHA, so every deploy misses it and optimizes all 1,240 images again."));
+            writer.Sleep(400);
+            writer.Text("Image optimization reruns because its cache is keyed on the commit SHA, which changes on every deploy. Key the cache on a hash of public/images instead, and unchanged images will be skipped.");
+        });
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
+
+    /// <summary>The subagent's messages with <paramref name="done"/> commands run, and the next one running.</summary>
+    private static List<ChatMessage> SubagentAt(int done, string? report = null)
+    {
+        var messages = new List<ChatMessage>();
+        for (var index = 0; index <= done && index < Steps.Length; index++)
+        {
+            var call = new FunctionCallContent($"step-{index}", "runCommand", new Dictionary<string, object?> { ["command"] = Steps[index].Command });
+            messages.Add(new ChatMessage(ChatRole.Assistant, [call]));
+            if (index < done)
+            {
+                messages.Add(new ChatMessage(ChatRole.Tool, [new FunctionResultContent(call.CallId, Steps[index].Stdout)]));
+            }
+        }
+        if (report is not null)
+        {
+            messages.Add(new ChatMessage(ChatRole.Assistant, report));
+        }
+        return messages;
+    }
+
+    /// <summary>One of the subagent's calls. A call with no result is running while the subagent runs, and failed after.</summary>
+    private static RenderFragment StepLine(FunctionCallContent step, IReadOnlyList<AIContent> contents, bool running)
+    {
+        var command = Argument(step, "command");
+        if (contents.OfType<FunctionResultContent>().FirstOrDefault(content => content.CallId == step.CallId) is { } result)
+        {
+            return @<TraceCollapsible @key="step.CallId">
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                        <TraceTitle>Ran @command</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <CodeBlock Size="CodeBlockSize.Sm">
+                        <CodeBlockContent Wrap="true" Class="max-h-64" Code="@(result.Result?.ToString())" />
+                    </CodeBlock>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>;
+        }
+        var status = running ? TraceLineStatus.Running : TraceLineStatus.Error;
+        return @<TraceLine @key="step.CallId" Status="@status">
+            <TraceIcon><Icon Data="@StatusIcon(status)" class="@SpinWhile(status)" /></TraceIcon>
+            <TraceTitle>@(running ? "Running" : "Failed to run") @command</TraceTitle>
+        </TraceLine>;
+    }
+
+    private static string Verb(TraceLineStatus status) => status switch
+    {
+        TraceLineStatus.Running => "Running",
+        TraceLineStatus.Error => "Failed to run",
+        _ => "Ran",
+    };
+
+    private static IconData StatusIcon(TraceLineStatus status) => status switch
+    {
+        TraceLineStatus.Running => LucideIcons.LoaderCircle,
+        TraceLineStatus.Error => LucideIcons.CircleAlert,
+        _ => LucideIcons.CircleCheck,
+    };
+
+    private static string? SpinWhile(TraceLineStatus status) => status == TraceLineStatus.Running ? "animate-spin" : null;
+
+    /// <summary>An argument the model passed, as text. Its arguments are parsed from JSON.</summary>
+    private static string? Argument(FunctionCallContent call, string name) =>
+        call.Arguments?.TryGetValue(name, out var value) == true ? value?.ToString() : null;
+
+    /// <summary>What the tool returned: JSON, as functions from <c>AIFunctionFactory</c> return it.</summary>
+    private static T Read<T>(FunctionResultContent result) =>
+        ((JsonElement)result.Result!).Deserialize<T>(AIJsonUtilities.DefaultOptions)!;
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

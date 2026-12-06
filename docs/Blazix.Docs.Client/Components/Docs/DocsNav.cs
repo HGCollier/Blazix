@@ -42,6 +42,7 @@ internal static class DocsNav
         new("Introduction", "/docs"),
         new("Installation", "/docs/installation"),
         new("Components", "/docs/components"),
+        new("AI Elements", "/docs/ai-elements", IsNew: true),
         new("blazix.json", "/docs/blazix-json"),
         new("Theming", "/docs/theming"),
         new("Icons", "/docs/icons"),
@@ -90,6 +91,7 @@ internal static class DocsNav
         new("Item", "/docs/components/item"),
         new("Kbd", "/docs/components/kbd"),
         new("Label", "/docs/components/label"),
+        new("Markdown", "/docs/components/markdown"),
         new("Marker", "/docs/components/marker"),
         new("Menubar", "/docs/components/menubar"),
         new("Message", "/docs/components/message"),
@@ -120,6 +122,32 @@ internal static class DocsNav
         new("Tooltip", "/docs/components/tooltip"),
         new("Trace", "/docs/components/trace", IsNew: true),
         new("Typography", "/docs/components/typography"),
+    ];
+
+    /// <summary>The AI Elements: patterns for agentic interfaces, each a composition of the components.</summary>
+    private static readonly IReadOnlyList<DocsLink> AiElements =
+    [
+        new("Chain of Thought", "/docs/ai-elements/chain-of-thought"),
+        new("Chat", "/docs/ai-elements/chat"),
+        new("Checkpoint", "/docs/ai-elements/checkpoint"),
+        new("Confirmation", "/docs/ai-elements/confirmation"),
+        new("Context", "/docs/ai-elements/context"),
+        new("File Tree", "/docs/ai-elements/file-tree"),
+        new("Inline Citation", "/docs/ai-elements/inline-citation"),
+        new("Message", "/docs/ai-elements/message"),
+        new("Model Selector", "/docs/ai-elements/model-selector"),
+        new("Plan", "/docs/ai-elements/plan"),
+        new("Prompt Input", "/docs/ai-elements/prompt-input"),
+        new("Queue", "/docs/ai-elements/queue"),
+        new("Reasoning", "/docs/ai-elements/reasoning"),
+        new("Sources", "/docs/ai-elements/sources"),
+        new("Stack Trace", "/docs/ai-elements/stack-trace"),
+        new("Subagent", "/docs/ai-elements/subagent"),
+        new("Suggestion", "/docs/ai-elements/suggestion"),
+        new("Task", "/docs/ai-elements/task"),
+        new("Terminal", "/docs/ai-elements/terminal"),
+        new("Test Results", "/docs/ai-elements/test-results"),
+        new("Tool", "/docs/ai-elements/tool"),
     ];
 
     /// <summary>The form guides, one per validation library.</summary>
@@ -215,10 +243,11 @@ internal static class DocsNav
         [
             new DocsGroup("Overview", GuidePages),
             new DocsGroup("Components", Components),
+            new DocsGroup("AI Elements", AiElements),
             new DocsGroup("Forms", Forms),
             new DocsGroup("Utilities", Utilities),
         ],
-        [.. GuidePages, .. Components, new DocsLink("Forms", "/docs/forms"), .. Forms, .. Utilities]);
+        [.. GuidePages, .. Components, .. AiElements, new DocsLink("Forms", "/docs/forms"), .. Forms, .. Utilities]);
 
     /// <summary>The primitives: the headless <c>Blazix.Primitives</c> package.</summary>
     public static readonly DocsSet PrimitivesSet = new(

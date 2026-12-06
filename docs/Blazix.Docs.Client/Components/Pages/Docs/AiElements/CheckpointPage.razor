@@ -1,0 +1,44 @@
+@page "/docs/ai-elements/checkpoint"
+
+<DocsPage Title="Checkpoint" Description="Marks a point in the conversation you can return to.">
+    <ComponentPreview Name="checkpoint-demo" PreviewClass="min-h-0" />
+    <p>Checkpoint is a point in the conversation you can return to. It is a <a href="/docs/components/marker">Marker</a> after a turn, with a Restore button. Restore keeps that turn and drops every message after it.</p>
+    <DocsHeading Title="Installation" />
+    <p>Checkpoint is built with the <a href="/docs/components/marker">Marker</a> and <a href="/docs/components/button">Button</a> components.</p>
+    <InstallationTabs Name="marker" With="button" />
+    <DocsHeading Title="Usage" />
+    <p>Render a marker after the turn, with a button that restores it.</p>
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <p>See <a href="/docs/components/marker#separator">Marker</a>.</p>
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Restore replaces the conversation with the messages up to and including that turn. Every later turn is removed. Send a new message to continue from there.</p>
+    <CodeFigure Code="@RestoreCode" Language="csharp" LineNumbers="true" />
+    <p>Microsoft.Extensions.AI has no data parts. To keep a checkpoint with its turn, add it to the reply as a content of your own, a class that derives from <code>AIContent</code>, as in <a href="/docs/ai-elements/plan#microsoft-extensions-ai">Plan</a>.</p>
+    <CodeFigure Code="@ContentCode" Language="csharp" LineNumbers="true" />
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Marker Variant="MarkerVariant.Separator">
+            <MarkerContent Class="inline-flex items-center gap-2">
+                @label
+                <Button Size="ButtonSize.Xs" Variant="ButtonVariant.Outline" @onclick="Restore">Restore</Button>
+            </MarkerContent>
+        </Marker>
+        """;
+
+    private const string RestoreCode = """
+        var index = _messages.FindIndex(message => message.MessageId == messageId);
+        _messages.RemoveRange(index + 1, _messages.Count - index - 1);
+        """;
+
+    private const string ContentCode = """
+        public sealed class CheckpointContent(string label) : AIContent
+        {
+            public string Label { get; } = label;
+        }
+
+        _messages.AddMessages(updates);
+        _messages[^1].Contents.Add(new CheckpointContent("Button renamed"));
+        """;
+}

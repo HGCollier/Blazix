@@ -1,0 +1,35 @@
+@* A line for the model's reasoning: open while the model thinks, closed when it's done, unless the person opens or closes it. *@
+@if (Text.Length == 0)
+{
+    @Line
+}
+else
+{
+    <TraceCollapsible Open="@(_open ?? Running)" OpenChanged="@(open => _open = open)">
+        <TraceCollapsibleTrigger>@Line</TraceCollapsibleTrigger>
+        <TraceCollapsibleContent Class="whitespace-pre-wrap">@Text</TraceCollapsibleContent>
+    </TraceCollapsible>
+}
+
+@code {
+    /// <summary>The reasoning so far.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    /// <summary>Whether the model is still writing it.</summary>
+    [Parameter] public bool Running { get; set; }
+
+    /// <summary>Whether the line starts open. Without it, the line is open while it runs.</summary>
+    [Parameter] public bool? DefaultOpen { get; set; }
+
+    private bool? _open;
+
+    protected override void OnInitialized() => _open = DefaultOpen;
+
+    private RenderFragment Line =>
+        @<TraceLine Status="@(Running ? TraceLineStatus.Running : TraceLineStatus.None)">
+            <TraceIcon>
+                <Icon Data="@(Running ? LucideIcons.LoaderCircle : LucideIcons.CircleCheck)" class="@(Running ? "animate-spin" : null)" />
+            </TraceIcon>
+            <TraceTitle>@(Running ? "Thinking" : "Thought")</TraceTitle>
+        </TraceLine>;
+}

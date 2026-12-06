@@ -1,0 +1,40 @@
+<Trace Class="max-w-sm">
+    <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+            <TraceLine>
+                <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                <TraceTitle>Ran git status --short</TraceTitle>
+            </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent>
+            <CodeBlock Size="CodeBlockSize.Sm">
+                <CodeBlockContent Wrap="true" Class="max-h-64" Code="@GitStatus" />
+            </CodeBlock>
+        </TraceCollapsibleContent>
+    </TraceCollapsible>
+    <TraceCollapsible>
+        <TraceCollapsibleTrigger>
+            <TraceLine Status="TraceLineStatus.Error">
+                <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+                <TraceTitle>Failed to run pnpm dev</TraceTitle>
+            </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent>
+            <CodeBlock Size="CodeBlockSize.Sm">
+                <CodeBlockContent Wrap="true" Class="max-h-64">Command timed out after 120 seconds.</CodeBlockContent>
+            </CodeBlock>
+        </TraceCollapsibleContent>
+    </TraceCollapsible>
+    <TraceLine>
+        <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+        <TraceTitle>Denied rm -rf dist</TraceTitle>
+    </TraceLine>
+    <TraceLine Status="TraceLineStatus.Running">
+        <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
+        <TraceTitle>Running pnpm test</TraceTitle>
+    </TraceLine>
+</Trace>
+
+@code {
+    private const string GitStatus = " M app/api/chat/route.ts\n M components/chat.tsx";
+}

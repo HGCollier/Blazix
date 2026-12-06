@@ -1,9 +1,12 @@
 # Chat & Messaging
 
 Conversation UIs compose the chat components: `MessageScroller` (the scrolling conversation), `Message` (a row),
-`Bubble` (a message surface), `Attachment` (a file), `Marker` (a system note or divider) and `Trace` (assistant activity).
-Add them with `dnx -y Blazix.Cli add message-scroller message bubble attachment marker trace`, and read each page
-(`docs message-scroller` ...) before building: they cover streaming, history loading and animation.
+`Bubble` (a message surface), `Markdown` (a reply's text), `Attachment` (a file), `Marker` (a system note or divider)
+and `Trace` (assistant activity). Add them with
+`dnx -y Blazix.Cli add message-scroller message bubble markdown attachment marker trace`, and read each page
+(`docs message-scroller` ...) before building: they cover streaming, history loading and animation. For an agent's
+chat, the AI Elements compose them into patterns that render Microsoft.Extensions.AI messages, such as
+`ai-elements/chat`, `ai-elements/message` and `ai-elements/tool`: `docs ai-elements --md` lists them.
 
 ## Contents
 
@@ -76,7 +79,8 @@ raw `overflow-y-auto` container. The parts nest in a fixed order:
 - Consecutive messages from one sender go in a `MessageGroup`; stacked bubbles in a `BubbleGroup`.
 - `BubbleVariant`: `Default`, `Secondary`, `Muted`, `Tinted`, `Outline`, `Ghost` (an assistant's plain text), `Destructive` (a failed send).
 - `BubbleReactions` shows reactions on a bubble.
-- Render an assistant's Markdown inside a `typeset typeset-chat` container (`typeset.css`, see `docs typeset`), and code in `CodeBlock`.
+- Render an assistant's reply with `Markdown` (`docs markdown`), and pass `Streaming` while it streams: it heals
+  unfinished syntax as the text arrives, keeps raw HTML as text, and puts fenced code in a `CodeBlock`.
 
 ---
 

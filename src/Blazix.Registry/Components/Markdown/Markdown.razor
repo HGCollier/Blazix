@@ -1,0 +1,247 @@
+@namespace Blazix.Registry
+@using Markdig
+@using Markdig.Extensions.EmphasisExtras
+@using Markdig.Extensions.TaskLists
+@using Markdig.Syntax
+@using Markdig.Syntax.Inlines
+@using MarkdigCodeBlock = Markdig.Syntax.CodeBlock
+@using MarkdigTable = Markdig.Extensions.Tables.Table
+@using MarkdigTableCell = Markdig.Extensions.Tables.TableCell
+@using MarkdigTableRow = Markdig.Extensions.Tables.TableRow
+@using TableColumnAlign = Markdig.Extensions.Tables.TableColumnAlign
+@using static Blazix.Registry.ClassNames
+
+<div data-slot="markdown" @attributes="AdditionalAttributes"
+     class="@Cn("w-full min-w-0 space-y-4 overflow-hidden whitespace-normal [&>*:first-child]:mt-0 [&>*:last-child]:mb-0", Class)">
+    @RenderBlocks(_document)
+</div>
+
+@code {
+    // GitHub Flavored Markdown: tables, strikethrough, bare URLs and task lists. Raw HTML stays text, so a reply can't
+    // inject markup.
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+        .UsePipeTables()
+        .UseEmphasisExtras(EmphasisExtraOptions.Strikethrough)
+        .UseAutoLinks()
+        .UseTaskLists()
+        .DisableHtml()
+        .Build();
+
+    private const string LinkClasses = "wrap-anywhere font-medium text-primary underline";
+
+    private MarkdownDocument _document = [];
+
+    /// <summary>The Markdown to render.</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>Whether the text is still streaming. A code block whose closing fence hasn't arrived can't be copied yet.</summary>
+    [Parameter] public bool Streaming { get; set; }
+
+    /// <summary>
+    /// Heals unfinished Markdown before it renders, with <see cref="Remend"/>: an open <c>**</c> or a half-written link shows as
+    /// it will once it's done, instead of as raw syntax. Defaults to true.
+    /// </summary>
+    [Parameter] public bool ParseIncompleteMarkdown { get; set; } = true;
+
+    /// <summary>Which completions the healing makes. By default, every one but <c>InlineKatex</c>.</summary>
+    [Parameter] public RemendOptions? RemendOptions { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        var text = Text ?? "";
+        _document = Markdig.Markdown.Parse(ParseIncompleteMarkdown ? Remend.Heal(text, RemendOptions) : text, Pipeline);
+    }
+
+    private RenderFragment RenderBlocks(IEnumerable<Block> blocks) => builder =>
+    {
+        foreach (var block in blocks)
+        {
+            builder.AddContent(0, RenderBlock(block));
+        }
+    };
+
+    private RenderFragment RenderBlock(Block block) => block switch
+    {
+        HeadingBlock heading => RenderHeading(heading),
+        ParagraphBlock paragraph => @<p>@RenderInlines(paragraph.Inline)</p>,
+        ListBlock list => RenderList(list),
+        QuoteBlock quote =>
+            @<blockquote class="my-4 border-s-4 border-muted-foreground/30 ps-4 text-muted-foreground italic">@RenderBlocks(quote)</blockquote>,
+        ThematicBreakBlock => @<hr class="my-6 border-border" />,
+        FencedCodeBlock fenced => RenderCode(fenced.Lines.ToString(), fenced.Info, Streaming && fenced.ClosingFencedCharCount == 0),
+        MarkdigCodeBlock indented => RenderCode(indented.Lines.ToString(), null, false),
+        MarkdigTable table => RenderTable(table),
+        // Link reference definitions render nothing of their own
+        _ => _ => { },
+    };
+
+    private RenderFragment RenderHeading(HeadingBlock heading) => builder =>
+    {
+        var level = Math.Clamp(heading.Level, 1, 6);
+        builder.OpenElement(0, $"h{level}");
+        builder.AddAttribute(1, "class", level switch
+        {
+            1 => "mt-6 mb-2 text-3xl font-semibold",
+            2 => "mt-6 mb-2 text-2xl font-semibold",
+            3 => "mt-6 mb-2 text-xl font-semibold",
+            4 => "mt-6 mb-2 text-lg font-semibold",
+            5 => "mt-6 mb-2 text-base font-semibold",
+            _ => "mt-6 mb-2 text-sm font-semibold",
+        });
+        builder.AddContent(2, RenderInlines(heading.Inline));
+        builder.CloseElement();
+    };
+
+    private RenderFragment RenderList(ListBlock list) => list.IsOrdered
+        ? @<ol start="@(list.OrderedStart is null or "1" ? null : list.OrderedStart)"
+               class="list-inside list-decimal whitespace-normal [li_&]:ps-6">@RenderItems(list)</ol>
+        : @<ul class="list-inside list-disc whitespace-normal [li_&]:ps-6">@RenderItems(list)</ul>;
+
+    private RenderFragment RenderItems(ListBlock list) => builder =>
+    {
+        foreach (var item in list.OfType<ListItemBlock>())
+        {
+            builder.AddContent(0, @<li class="py-1 [&>p]:inline">@RenderItemContent(item)</li>);
+        }
+    };
+
+    // An item that's a single paragraph renders its text without the paragraph
+    private RenderFragment RenderItemContent(ContainerBlock item) =>
+        item is [ParagraphBlock paragraph] ? RenderInlines(paragraph.Inline) : RenderBlocks(item);
+
+    private static RenderFragment RenderCode(string source, string? language, bool incomplete) =>
+        @<CodeBlock>
+            <CodeBlockHeader>
+                <CodeBlockTitle>@(string.IsNullOrEmpty(language) ? "text" : language)</CodeBlockTitle>
+                <CodeBlockActions>
+                    <CodeBlockCopyButton Value="@source" disabled="@incomplete" />
+                </CodeBlockActions>
+            </CodeBlockHeader>
+            <CodeBlockContent Code="@source" LineNumbers="true" />
+        </CodeBlock>;
+
+    private RenderFragment RenderTable(MarkdigTable table) =>
+        @<div class="my-4 flex flex-col gap-2 rounded-lg border border-border bg-sidebar p-2">
+            @* A wide table scrolls, so the region takes focus for keyboard scrolling *@
+            <div role="region" aria-label="Table" tabindex="0"
+                 class="overflow-x-auto rounded-md border border-border bg-background outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                <table class="w-full border-collapse divide-y divide-border">
+                    <thead class="bg-muted/80">@RenderRows(table, header: true)</thead>
+                    <tbody class="divide-y divide-border">@RenderRows(table, header: false)</tbody>
+                </table>
+            </div>
+        </div>;
+
+    private RenderFragment RenderRows(MarkdigTable table, bool header) => builder =>
+    {
+        foreach (var row in table.OfType<MarkdigTableRow>().Where(row => row.IsHeader == header))
+        {
+            builder.OpenElement(0, "tr");
+            builder.AddAttribute(1, "class", "border-border");
+            var column = 0;
+            foreach (var cell in row.OfType<MarkdigTableCell>())
+            {
+                builder.OpenElement(2, header ? "th" : "td");
+                builder.AddAttribute(3, "class", header ? "px-4 py-2 text-start text-sm font-semibold whitespace-nowrap" : "px-4 py-2 text-sm");
+                builder.AddAttribute(4, "style", Alignment(table, column));
+                builder.AddContent(5, RenderItemContent(cell));
+                builder.CloseElement();
+                column++;
+            }
+            builder.CloseElement();
+        }
+    };
+
+    // The column's alignment, :-- :-: or --:, which reads the same in either direction
+    private static string? Alignment(MarkdigTable table, int column) =>
+        column < table.ColumnDefinitions.Count
+            ? table.ColumnDefinitions[column].Alignment switch
+            {
+                TableColumnAlign.Left => "text-align: left",
+                TableColumnAlign.Center => "text-align: center",
+                TableColumnAlign.Right => "text-align: right",
+                _ => null,
+            }
+            : null;
+
+    private RenderFragment RenderInlines(ContainerInline? container) => builder =>
+    {
+        if (container is null)
+        {
+            return;
+        }
+        foreach (var inline in container)
+        {
+            builder.AddContent(0, RenderInline(inline));
+        }
+    };
+
+    private RenderFragment RenderInline(Inline inline) => inline switch
+    {
+        LiteralInline literal => builder => builder.AddContent(0, literal.Content.ToString()),
+        CodeInline span => @<code class="rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.9em]">@span.Content</code>,
+        EmphasisInline { DelimiterChar: '~' } strikethrough => @<del>@RenderInlines(strikethrough)</del>,
+        EmphasisInline { DelimiterCount: >= 2 } strong => @<strong class="font-semibold">@RenderInlines(strong)</strong>,
+        EmphasisInline emphasis => @<em>@RenderInlines(emphasis)</em>,
+        LinkInline { IsImage: true } image => RenderImage(image),
+        LinkInline link => RenderLink(link.Url ?? "", link.Title, RenderInlines(link)),
+        AutolinkInline autolink => RenderLink(autolink.IsEmail ? "mailto:" + autolink.Url : autolink.Url, null, builder => builder.AddContent(0, autolink.Url)),
+        LineBreakInline { IsHard: true } => @<br />,
+        LineBreakInline => builder => builder.AddContent(0, "\n"),
+        HtmlEntityInline entity => builder => builder.AddContent(0, entity.Transcoded.ToString()),
+        TaskList task => @<input type="checkbox" checked="@task.Checked" disabled aria-label="@(task.Checked ? "Done" : "Not done")" class="me-2 align-middle" />,
+        ContainerInline container => RenderInlines(container),
+        _ => builder => builder.AddContent(0, inline.ToString()),
+    };
+
+    private static RenderFragment RenderLink(string url, string? title, RenderFragment content)
+    {
+        // A link whose URL is still streaming shows its text as a link, but goes nowhere yet
+        if (url == RemendLinks.IncompleteLink)
+        {
+            return @<span data-incomplete="true" class="@LinkClasses">@content</span>;
+        }
+        // A URL with a scheme other than http, https or mailto, like javascript:, keeps only its text
+        if (!IsAllowedUrl(url, allowMailto: true))
+        {
+            return content;
+        }
+        return @<a href="@url" title="@title" target="_blank" rel="noreferrer" class="@LinkClasses">@content<span class="sr-only"> (opens in a new tab)</span></a>;
+    }
+
+    private static RenderFragment RenderImage(LinkInline image)
+    {
+        var url = image.Url ?? "";
+        var alt = string.Concat(image.Descendants<LiteralInline>().Select(literal => literal.Content.ToString()));
+        // An image whose source is still streaming holds its place
+        if (url == RemendLinks.IncompleteImage)
+        {
+            return @<span data-incomplete="true" class="inline-block h-24 w-48 rounded-lg bg-muted motion-safe:animate-pulse"></span>;
+        }
+        if (!IsAllowedUrl(url, allowMailto: false))
+        {
+            return builder => builder.AddContent(0, alt);
+        }
+        return @<img src="@url" alt="@alt" title="@image.Title" class="max-w-full rounded-lg" />;
+    }
+
+    // A relative URL, or an absolute one with an allowed scheme. Browsers drop tabs, line breaks and control characters
+    // in a URL, so a script scheme split by a tab still runs: those go before the scheme is read.
+    private static bool IsAllowedUrl(string url, bool allowMailto)
+    {
+        var cleaned = string.Concat(url.Where(c => c > ' '));
+        var colon = cleaned.IndexOf(':');
+        var path = cleaned.IndexOfAny(['/', '?', '#']);
+        if (colon < 0 || (path >= 0 && path < colon))
+        {
+            return true;
+        }
+        var scheme = cleaned[..colon].ToLowerInvariant();
+        return scheme is "http" or "https" || (allowMailto && scheme == "mailto");
+    }
+}

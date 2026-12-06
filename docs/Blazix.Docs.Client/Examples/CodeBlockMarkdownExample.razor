@@ -1,0 +1,61 @@
+@implements IDisposable
+
+<div class="flex min-h-112 w-full max-w-md flex-col gap-4 py-6 text-sm">
+    @foreach (var turn in _chat.Turns)
+    {
+        <Message Align="MessageAlign.End">
+            <MessageContent>
+                <Bubble Align="BubbleAlign.End" Variant="BubbleVariant.Muted">
+                    <BubbleContent>@turn.Request.Text</BubbleContent>
+                </Bubble>
+            </MessageContent>
+        </Message>
+        @if (turn.Reply.Count > 0)
+        {
+            <Message>
+                <MessageContent>
+                    <Markdown Text="@turn.Text" Streaming="@turn.Streaming" />
+                </MessageContent>
+            </Message>
+        }
+    }
+    @if (!_chat.IsBusy)
+    {
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-auto self-start" @onclick="ReplayAsync">Replay</Button>
+    }
+</div>
+
+@code {
+    private const string Response = """
+        Wrap the value in a `useDebounce` hook. It returns the latest value once it stops changing for `delay` milliseconds.
+
+        ```tsx
+        export function useDebounce<T>(value: T, delay = 300) {
+          const [debounced, setDebounced] = React.useState(value)
+
+          React.useEffect(() => {
+            const timeout = setTimeout(() => setDebounced(value), delay)
+            return () => clearTimeout(timeout)
+          }, [value, delay])
+
+          return debounced
+        }
+        ```
+
+        Pass the debounced value to your fetch instead of the raw input.
+        """;
+
+    private static readonly ScriptedChat Chat = new ScriptedChat()
+        .User("How do I debounce a search input in React?")
+        .Assistant(Response);
+
+    private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 30);
+
+    private async Task ReplayAsync()
+    {
+        _chat.Reset(0);
+        await _chat.SendAsync(Chat.Get(1)[0], () => InvokeAsync(StateHasChanged));
+    }
+
+    public void Dispose() => _chat.Dispose();
+}

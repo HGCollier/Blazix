@@ -1,0 +1,137 @@
+@using Microsoft.Extensions.AI
+
+<div class="mx-auto w-full max-w-lg py-6">
+    <PromptForm @ref="_form" OnSubmit="@Send">
+        <InputFile @ref="_picker" OnChange="@Attach" multiple class="sr-only" tabindex="-1" aria-hidden="true" />
+        <InputGroup>
+            @if (_files.Count > 0)
+            {
+                <InputGroupAddon Align="InputGroupAddonAlign.BlockStart" Class="flex-wrap">
+                    @foreach (var file in _files)
+                    {
+                        <Attachment @key="file" Size="AttachmentSize.Sm">
+                            <AttachmentMedia><Icon Data="LucideIcons.FileText" /></AttachmentMedia>
+                            <AttachmentContent>
+                                <AttachmentTitle>@file.Name</AttachmentTitle>
+                            </AttachmentContent>
+                            <AttachmentActions>
+                                <AttachmentAction aria-label="@($"Remove {file.Name}")" @onclick="() => _files.Remove(file)">
+                                    <Icon Data="LucideIcons.X" />
+                                </AttachmentAction>
+                            </AttachmentActions>
+                        </Attachment>
+                    }
+                </InputGroupAddon>
+            }
+            <InputGroupTextarea Value="@_text" @oninput="@(e => _text = e.Value?.ToString() ?? "")"
+                                placeholder="Ask the agent to change your code..." aria-label="Message" Class="p-3" />
+            <InputGroupAddon Align="InputGroupAddonAlign.BlockEnd" Class="flex-wrap justify-end">
+                <InputGroupButton Size="InputGroupButtonSize.IconSm" Variant="ButtonVariant.Outline" Class="rounded-full"
+                                  aria-label="Attach files" @onclick="PickAsync">
+                    <Icon Data="LucideIcons.Plus" />
+                </InputGroupButton>
+                <DropdownMenu>
+                    <DropdownMenuTrigger>
+                        <Render>
+                            <InputGroupButton @attributes="context.Attributes" Size="InputGroupButtonSize.Sm" Variant="ButtonVariant.Outline"
+                                              aria-label="@($"Model: {CurrentModel.Name}")" Class="ml-auto">
+                                @CurrentModel.Name
+                                <Icon Data="LucideIcons.ChevronDown" />
+                            </InputGroupButton>
+                        </Render>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent Align="Align.Start" Class="w-48">
+                        <DropdownMenuRadioGroup @bind-Value="_model">
+                            @foreach (var provider in Providers)
+                            {
+                                @if (provider != Providers[0])
+                                {
+                                    <DropdownMenuSeparator />
+                                }
+                                <DropdownMenuGroup>
+                                    <DropdownMenuLabel>@provider.Name</DropdownMenuLabel>
+                                    @foreach (var model in provider.Models)
+                                    {
+                                        <DropdownMenuRadioItem Value="@model.Id" CloseOnClick="true">@model.Name</DropdownMenuRadioItem>
+                                    }
+                                </DropdownMenuGroup>
+                            }
+                        </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <DropdownMenu>
+                    <DropdownMenuTrigger>
+                        <Render>
+                            <InputGroupButton @attributes="context.Attributes" Size="InputGroupButtonSize.Sm" Variant="ButtonVariant.Outline"
+                                              aria-label="@($"Effort: {_effort}")">
+                                <span class="text-muted-foreground">Effort</span>
+                                @_effort
+                                <Icon Data="LucideIcons.ChevronDown" />
+                            </InputGroupButton>
+                        </Render>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent Align="Align.Start" Class="w-36">
+                        <DropdownMenuGroup>
+                            <DropdownMenuLabel>Effort</DropdownMenuLabel>
+                            <DropdownMenuRadioGroup Value="@_effort.ToString()" ValueChanged="@(value => _effort = Enum.Parse<ReasoningEffort>(value!))">
+                                @foreach (var effort in Efforts)
+                                {
+                                    <DropdownMenuRadioItem Value="@effort.ToString()" CloseOnClick="true">@effort</DropdownMenuRadioItem>
+                                }
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <InputGroupButton Type="ButtonType.Submit" Size="InputGroupButtonSize.IconSm" Variant="ButtonVariant.Default"
+                                  Class="rounded-full" Disabled="@(!CanSend)" aria-label="Send">
+                    <Icon Data="LucideIcons.ArrowUp" />
+                </InputGroupButton>
+            </InputGroupAddon>
+        </InputGroup>
+    </PromptForm>
+</div>
+
+@code {
+    private sealed record ChatModel(string Id, string Name);
+
+    private sealed record ModelProvider(string Name, ChatModel[] Models);
+
+    private static readonly ModelProvider[] Providers =
+    [
+        new("OpenAI", [new ChatModel("gpt-5", "GPT-5"), new ChatModel("gpt-5-mini", "GPT-5 mini")]),
+        new("Anthropic", [new ChatModel("claude-sonnet-4-5", "Claude Sonnet 4.5"), new ChatModel("claude-haiku-4-5", "Claude Haiku 4.5")]),
+    ];
+
+    private static readonly ReasoningEffort[] Efforts = [ReasoningEffort.Low, ReasoningEffort.Medium, ReasoningEffort.High];
+
+    /// <summary>A file the person picked. A class, so two files with the same name are still two attachments.</summary>
+    private sealed class PickedFile(string name)
+    {
+        public string Name { get; } = name;
+    }
+
+    private readonly List<PickedFile> _files = [];
+    private PromptForm _form = null!;
+    private InputFile _picker = null!;
+    private string _text = "";
+    private string? _model = "gpt-5";
+    private ReasoningEffort _effort = ReasoningEffort.Medium;
+
+    private ChatModel CurrentModel => Providers.SelectMany(provider => provider.Models).FirstOrDefault(model => model.Id == _model) ?? Providers[0].Models[0];
+
+    private bool CanSend => !string.IsNullOrWhiteSpace(_text);
+
+    private void Send()
+    {
+        if (!CanSend)
+        {
+            return;
+        }
+        _text = "";
+        _files.Clear();
+    }
+
+    private Task PickAsync() => _picker.Element is { } input ? _form.ClickAsync(input) : Task.CompletedTask;
+
+    private void Attach(InputFileChangeEventArgs e) => _files.AddRange(e.GetMultipleFiles(e.FileCount).Select(file => new PickedFile(file.Name)));
+}

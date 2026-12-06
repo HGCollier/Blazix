@@ -383,9 +383,9 @@ internal static partial class Commands
         }
         if (!options.SkipPackage)
         {
-            foreach (var package in plan.SelectMany(i => i.Packages).Distinct())
+            foreach (var (id, packageVersion) in plan.SelectMany(i => i.Packages).Distinct().Select(p => Registry.Package(p, version)))
             {
-                project.EnsurePackage(package, version);
+                project.EnsurePackage(id, packageVersion);
             }
         }
 

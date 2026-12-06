@@ -112,6 +112,26 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
+## remend
+
+The streaming Markdown healing in `src/Blazix.Registry/Components/Markdown` (`Remend.cs` and the `Remend*.cs` files beside it), translated to C# from remend at commit 825735d (after 1.5.1), part of Streamdown: https://github.com/vercel/streamdown/tree/main/packages/remend.
+
+```
+Copyright 2023 Vercel, Inc.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
+
 ## Icons
 
 The icon sets below, from their npm packages (`src/Blazix.Icons.Generator` reads them; nothing of them is in git but the components' icons). Each `Blazix.Icons.*` package also ships its set's license as `ICONS-LICENSE.txt`.

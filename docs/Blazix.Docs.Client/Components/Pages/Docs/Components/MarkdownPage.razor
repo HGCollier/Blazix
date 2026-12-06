@@ -1,0 +1,94 @@
+@page "/docs/components/markdown"
+
+<DocsPage Title="Markdown" Description="Renders Markdown, healing it while it streams so unfinished syntax never shows.">
+    <ComponentPreview Name="markdown-demo" PreviewClass="min-h-0" />
+    <p><code>Markdown</code> renders Markdown with <a href="https://github.com/xoofx/markdig">Markdig</a>. First it heals the text with <code>Remend</code>, a C# port of the remend package from <a href="https://streamdown.ai">Streamdown</a>: while a reply streams, an open <code>**</code> renders as bold and a half-written link as a link, instead of flashing as raw syntax. Fenced code renders in a <a href="/docs/components/code-block">Code Block</a>.</p>
+    <p>It's the Markdown of the <a href="/docs/ai-elements/message">Message</a> and <a href="/docs/ai-elements/chat">Chat</a> patterns, where shadcn/ui uses Streamdown.</p>
+    <DocsHeading Title="Installation" />
+    <InstallationTabs Name="markdown" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Features" />
+    <ul>
+        <li>GitHub Flavored Markdown: tables, strikethrough, bare URLs and task lists</li>
+        <li>Unfinished emphasis, code, links, images and math healed while the text streams</li>
+        <li>Fenced code in a <code>CodeBlock</code>, with its language and a copy button</li>
+        <li>Raw HTML shown as text, and only http, https and mailto links</li>
+        <li>Customizable styling through the <code>Class</code> parameter</li>
+    </ul>
+    <DocsHeading Title="Streaming" />
+    <p>Pass the text as it grows, with <code>Streaming</code> on until it ends. Turn healing off in the example to see what it hides.</p>
+    <ComponentPreview Name="markdown-streaming" PreviewClass="min-h-0" />
+    <CodeFigure Code="@StreamingCode" LineNumbers="true" />
+    <p>Healing runs on every render, and text that's complete comes back as it is. <code>Streaming</code> only marks a code block whose closing fence hasn't arrived, so its copy button waits for the whole block. Set <code>ParseIncompleteMarkdown="false"</code> to render the text exactly as it is.</p>
+    <DocsHeading Title="Code Blocks" />
+    <p>Fenced code renders in a <code>CodeBlock</code>, with the fence's language as its title and a copy button. <code>CodeBlock</code> doesn't highlight code, so <code>Markdown</code> doesn't either. See <a href="/docs/components/code-block#syntax-highlighting">Syntax Highlighting</a>.</p>
+    <DocsHeading Title="Remend" />
+    <p>To heal text yourself, call <code>Remend.Heal</code>. <code>RemendOptions</code> turns each completion on or off, and <code>Markdown</code> takes it as <code>RemendOptions</code>.</p>
+    <CodeFigure Code="@RemendCode" Language="csharp" LineNumbers="true" />
+    <DocsTable>
+        <table>
+            <thead><tr><th>Option</th><th>Heals</th><th>Default</th></tr></thead>
+            <tbody>
+                <tr><td><code>Bold</code></td><td><code>**text</code> to <code>**text**</code></td><td><code>true</code></td></tr>
+                <tr><td><code>BoldItalic</code></td><td><code>***text</code> to <code>***text***</code></td><td><code>true</code></td></tr>
+                <tr><td><code>Italic</code></td><td><code>*text</code> or <code>_text</code> to <code>*text*</code> or <code>_text_</code></td><td><code>true</code></td></tr>
+                <tr><td><code>Strikethrough</code></td><td><code>~~text</code> to <code>~~text~~</code></td><td><code>true</code></td></tr>
+                <tr><td><code>InlineCode</code></td><td><code>`code</code> to <code>`code`</code></td><td><code>true</code></td></tr>
+                <tr><td><code>Links</code></td><td><code>[text](url</code> to a link with a placeholder URL, which <code>Markdown</code> shows as a link that goes nowhere yet</td><td><code>true</code></td></tr>
+                <tr><td><code>Images</code></td><td><code>![alt](url</code> to an image with a placeholder source, which <code>Markdown</code> shows as a placeholder</td><td><code>true</code></td></tr>
+                <tr><td><code>LinkMode</code></td><td>Whether an unfinished link stays a link (<code>Protocol</code>) or shows its text only (<code>TextOnly</code>)</td><td><code>Protocol</code></td></tr>
+                <tr><td><code>Katex</code></td><td><code>$$math</code> to <code>$$math$$</code></td><td><code>true</code></td></tr>
+                <tr><td><code>InlineKatex</code></td><td><code>$math</code> to <code>$math$</code>. Off, since a lone <code>$</code> is more often money</td><td><code>false</code></td></tr>
+                <tr><td><code>HtmlTags</code></td><td>Drops an HTML tag still streaming at the end, like <code>&lt;custom</code></td><td><code>true</code></td></tr>
+                <tr><td><code>SetextHeadings</code></td><td>Keeps a trailing <code>-</code> or <code>=</code> from turning the line above into a heading</td><td><code>true</code></td></tr>
+                <tr><td><code>SingleTilde</code></td><td>Escapes the <code>~</code> in <code>20~25</code>, so it isn't strikethrough</td><td><code>true</code></td></tr>
+                <tr><td><code>ComparisonOperators</code></td><td>Escapes the <code>&gt;</code> in <code>- &gt; 25</code>, so it doesn't start a quote</td><td><code>true</code></td></tr>
+                <tr><td><code>Handlers</code></td><td>Steps of your own, run with the built-in ones by priority</td><td>None</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <p><code>Remend</code> follows remend line by line. Its output matches remend's on every input in remend's test suite, and on every prefix of four streamed documents. A <code>RemendHandler</code> has no name, since remend never reads the name of a handler of your own.</p>
+    <DocsHeading Title="Security" />
+    <p>A reply comes from a model, so <code>Markdown</code> doesn't trust it.</p>
+    <ul>
+        <li>Raw HTML renders as text: Markdig's <code>DisableHtml</code> escapes it.</li>
+        <li>A link keeps only an http, https, mailto or relative URL. Any other, like <code>javascript:</code>, renders as its text.</li>
+        <li>An image keeps only an http, https or relative source.</li>
+        <li>Links open in a new tab, with <code>rel="noreferrer"</code>.</li>
+    </ul>
+    <DocsHeading Title="Differences from Streamdown" />
+    <p><code>Markdown</code> renders what shadcn/ui's AI Elements show with Streamdown. It doesn't port the rest of Streamdown:</p>
+    <ul>
+        <li>No syntax highlighting, math or Mermaid diagrams. <code>$$</code> math still heals, and shows as text.</li>
+        <li>No table, code or image controls. shadcn/ui turns them off too.</li>
+        <li>Raw HTML shows as text, where Streamdown renders it through a sanitizer.</li>
+        <li>No footnotes, and strikethrough takes <code>~~</code> only, where GitHub also takes a single <code>~</code>.</li>
+    </ul>
+    <DocsHeading Title="Accessibility" />
+    <ul>
+        <li>Headings keep their levels, so render the text where its headings fit the page's outline.</li>
+        <li>Links say "(opens in a new tab)" to screen readers.</li>
+        <li>A task list's checkboxes are disabled, and named by whether the task is done.</li>
+        <li>An image keeps its alt text. While its source streams, a placeholder holds its place.</li>
+    </ul>
+    <DocsHeading Title="RTL" />
+    <p>To enable RTL support in Blazix, see the <a href="/docs/rtl">RTL configuration guide</a>.</p>
+    <ComponentPreview Name="markdown-rtl" Direction="rtl" PreviewClass="min-h-0" />
+    <DocsHeading Title="API Reference" />
+    <ApiReference Name="markdown" />
+</DocsPage>
+
+@code {
+    private const string UsageCode = """<Markdown Text="@reply" />""";
+
+    private const string StreamingCode = """<Markdown Text="@_text" Streaming="@_streaming" />""";
+
+    private const string RemendCode = """
+        Remend.Heal("Some **bold");
+        // Some **bold**
+
+        Remend.Heal("See [the docs](https://blazix-ui.com/do", new RemendOptions(LinkMode: RemendLinkMode.TextOnly));
+        // See the docs
+        """;
+}

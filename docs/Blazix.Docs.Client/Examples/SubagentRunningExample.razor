@@ -1,0 +1,22 @@
+<Trace Class="max-w-sm">
+    <TraceCollapsible Open="true">
+        <TraceCollapsibleTrigger>
+            <TraceLine Status="TraceLineStatus.Running">
+                <TraceIcon><Icon Data="LucideIcons.LoaderCircle" class="animate-spin" /></TraceIcon>
+                <TraceTitle>Running the research agent</TraceTitle>
+            </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent KeepMounted="@true">
+            <Trace>
+                <TraceLine>
+                    <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
+                    <TraceTitle>Ran grep -rn cacheKey scripts</TraceTitle>
+                </TraceLine>
+                <TraceLine Status="TraceLineStatus.Running">
+                    <TraceIcon><Icon Data="LucideIcons.LoaderCircle" class="animate-spin" /></TraceIcon>
+                    <TraceTitle>Running sed -n 13,15p scripts/optimize-images.ts</TraceTitle>
+                </TraceLine>
+            </Trace>
+        </TraceCollapsibleContent>
+    </TraceCollapsible>
+</Trace>

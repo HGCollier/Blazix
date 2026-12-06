@@ -156,7 +156,7 @@ These rules are **always enforced**. Each links to a file with Incorrect/Correct
 | Menus                      | `DropdownMenu`, `ContextMenu`, `Menubar`                                                                    |
 | Tooltips/info              | `Tooltip`, `HoverCard`, `Popover`                                                                           |
 | Code                       | `CodeBlock`                                                                                                 |
-| Chat / conversation UI     | `MessageScroller`, `Message`, `Bubble`, `Attachment`, `Marker`, `Trace`                                     |
+| Chat / conversation UI     | `MessageScroller`, `Message`, `Bubble`, `Markdown`, `Attachment`, `Marker`, `Trace` (patterns: `docs ai-elements`) |
 | Multi-step forms, surveys  | `Questionnaire`                                                                                             |
 
 ## Key Fields
@@ -182,6 +182,7 @@ with every example's whole source:
 ```bash
 dnx -y Blazix.Cli docs button dialog --md     # the pages themselves
 dnx -y Blazix.Cli docs charts/area --md       # the chart gallery: charts/area, /bar, /line, /pie, /radar, /radial, /tooltip
+dnx -y Blazix.Cli docs ai-elements/chat --md  # an AI Elements pattern: docs ai-elements lists them
 dnx -y Blazix.Cli docs --md                   # llms.txt: every page, with a line on each
 dnx -y Blazix.Cli docs                        # the guides' URLs: forms, theming, icons, dark mode, RTL...
 ```

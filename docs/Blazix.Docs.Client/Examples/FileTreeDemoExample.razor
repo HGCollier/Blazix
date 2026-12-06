@@ -1,0 +1,56 @@
+<div class="flex w-full max-w-xs flex-col py-6 text-sm">
+    @foreach (var node in Files)
+    {
+        @Node(node)
+    }
+</div>
+
+@code {
+    /// <summary>A file, or a folder with <paramref name="Children"/>.</summary>
+    private sealed record FileNode(string Name, string Path, FileNode[]? Children = null);
+
+    private static readonly FileNode[] Files =
+    [
+        new("app", "app",
+        [
+            new FileNode("layout.tsx", "app/layout.tsx"),
+            new FileNode("page.tsx", "app/page.tsx"),
+        ]),
+        new("components", "components",
+        [
+            new FileNode("ui", "components/ui", [new FileNode("button.tsx", "components/ui/button.tsx")]),
+            new FileNode("login-form.tsx", "components/login-form.tsx"),
+        ]),
+    ];
+
+    private string _selected = "components/ui/button.tsx";
+
+    private RenderFragment Node(FileNode node)
+    {
+        if (node.Children is { } children)
+        {
+            return @<Collapsible @key="node.Path" Open="true">
+                <CollapsibleTrigger Class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.Sm, "group w-full justify-start font-normal aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50")">
+                    <Icon Data="LucideIcons.ChevronRight" class="transition-transform group-data-panel-open:rotate-90" />
+                    <Icon Data="LucideIcons.Folder" />
+                    @node.Name
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    <div class="ml-4 flex flex-col">
+                        @foreach (var child in children)
+                        {
+                            @Node(child)
+                        }
+                    </div>
+                </CollapsibleContent>
+            </Collapsible>;
+        }
+        var selected = _selected == node.Path;
+        return @<Button @key="node.Path" Variant="ButtonVariant.Ghost" Size="ButtonSize.Sm"
+                        Class="@Cn("w-full justify-start font-normal", selected ? "bg-accent text-accent-foreground" : null)"
+                        aria-current="@(selected ? "true" : null)" @onclick="() => _selected = node.Path">
+            <Icon Data="LucideIcons.File" />
+            @node.Name
+        </Button>;
+    }
+}

@@ -1,0 +1,66 @@
+@page "/docs/ai-elements/sources"
+
+<DocsPage Title="Sources" Description="Displays the links the agent used for a reply.">
+    <ComponentPreview Name="sources-demo" PreviewClass="min-h-0" />
+    <p>Sources is a line that lists the links the agent used for a reply. It says how many there are, like "Used 3 sources", and opens into a link for each one.</p>
+    <p>Sources is built with <code>Trace</code> with a <code>TraceCollapsible</code> for the list.</p>
+    <DocsHeading Title="Installation" />
+    <p>Sources is built with the <a href="/docs/components/trace">Trace</a> component.</p>
+    <InstallationTabs Name="trace" />
+    <DocsHeading Title="Usage" />
+    <CodeFigure Code="@UsageCode" LineNumbers="true" />
+    <DocsHeading Title="Microsoft.Extensions.AI" />
+    <p>Collect the <code>CitationAnnotation</code>s on the contents of a message and render them after the text. The agent can cite the same page more than once, so dedupe them by <code>Url</code>.</p>
+    <CodeFigure Code="@SourcesCode" Language="csharp" LineNumbers="true" />
+    <p><code>Title</code> is optional on a <code>CitationAnnotation</code>. Fall back to the host of the URL. A citation can name a file by its <code>FileId</code> instead of a URL, so keep only the ones with a <code>Url</code>.</p>
+    <DocsHeading Title="Accessibility" />
+    <p>Each source is a plain link inside the list.</p>
+    <ul>
+        <li>Links open in a new tab. Add <code>sr-only</code> text, like "(opens in a new tab)", so screen readers announce it.</li>
+        <li>The arrow icon is decorative. The title is the name of the link.</li>
+        <li>The count in the trigger, like "Used 3 sources", tells the person what opens before they open it.</li>
+    </ul>
+    <DocsHeading Title="API Reference" />
+    <p>See <a href="/docs/components/trace#api-reference">Trace</a>.</p>
+</DocsPage>
+
+@code {
+    private const string UsageCode = """
+        <Trace>
+            <TraceCollapsible>
+                <TraceCollapsibleTrigger>
+                    <TraceLine>
+                        <TraceIcon><Icon Data="LucideIcons.Globe" /></TraceIcon>
+                        <TraceTitle>Used @sources.Count sources</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <Trace>
+                        @foreach (var source in sources)
+                        {
+                            <a href="@source.Url" target="_blank" rel="noreferrer">
+                                <TraceLine>
+                                    <TraceIcon><Icon Data="LucideIcons.Globe" /></TraceIcon>
+                                    <TraceTitle>
+                                        @(source.Title ?? source.Url!.Host)
+                                        <span class="sr-only"> (opens in a new tab)</span>
+                                    </TraceTitle>
+                                    <TraceIcon><Icon Data="LucideIcons.ArrowUpRight" /></TraceIcon>
+                                </TraceLine>
+                            </a>
+                        }
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+        """;
+
+    private const string SourcesCode = """
+        var sources = message.Contents
+            .SelectMany(content => content.Annotations ?? [])
+            .OfType<CitationAnnotation>()
+            .Where(citation => citation.Url is not null)
+            .DistinctBy(citation => citation.Url)
+            .ToList();
+        """;
+}

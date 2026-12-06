@@ -1,0 +1,90 @@
+@page "/docs/ai-elements"
+
+<DocsPage Title="AI Elements" Description="Patterns for agentic interfaces, built from Blazix components.">
+    <p>AI Elements are patterns for building agentic interfaces. Each one is a composition of Blazix components that you copy into your project. There is no package to install. The code is yours.</p>
+    <p>A <a href="/docs/ai-elements/chat">Chat</a> is a list of <a href="/docs/ai-elements/message">Message</a> turns inside a <a href="/docs/components/message-scroller">Message Scroller</a>. The steps an agent takes inside a turn, like <a href="/docs/ai-elements/reasoning">Reasoning</a>, <a href="/docs/ai-elements/tool">Tool</a> and <a href="/docs/ai-elements/plan">Plan</a>, are built on <a href="/docs/components/trace">Trace</a>, so every step has the same shape.</p>
+    <p>The patterns render the messages of <a href="https://learn.microsoft.com/dotnet/ai/microsoft-extensions-ai">Microsoft.Extensions.AI</a>. Each page has a section on the contents it renders. See <a href="#microsoft-extensions-ai">Microsoft.Extensions.AI</a> below.</p>
+    <DocsHeading Title="Patterns" />
+    <div class="mt-6 grid gap-4 sm:grid-cols-2">
+        @foreach (var (title, slug, description) in Patterns)
+        {
+            <a href="@($"/docs/ai-elements/{slug}")"
+               class="flex w-full flex-col items-start gap-1 rounded-2xl bg-(--surface) p-6 text-sm text-(--surface-foreground) no-underline! transition-colors hover:bg-(--surface)/80">
+                <div class="font-medium">@title</div>
+                <div class="leading-relaxed font-normal text-muted-foreground">@description</div>
+            </a>
+        }
+    </div>
+    <DocsHeading Title="Microsoft.Extensions.AI" Id="microsoft-extensions-ai" />
+    <p>An <code>IChatClient</code> streams a reply as <code>ChatResponseUpdate</code>s. Keep the conversation in a list of <code>ChatMessage</code>s, show the updates as they arrive, and add the reply's messages to the list once it ends:</p>
+    <CodeFigure Code="@StreamingCode" LineNumbers="true" />
+    <p><code>ToChatResponse</code> joins the updates into messages: text and reasoning that stream without a break become one content each. A reply that calls a tool is several messages. The call is in the assistant's message, its result comes back in a <code>ChatRole.Tool</code> message, and the model answers it in a new assistant message.</p>
+    <p>The examples on these pages stream from a scripted model, through the same <code>FunctionInvokingChatClient</code> that calls your tools. Their messages are the ones a real model's reply would have.</p>
+    <DocsHeading Title="Get Started" />
+    <Steps>
+        <Step>Add the components</Step>
+        <CliCommand Args="add trace code-block" />
+        <Step>Copy a pattern</Step>
+        <p>Open a pattern above and copy its code into your project. Each page lists any other components it needs.</p>
+    </Steps>
+    <Callout>
+        <strong>Missing an element?</strong> <a href="https://github.com/HGCollier/Blazix/issues">Open an issue</a> and tell us what you need.
+    </Callout>
+</DocsPage>
+
+@code {
+    private static readonly (string Title, string Slug, string Description)[] Patterns =
+    [
+        ("Chain of Thought", "chain-of-thought", "A summary that expands into the steps an agent took."),
+        ("Chat", "chat", "The thread. Message Scroller keeps your place while the reply streams."),
+        ("Checkpoint", "checkpoint", "A point in the conversation you can return to."),
+        ("Confirmation", "confirmation", "A prompt to approve or deny a tool before it runs."),
+        ("Context", "context", "How much of the context window the conversation has used."),
+        ("File Tree", "file-tree", "The files the agent changed, as a folder tree."),
+        ("Inline Citation", "inline-citation", "A source in the sentence that opens on hover."),
+        ("Message", "message", "One turn. The person's message, and the agent's reply with its actions."),
+        ("Model Selector", "model-selector", "Two menus. One picks the model the agent runs, the other picks how hard it thinks."),
+        ("Plan", "plan", "The steps the agent plans to take, and how far it has got."),
+        ("Prompt Input", "prompt-input", "A message field with attachments and a send button."),
+        ("Queue", "queue", "The agent's todo list, split into what is left and what is done."),
+        ("Reasoning", "reasoning", "The agent's thinking as it streams."),
+        ("Sources", "sources", "The links the agent used for a reply."),
+        ("Stack Trace", "stack-trace", "A failed tool call and its stack frames."),
+        ("Subagent", "subagent", "A subagent run, with its tool calls and result."),
+        ("Suggestion", "suggestion", "A short prompt you can send to the agent in one click."),
+        ("Task", "task", "The steps the agent takes, as it takes them."),
+        ("Terminal", "terminal", "A command the agent runs, with its output as it streams."),
+        ("Test Results", "test-results", "A test run by the agent, with its suites and failures."),
+        ("Tool", "tool", "A tool call the agent makes, from input to output."),
+    ];
+
+    private const string StreamingCode = """
+        @inject IChatClient ChatClient
+
+        @foreach (var message in _messages.Concat(_reply))
+        {
+            @* Render the message's contents, as each pattern shows. *@
+        }
+
+        @code {
+            private readonly List<ChatMessage> _messages = [];
+            private IList<ChatMessage> _reply = [];
+
+            private Task SendAsync(string text) => SendAsync(new ChatMessage(ChatRole.User, text));
+
+            private async Task SendAsync(ChatMessage message)
+            {
+                _messages.Add(message);
+                List<ChatResponseUpdate> updates = [];
+                await foreach (var update in ChatClient.GetStreamingResponseAsync(_messages))
+                {
+                    updates.Add(update);
+                    _reply = updates.ToChatResponse().Messages;
+                    StateHasChanged();
+                }
+                _messages.AddMessages(updates);
+                _reply = [];
+            }
+        }
+        """;
+}
