@@ -1,5 +1,6 @@
 using Blazix.Docs;
 using Blazix.Docs.Components;
+using Blazix.Docs.Markdown;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,6 +8,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveWebAssemblyComponents();
 builder.Services.AddDocsServices();
+// Each docs page as Markdown, and llms.txt: see MarkdownPages.
+builder.Services.AddMarkdownPages();
 
 // Development only: recompiles Tailwind as you edit, so hot reload shows new classes.
 builder.Services.AddTailwindWatcher();
@@ -30,6 +33,7 @@ app.UseHttpsRedirection();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+app.MapMarkdownPages();
 app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()
     .AddAdditionalAssemblies(typeof(DocsServices).Assembly);

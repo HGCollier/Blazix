@@ -22,20 +22,22 @@ Every command takes `-p, --project <path>` for a folder with several projects. F
 Sets up a Blazor project: Tailwind (the standalone CLI, no Node.js), theme tokens, usings, packages and `blazix.json`.
 
 ```bash
-dnx -y Blazix.Cli init [--dir Components/UI] [--rtl] [--icon-library <set>] [--skip-package]
+dnx -y Blazix.Cli init [--dir Components/UI] [--rtl] [--icon-library <set>] [--skip-package] [--keep-bootstrap]
 ```
 
 - `--dir`: where components go (default `Components/UI`). The namespace follows: `MyApp.Components.UI`.
 - `--rtl`: copy components right-to-left ready (`"rtl": true`).
 - `--icon-library`: `lucide` (default), `tabler`, `hugeicons`, `phosphor`, `remixicon`, `fontawesome`.
 - `--skip-package`: don't add package references.
+- `--keep-bootstrap`: leave the Bootstrap that `dotnet new`'s Blazor templates come with.
 
 What it changes, all plain files the user owns:
 
 - `Tailwind.targets`, imported in the .csproj: Tailwind builds `Styles/app.css` into `wwwroot/app.css` on each build.
 - `TailwindWatcher.cs` and a line in Program.cs: recompiles during `dotnet watch` (not in a standalone WebAssembly app).
 - `Styles/app.css` (entry point), `Styles/theme.css` (tokens), `Styles/Vendor/*` (animations, variants). An existing `wwwroot/app.css` moves to `Styles/site.css` and is imported.
-- A global using for `Blazix.Primitives`; the components' `@using` goes in `_Imports.razor` with the first component.
+- The template's Bootstrap: removes the `<link>` to it from `App.razor` or `index.html`, and the template `app.css`'s rules for links, `.btn-*`, `.form-*` and validation outlines. The template's `MainLayout` and `NavMenu` use Bootstrap's classes: replace them with `Sidebar`, then the user can delete `wwwroot/lib/bootstrap`.
+- A global using for `Blazix.Primitives`; the components' `@using` goes in `_Imports.razor` with the first component, and `Blazix.Icons` and the icon set's with the first component that has icons.
 - The `Blazix.Primitives` and icon packages.
 
 In a Blazor Web App with a `.Client` project, run it in either project or the solution folder: components,
@@ -115,14 +117,20 @@ With `--json` it always prints JSON and exits 0; a problem finding the project i
 ## docs
 
 ```bash
-dnx -y Blazix.Cli docs button dialog   # each component's page: examples with their code, and the API reference
-dnx -y Blazix.Cli docs                 # the guides
+dnx -y Blazix.Cli docs button dialog --md   # the pages as Markdown: examples with their whole code, and the API reference
+dnx -y Blazix.Cli docs --md                 # llms.txt: every page, with a line on each
+dnx -y Blazix.Cli docs button dialog        # their URLs
+dnx -y Blazix.Cli docs                      # the guides' URLs
 dnx -y Blazix.Cli docs field --json
 ```
 
 Accepts component names and guides: `installation`, `cli`, `blazix-json`, `theming`, `dark-mode`, `icons`, `rtl`,
-`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `charts` (the chart
-gallery), and the composed pages `data-table`, `date-picker`, `typography`. Fetch the URLs it prints.
+`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, the chart gallery's
+`charts/area`, `charts/bar`, `charts/line`, `charts/pie`, `charts/radar`, `charts/radial` and `charts/tooltip`, and the
+composed pages `data-table`, `date-picker`, `typography`.
+
+Use `--md` rather than fetching the URLs: a page fetched as HTML shows only the first lines of each example. The pages
+document the latest version. Each is also at its URL plus `.md`.
 
 ---
 

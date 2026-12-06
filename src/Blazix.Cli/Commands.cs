@@ -9,12 +9,12 @@ internal static partial class Commands
         blazix — copy Blazix components into your Blazor project as source you own.
 
         Usage:
-          blazix init [--project <path>] [--dir Components/UI] [--rtl] [--icon-library <name>] [--skip-package]
+          blazix init [--project <path>] [--dir Components/UI] [--rtl] [--icon-library <name>] [--skip-package] [--keep-bootstrap]
           blazix add <item...> | --all [--project <path>] [--overwrite] [--skip-package]
           blazix diff [item...] [--project <path>]
           blazix list [--project <path>]
           blazix info [--json] [--project <path>]
-          blazix docs [item...] [--json]
+          blazix docs [item...] [--md | --json]
           blazix migrate rtl [path] [--project <path>] [--yes]
           blazix migrate icons [path] [--from <name>] [--to <name>] [--yes] [--project <path>]
 
@@ -24,6 +24,9 @@ internal static partial class Commands
         --icon-library sets "iconLibrary" in blazix.json: the icon set the components draw their icons from. init and add
         install its package (Blazix.Icons.Lucide, .Tabler, ...): lucide (the default), tabler, hugeicons, phosphor,
         remixicon, fontawesome.
+
+        --keep-bootstrap leaves the Bootstrap that dotnet new's Blazor templates link. init otherwise removes the link
+        (Bootstrap's !important utilities override Tailwind's) and the template's app.css rules for Bootstrap's classes.
 
         --all adds every component, with the dependencies they need.
 
@@ -38,8 +41,8 @@ internal static partial class Commands
         info shows the project as the CLI sees it: blazix.json, the components you've added, the icon set, the render
         modes and the paths of the files you'd edit. --json prints it for agents and scripts, even when there's no project.
 
-        docs prints the docs page of each component (with its examples and API reference) or guide you name, and with no
-        names, the guides.
+        docs prints the URL of the docs page of each component (with its examples and API reference) or guide you name,
+        and with no names, the guides. --md prints the pages themselves, as Markdown with each example's whole source.
 
         Run without installing:  dnx Blazix.Cli <command>
         """;
@@ -87,6 +90,13 @@ internal static partial class Commands
         //    Vendor/ is third-party CSS (tw-animate-css and the variants), so it's
         //    replaced on every init; theme.css and app.css are the app's own and never overwritten.
         var siteCss = styles.MoveIfExists("wwwroot/app.css", "Styles/site.css");
+        if (!options.KeepBootstrap)
+        {
+            // A Blazor Web App's app.css moved to Styles/site.css; a standalone WebAssembly app's is wwwroot/css/app.css,
+            // which its index.html links and init leaves where it is.
+            StripTemplateCss(styles, "Styles/site.css");
+            StripTemplateCss(styles, "wwwroot/css/app.css");
+        }
         styles.WriteFile("Styles/Vendor/tw-animate.css", Registry.Read("Setup/Vendor/tw-animate.css"));
         styles.WriteFile("Styles/Vendor/variants.css", Registry.Read("Setup/Vendor/variants.css"));
         styles.WriteFile("Styles/theme.css", Registry.Read("Setup/theme.css"), overwrite: false);
@@ -114,6 +124,11 @@ internal static partial class Commands
         if (styles.IsWebAssembly)
         {
             styles.LinkStylesheetInIndexHtml("app.css");
+        }
+
+        if (!options.KeepBootstrap)
+        {
+            RemoveBootstrap(styles);
         }
 
         // 3. Usings. The primitives are a C# global using only: their enums (Side, Orientation...) work in pages,
@@ -148,6 +163,7 @@ internal static partial class Commands
         {
             // Running init in a project that already has components keeps their usings.
             AddComponentUsings(project, styles, ns);
+            AddIconUsings(project, styles, dir, iconLibrary, usesIcons: false);
         }
 
         // The components draw their icons from the set's package: shadcn's init installs its icon library the same way.
@@ -197,6 +213,50 @@ internal static partial class Commands
     }
 
     /// <summary>
+    /// Takes the template's rules for Bootstrap's classes out of its app.css, if the file is the template's: the link color
+    /// alone would turn the sidebar's links blue.
+    /// </summary>
+    private static void StripTemplateCss(Project styles, string relative)
+    {
+        var path = styles.FullPath(relative);
+        if (!File.Exists(path))
+        {
+            return;
+        }
+        var css = File.ReadAllText(path);
+        var removed = new List<string>();
+        var stripped = Bootstrap.StripTemplateRules(css, removed);
+        if (removed.Count == 0)
+        {
+            return;
+        }
+        File.WriteAllText(path, stripped);
+        Console.WriteLine($"  removed the template's {removed.Count} rules for Bootstrap and the controls the components style from {relative}"
+            + " (the link color, .btn-*, .form-*, the validation outlines, the font)");
+    }
+
+    /// <summary>The pages the templates link Bootstrap from: a Blazor Web App's <c>App.razor</c>, a standalone WebAssembly app's <c>index.html</c>.</summary>
+    private static readonly string[] BootstrapPages = ["Components/App.razor", "App.razor", "wwwroot/index.html"];
+
+    /// <summary>
+    /// Removes the link to the Bootstrap stylesheet dotnet new's Blazor templates come with: its utilities (.border, .rounded,
+    /// .shadow...) are !important and override Tailwind's. The template's NavMenu and MainLayout use its classes.
+    /// </summary>
+    private static void RemoveBootstrap(Project styles)
+    {
+        var removed = BootstrapPages
+            .Where(page => Bootstrap.RemoveLink(styles.FullPath(page)))
+            .ToList();
+        if (removed.Count == 0)
+        {
+            return;
+        }
+        Console.WriteLine($"  removed the Bootstrap stylesheet's <link> from {string.Join(" and ", removed)}: its !important utilities override Tailwind's");
+        Console.WriteLine("    The template's layout (MainLayout, NavMenu) uses Bootstrap's classes: replace it with Sidebar (dnx Blazix.Cli add sidebar),");
+        Console.WriteLine("    then delete wwwroot/lib/bootstrap. To keep Bootstrap, run init with --keep-bootstrap and add the <link> back.");
+    }
+
+    /// <summary>
     /// The projects whose Program.cs must register the services a component injects: the components project and,
     /// for a .Client, its host, which runs the same pages on the server (prerendering, Interactive Server and Auto).
     /// </summary>
@@ -228,12 +288,25 @@ internal static partial class Commands
     /// The components' @using, in their project and, for a .Client, its host: <c>App.razor</c> and the layouts can use them too.
     /// Only once there are components (see Init and Add).
     /// </summary>
-    private static void AddComponentUsings(Project components, Project styles, string ns)
+    private static void AddComponentUsings(Project components, Project styles, params string[] namespaces)
     {
-        components.AddRazorUsings(ns);
+        components.AddRazorUsings(namespaces);
         if (styles != components)
         {
-            styles.AddRazorUsings(ns);
+            styles.AddRazorUsings(namespaces);
+        }
+    }
+
+    /// <summary>
+    /// The icon set's @using (<c>Blazix.Icons</c> and, say, <c>Blazix.Icons.Lucide</c>), beside the components': pages draw
+    /// <c>&lt;Icon Data="LucideIcons.Search" /&gt;</c> too. Only once a component draws the set's icons, so its package is
+    /// referenced: a using of a namespace with no types fails the build (CS0234).
+    /// </summary>
+    private static void AddIconUsings(Project components, Project styles, string dir, string library, bool usesIcons)
+    {
+        if (usesIcons || ComponentSources(components, dir).Any(source => Icons.UsesLibrary(source, library)))
+        {
+            AddComponentUsings(components, styles, "Blazix.Icons", Icons.Namespace(library));
         }
     }
 
@@ -298,6 +371,7 @@ internal static partial class Commands
         // The first component gives the namespace types, so its @using goes in now (see Init).
         var (_, styles) = Layout(project);
         AddComponentUsings(project, styles, ns);
+        AddIconUsings(project, styles, dir, iconLibrary, usesIcons);
 
         if (!options.SkipPackage && plan.Any(i => i.UsesPrimitives))
         {
@@ -568,6 +642,12 @@ internal static partial class Commands
         {
             config["iconLibrary"] = to;
             WriteConfig(configPath, config);
+        }
+        if (swapped > 0)
+        {
+            // Pages that draw the new set's icons need its @using too; the old set's stays for the icons left as they were.
+            var (_, styles) = Layout(project);
+            AddComponentUsings(project, styles, "Blazix.Icons", Icons.Namespace(to));
         }
         if (!options.SkipPackage && swapped > 0)
         {

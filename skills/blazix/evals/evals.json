@@ -72,6 +72,21 @@
         "Puts the page in the .Client project with @rendermode InteractiveAuto",
         "Adds missing components with the CLI (dnx Blazix.Cli add alert-dialog toast) rather than writing them by hand"
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "In my Blazix app (lucide icons, pages set their own render mode), make an admin layout with a sidebar linking Dashboard, Customers and Settings that highlights the current page, and on the dashboard an area chart of monthly revenue with a 3 months / 6 months / 12 months range picker that always has a range selected.",
+      "expected_output": "A Sidebar whose SidebarMenuButtons render links through Render and set IsActive from NavigationManager; an AreaChart in a ChartContainer with a Margin; a ToggleGroup that cancels the empty change in OnValueChange; a render mode on the dashboard page.",
+      "files": [],
+      "expectations": [
+        "Marks the current page with IsActive on SidebarMenuButton, computed from NavigationManager, and re-renders on LocationChanged (unsubscribed in Dispose)",
+        "Renders each sidebar link through Render with @attributes=\"link.Attributes\" (or the Render context's name), not a NavLink's active class",
+        "Builds the chart with ChartContainer, AreaChart and Area, and a ChartConfig for its colors",
+        "Writes a chart margin as Margin (new Margin(...) or a number), not ChartMargin",
+        "Keeps one range selected by calling Cancel() in the ToggleGroup's OnValueChange when the value would be empty, rather than ignoring the empty value in ValueChanged",
+        "Puts @rendermode on the dashboard page, since a chart draws nothing when rendered statically",
+        "Read the docs with the CLI's docs --md (or the .md pages) rather than guessing the chart API"
+      ]
     }
   ]
 }

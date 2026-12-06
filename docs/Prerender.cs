@@ -12,6 +12,9 @@
 //
 // Pages are found by crawling links from / and from the @page directives under <sources dir> (default: docs/),
 // so a page nothing links to is still saved. Any page that doesn't return 200 fails the run.
+//
+// Each docs page is also saved as Markdown (/docs/components/button -> docs/components/button.md), with llms.txt
+// and llms-full.txt, as the app serves them (Blazix.Docs/Markdown/MarkdownPages.cs).
 
 using System.Diagnostics;
 using System.Net;
@@ -87,6 +90,7 @@ try
     var assets = new HashSet<string>(StringComparer.Ordinal);
     var failures = new List<string>();
     var pages = 0;
+    var markdownPages = 0;
 
     while (pending.TryDequeue(out var route))
     {
@@ -115,6 +119,19 @@ try
             Write(path + ".html", html);
             // Pages redirects /docs to /docs/ when a docs/ folder exists, so a page with child pages is saved there too.
             Write(path + "/index.html", html);
+            if (route.StartsWith("/docs", StringComparison.Ordinal) || route.StartsWith("/charts", StringComparison.Ordinal))
+            {
+                using var markdown = await http.GetAsync(route + ".md");
+                if (markdown.StatusCode == HttpStatusCode.OK)
+                {
+                    Write(path + ".md", await markdown.Content.ReadAsStringAsync());
+                    markdownPages++;
+                }
+                else
+                {
+                    failures.Add($"{route}.md: {(int)markdown.StatusCode}");
+                }
+            }
         }
         pages++;
 
@@ -131,7 +148,23 @@ try
         }
     }
 
-    // 3. Assets the pages reference that aren't files in wwwroot under that name (fingerprinted URLs).
+    // 3. The Markdown pages' index for agents (https://llmstxt.org), and all of them in one file. Before the assets: a
+    // page links llms.txt, which would otherwise be fetched as one.
+    foreach (var file in new[] { "llms.txt", "llms-full.txt" })
+    {
+        // Relative to the app's root, the client's base address.
+        using var response = await http.GetAsync(file);
+        if (response.StatusCode == HttpStatusCode.OK)
+        {
+            Write(file, await response.Content.ReadAsStringAsync());
+        }
+        else
+        {
+            failures.Add($"{file}: {(int)response.StatusCode}");
+        }
+    }
+
+    // 4. Assets the pages reference that aren't files in wwwroot under that name (fingerprinted URLs).
     var downloaded = 0;
     foreach (var asset in assets.Order(StringComparer.Ordinal))
     {
@@ -151,7 +184,7 @@ try
         downloaded++;
     }
 
-    Console.WriteLine($"Saved {pages} pages and {downloaded} fingerprinted assets to {outputDir}");
+    Console.WriteLine($"Saved {pages} pages ({markdownPages} as Markdown too) and {downloaded} fingerprinted assets to {outputDir}");
     if (failures.Count > 0)
     {
         await Console.Error.WriteLineAsync("Failed:\n  " + string.Join("\n  ", failures));
