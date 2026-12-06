@@ -12,6 +12,7 @@
 - Card structure
 - Button has no loading parameter
 - Links that look like buttons
+- The sidebar marks the current page with IsActive
 - TabsTrigger must be inside TabsList
 - Avatar always needs AvatarFallback
 - Use existing components instead of custom markup
@@ -236,6 +237,47 @@ Render the `Button` as an `<a>`, or give the `<a>` the button's classes:
 
 <a href="/login" class="@ButtonVariants.Get(ButtonVariant.Secondary, ButtonSize.Sm)">Login</a>
 ```
+
+---
+
+## The sidebar marks the current page with IsActive
+
+`SidebarMenuButton` styles `data-active` and sets `aria-current="page"` from `IsActive`. `NavLink` only adds an `active`
+class, which nothing styles. Render the link through `Render`, compare the URL, and re-render when it changes:
+
+```razor
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<SidebarMenuItem>
+    <SidebarMenuButton IsActive="@IsActive("customers")">
+        <Render Context="link">
+            <a @attributes="link.Attributes" href="customers"><Icon Data="LucideIcons.Users" /><span>Customers</span></a>
+        </Render>
+    </SidebarMenuButton>
+</SidebarMenuItem>
+
+@code {
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    // href is relative to the base URL ("" is the home page); customers is active on customers/42 too.
+    private bool IsActive(string href)
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var end = path.IndexOfAny(['?', '#']);
+        path = (end < 0 ? path : path[..end]).TrimEnd('/');
+        return href.Length == 0
+            ? path.Length == 0
+            : path.Equals(href, StringComparison.OrdinalIgnoreCase) || path.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}
+```
+
+The full example: `dnx -y Blazix.Cli docs sidebar --md`, under Active Link.
 
 ---
 

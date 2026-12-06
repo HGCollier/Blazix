@@ -144,6 +144,29 @@ With a label, use `FieldTitle` and point the group at it:
 </Field>
 ```
 
+Pressing the pressed item unpresses it, leaving `Value` empty. For a choice that always has a value (a time range, a
+view mode), cancel that change: the item stays pressed. Don't ignore the empty value in `ValueChanged` instead.
+
+```razor
+<ToggleGroup Variant="ToggleVariant.Outline" @bind-Value="_range" OnValueChange="KeepOne" aria-label="Time range">
+    <ToggleGroupItem Value="3m">3 months</ToggleGroupItem>
+    <ToggleGroupItem Value="6m">6 months</ToggleGroupItem>
+    <ToggleGroupItem Value="12m">12 months</ToggleGroupItem>
+</ToggleGroup>
+
+@code {
+    private IReadOnlyList<string>? _range = ["3m"];
+
+    private static void KeepOne(ValueChangeEventArgs<IReadOnlyList<string>> args)
+    {
+        if (args.Value.Count == 0)
+        {
+            args.Cancel();
+        }
+    }
+}
+```
+
 ---
 
 ## FieldSet + FieldLegend for grouping related fields

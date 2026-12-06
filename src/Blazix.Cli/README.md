@@ -9,6 +9,7 @@ dnx Blazix.Cli diff dropdown-menu  # what add --overwrite would change in your c
 dnx Blazix.Cli list                # what's available / installed
 dnx Blazix.Cli info --json         # the project as the CLI sees it, for agents and scripts
 dnx Blazix.Cli docs dialog         # the docs page of a component, or with no names, the guides
+dnx Blazix.Cli docs dialog --md    # the page itself, as Markdown with each example's whole code
 ```
 
 `dnx` ships with the .NET 10 SDK. To pin a version per repo instead:

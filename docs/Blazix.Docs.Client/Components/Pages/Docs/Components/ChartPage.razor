@@ -68,6 +68,17 @@
         <li><a href="/docs/components/chart#theming">Themes and Colors</a></li>
         <li><a href="/docs/components/chart#tooltip">Tooltip</a></li>
         <li><a href="/docs/components/chart#legend">Legend</a></li>
+        <li><a href="/docs/components/chart#chart-types">Other chart types</a></li>
+    </ul>
+    <DocsHeading Title="Chart Types" />
+    <p>Every chart is built the same way: swap <code>BarChart</code> and <code>Bar</code> for another chart and its series. An area chart is <code>AreaChart</code> with an <code>Area</code> for each series:</p>
+    <ComponentPreview Name="chart-area-default" />
+    <p>The other charts are <code>LineChart</code> with <code>Line</code>, <code>PieChart</code> with <code>Pie</code>, <code>RadarChart</code> with <code>Radar</code>, and <code>RadialBarChart</code> with <code>RadialBar</code>. The charts gallery has examples of each, with their code: <a href="/charts/area">area</a>, <a href="/charts/bar">bar</a>, <a href="/charts/line">line</a>, <a href="/charts/pie">pie</a>, <a href="/charts/radar">radar</a>, <a href="/charts/radial">radial</a> and <a href="/charts/tooltip">tooltip</a>.</p>
+    <p>A few names to know, as in Recharts:</p>
+    <ul>
+        <li>The space around a chart is a <code>Margin</code>: <code>Margin="new Margin(0, 12, 0, 12)"</code> (top, right, bottom, left), or <code>Margin="12"</code> for all four.</li>
+        <li>A series' curve is a <code>CurveType</code>: <code>Type="CurveType.Natural"</code>, <code>CurveType.Linear</code>, <code>CurveType.Step</code>...</li>
+        <li>Every series (<code>Area</code>, <code>Bar</code>, <code>Line</code>, <code>Pie</code>...) takes <code>DataKey</code>, <code>Name</code>, <code>Fill</code>, <code>FillOpacity</code>, <code>Stroke</code>, <code>StrokeWidth</code> and <code>StrokeDasharray</code>. They're declared once, on the base class <code>SeriesBase</code>, so Blazix.Charts' XML docs list them there rather than on each series.</li>
     </ul>
     <DocsHeading Title="Chart Config" />
     <p>The chart config is where you define the labels, icons and colors for a chart.</p>

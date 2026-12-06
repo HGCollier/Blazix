@@ -34,6 +34,9 @@ internal static partial class Icons
     public static bool UsesLibrary(string source, string library) =>
         source.Contains("Data=\"" + RegistryIcons.Sets[library].ClassName + ".", StringComparison.Ordinal);
 
+    /// <summary>The namespace of a set's icon class, which pages <c>@using</c>: <c>Blazix.Icons.Lucide</c> for <c>lucide</c>.</summary>
+    public static string Namespace(string library) => RegistryIcons.Sets[library].Namespace;
+
     /// <summary>The package a set's icons come from, which the commands add: <c>Blazix.Icons.Lucide</c> for lucide.</summary>
     public static string Package(string library) => "Blazix.Icons." + RegistryIcons.Sets[library].Parameter;
 

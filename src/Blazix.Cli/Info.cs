@@ -42,6 +42,13 @@ internal static partial class Commands
         ("shimmer", "/docs/utils/shimmer", "The shimmer utility"),
         ("skills", "/docs/skills", "The Blazix skill for AI coding agents"),
         ("charts", "/charts", "The chart gallery: area, bar, line, pie, radar and radial charts and tooltips, with their code"),
+        ("charts/area", "/charts/area", "Area charts, with their code"),
+        ("charts/bar", "/charts/bar", "Bar charts, with their code"),
+        ("charts/line", "/charts/line", "Line charts, with their code"),
+        ("charts/pie", "/charts/pie", "Pie and donut charts, with their code"),
+        ("charts/radar", "/charts/radar", "Radar charts, with their code"),
+        ("charts/radial", "/charts/radial", "Radial charts, with their code"),
+        ("charts/tooltip", "/charts/tooltip", "Chart tooltips, with their code"),
         ("data-table", "/docs/components/data-table", "Tables with sorting, filtering and pagination, built on Table"),
         ("date-picker", "/docs/components/date-picker", "Date pickers built from Popover and Calendar"),
         ("typography", "/docs/components/typography", "Styles for headings, paragraphs, lists and more"),
@@ -193,6 +200,10 @@ internal static partial class Commands
 
     public static int Docs(Options options)
     {
+        if (options is { Markdown: true, Json: true })
+        {
+            throw new CliException("--md prints the pages and --json their URLs: pass one");
+        }
         var components = Registry.All().Where(item => item.Name != "utils")
             .Select(item => (item.Name, Path: $"/docs/components/{item.Name}", Title: item.Description))
             .ToList();
@@ -205,6 +216,12 @@ internal static partial class Commands
                 ? page
                 : throw new CliException($"no docs page '{name}'. Components: {string.Join(", ", components.Select(c => c.Name))}. "
                     + $"Guides: {string.Join(", ", GuidePages.Select(g => g.Name))}.")).ToList();
+
+        if (options.Markdown)
+        {
+            // With no names, llms.txt: every page, with a line on each.
+            return PrintMarkdown(options.Items.Count == 0 ? ["/llms.txt"] : [.. wanted.Select(page => page.Path + ".md")]);
+        }
 
         if (options.Json)
         {
@@ -226,9 +243,47 @@ internal static partial class Commands
         }
         if (options.Items.Count > 0)
         {
-            Console.WriteLine("\nEach component's page has its examples, with their code, and its API reference.");
+            Console.WriteLine("\nEach component's page has its examples, with their code, and its API reference. To print the pages: --md");
         }
         return 0;
+    }
+
+    /// <summary>
+    /// Prints docs pages as Markdown, which the docs site saves beside each page (button.md beside button): every example's
+    /// whole source and the API reference, where a page fetched as HTML shows only the first lines of each example. The
+    /// site documents the latest version, as the URLs do.
+    /// </summary>
+    private static int PrintMarkdown(List<string> paths)
+    {
+        using var http = new HttpClient();
+        http.Timeout = TimeSpan.FromSeconds(30);
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Blazix.Cli");
+        var failed = 0;
+        for (var i = 0; i < paths.Count; i++)
+        {
+            var url = DocsSite + paths[i];
+            try
+            {
+                using var response = http.GetAsync(url).GetAwaiter().GetResult();
+                if (!response.IsSuccessStatusCode)
+                {
+                    Console.Error.WriteLine($"error: {url} answered {(int)response.StatusCode}");
+                    failed++;
+                    continue;
+                }
+                if (i > 0)
+                {
+                    Console.WriteLine("\n---\n");
+                }
+                Console.Write(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                Console.Error.WriteLine($"error: couldn't fetch {url}: {ex.Message}");
+                failed++;
+            }
+        }
+        return failed == 0 ? 0 : 1;
     }
 
     [GeneratedRegex("""

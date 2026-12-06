@@ -128,6 +128,9 @@
     <p>By default, the <code>SidebarMenuButton</code> renders a button but you can use the <code>Render</code> parameter to render a different element, such as an <code>&lt;a&gt;</code> tag or a <code>NavLink</code>.</p>
     <p>Use the <code>IsActive</code> parameter to mark a menu item as active.</p>
     <CodeFigure Code="@MenuButtonCode" LineNumbers="true" />
+    <DocsHeading Level="3" Title="Active Link" />
+    <p>To mark the current page's link, set <code>IsActive</code> from the URL. <code>NavLink</code> adds an <code>active</code> class, but the button styles <code>data-active</code> and sets <code>aria-current="page"</code> from <code>IsActive</code>, so compare the URL yourself and re-render when it changes:</p>
+    <CodeFigure Code="@ActiveLinkCode" Title="Components/Layout/AppSidebar.razor" LineNumbers="true" />
 
     <DocsHeading Title="SidebarMenuAction" />
     <p>The <code>SidebarMenuAction</code> component is used to render a menu action within a <code>SidebarMenuItem</code>.</p>
@@ -398,6 +401,57 @@
                 <a @attributes="link.Attributes" href="#">Home</a>
             </Render>
         </SidebarMenuButton>
+        """;
+
+    private const string ActiveLinkCode = """
+        @implements IDisposable
+        @inject NavigationManager Navigation
+
+        <SidebarMenu>
+            @foreach (var item in _items)
+            {
+                <SidebarMenuItem @key="item.Href">
+                    <SidebarMenuButton IsActive="@IsActive(item.Href)">
+                        <Render Context="link">
+                            <a @attributes="link.Attributes" href="@item.Href">
+                                <Icon Data="@item.Icon" />
+                                <span>@item.Title</span>
+                            </a>
+                        </Render>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            }
+        </SidebarMenu>
+
+        @code {
+            private sealed record NavItem(string Title, string Href, IconData Icon);
+
+            // Relative to the app's base URL: "" is the home page.
+            private readonly NavItem[] _items =
+            [
+                new("Dashboard", "", LucideIcons.House),
+                new("Customers", "customers", LucideIcons.Users),
+                new("Settings", "settings", LucideIcons.Settings),
+            ];
+
+            protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+            // As NavLinkMatch.Prefix: Customers is active on customers/42 too. The home page only matches itself.
+            private bool IsActive(string href)
+            {
+                var path = Navigation.ToBaseRelativePath(Navigation.Uri);
+                var end = path.IndexOfAny(['?', '#']);
+                path = (end < 0 ? path : path[..end]).TrimEnd('/');
+                return href.Length == 0
+                    ? path.Length == 0
+                    : path.Equals(href, StringComparison.OrdinalIgnoreCase)
+                        || path.StartsWith(href + "/", StringComparison.OrdinalIgnoreCase);
+            }
+
+            private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+            public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+        }
         """;
 
     private const string MenuActionCode = """
