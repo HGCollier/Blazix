@@ -10,7 +10,7 @@
     <p>Use the following composition to build a <code>ToggleGroup</code>:</p>
     <CodeFigure Code="@CompositionCode" Language="text" />
     <DocsHeading Title="Outline" />
-    <p>Use <code>variant="outline"</code> for an outline style.</p>
+    <p>Use <code>Variant="ToggleVariant.Outline"</code> for an outline style.</p>
     <ComponentPreview Name="toggle-group-outline" />
     <DocsHeading Title="Size" />
     <p>Use the <code>Size</code> parameter to change the size of the toggle group.</p>
@@ -19,10 +19,13 @@
     <p>Use <code>Spacing</code> to add spacing between toggle group items.</p>
     <ComponentPreview Name="toggle-group-spacing" />
     <DocsHeading Title="Vertical" />
-    <p>Use <code>orientation="vertical"</code> for vertical toggle groups.</p>
+    <p>Use <code>Orientation="Orientation.Vertical"</code> for vertical toggle groups.</p>
     <ComponentPreview Name="toggle-group-vertical" />
     <DocsHeading Title="Disabled" />
     <ComponentPreview Name="toggle-group-disabled" />
+    <DocsHeading Title="Required" />
+    <p>A toggle group presses one item at a time unless it's <code>Multiple</code>, and pressing the pressed item unpresses it, leaving nothing selected. For a choice that always has a value, such as a time range, cancel that change in <code>OnValueChange</code>:</p>
+    <ComponentPreview Name="toggle-group-required" />
     <DocsHeading Title="Custom" />
     <p>A custom toggle group example.</p>
     <ComponentPreview Name="toggle-group-font-weight-selector" PreviewClass="*:data-[slot=field]:max-w-xs" />
@@ -38,7 +41,7 @@
 
 @code {
     private const string UsageCode = """
-        <ToggleGroup type="single">
+        <ToggleGroup>
             <ToggleGroupItem Value="a">A</ToggleGroupItem>
             <ToggleGroupItem Value="b">B</ToggleGroupItem>
             <ToggleGroupItem Value="c">C</ToggleGroupItem>

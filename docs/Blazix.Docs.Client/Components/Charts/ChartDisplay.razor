@@ -1,6 +1,8 @@
 @* One chart on the charts page: a toolbar (its type, copy, view code) over the chart (shadcn's ChartDisplay). *@
 @* No overflow-hidden (shadcn's clips an iframe): the card's border is a ring outside its box, and would be cut off. *@
 <div class="@Cn("group relative flex flex-col rounded-xl transition-all duration-200 ease-in-out hover:z-30", Class)">
+    @* The whole source, for the page's Markdown copy (docs/Prerender.cs): the code only shows once "View Code" opens it. *@
+    <template data-example-source data-example-name="@Name">@Sources.Example(Name)</template>
     <div class="relative z-20 flex items-center justify-end gap-2 px-3 py-2.5">
         <div class="flex items-center gap-1.5 pl-1 text-[13px] text-muted-foreground [&>svg]:h-[0.9rem] [&>svg]:w-[0.9rem]">
             <Icon Data="@Kind.Icon" />

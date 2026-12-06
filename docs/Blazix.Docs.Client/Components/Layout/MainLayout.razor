@@ -14,9 +14,10 @@
         <Toaster />
     </div>
 
+    @* The message is CSS content, not text: readers that ignore CSS (search snippets, AI agents' page fetchers) would
+       otherwise show it on every page, though Blazor only displays the bar after an error. *@
     <div id="blazor-error-ui" data-nosnippet
-         class="fixed inset-x-0 bottom-0 z-1000 hidden items-center gap-3 border-t bg-background px-5 py-3 text-sm text-destructive shadow-lg">
-        An unhandled error has occurred.
+         class="fixed inset-x-0 bottom-0 z-1000 hidden items-center gap-3 border-t bg-background px-5 py-3 text-sm text-destructive shadow-lg before:content-['An_unhandled_error_has_occurred.']">
         <a href="." class="reload font-medium underline underline-offset-4">Reload</a>
         <button type="button" class="dismiss ml-auto text-muted-foreground hover:text-foreground" aria-label="Dismiss">✕</button>
     </div>

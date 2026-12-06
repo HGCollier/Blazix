@@ -38,9 +38,10 @@
         <li>Adds <code>Tailwind.targets</code> and imports it in your <code>.csproj</code>. Tailwind now builds with your project, using the standalone Tailwind CLI, which is downloaded on the first build.</li>
         <li>Adds <code>TailwindWatcher.cs</code> and one line in <code>Program.cs</code>. In development, Tailwind recompiles as you edit, so hot reload shows new classes.</li>
         <li>Moves your existing <code>wwwroot/app.css</code> to <code>Styles/site.css</code> and imports it, so none of your styles are lost.</li>
+        <li>Removes the Bootstrap that <code>dotnet new</code>&apos;s Blazor templates come with: the <code>&lt;link&gt;</code> to its stylesheet, whose <code>!important</code> utilities override Tailwind&apos;s, and the template&apos;s <code>app.css</code> rules for links, <code>.btn-*</code>, <code>.form-*</code> and validation outlines. The template&apos;s layout uses Bootstrap&apos;s classes, so replace it with <a href="/docs/components/sidebar">Sidebar</a>, then delete <code>wwwroot/lib/bootstrap</code>. Pass <code>--keep-bootstrap</code> to leave Bootstrap as it is.</li>
         <li>Adds <code>Styles/theme.css</code>: the design tokens. See <a href="/docs/theming">Theming</a>.</li>
         <li>Adds <code>Styles/Vendor/tw-animate.css</code> and <code>Styles/Vendor/variants.css</code>, the animation utilities and variants the components use.</li>
-        <li>Adds a global using for <code>Blazix.Primitives</code> to your <code>.csproj</code>, and an <code>@@using</code> for your components to <code>_Imports.razor</code> when you add the first component.</li>
+        <li>Adds a global using for <code>Blazix.Primitives</code> to your <code>.csproj</code>, and an <code>@@using</code> for your components to <code>_Imports.razor</code> when you add the first component, with the icon set&apos;s (<code>Blazix.Icons</code> and, say, <code>Blazix.Icons.Lucide</code>) once a component draws icons.</li>
         <li>Adds the <code>Blazix.Primitives</code> package, at the same version as the CLI.</li>
         <li>Writes <a href="/docs/blazix-json"><code>blazix.json</code></a>, which records your namespace, components folder and what you&apos;ve installed.</li>
     </ul>
