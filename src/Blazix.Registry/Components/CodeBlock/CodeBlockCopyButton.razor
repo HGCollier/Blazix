@@ -45,6 +45,8 @@
             return;
         }
         _copied = true;
+        // Past its first await, a handler renders on its own only when it ends, after the wait below
+        StateHasChanged();
         if (_reset is not null)
         {
             await _reset.CancelAsync();
