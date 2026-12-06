@@ -5,7 +5,8 @@ context's `iconLibrary`. `icons.className` names the icons (`LucideIcons`, `Tabl
 `icons.namespace` is its `@using`. The examples here use Lucide: swap in the project's class, and look the icon's name up in
 that set: names differ between sets, and a wrong one is a compile error (`CS0117`).
 
-Usings, once, in `_Imports.razor` (`resolvedPaths.imports`), unless they're already there:
+Usings, once, in `_Imports.razor` (`resolvedPaths.imports`). `add` writes them with the first component that has icons;
+add them yourself only if they're missing:
 
 ```razor
 @using Blazix.Icons

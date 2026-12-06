@@ -2,7 +2,7 @@
 name: blazix
 description: Builds Blazor UI with Blazix components, adding, finding, fixing, debugging, styling and composing them in Razor, including forms, overlays, dashboards and chat interfaces. Provides project context (installed components, icon set, render modes, paths) and component docs. Applies when working in a Blazor project with a blazix.json file, with Blazix or Blazix.Primitives, or when the user asks for "blazix init", "blazix add", or shadcn/ui-style components in Blazor.
 user-invocable: false
-allowed-tools: Bash(dnx -y Blazix.Cli *), Bash(dnx Blazix.Cli *), Bash(dotnet blazix *)
+allowed-tools: Bash(dnx -y Blazix.Cli *), Bash(dnx Blazix.Cli *), Bash(dnx.cmd -y Blazix.Cli *), Bash(dnx.cmd Blazix.Cli *), Bash(dotnet blazix *), PowerShell(dnx -y Blazix.Cli *), PowerShell(dnx Blazix.Cli *), PowerShell(dotnet blazix *)
 ---
 
 # Blazix
@@ -11,19 +11,19 @@ shadcn/ui for Blazor: styled components that the CLI copies into the user's proj
 headless `Blazix.Primitives` package and Tailwind CSS v4 (no Node.js). Component APIs follow shadcn/ui's Base UI variant,
 written as Razor: `<Button Variant="ButtonVariant.Outline">`, not `<Button variant="outline">`.
 
-> Run the CLI with `dnx -y Blazix.Cli <command>` (ships with the .NET 10 SDK). If the repo has a tool manifest
+> Run the CLI with `dnx -y Blazix.Cli <command>` (ships with the .NET 10 SDK). On Windows, Git Bash finds it only as
+> `dnx.cmd -y Blazix.Cli <command>`; PowerShell and cmd find `dnx`. If the repo has a tool manifest
 > (`.config/dotnet-tools.json` listing `blazix.cli`), use `dotnet blazix <command>` so the pinned version runs.
 
 ## Current Project Context
 
 ```
-!`dnx -y Blazix.Cli info --json`
+!`dnx -y Blazix.Cli info --json 2>/dev/null || dnx.cmd -y Blazix.Cli info --json 2>/dev/null || echo '{"error": "The Blazix CLI did not run here. Run dnx -y Blazix.Cli info --json yourself (dnx.cmd in Git Bash on Windows), or read blazix.json in the components project."}'`
 ```
 
 The JSON above is the project's config, installed components, icon set, render modes and file paths. When it has an `error`
-(no project in this folder, or several), rerun with `--project <path to the .csproj>`. If it isn't JSON at all, the CLI
-predates `info`: read `blazix.json` in the components project instead. Run `dnx -y Blazix.Cli docs <component>` for a
-component's docs URL.
+(no project in this folder, or several), rerun with `--project <path to the .csproj>`, or do what the error says. If it
+isn't JSON at all, the CLI predates `info`: read `blazix.json` in the components project instead.
 
 ## Principles
 
@@ -61,7 +61,7 @@ These rules are **always enforced**. Each links to a file with Incorrect/Correct
 - **Forms use `FieldGroup` + `Field`.** Never a raw `div` with `space-y-*` or `grid gap-*` for form layout.
 - **`InputGroup` takes `InputGroupInput`/`InputGroupTextarea`**, never a raw `Input`/`Textarea`.
 - **Buttons inside inputs use `InputGroupAddon` + `InputGroupButton`.**
-- **Option sets (2–7 choices) use `ToggleGroup`.** Don't loop `Button` with manual active state.
+- **Option sets (2–7 choices) use `ToggleGroup`.** Don't loop `Button` with manual active state. When one must stay selected, call `args.Cancel()` in `OnValueChange` for an empty value.
 - **`FieldSet` + `FieldLegend` group related checkboxes, radios and switches.**
 - **Validation: `data-invalid="true"` on `Field`, `aria-invalid="true"` on the control, `FieldError` for the message.** The values are the strings `"true"`/`"false"`.
 - **Validate with `EditForm` + `EditContext`** (data annotations or FluentValidation).
@@ -73,6 +73,8 @@ These rules are **always enforced**. Each links to a file with Incorrect/Correct
 - **Full Card composition.** `CardHeader`/`CardTitle`/`CardDescription`/`CardContent`/`CardFooter`.
 - **Button has no loading parameter.** Compose `Spinner` + `data-icon` + `Disabled`.
 - **`TabsTrigger` inside `TabsList`.** **`Avatar` always has `AvatarFallback`.**
+- **Charts use Recharts' names, in Razor.** `AreaChart` + `Area`, `Margin="new Margin(0, 12, 0, 12)"` (not `ChartMargin`), `Type="CurveType.Natural"`. Every series takes `Fill`, `Stroke` and `StrokeWidth`, declared on `SeriesBase`. Examples: `docs chart charts/area --md`.
+- **The current page's `SidebarMenuButton` gets `IsActive`**, set from `NavigationManager`, with the link in `Render`. `NavLink`'s `active` class doesn't style it.
 - **`Select` gets `Items`** so the trigger can show the selected label before the list opens.
 
 ### Use Components, Not Custom Markup → [composition.md](./rules/composition.md)
@@ -82,7 +84,7 @@ These rules are **always enforced**. Each links to a file with Incorrect/Correct
 
 ### Icons → [icons.md](./rules/icons.md)
 
-- **Icons come from the project's set.** `<Icon Data="@(icons.className).Name" />`, with `@using` for `icons.namespace` and `Blazix.Icons`. Never assume Lucide.
+- **Icons come from the project's set.** `<Icon Data="@(icons.className).Name" />`. Never assume Lucide. `add` puts the `@using` for `Blazix.Icons` and `icons.namespace` in `_Imports.razor`.
 - **Icons in `Button` use `data-icon="inline-start"` or `"inline-end"`.**
 - **No sizing classes on icons inside components.** Components size their icons.
 - **An icon that is a control's only content gets `Label`**, or the control gets `aria-label`.
@@ -144,7 +146,7 @@ These rules are **always enforced**. Each links to a file with Incorrect/Correct
 | Toggle between 2–7 options | `ToggleGroup` + `ToggleGroupItem`                                                                           |
 | Dates                      | `Calendar`; a date picker is `Popover` + `Calendar` (see `docs date-picker`)                                |
 | Data display               | `Table` (data table: `docs data-table`), `Card`, `Badge`, `Avatar`, `Item`, `Kbd`                           |
-| Charts                     | `Chart`: `ChartContainer` with Blazix.Charts, a port of Recharts 3 (examples: `docs chart charts`)           |
+| Charts                     | `Chart`: `ChartContainer` with Blazix.Charts, a port of Recharts 3 (examples: `docs chart charts/area --md`) |
 | Navigation                 | `Sidebar`, `NavigationMenu`, `Breadcrumb`, `Tabs`, `Pagination`, `Menubar`                                  |
 | Overlays                   | `Dialog` (modal), `Sheet` (side panel), `Drawer` (bottom sheet), `AlertDialog` (confirmation)               |
 | Feedback                   | `Toaster` + `ToastManager`, `Alert`, `Progress`, `Skeleton`, `Spinner`                                      |
@@ -174,15 +176,21 @@ See [cli.md](./cli.md#info) for the full field reference.
 
 ## Component Docs, Examples, and Usage
 
-Each component has a page with live examples, their Razor source, and an API reference:
+Each component has a page with live examples, their Razor source, and an API reference. `--md` prints pages as Markdown,
+with every example's whole source:
 
 ```bash
-dnx -y Blazix.Cli docs button dialog select   # one URL per component
-dnx -y Blazix.Cli docs                        # the guides: forms, theming, icons, dark mode, RTL...
+dnx -y Blazix.Cli docs button dialog --md     # the pages themselves
+dnx -y Blazix.Cli docs charts/area --md       # the chart gallery: charts/area, /bar, /line, /pie, /radar, /radial, /tooltip
+dnx -y Blazix.Cli docs --md                   # llms.txt: every page, with a line on each
+dnx -y Blazix.Cli docs                        # the guides' URLs: forms, theming, icons, dark mode, RTL...
 ```
 
-**When creating, fixing, debugging, or using a component, fetch its docs page first**, and read the copy in
-`resolvedPaths.components` for its exact parameters. Both are faster and more reliable than guessing from shadcn/ui's React API.
+**When creating, fixing, debugging, or using a component, read its docs page first** with `docs <component> --md`, and
+read the copy in `resolvedPaths.components` for its exact parameters. Both are faster and more reliable than guessing from
+shadcn/ui's React API. Prefer `--md` to fetching the HTML page: a page fetched as HTML shows only the first lines of each
+example. Every page is also at its URL plus `.md` (`https://blazix-ui.com/docs/components/button.md`): fetch that when
+the CLI is older and answers `unknown option '--md'`.
 
 ## Workflow
 
@@ -190,7 +198,7 @@ dnx -y Blazix.Cli docs                        # the guides: forms, theming, icon
 2. **Not initialized** (`initialized: false`): run `dnx -y Blazix.Cli init` from the app folder (see [cli.md](./cli.md#init)). Ask before choosing a non-default `--icon-library` or `--rtl`.
 3. **Check installed components first**: use `installed` from the context. Don't use a component that isn't added; don't re-add one that is.
 4. **Find components**: `dnx -y Blazix.Cli list`, and the Component Selection table above.
-5. **Get docs and examples**: `dnx -y Blazix.Cli docs <component>`, then fetch the URLs.
+5. **Get docs and examples**: `dnx -y Blazix.Cli docs <component...> --md`.
 6. **Install**: `dnx -y Blazix.Cli add <component...>`. It adds dependencies and packages, and prints any service to register: register it in every Program.cs it names.
 7. **Review the added files and your markup**: check missing groups, titles and fallbacks, icons from the right set, the render mode of the page, and the [Critical Rules](#critical-rules).
 8. **Build**: `dotnet build` the project. Razor reports unknown parameters (`RZ10012`, `CS0103`) for misspelled names: fix them against the copy in `resolvedPaths.components`.
@@ -220,7 +228,7 @@ dnx -y Blazix.Cli add --all
 # Inspect.
 dnx -y Blazix.Cli info --json
 dnx -y Blazix.Cli list
-dnx -y Blazix.Cli docs field select
+dnx -y Blazix.Cli docs field select --md
 
 # Update.
 dnx -y Blazix.Cli diff
