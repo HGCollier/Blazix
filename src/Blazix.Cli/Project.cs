@@ -317,6 +317,9 @@ internal sealed partial class Project
         return File.Exists(dotnet) ? dotnet : null;
     }
 
+    /// <summary>The absolute path of a file in the project.</summary>
+    public string FullPath(string relative) => Full(relative);
+
     private string Full(string relative) => Path.GetFullPath(Path.Combine(Directory, relative));
 
     [GeneratedRegex(@"<RootNamespace>\s*([^<\s]+)\s*</RootNamespace>", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
