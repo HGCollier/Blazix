@@ -91,6 +91,7 @@ internal static class DocsNav
         new("Item", "/docs/components/item"),
         new("Kbd", "/docs/components/kbd"),
         new("Label", "/docs/components/label"),
+        new("Markdown", "/docs/components/markdown"),
         new("Marker", "/docs/components/marker"),
         new("Menubar", "/docs/components/menubar"),
         new("Message", "/docs/components/message"),

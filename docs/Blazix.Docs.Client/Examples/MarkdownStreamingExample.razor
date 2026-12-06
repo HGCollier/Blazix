@@ -1,0 +1,65 @@
+@implements IDisposable
+
+<div class="mx-auto flex w-full max-w-md flex-col gap-4 py-6 text-sm">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-2">
+            <Switch id="markdown-streaming-heal" @bind-Checked="_heal" />
+            <Label for="markdown-streaming-heal">Heal while it streams</Label>
+        </div>
+        <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Disabled="@_streaming" @onclick="ReplayAsync">Replay</Button>
+    </div>
+    <Markdown Text="@_text" Streaming="@_streaming" ParseIncompleteMarkdown="@_heal" Class="min-h-64" />
+</div>
+
+@code {
+    private const string Reply = """
+        The build passes, so it is **ready to ship**.
+
+        - Compiled in **4.2s**, with `pnpm build`.
+        - No lint or type errors in [the CI run](https://example.com/runs/1024).
+        - Generated all ~~11~~ **12** static pages.
+
+        ```bash
+        pnpm build && pnpm start
+        ```
+        """;
+
+    private CancellationTokenSource? _replay;
+    private string _text = Reply;
+    private bool _streaming;
+    private bool _heal = true;
+
+    // Three characters at a time, so a marker arrives before what it closes
+    private async Task ReplayAsync()
+    {
+        if (_replay is not null)
+        {
+            await _replay.CancelAsync();
+            _replay.Dispose();
+        }
+        _replay = new CancellationTokenSource();
+        var token = _replay.Token;
+        _streaming = true;
+        _text = "";
+        try
+        {
+            for (var end = 3; end < Reply.Length + 3; end += 3)
+            {
+                await Task.Delay(40, token);
+                _text = Reply[..Math.Min(end, Reply.Length)];
+                StateHasChanged();
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+        _streaming = false;
+    }
+
+    public void Dispose()
+    {
+        _replay?.Cancel();
+        _replay?.Dispose();
+    }
+}

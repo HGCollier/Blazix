@@ -37,7 +37,7 @@
                     }
                     @foreach (var package in item.Packages)
                     {
-                        <CliCommandRaw Command="@($"dotnet add package {package}")" />
+                        <CliCommandRaw Command="@AddPackage(package)" />
                     }
                 }
                 @if (RegistryDependencies(item) is { Count: > 0 } dependencies)
@@ -87,6 +87,10 @@
 
     /// <summary>The other components it needs, and the pattern's; utils (Cn) is always there after init.</summary>
     private List<string> RegistryDependencies(RegistryItem item) => [.. item.Dependencies.Where(d => d != "utils").Union(Others)];
+
+    /// <summary>The command that adds a package, pinned to the version after its @ (Markdig@1.6.0) when it has one.</summary>
+    private static string AddPackage(string package) =>
+        package.Split('@') is [var id, var version] ? $"dotnet add package {id} --version {version}" : $"dotnet add package {package}";
 
     /// <summary>Whether the item's copies draw icons, which the Lucide package (the default set's) provides.</summary>
     private static bool UsesIcons(RegistryItem item) =>

@@ -11,6 +11,8 @@
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <!-- The AI Elements examples' chats. 10.x: its dependencies are the 10.0 abstractions the docs already use. -->
     <PackageVersion Include="Microsoft.Extensions.AI" Version="10.11.1" />
+    <!-- The markdown component's parser. registry.json pins the same version for `blazix add markdown`: change both. -->
+    <PackageVersion Include="Markdig" Version="1.6.0" />
     <!-- Analyzers (every project, via Directory.Build.props). -->
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.36.0.15337" />
   </ItemGroup>

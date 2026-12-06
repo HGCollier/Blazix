@@ -90,6 +90,11 @@
     <DocsHeading Level="3" Title="Streaming" />
     <p>As the code streams in, render the lines you have. Lines that did not change render the same markup, so Blazor leaves them alone.</p>
     <ComponentPreview Name="code-block-streaming" PreviewClass="min-h-0" />
+    <DocsHeading Level="3" Title="Markdown" />
+    <p>Render the message with <a href="/docs/components/markdown">Markdown</a>, which puts fenced code in a <code>CodeBlock</code>. Inline code stays in the text.</p>
+    <ComponentPreview Name="code-block-markdown" PreviewClass="min-h-0" />
+    <p>A fence's copy button stays disabled until its closing fence arrives. That only works when <code>Markdown</code> knows the message is streaming, so pass <code>Streaming</code> while it does.</p>
+    <CodeFigure Code="@MarkdownCode" LineNumbers="true" />
     <DocsHeading Title="Accessibility" />
     <ul>
         <li><code>CodeBlockContent</code> is a <code>pre</code> with a <code>code</code> element and always sets <code>dir="ltr"</code>, so code reads left to right on an RTL page.</li>
@@ -167,6 +172,8 @@
             private bool _expanded;
         }
         """;
+
+    private const string MarkdownCode = """<Markdown Text="@message" Streaming="@streaming" />""";
 
     private const string SyntaxHighlightingCode = """
         <CodeBlock>

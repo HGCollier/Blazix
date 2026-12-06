@@ -1,0 +1,37 @@
+<div class="w-full max-w-sm py-6 text-sm">
+    <Markdown Text="@T.Reply" />
+</div>
+
+@code {
+    [CascadingParameter] private Language Language { get; set; } = Language.Arabic;
+
+    private Text T => Texts[Language];
+
+    private static readonly Translations<Text> Texts = new(
+        En: new Text("""
+            **Dark mode** is set up.
+
+            - Added a toggle to the header.
+            - Saved the choice in a cookie.
+
+            Run `dotnet watch` to try it.
+            """),
+        Ar: new Text("""
+            تم إعداد **الوضع الداكن**.
+
+            - أضفت مفتاح تبديل إلى الترويسة.
+            - حفظت الاختيار في ملف تعريف ارتباط.
+
+            شغّل `dotnet watch` لتجربته.
+            """),
+        He: new Text("""
+            **מצב כהה** הוגדר.
+
+            - הוספתי מתג לכותרת.
+            - שמרתי את הבחירה בעוגייה.
+
+            הריצו `dotnet watch` כדי לנסות.
+            """));
+
+    private sealed record Text(string Reply);
+}

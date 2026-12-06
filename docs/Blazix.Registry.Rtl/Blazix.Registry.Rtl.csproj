@@ -24,6 +24,7 @@
         <PackageReference Include="Microsoft.AspNetCore.Components.Web"/>
         <ProjectReference Include="..\..\src\Blazix.Primitives\Blazix.Primitives.csproj"/>
         <ProjectReference Include="..\..\src\Blazix.Charts\Blazix.Charts.csproj"/>
+        <PackageReference Include="Markdig"/>
         <!-- The copies draw their icons with the Icon component and the Lucide icons, as `add` writes them by default. -->
         <ProjectReference Include="..\..\src\Blazix.Icons.Lucide\Blazix.Icons.Lucide.csproj"/>
         <!-- Built first, for its rtl-copy command; nothing references its assembly. -->

@@ -561,6 +561,25 @@
         "utils"
       ]
     },
+    "markdown": {
+      "description": "Renders Markdown, healing it while it streams so unfinished syntax never shows.",
+      "files": [
+        "Markdown/Remend.cs",
+        "Markdown/RemendEmphasis.cs",
+        "Markdown/RemendHandlers.cs",
+        "Markdown/RemendLinks.cs",
+        "Markdown/RemendScan.cs",
+        "Markdown/RemendText.cs",
+        "Markdown/Markdown.razor"
+      ],
+      "dependencies": [
+        "utils",
+        "code-block"
+      ],
+      "packages": [
+        "Markdig@1.6.0"
+      ]
+    },
     "marker": {
       "description": "A note in a conversation, like a date or an event.",
       "files": [
