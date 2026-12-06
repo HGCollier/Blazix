@@ -80,7 +80,7 @@ internal static partial class DocsMarkdown
             components in, and `docs <component> --md` prints a page below.
 
             """);
-        foreach (var group in pages.GroupBy(Section).OrderBy(group => group.Key switch { "Guides" => 0, "Components" => 1, "Charts" => 2, _ => 3 }))
+        foreach (var group in pages.GroupBy(Section).OrderBy(group => group.Key switch { "Guides" => 0, "Components" => 1, "AI Elements" => 2, "Charts" => 3, _ => 4 }))
         {
             text.Append($"\n## {group.Key}\n\n");
             foreach (var page in group)
@@ -101,6 +101,10 @@ internal static partial class DocsMarkdown
         if (page.Route.StartsWith("/docs/components/", StringComparison.Ordinal))
         {
             return "Components";
+        }
+        if (page.Route.StartsWith("/docs/ai-elements", StringComparison.Ordinal))
+        {
+            return "AI Elements";
         }
         if (page.Route.StartsWith("/charts", StringComparison.Ordinal))
         {
