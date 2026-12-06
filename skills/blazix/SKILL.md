@@ -156,7 +156,7 @@ These rules are **always enforced**. Each links to a file with Incorrect/Correct
 | Menus                      | `DropdownMenu`, `ContextMenu`, `Menubar`                                                                    |
 | Tooltips/info              | `Tooltip`, `HoverCard`, `Popover`                                                                           |
 | Code                       | `CodeBlock`                                                                                                 |
-| Chat / conversation UI     | `MessageScroller`, `Message`, `Bubble`, `Attachment`, `Marker`, `Trace`                                     |
+| Chat / conversation UI     | `MessageScroller`, `Message`, `Bubble`, `Markdown`, `Attachment`, `Marker`, `Trace` (patterns: `docs ai-elements`) |
 | Multi-step forms, surveys  | `Questionnaire`                                                                                             |
 
 ## Key Fields
