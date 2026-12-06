@@ -12,6 +12,8 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server"/>
+        <!-- Reads the pages' HTML to serve them as Markdown (Markdown/DocsMarkdown.cs). -->
+        <PackageReference Include="AngleSharp"/>
     </ItemGroup>
 
     <ItemGroup>

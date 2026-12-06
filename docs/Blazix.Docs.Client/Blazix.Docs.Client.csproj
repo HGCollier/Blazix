@@ -30,6 +30,11 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <!-- The host lists the charts gallery's tabs (ChartsCatalog) in llms.txt. -->
+        <InternalsVisibleTo Include="Blazix.Docs"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <!-- As `blazix init` sets it up: primitive types in C#, without clashing with the registry's tags. -->
         <Using Include="Blazix.Primitives"/>
     </ItemGroup>
