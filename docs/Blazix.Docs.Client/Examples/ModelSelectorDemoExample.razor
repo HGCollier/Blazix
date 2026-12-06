@@ -1,7 +1,7 @@
 @using Microsoft.Extensions.AI
 
 <div class="mx-auto w-full max-w-lg py-6">
-    <PromptForm OnSubmit="Send">
+    <PromptForm OnSubmit="@Send">
         <InputGroup>
             <InputGroupTextarea Value="@_text" @oninput="@(e => _text = e.Value?.ToString() ?? "")"
                                 placeholder="Ask the agent to change your code..." aria-label="Message" Class="p-3" />

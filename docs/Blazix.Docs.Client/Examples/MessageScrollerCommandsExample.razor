@@ -18,7 +18,7 @@
                                 <DropdownMenuLabel>Conversations</DropdownMenuLabel>
                                 @foreach (var message in Messages.Where(m => m.Role == ChatRole.User))
                                 {
-                                    <DropdownMenuItem @key="message.MessageId" OnClick="() => JumpTo(message)">
+                                    <DropdownMenuItem @key="message.MessageId" OnClick="@(() => JumpTo(message))">
                                         <span class="line-clamp-1 min-w-0">@Trim(message.Text)</span>
                                     </DropdownMenuItem>
                                 }

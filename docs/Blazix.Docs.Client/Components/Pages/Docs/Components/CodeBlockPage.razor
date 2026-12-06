@@ -27,7 +27,7 @@
     <ComponentPreview Name="code-block-header" PreviewClass="min-h-0" />
     <p>A long title truncates. To link the title to a file, wrap <code>CodeBlockTitle</code> in an anchor.</p>
     <CodeFigure Code="@HeaderCode" LineNumbers="true" />
-    <DocsHeading Title="Actions" />
+    <DocsHeading Title="Actions" Id="actions" />
     <p><code>CodeBlockActions</code> holds any number of buttons. For a wrap toggle, keep the state yourself and pass it to <code>Wrap</code>.</p>
     <ComponentPreview Name="code-block-actions" PreviewClass="min-h-0" />
     <CodeFigure Code="@ActionsCode" LineNumbers="true" />
@@ -66,7 +66,7 @@
     <DocsHeading Title="Destructive" />
     <p>Use <code>variant="destructive"</code> for errors and failed output.</p>
     <ComponentPreview Name="code-block-destructive" PreviewClass="min-h-0" />
-    <DocsHeading Title="Trace" />
+    <DocsHeading Title="Trace" Id="trace" />
     <p>Put a <code>CodeBlock</code> with <code>size="sm"</code> in <code>TraceCollapsibleContent</code> for tool and terminal output. Add <code>Wrap</code> and a <code>max-h-64</code> class to <code>CodeBlockContent</code> so long output wraps and scrolls inside the trace. The block sets its own text color, so <code>TraceCollapsibleContent</code> does not mute it.</p>
     <ComponentPreview Name="code-block-trace" PreviewClass="min-h-0" />
     <DocsHeading Title="Tabs" />

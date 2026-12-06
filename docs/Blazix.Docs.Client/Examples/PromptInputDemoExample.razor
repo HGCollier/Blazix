@@ -1,8 +1,8 @@
 @using Microsoft.Extensions.AI
 
 <div class="mx-auto w-full max-w-lg py-6">
-    <PromptForm @ref="_form" OnSubmit="Send">
-        <InputFile @ref="_picker" OnChange="Attach" multiple class="sr-only" tabindex="-1" aria-hidden="true" />
+    <PromptForm @ref="_form" OnSubmit="@Send">
+        <InputFile @ref="_picker" OnChange="@Attach" multiple class="sr-only" tabindex="-1" aria-hidden="true" />
         <InputGroup>
             @if (_files.Count > 0)
             {

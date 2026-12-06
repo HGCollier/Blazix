@@ -13,7 +13,7 @@
     <p>The button that attaches files clicks a hidden <code>InputFile</code>. The button is the control, so hide the input with <code>aria-hidden</code> and keep it out of the tab order. Show each file as an <a href="/docs/components/attachment">Attachment</a> in an addon with <code>Align="InputGroupAddonAlign.BlockStart"</code>, with a button to remove it.</p>
     <DocsHeading Title="Model and Effort" />
     <p>Put the two <a href="/docs/ai-elements/model-selector">Model Selector</a> menus in the <code>BlockEnd</code> addon, before the send button. Move <code>ml-auto</code> from the send button to the first menu trigger, so both menus sit next to the send button. On a narrow screen they don't all fit on one line, so give the addon <code>flex-wrap justify-end</code>: what doesn't fit moves to a second line, on the right.</p>
-    <DocsHeading Title="Keyboard" />
+    <DocsHeading Title="Keyboard" Id="keyboard" />
     <p>Enter sends the message. Shift+Enter adds a new line, and an Enter that ends an IME composition is left to the IME.</p>
     <p>Blazor can't cancel a key event for some keys only, so a few lines of JavaScript next to the form do it. They also click the hidden file input, which Blazor can't do either.</p>
     <CodeFigure Code="@ScriptCode" Language="js" Title="PromptForm.razor.js" LineNumbers="true" />
@@ -26,8 +26,8 @@
 
 @code {
     private const string UsageCode = """
-        <PromptForm @ref="_form" OnSubmit="SubmitAsync">
-            <InputFile @ref="_picker" OnChange="AttachAsync" multiple class="sr-only" tabindex="-1" aria-hidden="true" />
+        <PromptForm @ref="_form" OnSubmit="@SubmitAsync">
+            <InputFile @ref="_picker" OnChange="@AttachAsync" multiple class="sr-only" tabindex="-1" aria-hidden="true" />
             <InputGroup>
                 <InputGroupTextarea Value="@_text" @oninput="@(e => _text = e.Value?.ToString() ?? "")"
                                     placeholder="Ask the agent to change your code..." aria-label="Message" Class="p-3" />

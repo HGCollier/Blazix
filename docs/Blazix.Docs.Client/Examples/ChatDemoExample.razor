@@ -83,7 +83,7 @@
                 }
             </div>
             <div class="p-4 pt-0 sm:p-8 sm:pt-0">
-                <PromptForm OnSubmit="SendAsync" Class="w-full">
+                <PromptForm OnSubmit="@SendAsync" Class="w-full">
                     <InputGroup>
                         <InputGroupTextarea Value="@ComposerText" @oninput="@(e => _draft = e.Value?.ToString() ?? "")"
                                             placeholder="Ask the agent..." aria-label="Message" Class="min-h-14" />

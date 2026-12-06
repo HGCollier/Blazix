@@ -32,7 +32,7 @@
                 </MessageScroller>
             </CardContent>
             <CardFooter Class="flex-col gap-2">
-                <ChatComposer Session="_chat" EmptyText="No messages queued. Reset the context." OnChange="StateHasChanged">
+                <ChatComposer Session="_chat" EmptyText="No messages queued. Reset the context." OnChange="@StateHasChanged">
                     <div class="flex w-28 items-center gap-2">
                         <span class="text-xs text-muted-foreground tabular-nums">@(_peek)px</span>
                         <Slider aria-label="Previous context peek" Value="_peek" ValueChanged="@(value => _peek = (int)value)"

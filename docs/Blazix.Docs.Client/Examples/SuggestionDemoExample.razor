@@ -25,7 +25,7 @@
                 </Button>
             }
         </div>
-        <PromptForm OnSubmit="Submit">
+        <PromptForm OnSubmit="@Submit">
             <InputGroup>
                 <InputGroupTextarea Value="@_text" @oninput="@(e => _text = e.Value?.ToString() ?? "")"
                                     placeholder="Ask the agent to change your code..." aria-label="Message" Class="p-3" />

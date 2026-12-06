@@ -71,7 +71,7 @@
     <DocsHeading Title="Collapsible" />
     <p>Wrap the line in a <code>TraceCollapsible</code> to show more detail when it expands. Put the <code>TraceLine</code> inside <code>TraceCollapsibleTrigger</code> and the detail in <code>TraceCollapsibleContent</code>.</p>
     <ComponentPreview Name="trace-collapsible" PreviewClass="min-h-0" />
-    <DocsHeading Title="Open State" />
+    <DocsHeading Title="Open State" Id="open-state" />
     <p>Rows start closed. Use <code>Open</code> on <code>TraceCollapsible</code> to start open, or <code>Open</code> with <code>OpenChanged</code> to control a row.</p>
     <ComponentPreview Name="trace-open" PreviewClass="min-h-0" />
     <p>To open a row while it streams and let the reader's click win, pass <code>_open ?? running</code> and keep the reader&apos;s choice in <code>_open</code>.</p>
@@ -84,7 +84,7 @@
     <p>Wrap the <code>TraceLine</code> in the dialog's trigger. The dialog owns its open state, Escape and focus return.</p>
     <ComponentPreview Name="trace-dialog" PreviewClass="min-h-0" />
     <CodeFigure Code="@DialogCode" LineNumbers="true" />
-    <DocsHeading Title="Sheet" />
+    <DocsHeading Title="Sheet" Id="sheet" />
     <p>The same shape as the dialog. Drawer and Popover work the same way.</p>
     <ComponentPreview Name="trace-sheet" PreviewClass="min-h-0" />
     <DocsHeading Title="Group" />
