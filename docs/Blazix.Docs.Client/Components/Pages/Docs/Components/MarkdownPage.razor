@@ -1,6 +1,6 @@
 @page "/docs/components/markdown"
 
-<DocsPage Title="Markdown" Description="Renders Markdown, healing it while it streams so unfinished syntax never shows.">
+<DocsPage Title="Markdown" Description="Renders Markdown, healing unfinished syntax while it streams.">
     <ComponentPreview Name="markdown-demo" PreviewClass="min-h-0" />
     <p><code>Markdown</code> renders Markdown with <a href="https://github.com/xoofx/markdig">Markdig</a>. First it heals the text with <code>Remend</code>, a C# port of the remend package from <a href="https://streamdown.ai">Streamdown</a>: while a reply streams, an open <code>**</code> renders as bold and a half-written link as a link, instead of flashing as raw syntax. Fenced code renders in a <a href="/docs/components/code-block">Code Block</a>.</p>
     <p>It's the Markdown of the <a href="/docs/ai-elements/message">Message</a> and <a href="/docs/ai-elements/chat">Chat</a> patterns, where shadcn/ui uses Streamdown.</p>
@@ -20,7 +20,7 @@
     <p>Pass the text as it grows, with <code>Streaming</code> on until it ends. Turn healing off in the example to see what it hides.</p>
     <ComponentPreview Name="markdown-streaming" PreviewClass="min-h-0" />
     <CodeFigure Code="@StreamingCode" LineNumbers="true" />
-    <p>Healing runs on every render, and text that's complete comes back as it is. <code>Streaming</code> only marks a code block whose closing fence hasn't arrived, so its copy button waits for the whole block. Set <code>ParseIncompleteMarkdown="false"</code> to render the text exactly as it is.</p>
+    <p>Healing runs on every render, and text that's complete comes back as it is. As with remend, a marker with nothing after it yet, like a trailing <code>**</code>, shows until the next text arrives. <code>Streaming</code> only marks a code block whose closing fence hasn't arrived, so its copy button waits for the whole block. Set <code>ParseIncompleteMarkdown="false"</code> to render the text exactly as it is.</p>
     <DocsHeading Title="Code Blocks" />
     <p>Fenced code renders in a <code>CodeBlock</code>, with the fence's language as its title and a copy button. <code>CodeBlock</code> doesn't highlight code, so <code>Markdown</code> doesn't either. See <a href="/docs/components/code-block#syntax-highlighting">Syntax Highlighting</a>.</p>
     <DocsHeading Title="Remend" />
