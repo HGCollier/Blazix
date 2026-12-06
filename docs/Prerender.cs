@@ -266,8 +266,10 @@ namespace Blazix.Docs.Prerendering
         [GeneratedRegex(@"<script type=""importmap""[^>]*>(.*?)</script>", RegexOptions.Singleline, matchTimeoutMilliseconds: 1000)]
         public static partial Regex ImportMap();
 
-        // The import map's paths: "./_framework/dotnet.js" and its fingerprinted target. Not its integrity hashes.
-        [GeneratedRegex(@"""(\.?/?_(?:framework|content)/[^""]+)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+        // The import map's paths and their fingerprinted targets: "./_framework/dotnet.js",
+        // "_framework/resource-collection.js", the packages' modules under "./_content/", and the docs' own collocated
+        // ones, such as "./Examples/PromptForm.razor.js". Not its integrity hashes, which aren't paths.
+        [GeneratedRegex(@"""(\.?/[^""]+|_(?:framework|content)/[^""]+)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
         public static partial Regex JsonString();
     }
 }
