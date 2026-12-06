@@ -562,7 +562,7 @@
       ]
     },
     "markdown": {
-      "description": "Renders Markdown, healing it while it streams so unfinished syntax never shows.",
+      "description": "Renders Markdown, healing unfinished syntax while it streams.",
       "files": [
         "Markdown/Remend.cs",
         "Markdown/RemendEmphasis.cs",
