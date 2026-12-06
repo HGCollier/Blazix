@@ -22,7 +22,8 @@ internal static partial class Commands
     };
 
     /// <summary>
-    /// The docs pages that aren't a registry item's: the guides, and the component pages composed of other items.
+    /// The docs pages that aren't a registry item's: the guides, the component pages composed of other items, and the
+    /// AI Elements, which are patterns composed of them too.
     /// Every registry item but utils has a page at /docs/components/&lt;name&gt;.
     /// </summary>
     private static readonly (string Name, string Path, string Title)[] GuidePages =
@@ -52,6 +53,28 @@ internal static partial class Commands
         ("data-table", "/docs/components/data-table", "Tables with sorting, filtering and pagination, built on Table"),
         ("date-picker", "/docs/components/date-picker", "Date pickers built from Popover and Calendar"),
         ("typography", "/docs/components/typography", "Styles for headings, paragraphs, lists and more"),
+        ("ai-elements", "/docs/ai-elements", "Patterns for agentic interfaces, built from Blazix components"),
+        ("ai-elements/chain-of-thought", "/docs/ai-elements/chain-of-thought", "Displays a summary that expands into the steps an agent took"),
+        ("ai-elements/chat", "/docs/ai-elements/chat", "The thread. Message Scroller keeps your place while the reply streams"),
+        ("ai-elements/checkpoint", "/docs/ai-elements/checkpoint", "Marks a point in the conversation you can return to"),
+        ("ai-elements/confirmation", "/docs/ai-elements/confirmation", "Asks for approval before a tool runs"),
+        ("ai-elements/context", "/docs/ai-elements/context", "How much of the context window the conversation has used"),
+        ("ai-elements/file-tree", "/docs/ai-elements/file-tree", "The files the agent changed, as a folder tree"),
+        ("ai-elements/inline-citation", "/docs/ai-elements/inline-citation", "A source in the sentence that opens on hover"),
+        ("ai-elements/message", "/docs/ai-elements/message", "One turn. The person's message, and the agent's reply with its actions"),
+        ("ai-elements/model-selector", "/docs/ai-elements/model-selector", "Two menus. One picks the model the agent runs, the other picks how hard it thinks"),
+        ("ai-elements/plan", "/docs/ai-elements/plan", "Displays the steps the agent plans to take, and how far it has got"),
+        ("ai-elements/prompt-input", "/docs/ai-elements/prompt-input", "A message field with attachments and a send button"),
+        ("ai-elements/queue", "/docs/ai-elements/queue", "Displays the agent's todo list, split into what is left and what is done"),
+        ("ai-elements/reasoning", "/docs/ai-elements/reasoning", "Displays the agent's thinking as it streams"),
+        ("ai-elements/sources", "/docs/ai-elements/sources", "Displays the links the agent used for a reply"),
+        ("ai-elements/stack-trace", "/docs/ai-elements/stack-trace", "Displays a failed tool call and its stack frames"),
+        ("ai-elements/subagent", "/docs/ai-elements/subagent", "Displays a subagent run, with its tool calls and result"),
+        ("ai-elements/suggestion", "/docs/ai-elements/suggestion", "A short prompt you can send to the agent in one click"),
+        ("ai-elements/task", "/docs/ai-elements/task", "Displays the steps the agent takes, as it takes them"),
+        ("ai-elements/terminal", "/docs/ai-elements/terminal", "Displays a command the agent runs, with its output as it streams"),
+        ("ai-elements/test-results", "/docs/ai-elements/test-results", "Displays a test run by the agent, with its suites and failures"),
+        ("ai-elements/tool", "/docs/ai-elements/tool", "Displays a tool call the agent makes, from input to output"),
     ];
 
     public static int Info(Options options, string version)
@@ -237,9 +260,10 @@ internal static partial class Commands
         {
             Console.WriteLine("Guides (for a component's page: dnx Blazix.Cli docs <component>):\n");
         }
+        var width = wanted.Max(page => page.Name.Length);
         foreach (var page in wanted)
         {
-            Console.WriteLine($"  {page.Name,-18} {DocsSite + page.Path}");
+            Console.WriteLine($"  {page.Name.PadRight(width)}  {DocsSite + page.Path}");
         }
         if (options.Items.Count > 0)
         {

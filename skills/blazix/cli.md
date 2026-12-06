@@ -126,8 +126,9 @@ dnx -y Blazix.Cli docs field --json
 
 Accepts component names and guides: `installation`, `cli`, `blazix-json`, `theming`, `dark-mode`, `icons`, `rtl`,
 `typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, the chart gallery's
-`charts/area`, `charts/bar`, `charts/line`, `charts/pie`, `charts/radar`, `charts/radial` and `charts/tooltip`, and the
-composed pages `data-table`, `date-picker`, `typography`.
+`charts/area`, `charts/bar`, `charts/line`, `charts/pie`, `charts/radar`, `charts/radial` and `charts/tooltip`, the
+composed pages `data-table`, `date-picker`, `typography`, and the AI Elements: `ai-elements`, which lists them, and each
+pattern by `ai-elements/` and its name (`ai-elements/chat`, `ai-elements/message`, `ai-elements/tool`...).
 
 Use `--md` rather than fetching the URLs: a page fetched as HTML shows only the first lines of each example. The pages
 document the latest version. Each is also at its URL plus `.md`.
