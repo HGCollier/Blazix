@@ -1,25 +1,18 @@
 /*
-  Design tokens for Blazix components (theme "neutral", font Inter). This file is yours: edit it freely.
+  Design tokens for Blazix components (style "nova", theme "neutral", font Geist). This file is yours: edit it freely.
   Components only use the semantic names (bg-popover, text-muted-foreground, ring-foreground/10, ...),
   so re-theming means changing values here, not touching components. Variables from any theme
   that uses these names can be pasted into :root and .dark as they are.
 
-  Accessibility (WCAG 2.2 AA): the values below meet these contrasts; keep them when you re-theme.
-    - muted-foreground and destructive are text: at least 4.5:1 against background, card, popover and muted,
-      and destructive also against its own tints (destructive/10, /20 and /30 behind destructive text).
-    - input outlines inputs, checkboxes, radios and the switch's track: at least 3:1 against what they sit on.
-    - ring draws focus as a 3px halo at 50% opacity: at least 3:1 once blended with the background.
-    Check a theme you paste in against them: many use lighter muted text, input borders and rings.
-
-  Font: --font-sans asks for Inter and falls back to the system font. To get Inter, load it, e.g.
+  Font: --font-sans asks for Geist and falls back to the system font. To get Geist, load it, e.g.
   in App.razor's <head>:
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap" />
 */
 
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
 }
 
 @theme inline {
@@ -76,13 +69,13 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.5 0 0);
+  --muted-foreground: oklch(0.556 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.495 0.2 27.5);
+  --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
-  --input: oklch(0.64 0 0);
-  --ring: oklch(0.205 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -96,7 +89,7 @@
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.205 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
@@ -114,10 +107,10 @@
   --muted-foreground: oklch(0.708 0 0);
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.8 0.12 20);
+  --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 35%);
-  --ring: oklch(0.922 0 0);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -130,7 +123,7 @@
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {

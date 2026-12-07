@@ -77,7 +77,7 @@ It's laid out as a registry that is the source of truth, a docs app that renders
 - **RTL in a component**: write physical classes (`ml-2`, `left-0`), as shadcn/ui does; `add` with `"rtl": true` maps them ([`src/Blazix.Cli/Rtl.cs`](src/Blazix.Cli/Rtl.cs)). Mark icons that point along the line with `cn-rtl-flip`, which becomes `rtl:rotate-180` (without `"rtl"` it stays as a class no CSS matches, so `migrate rtl` can find the icon later). Primitives' JS reads the computed CSS `direction` for keys, pointer movement and placement; what C# decides while rendering takes the cascaded `TextDirection` from `DirectionProvider`.
 - **A primitive**: put it in its own folder in `src/Blazix.Primitives`, then add a page and its examples to `docs/Blazix.Docs.Client/Primitives` and a link to `DocsNav.Primitives`. Document its data attributes and CSS variables in tables on the page.
 
-Everything targets WCAG 2.2 AA, and Firefox must work as well as Chromium. Check both.
+Behavior (keyboard use, focus and ARIA) targets WCAG 2.2 AA, and Firefox must work as well as Chromium. Check both. Styles match shadcn/ui's base-nova style class for class.
 
 ## How the primitives work
 

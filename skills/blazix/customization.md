@@ -9,7 +9,6 @@ by editing tokens, not by restyling components. `theme.css` is the user's: `init
 - Tokens
 - Adding a token
 - Radius
-- Contrast
 - Dark mode
 - Fonts
 - Right-to-left
@@ -72,16 +71,6 @@ Then `bg-warning text-warning-foreground`. Edit `theme.css`; never create anothe
 
 ---
 
-## Contrast
-
-The default tokens meet WCAG 2.2 AA in both modes. When changing them, keep:
-
-- `--muted-foreground` and `--destructive`, as text: 4.5:1 against `--background`, `--card`, `--popover` and `--muted`.
-- `--input` (control borders, switch and slider tracks): 3:1 against what it sits on.
-- `--ring` (a halo at 50% opacity): 3:1 against the background once blended.
-
----
-
 ## Dark mode
 
 Tokens switch under a `.dark` class, on `<html>` for the whole app or on any element for part of it. The setup (a
@@ -92,7 +81,7 @@ Tokens switch under a `.dark` class, on `<html>` for the whole app or on any ele
 
 ## Fonts
 
-`theme.css` asks for Inter and falls back to the system font. Its top comment shows how to load Inter in the `<head>` of `App.razor`.
+`theme.css` asks for Geist and falls back to the system font. Its top comment shows how to load Geist in the `<head>` of `App.razor`.
 To use another font, load it there and change `--font-sans` in `theme.css`.
 
 ---

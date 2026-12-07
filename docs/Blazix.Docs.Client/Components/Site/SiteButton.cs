@@ -18,8 +18,8 @@ internal static class SiteButton
     public const string Ghost = "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50";
 
     public const string Outline =
-        "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/15 " +
-        "dark:hover:bg-input/20";
+        "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 " +
+        "dark:hover:bg-input/50";
 
     public const string SizeDefault = "h-9 px-4 py-2 has-[>svg]:px-3";
 

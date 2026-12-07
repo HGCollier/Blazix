@@ -2,7 +2,7 @@
 @using static Blazix.Registry.ClassNames
 
 <div data-slot="command-input-wrapper" class="p-1 pb-0">
-    <InputGroup Class="h-8! rounded-lg! border-input/5 bg-input/5 dark:border-input/15 dark:bg-input/15 shadow-none! *:data-[slot=input-group-addon]:ps-2!">
+    <InputGroup Class="h-8! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:ps-2!">
         <input data-slot="command-input" @attributes="AdditionalAttributes" cmdk-input="" autocomplete="off" autocorrect="off"
                spellcheck="false" aria-autocomplete="list" role="combobox" aria-expanded="true" aria-controls="@Root.ListId"
                aria-labelledby="@Root.LabelId" aria-activedescendant="@Root.SelectedItemId" id="@Root.InputId" type="text"

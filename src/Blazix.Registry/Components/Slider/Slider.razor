@@ -2,7 +2,7 @@
 @using Blazix.Primitives
 @using static Blazix.Registry.ClassNames
 
-<SliderRoot data-slot="slider" @attributes="AdditionalAttributes"
+<SliderRoot data-slot="slider" @attributes="AdditionalAttributes" ThumbAlignment="SliderThumbAlignment.Edge"
             Value="@Value" ValueChanged="@ValueChanged" Values="@Values" ValuesChanged="@ValuesChanged"
             OnValueChange="@OnValueChange" OnValueCommitted="@OnValueCommitted"
             Min="@Min" Max="@Max" Step="@Step" LargeStep="@LargeStep" MinStepsBetweenValues="@MinStepsBetweenValues"
@@ -10,7 +10,7 @@
             class="@Cn("data-horizontal:w-full data-vertical:h-full", Class)">
     <SliderControl class="relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col">
         <SliderTrack data-slot="slider-track"
-                     class="relative grow overflow-hidden rounded-full bg-input select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1">
+                     class="relative grow overflow-hidden rounded-full bg-muted select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1">
             <SliderIndicator data-slot="slider-range" class="bg-primary select-none data-horizontal:h-full data-vertical:w-full" />
         </SliderTrack>
         @for (var i = 0; i < ThumbCount; i++)

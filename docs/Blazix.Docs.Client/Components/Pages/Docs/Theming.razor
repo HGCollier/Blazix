@@ -50,22 +50,10 @@
     <p>You can now use <code>bg-warning</code> and <code>text-warning-foreground</code> in your components.</p>
     <CodeFigure Code="@WarningUsageCode" />
 
-    <DocsHeading Title="Contrast" />
-    <p>
-        The tokens in <code>Styles/theme.css</code> meet the contrast <a href="https://www.w3.org/TR/WCAG22/">WCAG 2.2</a> AA asks for, in
-        both modes. When you change them, keep these pairs at these ratios:
-    </p>
-    <ul>
-        <li><code>--muted-foreground</code> and <code>--destructive</code>, as text: 4.5:1 against <code>--background</code>, <code>--card</code>, <code>--popover</code> and <code>--muted</code>, and <code>--destructive</code> against its own tints too.</li>
-        <li><code>--input</code>, the border of inputs, checkboxes and radios and the track of switches, sliders and progress bars: 3:1 against what it sits on.</li>
-        <li><code>--ring</code>, which draws focus as a halo at 50% opacity: 3:1 against the background once blended.</li>
-    </ul>
-
     <DocsHeading Title="Other Themes" />
     <p>
         <code>Styles/theme.css</code> starts with the <code>neutral</code> theme. The variables of any theme that uses the same token
-        names paste straight into <code>:root</code> and <code>.dark</code>. Check a pasted theme against the ratios above: many
-        use lighter muted text, input borders and rings.
+        names paste straight into <code>:root</code> and <code>.dark</code>.
     </p>
 </DocsPage>
 
