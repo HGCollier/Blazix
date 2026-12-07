@@ -99,14 +99,34 @@ function text(el) {
   return value.trim();
 }
 
-/** @param {HTMLElement} root */
-export function scrollSelectedIntoView(root) {
+/**
+ * Shows the selected item. With `page` false, only the list scrolls and the page stays where it is.
+ * @param {HTMLElement} root
+ * @param {boolean} [page=true]
+ */
+export function scrollSelectedIntoView(root, page = true) {
   const item = root.querySelector(`${ITEM}[aria-selected="true"]`);
   if (!item) return;
+  const list = /** @type {HTMLElement | null} */ (item.closest('[cmdk-list]'));
+  const reveal = (/** @type {Element} */ el) => {
+    if (page) el.scrollIntoView({ block: 'nearest' });
+    else if (list) scrollWithin(list, el);
+  };
   // Items are ranked with CSS `order`, so "first in its group" is the topmost, not the first child.
   const parent = item.parentElement;
   if (parent && item.getBoundingClientRect().top - parent.getBoundingClientRect().top < 1) {
-    item.closest('[cmdk-group]')?.querySelector('[cmdk-group-heading]')?.scrollIntoView({ block: 'nearest' });
+    const heading = item.closest('[cmdk-group]')?.querySelector('[cmdk-group-heading]');
+    if (heading) reveal(heading);
   }
-  item.scrollIntoView({ block: 'nearest' });
+  reveal(item);
+}
+
+/** Scrolls `list` the least it takes to show all of `el`, as block: 'nearest' would. @param {HTMLElement} list @param {Element} el */
+function scrollWithin(list, el) {
+  const box = list.getBoundingClientRect();
+  const top = box.top + list.clientTop;
+  const bottom = top + list.clientHeight;
+  const rect = el.getBoundingClientRect();
+  if (rect.top < top) list.scrollTop -= top - rect.top;
+  else if (rect.bottom > bottom) list.scrollTop += Math.min(rect.bottom - bottom, rect.top - top);
 }

@@ -28,6 +28,9 @@
     private bool _rendered;
     private bool _sync = true;
     private bool _scroll = true;
+    // Whether the page may scroll to show the selected item, or only the list. A command that selects its first item
+    // as it loads mustn't move the page there: it may be far below the fold, and a page with several would jump to the last.
+    private bool _scrollPage;
     private bool _disposed;
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
@@ -149,14 +152,16 @@
                 Update();
                 StateHasChanged();
                 if (_value.Length == 0)
-                    await SelectFirstAsync();
+                    await SelectFirstAsync(page: false);
                 return;
             }
 
             if (_scroll)
             {
                 _scroll = false;
-                await _module.InvokeVoidAsync("scrollSelectedIntoView", _root);
+                var page = _scrollPage;
+                _scrollPage = false;
+                await _module.InvokeVoidAsync("scrollSelectedIntoView", _root, page);
             }
         }
         catch (JSDisconnectedException)
@@ -221,13 +226,14 @@
         await SelectFirstAsync();
     }
 
-    internal async Task SetValueAsync(string value, bool scroll)
+    internal async Task SetValueAsync(string value, bool scroll, bool page = true)
     {
         if (value == _value)
             return;
         if (Value is null)
             _value = value;
         _scroll |= scroll;
+        _scrollPage |= scroll && page;
         StateHasChanged();
         await ValueChanged.InvokeAsync(value);
     }
@@ -309,7 +315,8 @@
 
     private CommandItem? SelectedItem() => _value.Length == 0 ? null : Ordered(false).Find(item => item.ResolvedValue == _value);
 
-    private Task SelectFirstAsync() => SetValueAsync(Ordered(true).FirstOrDefault()?.ResolvedValue ?? "", scroll: true);
+    private Task SelectFirstAsync(bool page = true) =>
+        SetValueAsync(Ordered(true).FirstOrDefault()?.ResolvedValue ?? "", scroll: true, page);
 
     private Task ToIndexAsync(Index index)
     {
