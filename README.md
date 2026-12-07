@@ -70,7 +70,7 @@ That's the one step that uses Node.js. Without it, copy [`skills/blazix`](skills
 
 ## Accessibility
 
-Blazix aims for WCAG 2.2 AA and follows the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) patterns, but it hasn't been tested with screen readers or voice control, and it hasn't been audited.
+Blazix's behavior (keyboard use, focus and ARIA) aims for WCAG 2.2 AA and follows the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) patterns, but it hasn't been tested with screen readers or voice control, and it hasn't been audited.
 
 Checked so far: keyboard use, focus management, ARIA state and [axe](https://github.com/dequelabs/axe-core) scans, in Chromium and Firefox. Automated checks like axe find only some issues.
 

@@ -23,7 +23,7 @@ public static class ToggleVariants
         "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-sm font-medium whitespace-nowrap transition-all outline-none " +
         "hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 " +
         "disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 " +
-        "aria-pressed:bg-muted aria-pressed:inset-ring aria-pressed:inset-ring-ring/50 data-[state=on]:bg-muted data-[state=on]:inset-ring data-[state=on]:inset-ring-ring/50 dark:aria-invalid:ring-destructive/40 aria-invalid:focus-visible:ring-destructive/60 dark:aria-invalid:focus-visible:ring-destructive/60 " +
+        "aria-pressed:bg-muted data-[state=on]:bg-muted dark:aria-invalid:ring-destructive/40 " +
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
     public static string Get(ToggleVariant variant = ToggleVariant.Default, ToggleSize size = ToggleSize.Default, string? @class = null) =>

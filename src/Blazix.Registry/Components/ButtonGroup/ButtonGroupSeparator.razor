@@ -3,7 +3,7 @@
 @using static Blazix.Registry.ClassNames
 
 <Separator data-slot="button-group-separator" Orientation="@Orientation" @attributes="AdditionalAttributes"
-           Class="@Cn("relative self-stretch bg-border dark:bg-input data-horizontal:mx-px data-horizontal:w-auto data-vertical:my-px data-vertical:h-auto", Class)" />
+           Class="@Cn("relative self-stretch bg-input data-horizontal:mx-px data-horizontal:w-auto data-vertical:my-px data-vertical:h-auto", Class)" />
 
 @code {
     [Parameter] public Orientation Orientation { get; set; } = Orientation.Vertical;

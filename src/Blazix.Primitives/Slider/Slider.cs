@@ -6,6 +6,15 @@ using Microsoft.JSInterop;
 
 namespace Blazix.Primitives;
 
+/// <summary>Where a slider's thumb sits at the ends of its range.</summary>
+public enum SliderThumbAlignment
+{
+    /// <summary>The thumb's center is at the value, so at either end half the thumb reaches past the control.</summary>
+    Center,
+    /// <summary>The thumb stays inside the control: at either end, its edge meets the control's edge.</summary>
+    Edge,
+}
+
 public sealed record SliderRenderProps(IReadOnlyDictionary<string, object> Attributes, IReadOnlyList<double> Values, bool Dragging, bool Disabled, Orientation Orientation)
     : RenderProps(Attributes);
 
@@ -92,6 +101,12 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
     [Parameter] public int MinStepsBetweenValues { get; set; }
 
     [Parameter] public Orientation Orientation { get; set; } = Orientation.Horizontal;
+
+    /// <summary>
+    /// <see cref="SliderThumbAlignment.Center"/> puts each thumb's center on its value; <see cref="SliderThumbAlignment.Edge"/>
+    /// keeps the thumbs inside the control, and the indicator then runs to the thumbs' centers.
+    /// </summary>
+    [Parameter] public SliderThumbAlignment ThumbAlignment { get; set; }
 
     [Parameter] public bool Disabled { get; set; }
 
@@ -200,6 +215,7 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
             ["largeStep"] = LargeStep,
             ["minStepsBetweenValues"] = MinStepsBetweenValues,
             ["orientation"] = Js.Orientation(Orientation),
+            ["thumbAlignment"] = ThumbAlignment == SliderThumbAlignment.Edge ? "edge" : "center",
             ["disabled"] = IsDisabled,
             ["readOnly"] = ReadOnly,
             ["values"] = _values.Value,
@@ -419,9 +435,23 @@ public class SliderIndicator : SliderPart
         var edge = vertical ? "bottom" : "inset-inline-start";
         var size = vertical ? "height" : "width";
         var cross = vertical ? "width" : "height";
+        string startCss, sizeCss;
+        if (Slider.Root.ThumbAlignment == SliderThumbAlignment.Edge)
+        {
+            // An inset thumb's center travels from half a thumb in at one end to half a thumb in at the other, and the
+            // indicator runs to the centers. The browser measures the thumb into --slider-thumb-size; until it has, the
+            // gap is at most half a thumb, all of it under the thumb.
+            startCss = range ? SliderGeometry.ThumbCenter(start) : "0%";
+            sizeCss = range ? SliderGeometry.Between(start, end) : SliderGeometry.ThumbCenter(end);
+        }
+        else
+        {
+            startCss = $"{RangeValue.Css(start)}%";
+            sizeCss = $"{RangeValue.Css(end - start)}%";
+        }
         attributes
             .Set("data-blazix-slider-indicator", "")
-            .Set("style", $"position:{(vertical ? "absolute" : "relative")};{cross}:inherit;{edge}:{RangeValue.Css(start)}%;{size}:{RangeValue.Css(end - start)}%");
+            .Set("style", $"position:{(vertical ? "absolute" : "relative")};{cross}:inherit;{edge}:{startCss};{size}:{sizeCss}");
     }
 }
 
@@ -478,9 +508,9 @@ public class SliderThumb : PrimitivePart<SliderThumbRenderProps>
         var vertical = Slider.Orientation == Orientation.Vertical;
         var edge = vertical ? "bottom" : "inset-inline-start";
         var cross = vertical ? "left" : "top";
-        // inset-inline-start becomes right in RTL, but translate is physical: centre the thumb the other way.
-        var shift = !vertical && Direction == TextDirection.Rtl ? "50%" : "-50%";
-        var translate = vertical ? $"{shift} 50%" : $"{shift} -50%";
+        var percent = Slider.Root.Percent(ThumbValue);
+        var translate = SliderGeometry.Translate(percent, vertical, !vertical && Direction == TextDirection.Rtl,
+            Slider.Root.ThumbAlignment == SliderThumbAlignment.Edge);
         var active = Slider.Root.ActiveThumb == ThumbIndex;
         Slider.AddState(attributes);
         // An aria-label or aria-labelledby on the thumb names its range input, the element that takes focus.
@@ -489,7 +519,7 @@ public class SliderThumb : PrimitivePart<SliderThumbRenderProps>
             .Set("data-blazix-slider-thumb", "")
             .Set("data-index", ThumbIndex)
             .Flag("data-dragging", active)
-            .Set("style", $"position:absolute;{edge}:{RangeValue.Css(Slider.Root.Percent(ThumbValue))}%;{cross}:50%;translate:{translate};{(active ? "z-index:2" : "")}");
+            .Set("style", $"position:absolute;{edge}:{RangeValue.Css(percent)}%;{cross}:50%;translate:{translate};{(active ? "z-index:2" : "")}");
     }
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
@@ -564,4 +594,34 @@ public class SliderThumb : PrimitivePart<SliderThumbRenderProps>
         Slider.Thumbs.Remove(this);
         base.Dispose(disposing);
     }
+}
+
+/// <summary>Where a slider's thumbs and indicator go, as CSS; slider.js computes the same while a thumb is dragged.</summary>
+internal static class SliderGeometry
+{
+    private const string ThumbSize = "var(--slider-thumb-size,0px)";
+
+    /// <summary>
+    /// The thumb sits at its value along the control and shifts back along its own size: by half for a centered thumb,
+    /// by the value's share for an inset one, so its edge meets the control's at 0% and 100%.
+    /// inset-inline-start becomes right in RTL, but translate is physical, so the shift goes the other way.
+    /// </summary>
+    public static string Translate(double percent, bool vertical, bool rtl, bool inset)
+    {
+        var along = RangeValue.Css(inset ? percent : 50);
+        if (vertical)
+        {
+            return $"-50% {along}%";
+        }
+        var sign = rtl ? "" : "-";
+        return $"{sign}{along}% -50%";
+    }
+
+    /// <summary>The center of an inset thumb at this percent, from the control's start.</summary>
+    public static string ThumbCenter(double percent) =>
+        $"calc({RangeValue.Css(percent)}% + {RangeValue.Css(0.5 - percent / 100)} * {ThumbSize})";
+
+    /// <summary>The distance between the centers of two inset thumbs.</summary>
+    public static string Between(double start, double end) =>
+        $"calc({RangeValue.Css(end - start)}% - {RangeValue.Css((end - start) / 100)} * {ThumbSize})";
 }

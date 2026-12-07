@@ -21,6 +21,9 @@
             <StyleHook Name="data-touched">Present when the slider has been touched (when wrapped in FieldRoot).</StyleHook>
             <StyleHook Name="data-focused">Present when the slider is focused (when wrapped in FieldRoot).</StyleHook>
         </DataAttributes>
+        <CssVariables>
+            <StyleHook Name="--slider-thumb-size" Type="number">The size of a thumb along the slider, measured in the browser when <code>ThumbAlignment</code> is <code>Edge</code>.</StyleHook>
+        </CssVariables>
     </PartReference>
     <PartReference Type="typeof(SliderValue)">
         <DataAttributes>

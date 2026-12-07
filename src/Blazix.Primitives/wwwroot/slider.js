@@ -13,7 +13,8 @@ import { byId, call, isRTL, on } from './core/dom.js';
 /**
  * @typedef {{
  *   min: number, max: number, step: number, largeStep: number, minStepsBetweenValues: number,
- *   orientation: 'horizontal' | 'vertical', disabled: boolean, readOnly: boolean, values: number[],
+ *   orientation: 'horizontal' | 'vertical', thumbAlignment: 'center' | 'edge', disabled: boolean, readOnly: boolean,
+ *   values: number[],
  * }} SliderOptions
  */
 
@@ -59,6 +60,39 @@ export function createSlider(dotnet, controlId, initial) {
   const root = () => control()?.closest('[data-blazix-slider]') ?? null;
   const vertical = () => options.orientation === 'vertical';
   const percent = (/** @type {number} */ value) => (options.max > options.min ? ((value - options.min) / (options.max - options.min)) * 100 : 0);
+  const inset = () => options.thumbAlignment === 'edge';
+
+  /**
+   * The size of a thumb along the control, which an inset thumb's travel leaves out. Kept in --slider-thumb-size on
+   * the root too, where the indicator's position reads it (SliderGeometry in Slider.cs).
+   */
+  function thumbSize() {
+    const el = root();
+    const thumb = /** @type {HTMLElement | null} */ (el?.querySelector('[data-blazix-slider-thumb]') ?? null);
+    if (!el || !thumb) return 0;
+    const size = vertical() ? thumb.offsetHeight : thumb.offsetWidth;
+    const css = `${size}px`;
+    if (/** @type {HTMLElement} */ (el).style.getPropertyValue('--slider-thumb-size') !== css) {
+      /** @type {HTMLElement} */ (el).style.setProperty('--slider-thumb-size', css);
+    }
+    return size;
+  }
+
+  // The thumb's size can change with the page's fonts and styles, and Blazor rewrites the root's style attribute when
+  // the author's changes, so measure again whenever the control or a thumb resizes, and on every paint.
+  const resizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (inset()) thumbSize(); }) : null;
+  const observe = () => {
+    const el = root();
+    if (!resizes || !el) return;
+    resizes.disconnect();
+    resizes.observe(el);
+    for (const thumb of el.querySelectorAll('[data-blazix-slider-thumb]')) resizes.observe(thumb);
+  };
+  observe();
+  if (inset()) thumbSize();
+
+  /** The same CSS as SliderGeometry in Slider.cs. @param {number} at */
+  const thumbCenter = (at) => `calc(${at}% + ${0.5 - at / 100} * var(--slider-thumb-size,0px))`;
 
   /** Writes positions at once, ahead of Blazor's render of the same values. @param {number[]} values */
   function paint(values) {
@@ -66,17 +100,31 @@ export function createSlider(dotnet, controlId, initial) {
     if (!el) return;
     const edge = vertical() ? 'bottom' : 'insetInlineStart';
     const size = vertical() ? 'height' : 'width';
+    const edgeAligned = inset();
+    if (edgeAligned) thumbSize();
+    const rtl = !vertical() && isRTL(/** @type {HTMLElement} */ (el));
     for (const thumb of el.querySelectorAll('[data-blazix-slider-thumb]')) {
       const index = Number(/** @type {HTMLElement} */ (thumb).dataset.index ?? 0);
-      if (values[index] !== undefined) /** @type {HTMLElement} */ (thumb).style[edge] = `${percent(values[index])}%`;
+      if (values[index] === undefined) continue;
+      const at = percent(values[index]);
+      const style = (/** @type {HTMLElement} */ (thumb)).style;
+      style[edge] = `${at}%`;
+      if (edgeAligned) style.translate = vertical() ? `-50% ${at}%` : `${rtl ? '' : '-'}${at}% -50%`;
     }
     const indicator = /** @type {HTMLElement | null} */ (el.querySelector('[data-blazix-slider-indicator]'));
     if (indicator) {
       const range = values.length > 1;
       const start = range ? percent(values[0]) : 0;
       const end = percent(values[values.length - 1]);
-      indicator.style[edge] = `${start}%`;
-      indicator.style[size] = `${end - start}%`;
+      if (edgeAligned) {
+        indicator.style[edge] = range ? thumbCenter(start) : '0%';
+        indicator.style[size] = range
+          ? `calc(${end - start}% - ${(end - start) / 100} * var(--slider-thumb-size,0px))`
+          : thumbCenter(end);
+      } else {
+        indicator.style[edge] = `${start}%`;
+        indicator.style[size] = `${end - start}%`;
+      }
     }
   }
 
@@ -104,9 +152,13 @@ export function createSlider(dotnet, controlId, initial) {
     const el = control();
     if (!el) return options.min;
     const rect = el.getBoundingClientRect();
+    // An inset thumb's center only travels between half a thumb in from either end.
+    const thumb = inset() ? thumbSize() : 0;
+    const travel = (vertical() ? rect.height : rect.width) - thumb;
+    if (travel <= 0) return options.min;
     let fraction = vertical()
-      ? (rect.bottom - event.clientY) / rect.height
-      : (event.clientX - rect.left) / rect.width;
+      ? (rect.bottom - event.clientY - thumb / 2) / travel
+      : (event.clientX - rect.left - thumb / 2) / travel;
     if (!vertical() && isRTL(el)) fraction = 1 - fraction;
     return snap(options.min + Math.min(1, Math.max(0, fraction)) * (options.max - options.min), options);
   }
@@ -183,9 +235,13 @@ export function createSlider(dotnet, controlId, initial) {
     update(next) {
       // Keep the values a drag is producing until Blazor has caught up with them.
       options = drag ? { ...next, values: options.values } : next;
+      // Thumbs come and go with the values, and the alignment can change.
+      observe();
+      if (inset()) thumbSize();
     },
     dispose() {
       cancelAnimationFrame(frame);
+      resizes?.disconnect();
       for (const off of offs) off();
     },
   };
