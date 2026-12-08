@@ -75,7 +75,12 @@ app.BeginErrorReadLine();
 try
 {
     // No automatic decompression or Accept-Encoding: assets are saved exactly as served, uncompressed.
-    using var http = new HttpClient { BaseAddress = origin, Timeout = TimeSpan.FromSeconds(60) };
+    // Redirects aren't followed, so a page that redirects is saved as one (see RedirectPage).
+    using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        BaseAddress = origin,
+        Timeout = TimeSpan.FromSeconds(60),
+    };
     await WaitUntilUp(http, app);
 
     var seeds = Directory.EnumerateFiles(sourcesDir, "*.razor", SearchOption.AllDirectories)
@@ -91,13 +96,26 @@ try
     var failures = new List<string>();
     var pages = 0;
     var markdownPages = 0;
+    var redirects = 0;
 
     while (pending.TryDequeue(out var route))
     {
         using var response = await http.GetAsync(route);
         var html = await response.Content.ReadAsStringAsync();
-        // Every page must answer 200, except the not-found page, which may also answer 404.
-        var ok = response.StatusCode == HttpStatusCode.OK || (route == notFoundRoute && response.StatusCode == HttpStatusCode.NotFound);
+        // An old URL the app redirects to a same-origin page is saved as a page that goes there. Its link to the
+        // target puts that page in the crawl, and its Markdown is saved as for any page.
+        var target = (int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location
+            ? new Uri(origin, location)
+            : null;
+        var redirect = target is not null && target.Authority == origin.Authority && target.AbsolutePath != route;
+        if (redirect)
+        {
+            html = RedirectPage(target!.PathAndQuery);
+            redirects++;
+        }
+        // Every page must answer 200 or redirect, except the not-found page, which may also answer 404.
+        var ok = redirect || response.StatusCode == HttpStatusCode.OK
+            || (route == notFoundRoute && response.StatusCode == HttpStatusCode.NotFound);
         if (!ok)
         {
             failures.Add($"{route}: {(int)response.StatusCode}");
@@ -133,7 +151,10 @@ try
                 }
             }
         }
-        pages++;
+        if (!redirect)
+        {
+            pages++;
+        }
 
         foreach (var (url, isLink) in LocalUrls(html))
         {
@@ -184,7 +205,7 @@ try
         downloaded++;
     }
 
-    Console.WriteLine($"Saved {pages} pages ({markdownPages} as Markdown too) and {downloaded} fingerprinted assets to {outputDir}");
+    Console.WriteLine($"Saved {pages} pages ({markdownPages} as Markdown too), {redirects} redirects and {downloaded} fingerprinted assets to {outputDir}");
     if (failures.Count > 0)
     {
         await Console.Error.WriteLineAsync("Failed:\n  " + string.Join("\n  ", failures));
@@ -206,6 +227,30 @@ void Write(string relative, string content)
     var target = Path.Combine(outputDir, relative);
     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
     File.WriteAllText(target, content);
+}
+
+// The page saved for an old URL that the app redirects, such as /docs/components/form: it goes straight to the new
+// one without loading the app. Saving the new page's HTML at the old URL instead would boot the app there, and its
+// redirect would then reload the page while modules are still loading, which Firefox logs as errors.
+static string RedirectPage(string target)
+{
+    var attribute = WebUtility.HtmlEncode(target);
+    var script = System.Text.Json.JsonSerializer.Serialize(target);
+    return $"""
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8">
+        <title>Redirecting</title>
+        <meta name="robots" content="noindex">
+        <link rel="canonical" href="{attribute}">
+        <meta http-equiv="refresh" content="0; url={attribute}">
+        <script>location.replace({script} + location.hash)</script>
+        </head>
+        <body><a href="{attribute}">{attribute}</a></body>
+        </html>
+
+        """;
 }
 
 static async Task WaitUntilUp(HttpClient http, Process app)
