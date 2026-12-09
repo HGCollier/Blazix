@@ -15,7 +15,9 @@
             </Render>
         </PopoverTrigger>
         <PopoverContent Class="w-56 overflow-hidden rounded-lg p-0" Align="Align.End">
-            <Sidebar Collapsible="SidebarCollapsible.None" Class="bg-transparent">
+            @* The popup renders in place, inside the page's SidebarProvider, so --sidebar-width (16rem) would size this
+               sidebar wider than the popup. In React the portal leaves that variable behind. *@
+            <Sidebar Collapsible="SidebarCollapsible.None" Class="w-auto bg-transparent">
                 <SidebarContent>
                     @foreach (var group in Groups)
                     {
