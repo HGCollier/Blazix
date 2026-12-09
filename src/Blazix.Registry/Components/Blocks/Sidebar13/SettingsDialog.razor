@@ -1,0 +1,84 @@
+<Dialog @bind-Open="_open">
+    <DialogTrigger>
+        <Render Context="trigger">
+            <Button @attributes="trigger.Attributes" Size="ButtonSize.Sm">Open Dialog</Button>
+        </Render>
+    </DialogTrigger>
+    <DialogContent Class="overflow-hidden p-0 md:max-h-[500px] md:max-w-[700px] lg:max-w-[800px]">
+        <DialogTitle Class="sr-only">Settings</DialogTitle>
+        <DialogDescription Class="sr-only">
+            Customize your settings here.
+        </DialogDescription>
+        <SidebarProvider Class="items-start">
+            <Sidebar Collapsible="SidebarCollapsible.None" Class="hidden md:flex">
+                <SidebarContent>
+                    <SidebarGroup>
+                        <SidebarGroupContent>
+                            <SidebarMenu>
+                                @foreach (var item in Nav)
+                                {
+                                    <SidebarMenuItem @key="item.Name">
+                                        <SidebarMenuButton IsActive="@(item.Name == "Messages & media")">
+                                            <Render Context="link">
+                                                <a @attributes="link.Attributes" href="#">
+                                                    @item.Icon
+                                                    <span>@item.Name</span>
+                                                </a>
+                                            </Render>
+                                        </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                }
+                            </SidebarMenu>
+                        </SidebarGroupContent>
+                    </SidebarGroup>
+                </SidebarContent>
+            </Sidebar>
+            <main class="flex h-[480px] flex-1 flex-col overflow-hidden">
+                <header class="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
+                    <div class="flex items-center gap-2 px-4">
+                        <Breadcrumb>
+                            <BreadcrumbList>
+                                <BreadcrumbItem Class="hidden md:block">
+                                    <BreadcrumbLink href="#">Settings</BreadcrumbLink>
+                                </BreadcrumbItem>
+                                <BreadcrumbSeparator Class="hidden md:block" />
+                                <BreadcrumbItem>
+                                    <BreadcrumbPage>Messages & media</BreadcrumbPage>
+                                </BreadcrumbItem>
+                            </BreadcrumbList>
+                        </Breadcrumb>
+                    </div>
+                </header>
+                <div class="flex flex-1 flex-col gap-4 overflow-y-auto p-4 pt-0">
+                    @for (var i = 0; i < 10; i++)
+                    {
+                        <div class="aspect-video max-w-3xl rounded-xl bg-muted/50"></div>
+                    }
+                </div>
+            </main>
+        </SidebarProvider>
+    </DialogContent>
+</Dialog>
+
+@code {
+    private bool _open = true;
+
+    // This is sample data.
+    private static readonly NavItem[] Nav =
+    [
+        new("Notifications", @<IconPlaceholder Lucide="bell" Tabler="bell" Hugeicons="notification-01" Phosphor="bell" Remixicon="notification-line" FontAwesome="regular/bell" aria-hidden="true" />),
+        new("Navigation", @<IconPlaceholder Lucide="menu" Tabler="menu" Hugeicons="menu-09" Phosphor="list" Remixicon="menu-line" FontAwesome="bars" aria-hidden="true" />),
+        new("Home", @<IconPlaceholder Lucide="home" Tabler="home" Hugeicons="home-01" Phosphor="house" Remixicon="home-line" FontAwesome="house" aria-hidden="true" />),
+        new("Appearance", @<IconPlaceholder Lucide="paintbrush" Tabler="palette" Hugeicons="paint-board" Phosphor="palette" Remixicon="palette-line" FontAwesome="paintbrush" aria-hidden="true" />),
+        new("Messages & media", @<IconPlaceholder Lucide="message-circle" Tabler="message-question" Hugeicons="message-01" Phosphor="chat-circle" Remixicon="chat-1-line" FontAwesome="regular/comment" aria-hidden="true" />),
+        new("Language & region", @<IconPlaceholder Lucide="globe" Tabler="world" Hugeicons="globe-02" Phosphor="globe" Remixicon="global-line" FontAwesome="globe" aria-hidden="true" />),
+        new("Accessibility", @<IconPlaceholder Lucide="keyboard" Tabler="keyboard" Hugeicons="keyboard" Phosphor="keyboard" Remixicon="keyboard-line" FontAwesome="regular/keyboard" aria-hidden="true" />),
+        new("Mark as read", @<IconPlaceholder Lucide="check" Tabler="check" Hugeicons="tick-02" Phosphor="check" Remixicon="check-line" FontAwesome="check" aria-hidden="true" />),
+        new("Audio & video", @<IconPlaceholder Lucide="video" Tabler="video-plus" Hugeicons="record" Phosphor="video" Remixicon="video-line" FontAwesome="video" aria-hidden="true" />),
+        new("Connected accounts", @<IconPlaceholder Lucide="link" Tabler="link" Hugeicons="link" Phosphor="link" Remixicon="links-line" FontAwesome="link" aria-hidden="true" />),
+        new("Privacy & visibility", @<IconPlaceholder Lucide="lock" Tabler="lock" Hugeicons="shield-01" Phosphor="lock" Remixicon="lock-line" FontAwesome="lock" aria-hidden="true" />),
+        new("Advanced", @<IconPlaceholder Lucide="settings" Tabler="settings" Hugeicons="settings-01" Phosphor="gear" Remixicon="settings-line" FontAwesome="gear" aria-hidden="true" />),
+    ];
+
+    private sealed record NavItem(string Name, RenderFragment Icon);
+}

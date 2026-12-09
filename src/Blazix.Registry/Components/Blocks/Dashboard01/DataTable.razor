@@ -1,0 +1,479 @@
+@using System.Globalization
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JsRuntime
+@inject ToastManager Toasts
+
+<Tabs Value="outline" Class="w-full flex-col justify-start gap-6">
+    <div class="flex items-center justify-between px-4 lg:px-6">
+        <Label for="view-selector" Class="sr-only">
+            View
+        </Label>
+        <Select Value="outline" Items="Views">
+            <SelectTrigger Class="flex w-fit @@4xl/main:hidden" Size="SelectTriggerSize.Sm" id="view-selector">
+                <SelectValue Placeholder="Select a view" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectGroup>
+                    <SelectItem Value="outline">Outline</SelectItem>
+                    <SelectItem Value="past-performance">Past Performance</SelectItem>
+                    <SelectItem Value="key-personnel">Key Personnel</SelectItem>
+                    <SelectItem Value="focus-documents">Focus Documents</SelectItem>
+                </SelectGroup>
+            </SelectContent>
+        </Select>
+        <TabsList Class="hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1 @@4xl/main:flex">
+            <TabsTrigger Value="outline">Outline</TabsTrigger>
+            <TabsTrigger Value="past-performance">
+                Past Performance <Badge Variant="BadgeVariant.Secondary">3</Badge>
+            </TabsTrigger>
+            <TabsTrigger Value="key-personnel">
+                Key Personnel <Badge Variant="BadgeVariant.Secondary">2</Badge>
+            </TabsTrigger>
+            <TabsTrigger Value="focus-documents">Focus Documents</TabsTrigger>
+        </TabsList>
+        <div class="flex items-center gap-2">
+            <DropdownMenu>
+                <DropdownMenuTrigger>
+                    <Render Context="trigger">
+                        <Button @attributes="trigger.Attributes" Variant="ButtonVariant.Outline" Size="ButtonSize.Sm">
+                            <IconPlaceholder Lucide="columns-3" Tabler="layout-columns" Hugeicons="left-to-right-list-bullet" Phosphor="columns" Remixicon="layout-column-line" FontAwesome="table-columns" data-icon="inline-start" aria-hidden="true" />
+                            Columns
+                            <IconPlaceholder Lucide="chevron-down" Tabler="chevron-down" Hugeicons="arrow-down-01" Phosphor="caret-down" Remixicon="arrow-down-s-line" FontAwesome="chevron-down" data-icon="inline-end" aria-hidden="true" />
+                        </Button>
+                    </Render>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent Align="Align.End" Class="w-32">
+                    @foreach (var column in HideableColumns)
+                    {
+                        <DropdownMenuCheckboxItem @key="column" Class="capitalize" Checked="@IsVisible(column)"
+                                                  CheckedChanged="@(value => SetVisible(column, value))">
+                            @column
+                        </DropdownMenuCheckboxItem>
+                    }
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm">
+                <IconPlaceholder Lucide="plus" Tabler="plus" Hugeicons="add-01" Phosphor="plus" Remixicon="add-line" FontAwesome="plus" aria-hidden="true" />
+                <span class="hidden lg:inline">Add Section</span>
+            </Button>
+        </div>
+    </div>
+    <TabsContent Value="outline" Class="relative flex flex-col gap-4 overflow-auto px-4 lg:px-6">
+        <div class="overflow-hidden rounded-lg border">
+            <Table>
+                <TableHeader Class="sticky top-0 z-10 bg-muted">
+                    <TableRow>
+                        <TableHead></TableHead>
+                        <TableHead>
+                            <div class="flex items-center justify-center">
+                                <Checkbox Checked="@AllPageRowsSelected" Indeterminate="@(SomePageRowsSelected && !AllPageRowsSelected)"
+                                          CheckedChanged="ToggleAllPageRowsSelected" aria-label="Select all" />
+                            </div>
+                        </TableHead>
+                        <TableHead>Header</TableHead>
+                        @if (IsVisible("type"))
+                        {
+                            <TableHead>Section Type</TableHead>
+                        }
+                        @if (IsVisible("status"))
+                        {
+                            <TableHead>Status</TableHead>
+                        }
+                        @if (IsVisible("target"))
+                        {
+                            <TableHead><div class="w-full text-right">Target</div></TableHead>
+                        }
+                        @if (IsVisible("limit"))
+                        {
+                            <TableHead><div class="w-full text-right">Limit</div></TableHead>
+                        }
+                        @if (IsVisible("reviewer"))
+                        {
+                            <TableHead>Reviewer</TableHead>
+                        }
+                        <TableHead></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody Class="**:data-[slot=table-cell]:first:w-8" id="@_bodyId">
+                    @if (PageRows.Count > 0)
+                    {
+                        @foreach (var item in PageRows)
+                        {
+                            var selected = _rowSelection.Contains(item.Id);
+                            <TableRow @key="item.Id" data-sortable-id="@item.Id" data-state="@(selected ? "selected" : null)"
+                                      data-dragging="@(_draggingId == item.Id ? "true" : "false")"
+                                      Class="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80">
+                                <TableCell>
+                                    @* The drag handle. *@
+                                    <Button data-sortable-handle="true" aria-roledescription="sortable" aria-describedby="@_describedById"
+                                            aria-pressed="@(_draggingId == item.Id ? "true" : null)" Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon"
+                                            Class="size-7 text-muted-foreground hover:bg-transparent">
+                                        <IconPlaceholder Lucide="grip-vertical" Tabler="grip-vertical" Hugeicons="drag-drop-vertical" Phosphor="dots-six-vertical" Remixicon="draggable" FontAwesome="grip-vertical" class="size-3 text-muted-foreground" aria-hidden="true" />
+                                        <span class="sr-only">Drag to reorder</span>
+                                    </Button>
+                                </TableCell>
+                                <TableCell>
+                                    <div class="flex items-center justify-center">
+                                        <Checkbox Checked="@selected" CheckedChanged="@(value => ToggleSelected(item, value))" aria-label="Select row" />
+                                    </div>
+                                </TableCell>
+                                <TableCell>
+                                    <TableCellViewer Item="item" />
+                                </TableCell>
+                                @if (IsVisible("type"))
+                                {
+                                    <TableCell>
+                                        <div class="w-32">
+                                            <Badge Variant="BadgeVariant.Outline" Class="px-1.5 text-muted-foreground">
+                                                @item.Type
+                                            </Badge>
+                                        </div>
+                                    </TableCell>
+                                }
+                                @if (IsVisible("status"))
+                                {
+                                    <TableCell>
+                                        <Badge Variant="BadgeVariant.Outline" Class="px-1.5 text-muted-foreground">
+                                            @if (item.Status == "Done")
+                                            {
+                                                <IconPlaceholder Lucide="circle-check" Tabler="circle-check-filled" Hugeicons="checkmark-circle-01" Phosphor="check-circle" Remixicon="checkbox-circle-fill" FontAwesome="circle-check" class="fill-green-500 dark:fill-green-400" aria-hidden="true" />
+                                            }
+                                            else
+                                            {
+                                                <IconPlaceholder Lucide="loader" Tabler="loader" Hugeicons="loading-03" Phosphor="spinner" Remixicon="loader-4-line" FontAwesome="spinner" aria-hidden="true" />
+                                            }
+                                            @item.Status
+                                        </Badge>
+                                    </TableCell>
+                                }
+                                @if (IsVisible("target"))
+                                {
+                                    <TableCell>
+                                        <form @onsubmit="@(() => SaveAsync(item))" @onsubmit:preventDefault>
+                                            <Label for="@($"{item.Id}-target")" Class="sr-only">
+                                                Target
+                                            </Label>
+                                            <Input Class="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
+                                                   Value="@item.Target" id="@($"{item.Id}-target")" />
+                                        </form>
+                                    </TableCell>
+                                }
+                                @if (IsVisible("limit"))
+                                {
+                                    <TableCell>
+                                        <form @onsubmit="@(() => SaveAsync(item))" @onsubmit:preventDefault>
+                                            <Label for="@($"{item.Id}-limit")" Class="sr-only">
+                                                Limit
+                                            </Label>
+                                            <Input Class="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
+                                                   Value="@item.Limit" id="@($"{item.Id}-limit")" />
+                                        </form>
+                                    </TableCell>
+                                }
+                                @if (IsVisible("reviewer"))
+                                {
+                                    <TableCell>
+                                        @if (item.Reviewer != "Assign reviewer")
+                                        {
+                                            @item.Reviewer
+                                        }
+                                        else
+                                        {
+                                            <Label for="@($"{item.Id}-reviewer")" Class="sr-only">
+                                                Reviewer
+                                            </Label>
+                                            <Select Items="Reviewers">
+                                                <SelectTrigger Class="w-38 **:data-[slot=select-value]:block **:data-[slot=select-value]:truncate"
+                                                               Size="SelectTriggerSize.Sm" id="@($"{item.Id}-reviewer")">
+                                                    <SelectValue Placeholder="Assign reviewer" />
+                                                </SelectTrigger>
+                                                <SelectContent Align="Align.End">
+                                                    <SelectGroup>
+                                                        <SelectItem Value="Eddie Lake">Eddie Lake</SelectItem>
+                                                        <SelectItem Value="Jamik Tashpulatov">
+                                                            Jamik Tashpulatov
+                                                        </SelectItem>
+                                                    </SelectGroup>
+                                                </SelectContent>
+                                            </Select>
+                                        }
+                                    </TableCell>
+                                }
+                                <TableCell>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger>
+                                            <Render Context="trigger">
+                                                <Button @attributes="trigger.Attributes" Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon"
+                                                        Class="flex size-8 text-muted-foreground data-open:bg-muted">
+                                                    <IconPlaceholder Lucide="ellipsis-vertical" Tabler="dots-vertical" Hugeicons="more-vertical-circle-01" Phosphor="dots-three-vertical" Remixicon="more-2-line" FontAwesome="ellipsis-vertical" aria-hidden="true" />
+                                                    <span class="sr-only">Open menu</span>
+                                                </Button>
+                                            </Render>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent Align="Align.End" Class="w-32">
+                                            <DropdownMenuItem>Edit</DropdownMenuItem>
+                                            <DropdownMenuItem>Make a copy</DropdownMenuItem>
+                                            <DropdownMenuItem>Favorite</DropdownMenuItem>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem Destructive="true">Delete</DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </TableCell>
+                            </TableRow>
+                        }
+                    }
+                    else
+                    {
+                        <TableRow>
+                            <TableCell colspan="9" Class="h-24 text-center">
+                                No results.
+                            </TableCell>
+                        </TableRow>
+                    }
+                </TableBody>
+            </Table>
+        </div>
+        <div class="flex items-center justify-between px-4">
+            <div class="hidden flex-1 text-sm text-muted-foreground lg:flex">
+                @_rowSelection.Count of @_data.Count row(s) selected.
+            </div>
+            <div class="flex w-full items-center gap-8 lg:w-fit">
+                <div class="hidden items-center gap-2 lg:flex">
+                    <Label for="rows-per-page" Class="text-sm font-medium">
+                        Rows per page
+                    </Label>
+                    <Select Value="@_pageSize.ToString(CultureInfo.InvariantCulture)" ValueChanged="SetPageSize" Items="PageSizes">
+                        <SelectTrigger Size="SelectTriggerSize.Sm" Class="w-20" id="rows-per-page">
+                            <SelectValue Placeholder="@_pageSize.ToString(CultureInfo.InvariantCulture)" />
+                        </SelectTrigger>
+                        <SelectContent Side="Side.Top">
+                            <SelectGroup>
+                                @foreach (var pageSize in PageSizes)
+                                {
+                                    <SelectItem @key="pageSize.Value" Value="@pageSize.Value">
+                                        @pageSize.Label
+                                    </SelectItem>
+                                }
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div class="flex w-fit items-center justify-center text-sm font-medium">
+                    Page @(_pageIndex + 1) of @PageCount
+                </div>
+                <div class="ml-auto flex items-center gap-2 lg:ml-0">
+                    <Button Variant="ButtonVariant.Outline" Class="hidden h-8 w-8 p-0 lg:flex"
+                            @onclick="() => _pageIndex = 0" Disabled="@(!CanPreviousPage)">
+                        <span class="sr-only">Go to first page</span>
+                        <IconPlaceholder Lucide="chevrons-left" Tabler="chevrons-left" Hugeicons="arrow-left-double" Phosphor="caret-double-left" Remixicon="skip-left-line" FontAwesome="angles-left" aria-hidden="true" />
+                    </Button>
+                    <Button Variant="ButtonVariant.Outline" Class="size-8" Size="ButtonSize.Icon"
+                            @onclick="() => _pageIndex--" Disabled="@(!CanPreviousPage)">
+                        <span class="sr-only">Go to previous page</span>
+                        <IconPlaceholder Lucide="chevron-left" Tabler="chevron-left" Hugeicons="arrow-left-01" Phosphor="caret-left" Remixicon="arrow-left-s-line" FontAwesome="chevron-left" aria-hidden="true" />
+                    </Button>
+                    <Button Variant="ButtonVariant.Outline" Class="size-8" Size="ButtonSize.Icon"
+                            @onclick="() => _pageIndex++" Disabled="@(!CanNextPage)">
+                        <span class="sr-only">Go to next page</span>
+                        <IconPlaceholder Lucide="chevron-right" Tabler="chevron-right" Hugeicons="arrow-right-01" Phosphor="caret-right" Remixicon="arrow-right-s-line" FontAwesome="chevron-right" aria-hidden="true" />
+                    </Button>
+                    <Button Variant="ButtonVariant.Outline" Class="hidden size-8 lg:flex" Size="ButtonSize.Icon"
+                            @onclick="() => _pageIndex = PageCount - 1" Disabled="@(!CanNextPage)">
+                        <span class="sr-only">Go to last page</span>
+                        <IconPlaceholder Lucide="chevrons-right" Tabler="chevrons-right" Hugeicons="arrow-right-double" Phosphor="caret-double-right" Remixicon="skip-right-line" FontAwesome="angles-right" aria-hidden="true" />
+                    </Button>
+                </div>
+            </div>
+        </div>
+    </TabsContent>
+    <TabsContent Value="past-performance" Class="flex flex-col px-4 lg:px-6">
+        <div class="aspect-video w-full flex-1 rounded-lg border border-dashed"></div>
+    </TabsContent>
+    <TabsContent Value="key-personnel" Class="flex flex-col px-4 lg:px-6">
+        <div class="aspect-video w-full flex-1 rounded-lg border border-dashed"></div>
+    </TabsContent>
+    <TabsContent Value="focus-documents" Class="flex flex-col px-4 lg:px-6">
+        <div class="aspect-video w-full flex-1 rounded-lg border border-dashed"></div>
+    </TabsContent>
+</Tabs>
+
+@code {
+    private static readonly string[] HideableColumns = ["type", "status", "target", "limit", "reviewer"];
+
+    private static readonly SelectOption[] Views =
+    [
+        new("outline", "Outline"),
+        new("past-performance", "Past Performance"),
+        new("key-personnel", "Key Personnel"),
+        new("focus-documents", "Focus Documents"),
+    ];
+
+    private static readonly SelectOption[] Reviewers =
+    [
+        new("Eddie Lake", "Eddie Lake"),
+        new("Jamik Tashpulatov", "Jamik Tashpulatov"),
+    ];
+
+    private static readonly SelectOption[] PageSizes =
+        [.. new[] { 10, 20, 30, 40, 50 }.Select(size => new SelectOption(size.ToString(CultureInfo.InvariantCulture), size.ToString(CultureInfo.InvariantCulture)))];
+
+    private readonly string _bodyId = $"data-table-{Guid.NewGuid():N}";
+    private readonly string _describedById = $"data-table-instructions-{Guid.NewGuid():N}";
+    private readonly HashSet<string> _hiddenColumns = [];
+    private readonly HashSet<int> _rowSelection = [];
+    private List<Item> _data = [];
+    private int _pageIndex;
+    private int _pageSize = 10;
+    private int? _draggingId;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _sortable;
+    private DotNetObjectReference<DataTable>? _interop;
+    private bool _disposed;
+
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Data { get; set; } = [];
+
+    protected override void OnInitialized() => _data = [.. Data];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        // The row dragging is dnd-kit's sortable list, ported to sortable.js.
+        _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/sortable.js");
+        if (_disposed)
+        {
+            await DisposeJsAsync();
+            return;
+        }
+        _interop = DotNetObjectReference.Create(this);
+        _sortable = await _module.InvokeAsync<IJSObjectReference>("create", _bodyId, _describedById, _interop);
+        if (_disposed)
+        {
+            await DisposeJsAsync();
+        }
+    }
+
+    private List<Item> PageRows => [.. _data.Skip(_pageIndex * _pageSize).Take(_pageSize)];
+
+    private int PageCount => (int)Math.Ceiling(_data.Count / (double)_pageSize);
+    private bool CanPreviousPage => _pageIndex > 0;
+    private bool CanNextPage => _pageIndex < PageCount - 1;
+
+    private bool AllPageRowsSelected => PageRows.Count > 0 && PageRows.All(row => _rowSelection.Contains(row.Id));
+    private bool SomePageRowsSelected => PageRows.Any(row => _rowSelection.Contains(row.Id));
+
+    private bool IsVisible(string column) => !_hiddenColumns.Contains(column);
+
+    private void SetVisible(string column, bool visible)
+    {
+        if (visible)
+        {
+            _hiddenColumns.Remove(column);
+        }
+        else
+        {
+            _hiddenColumns.Add(column);
+        }
+    }
+
+    private void ToggleSelected(Item item, bool selected)
+    {
+        if (selected)
+        {
+            _rowSelection.Add(item.Id);
+        }
+        else
+        {
+            _rowSelection.Remove(item.Id);
+        }
+    }
+
+    private void ToggleAllPageRowsSelected(bool selected)
+    {
+        foreach (var item in PageRows)
+        {
+            ToggleSelected(item, selected);
+        }
+    }
+
+    private void SetPageSize(string? value)
+    {
+        if (!int.TryParse(value, CultureInfo.InvariantCulture, out var pageSize))
+        {
+            return;
+        }
+        // Keep the first row on screen, as TanStack Table does.
+        _pageIndex = _pageIndex * _pageSize / pageSize;
+        _pageSize = pageSize;
+    }
+
+    private Task SaveAsync(Item item) =>
+        Toasts.Promise(
+            DelayAsync(),
+            loading: new ToastOptions { Title = $"Saving {item.Header}" },
+            success: _ => new ToastOptions { Title = "Done" },
+            error: _ => new ToastOptions { Title = "Error" });
+
+    private static async Task<bool> DelayAsync()
+    {
+        await Task.Delay(1000);
+        return true;
+    }
+
+    [JSInvokable]
+    public void DragStart(string id)
+    {
+        _draggingId = int.Parse(id, CultureInfo.InvariantCulture);
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void DragEnd(string activeId, string? overId)
+    {
+        _draggingId = null;
+        if (overId is not null && overId != activeId)
+        {
+            var oldIndex = _data.FindIndex(item => item.Id == int.Parse(activeId, CultureInfo.InvariantCulture));
+            var newIndex = _data.FindIndex(item => item.Id == int.Parse(overId, CultureInfo.InvariantCulture));
+            var moved = _data[oldIndex];
+            _data.RemoveAt(oldIndex);
+            _data.Insert(newIndex, moved);
+        }
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        await DisposeJsAsync();
+    }
+
+    private async Task DisposeJsAsync()
+    {
+        try
+        {
+            if (_sortable is not null)
+            {
+                await _sortable.InvokeVoidAsync("dispose");
+                await _sortable.DisposeAsync();
+            }
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone, and the page with it.
+        }
+        _sortable = null;
+        _module = null;
+        _interop?.Dispose();
+        _interop = null;
+    }
+
+    public sealed record Item(int Id, string Header, string Type, string Status, string Target, string Limit, string Reviewer);
+}

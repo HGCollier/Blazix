@@ -1,0 +1,77 @@
+<Sidebar @attributes="AdditionalAttributes">
+    <SidebarHeader>
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <SidebarMenuButton Size="SidebarMenuButtonSize.Lg">
+                    <Render Context="link">
+                        <a @attributes="link.Attributes" href="#">
+                            <div class="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                                <IconPlaceholder Lucide="gallery-vertical-end" Tabler="layout-rows" Hugeicons="layout-bottom" Phosphor="rows" Remixicon="gallery-line" FontAwesome="layer-group" class="size-4" aria-hidden="true" />
+                            </div>
+                            <div class="flex flex-col gap-0.5 leading-none">
+                                <span class="font-medium">Documentation</span>
+                                <span class="">v1.0.0</span>
+                            </div>
+                        </a>
+                    </Render>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
+    </SidebarHeader>
+    <SidebarContent>
+        <NavMain Items="NavItems" />
+    </SidebarContent>
+    <SidebarFooter>
+        <div class="p-1">
+            <SidebarOptInForm />
+        </div>
+    </SidebarFooter>
+    <SidebarRail />
+</Sidebar>
+
+@code {
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    // This is sample data.
+    private static readonly NavMain.Item[] NavItems =
+    [
+        new("Getting Started", Items:
+        [
+            new NavMain.SubItem("Installation", "#"),
+            new NavMain.SubItem("Project Structure", "#"),
+        ]),
+        new("Build Your Application", Items:
+        [
+            new NavMain.SubItem("Routing", "#"),
+            new NavMain.SubItem("Data Fetching", "#"),
+            new NavMain.SubItem("Rendering", "#"),
+            new NavMain.SubItem("Caching", "#"),
+            new NavMain.SubItem("Styling", "#"),
+            new NavMain.SubItem("Optimizing", "#"),
+            new NavMain.SubItem("Configuring", "#"),
+            new NavMain.SubItem("Testing", "#"),
+            new NavMain.SubItem("Authentication", "#"),
+            new NavMain.SubItem("Deploying", "#"),
+            new NavMain.SubItem("Upgrading", "#"),
+            new NavMain.SubItem("Examples", "#"),
+        ]),
+        new("API Reference", Items:
+        [
+            new NavMain.SubItem("Components", "#"),
+            new NavMain.SubItem("File Conventions", "#"),
+            new NavMain.SubItem("Functions", "#"),
+            new NavMain.SubItem("blazix.json Options", "#"),
+            new NavMain.SubItem("CLI", "#"),
+            new NavMain.SubItem("Render Modes", "#"),
+        ]),
+        new("Architecture", Items:
+        [
+            new NavMain.SubItem("Accessibility", "#"),
+            new NavMain.SubItem("Hot Reload", "#"),
+            new NavMain.SubItem("Razor Compiler", "#"),
+            new NavMain.SubItem("Supported Browsers", "#"),
+            new NavMain.SubItem("AOT Compilation", "#"),
+        ]),
+    ];
+}

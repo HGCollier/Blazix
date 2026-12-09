@@ -1,0 +1,108 @@
+<Sidebar @attributes="AdditionalAttributes">
+    <SidebarHeader>
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <SidebarMenuButton Size="SidebarMenuButtonSize.Lg">
+                    <Render Context="link">
+                        <a @attributes="link.Attributes" href="#">
+                            <div class="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                                <IconPlaceholder Lucide="gallery-vertical-end" Tabler="layout-rows" Hugeicons="layout-bottom" Phosphor="rows" Remixicon="gallery-line" FontAwesome="layer-group" class="size-4" aria-hidden="true" />
+                            </div>
+                            <div class="flex flex-col gap-0.5 leading-none">
+                                <span class="font-medium">Documentation</span>
+                                <span class="">v1.0.0</span>
+                            </div>
+                        </a>
+                    </Render>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
+    </SidebarHeader>
+    <SidebarContent>
+        <SidebarGroup>
+            <SidebarMenu>
+                @foreach (var group in NavMain)
+                {
+                    <SidebarMenuItem @key="group.Title">
+                        <SidebarMenuButton Class="font-medium">
+                            <Render Context="link">
+                                <a @attributes="link.Attributes" href="@group.Url">@group.Title</a>
+                            </Render>
+                        </SidebarMenuButton>
+                        @if (group.Items.Length > 0)
+                        {
+                            <SidebarMenuSub>
+                                @foreach (var item in group.Items)
+                                {
+                                    <SidebarMenuSubItem @key="item.Title">
+                                        <SidebarMenuSubButton IsActive="item.IsActive">
+                                            <Render Context="link">
+                                                <a @attributes="link.Attributes" href="@item.Url">@item.Title</a>
+                                            </Render>
+                                        </SidebarMenuSubButton>
+                                    </SidebarMenuSubItem>
+                                }
+                            </SidebarMenuSub>
+                        }
+                    </SidebarMenuItem>
+                }
+            </SidebarMenu>
+        </SidebarGroup>
+    </SidebarContent>
+    <SidebarRail />
+</Sidebar>
+
+@code {
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    // This is sample data.
+    private static readonly NavGroup[] NavMain =
+    [
+        new("Getting Started", "#",
+        [
+            new NavItem("Installation", "#"),
+            new NavItem("Project Structure", "#"),
+        ]),
+        new("Build Your Application", "#",
+        [
+            new NavItem("Routing", "#"),
+            new NavItem("Data Fetching", "#", IsActive: true),
+            new NavItem("Rendering", "#"),
+            new NavItem("Caching", "#"),
+            new NavItem("Styling", "#"),
+            new NavItem("Optimizing", "#"),
+            new NavItem("Configuring", "#"),
+            new NavItem("Testing", "#"),
+            new NavItem("Authentication", "#"),
+            new NavItem("Deploying", "#"),
+            new NavItem("Upgrading", "#"),
+            new NavItem("Examples", "#"),
+        ]),
+        new("API Reference", "#",
+        [
+            new NavItem("Components", "#"),
+            new NavItem("File Conventions", "#"),
+            new NavItem("Functions", "#"),
+            new NavItem("blazix.json Options", "#"),
+            new NavItem("CLI", "#"),
+            new NavItem("Render Modes", "#"),
+        ]),
+        new("Architecture", "#",
+        [
+            new NavItem("Accessibility", "#"),
+            new NavItem("Hot Reload", "#"),
+            new NavItem("Razor Compiler", "#"),
+            new NavItem("Supported Browsers", "#"),
+            new NavItem("AOT Compilation", "#"),
+        ]),
+        new("Community", "#",
+        [
+            new NavItem("Contribution Guide", "#"),
+        ]),
+    ];
+
+    private sealed record NavGroup(string Title, string Url, NavItem[] Items);
+
+    private sealed record NavItem(string Title, string Url, bool IsActive = false);
+}

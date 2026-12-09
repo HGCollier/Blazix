@@ -1,0 +1,98 @@
+@page "/blocks"
+@page "/blocks/{Category}"
+@using Blazix.Docs.Components.Blocks
+
+<PageTitle>@PageTitleText</PageTitle>
+<HeadContent><meta name="description" content="@Description" /></HeadContent>
+
+<main id="main-content" tabindex="-1" class="flex flex-1 flex-col outline-none">
+    <section class="border-border/50 dark:border-border">
+        <div class="mx-auto w-full px-2">
+            <div class="mx-auto w-full max-w-[1400px] px-4 lg:px-8 min-[1600px]:max-w-[1536px] flex flex-col items-center gap-2 py-8 text-center md:py-16 lg:py-20 xl:gap-4">
+                <h1 class="max-w-4xl text-3xl leading-tight font-semibold tracking-tight text-balance text-primary outline-none lg:leading-[1.1] lg:font-semibold xl:text-5xl xl:tracking-tighter">
+                    @Title
+                </h1>
+                <p class="max-w-4xl text-base text-balance text-foreground sm:text-lg">@Description</p>
+                <div class="flex w-full flex-wrap items-center justify-center gap-2 pt-2 **:data-[slot=button]:shadow-none">
+                    <a href="@($"{CurrentPath}#blocks")" class="@ButtonVariants.Get(ButtonVariant.Default, ButtonSize.Default, "h-[35px]")">Browse Blocks</a>
+                    <a href="/docs/components" class="@ButtonVariants.Get(ButtonVariant.Secondary)">View Components</a>
+                </div>
+            </div>
+        </div>
+    </section>
+    <div id="blocks" class="mx-auto w-full scroll-mt-24 px-2">
+        <div class="mx-auto w-full max-w-[1400px] px-4 lg:px-8 min-[1600px]:max-w-[1536px] flex items-center justify-between gap-4 py-4">
+            <nav aria-label="Block categories" class="no-scrollbar flex items-center overflow-x-auto">
+                <a href="/blocks" data-active="@Active(null)" aria-current="@(Category is null ? "page" : null)" class="@NavLinkClasses">Featured</a>
+                @foreach (var category in BlocksCatalog.Categories.Where(c => !c.Hidden))
+                {
+                    <a href="@($"/blocks/{category.Slug}")" data-active="@Active(category)" aria-current="@(category == Selected ? "page" : null)" class="@NavLinkClasses">
+                        @category.Name
+                    </a>
+                }
+            </nav>
+            <a href="/blocks/sidebar" class="@ButtonVariants.Get(ButtonVariant.Secondary, ButtonSize.Sm, "mr-7 hidden shadow-none lg:flex")">Browse all blocks</a>
+        </div>
+    </div>
+    @* shadcn's container-wrapper and container, on its section-soft background. *@
+    <div class="mx-auto w-full flex-1 bg-linear-to-b from-background to-surface/40 px-2 md:py-12 dark:bg-background dark:bg-none">
+        <div class="mx-auto w-full max-w-[1400px] px-4 lg:px-8 min-[1600px]:max-w-[1536px]">
+            <div class="flex flex-col gap-12 md:gap-24">
+                @foreach (var name in Names)
+                {
+                    <BlockDisplay @key="name" Name="@name" />
+                }
+                @if (Category is null)
+                {
+                    <div class="flex justify-center py-6">
+                        <a href="/blocks/sidebar" class="@ButtonVariants.Get(ButtonVariant.Outline)">Browse more blocks</a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</main>
+
+@code {
+    private const string Title = "Building Blocks for the Web";
+
+    private const string Description =
+        "Clean, modern building blocks. Copy and paste into your apps. Works with all Blazor render modes. Open Source. Free forever.";
+
+    private const string NavLinkClasses =
+        "flex h-7 shrink-0 items-center justify-center px-4 text-center text-base font-medium text-muted-foreground transition-colors " +
+        "hover:text-primary data-[active=true]:text-primary";
+
+    /// <summary>The category's slug, e.g. "login". /blocks shows the featured blocks.</summary>
+    [Parameter] public string? Category { get; set; }
+
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+
+    private BlockCategory? Selected { get; set; }
+
+    private IReadOnlyList<string> Names { get; set; } = [];
+
+    private string CurrentPath => Selected is null ? "/blocks" : $"/blocks/{Selected.Slug}";
+
+    private string PageTitleText => Selected is null ? $"{Title} - Blazix" : $"{Selected.Name} Blocks - Blazix";
+
+    private string Active(BlockCategory? category) => category == Selected ? "true" : "false";
+
+    protected override void OnParametersSet()
+    {
+        if (Category is null)
+        {
+            Selected = null;
+            Names = [.. BlocksCatalog.Featured.Where(name => BlocksCatalog.Find(name) is not null)];
+        }
+        else if (BlocksCatalog.FindCategory(Category) is { } category)
+        {
+            Selected = category;
+            Names = [.. BlocksCatalog.InCategory(category.Slug)];
+        }
+        else
+        {
+            Navigation.NotFound();
+        }
+    }
+}

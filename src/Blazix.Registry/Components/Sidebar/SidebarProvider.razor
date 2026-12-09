@@ -13,7 +13,7 @@
     <div data-slot="sidebar-wrapper" @attributes="AdditionalAttributes"
          style="@($"--sidebar-width:{Width};--sidebar-width-icon:{WidthIcon};{Style}")"
          class="@Cn("group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar", Class)">
-        @ChildContent
+        @Content
     </div>
 </CascadingValue>
 
@@ -29,6 +29,7 @@
 
     private SidebarContext _context = null!;
     private bool _open;
+    private int _parametersSet;
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -55,7 +56,19 @@
         _context = new SidebarContext(SetOpenAsync, SetOpenMobileAsync);
     }
 
-    protected override void OnParametersSet() => _context.Open = Open ?? _open;
+    protected override void OnParametersSet()
+    {
+        _parametersSet++;
+        _context.Open = Open ?? _open;
+    }
+
+    private RenderFragment Content => builder =>
+    {
+        builder.OpenComponent<ContentGate>(0);
+        builder.AddComponentParameter(1, ContentGate.VersionName, _parametersSet);
+        builder.AddComponentParameter(2, ContentGate.ContentName, ChildContent);
+        builder.CloseComponent();
+    };
 
     private async Task SetOpenAsync(bool open)
     {
@@ -77,5 +90,33 @@
     {
         _context.IsMobile = mobile;
         StateHasChanged();
+    }
+
+    // Renders the page under the provider again only when the provider was given parameters (its parent re-rendered),
+    // not when the sidebar's own state changed. Then just the components that take the sidebar's context re-render,
+    // as in React, rather than everything on the page: on a page with a chart and a table, crossing the mobile
+    // breakpoint took a noticeable pause.
+    private sealed class ContentGate : IComponent
+    {
+        public const string VersionName = "Version";
+        public const string ContentName = "ChildContent";
+        private RenderHandle _handle;
+        private RenderFragment? _content;
+        private int? _version;
+
+        public void Attach(RenderHandle renderHandle) => _handle = renderHandle;
+
+        public Task SetParametersAsync(ParameterView parameters)
+        {
+            var version = parameters.GetValueOrDefault<int>(VersionName);
+            if (version == _version)
+            {
+                return Task.CompletedTask;
+            }
+            _version = version;
+            _content = parameters.GetValueOrDefault<RenderFragment>(ContentName);
+            _handle.Render(builder => builder.AddContent(0, _content));
+            return Task.CompletedTask;
+        }
     }
 }

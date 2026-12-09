@@ -1,0 +1,77 @@
+<Sidebar @attributes="AdditionalAttributes">
+    <SidebarContent>
+        <SidebarGroup>
+            <SidebarGroupLabel>Changes</SidebarGroupLabel>
+            <SidebarGroupContent>
+                <SidebarMenu>
+                    @foreach (var item in Changes)
+                    {
+                        <SidebarMenuItem>
+                            <SidebarMenuButton>
+                                <IconPlaceholder Lucide="file" Tabler="file" Hugeicons="file-01" Phosphor="file" Remixicon="file-line" FontAwesome="regular/file" aria-hidden="true" />
+                                @item.File
+                            </SidebarMenuButton>
+                            <SidebarMenuBadge>@item.State</SidebarMenuBadge>
+                        </SidebarMenuItem>
+                    }
+                </SidebarMenu>
+            </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+            <SidebarGroupLabel>Files</SidebarGroupLabel>
+            <SidebarGroupContent>
+                <SidebarMenu>
+                    @foreach (var item in Files)
+                    {
+                        <Tree Item="item" />
+                    }
+                </SidebarMenu>
+            </SidebarGroupContent>
+        </SidebarGroup>
+    </SidebarContent>
+    <SidebarRail />
+</Sidebar>
+
+@code {
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    // This is sample data.
+    private static readonly Change[] Changes =
+    [
+        new("README.md", "M"),
+        new("Pages/Blog.razor", "U"),
+        new("Routes.razor", "M"),
+    ];
+
+    private static readonly Tree.Node[] Files =
+    [
+        N("Components",
+            N("Layout",
+                N("MainLayout.razor"),
+                N("NavMenu.razor")),
+            N("Pages",
+                N("Blog.razor"),
+                N("Home.razor")),
+            N("UI",
+                N("Button.razor"),
+                N("Card.razor")),
+            N("App.razor"),
+            N("Routes.razor"),
+            N("_Imports.razor")),
+        N("Styles",
+            N("app.css")),
+        N("wwwroot",
+            N("blazix.svg"),
+            N("favicon.png")),
+        N(".gitignore"),
+        N("appsettings.json"),
+        N("blazix.json"),
+        N("Program.cs"),
+        N("README.md"),
+    ];
+
+    private static Tree.Node N(string name, params Tree.Node[] items) => new(name, items);
+
+    private sealed record Change(string File, string State);
+}

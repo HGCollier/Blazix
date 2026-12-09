@@ -5,7 +5,7 @@
 <button @attributes="AdditionalAttributes" type="button" data-slot="copy-button" data-copied="@(_copied ? "true" : "false")" @onclick="CopyAsync"
         class="@SiteButton.Get(SiteButton.Ghost, SiteButton.SizeIcon, Cn("absolute top-3 right-2 z-10 size-7 bg-(--code) hover:opacity-100 focus-visible:opacity-100", Class))">
     <span class="sr-only">Copy</span>
-    <Icon Data="@(_copied ? LucideIcons.Check : LucideIcons.Copy)" />
+    <Icon Data="@(_copied ? LucideIcons.Check : Icon)" />
 </button>
 @* Beside the button, not in it: the button keeps its name. *@
 <span aria-live="polite" class="sr-only">@(_copied ? "Copied" : "")</span>
@@ -16,6 +16,9 @@
 
     [Parameter, EditorRequired] public string Value { get; set; } = "";
     [Parameter] public string? Class { get; set; }
+
+    /// <summary>The icon until it copies: Copy, or Clipboard as on shadcn's blocks page.</summary>
+    [Parameter] public IconData Icon { get; set; } = LucideIcons.Copy;
 
     /// <summary>More attributes for the button, e.g. a tooltip trigger's.</summary>
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }

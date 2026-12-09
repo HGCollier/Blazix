@@ -1,0 +1,152 @@
+<Sidebar Collapsible="SidebarCollapsible.Icon" Class="overflow-hidden *:data-[sidebar=sidebar]:flex-row" @attributes="AdditionalAttributes">
+    @* This is the first sidebar. *@
+    @* We disable collapsible and adjust width to icon. *@
+    @* This will make the sidebar appear as icons. *@
+    <Sidebar Collapsible="SidebarCollapsible.None" Class="w-[calc(var(--sidebar-width-icon)+1px)]! border-r">
+        <SidebarHeader>
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton Size="SidebarMenuButtonSize.Lg" Class="md:h-8 md:p-0">
+                        <Render Context="link">
+                            <a @attributes="link.Attributes" href="#">
+                                <div class="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                                    <IconPlaceholder Lucide="terminal" Tabler="command" Hugeicons="command" Phosphor="command" Remixicon="command-line" FontAwesome="terminal" class="size-4" aria-hidden="true" />
+                                </div>
+                                <div class="grid flex-1 text-left text-sm leading-tight">
+                                    <span class="truncate font-medium">Acme Inc</span>
+                                    <span class="truncate text-xs">Enterprise</span>
+                                </div>
+                            </a>
+                        </Render>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        </SidebarHeader>
+        <SidebarContent>
+            <SidebarGroup>
+                <SidebarGroupContent Class="px-1.5 md:px-0">
+                    <SidebarMenu>
+                        @foreach (var item in NavItems)
+                        {
+                            <SidebarMenuItem @key="item.Title">
+                                @* The tooltip shows even while the sidebar is expanded. *@
+                                <Tooltip>
+                                    <TooltipTrigger>
+                                        <Render Context="trigger">
+                                            <SidebarMenuButton @attributes="trigger.Attributes" IsActive="@(_activeItem.Title == item.Title)" Class="px-2.5 md:px-2"
+                                                               @onclick="@(() => Select(item))">
+                                                @item.Icon
+                                                <span>@item.Title</span>
+                                            </SidebarMenuButton>
+                                        </Render>
+                                    </TooltipTrigger>
+                                    <TooltipContent Side="Side.Right" Align="Align.Center">@item.Title</TooltipContent>
+                                </Tooltip>
+                            </SidebarMenuItem>
+                        }
+                    </SidebarMenu>
+                </SidebarGroupContent>
+            </SidebarGroup>
+        </SidebarContent>
+        <SidebarFooter>
+            <NavUser User="User" />
+        </SidebarFooter>
+    </Sidebar>
+
+    @* This is the second sidebar. *@
+    @* We disable collapsible and let it fill remaining space. *@
+    <Sidebar Collapsible="SidebarCollapsible.None" Class="hidden flex-1 md:flex">
+        <SidebarHeader Class="gap-3.5 border-b p-4">
+            <div class="flex w-full items-center justify-between">
+                <div class="text-base font-medium text-foreground">
+                    @_activeItem.Title
+                </div>
+                <Label Class="flex items-center gap-2 text-sm">
+                    <span>Unreads</span>
+                    <Switch Class="shadow-none" />
+                </Label>
+            </div>
+            <SidebarInput placeholder="Type to search..." />
+        </SidebarHeader>
+        <SidebarContent>
+            <SidebarGroup Class="px-0">
+                <SidebarGroupContent>
+                    @foreach (var mail in _mails)
+                    {
+                        <a href="#" @key="mail.Email"
+                           class="flex flex-col items-start gap-2 border-b p-4 text-sm leading-tight whitespace-nowrap last:border-b-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                            <div class="flex w-full items-center gap-2">
+                                <span>@mail.Name</span>
+                                <span class="ml-auto text-xs">@mail.Date</span>
+                            </div>
+                            <span class="font-medium">@mail.Subject</span>
+                            <span class="line-clamp-2 w-[260px] text-xs whitespace-break-spaces">
+                                @mail.Teaser
+                            </span>
+                        </a>
+                    }
+                </SidebarGroupContent>
+            </SidebarGroup>
+        </SidebarContent>
+    </Sidebar>
+</Sidebar>
+
+@code {
+    // Note: state shows the active item here.
+    // In a real app, use the URL and router.
+    private NavItem _activeItem = NavItems[0];
+    private Mail[] _mails = Mails;
+
+    [CascadingParameter] private SidebarContext Sidebar { get; set; } = null!;
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private async Task Select(NavItem item)
+    {
+        _activeItem = item;
+        var mails = Mails.OrderBy(_ => Random.Shared.Next()).ToArray();
+        _mails = mails[..Math.Max(5, Random.Shared.Next(10) + 1)];
+        await Sidebar.SetOpenAsync(true);
+    }
+
+    // This is sample data.
+    private static readonly NavUser.UserInfo User = new("blazix", "m@example.com", "/avatars/blazix.svg");
+
+    private static readonly NavItem[] NavItems =
+    [
+        new("Inbox", @<IconPlaceholder Lucide="inbox" Tabler="inbox" Hugeicons="inbox" Phosphor="tray" Remixicon="inbox-line" FontAwesome="inbox" aria-hidden="true" />),
+        new("Drafts", @<IconPlaceholder Lucide="file" Tabler="file" Hugeicons="file-01" Phosphor="file" Remixicon="file-line" FontAwesome="regular/file" aria-hidden="true" />),
+        new("Sent", @<IconPlaceholder Lucide="send" Tabler="send" Hugeicons="sent" Phosphor="paper-plane-tilt" Remixicon="send-plane-line" FontAwesome="paper-plane" aria-hidden="true" />),
+        new("Junk", @<IconPlaceholder Lucide="archive-x" Tabler="archive-off" Hugeicons="archive" Phosphor="archive" Remixicon="archive-line" FontAwesome="box-archive" aria-hidden="true" />),
+        new("Trash", @<IconPlaceholder Lucide="trash-2" Tabler="trash" Hugeicons="delete-02" Phosphor="trash" Remixicon="delete-bin-line" FontAwesome="trash-can" aria-hidden="true" />),
+    ];
+
+    private static readonly Mail[] Mails =
+    [
+        new("William Smith", "williamsmith@example.com", "Meeting Tomorrow", "09:34 AM",
+            "Hi team, just a reminder about our meeting tomorrow at 10 AM.\nPlease come prepared with your project updates."),
+        new("Alice Smith", "alicesmith@example.com", "Re: Project Update", "Yesterday",
+            "Thanks for the update. The progress looks great so far.\nLet's schedule a call to discuss the next steps."),
+        new("Bob Johnson", "bobjohnson@example.com", "Weekend Plans", "2 days ago",
+            "Hey everyone! I'm thinking of organizing a team outing this weekend.\nWould you be interested in a hiking trip or a beach day?"),
+        new("Emily Davis", "emilydavis@example.com", "Re: Question about Budget", "2 days ago",
+            "I've reviewed the budget numbers you sent over.\nCan we set up a quick call to discuss some potential adjustments?"),
+        new("Michael Wilson", "michaelwilson@example.com", "Important Announcement", "1 week ago",
+            "Please join us for an all-hands meeting this Friday at 3 PM.\nWe have some exciting news to share about the company's future."),
+        new("Sarah Brown", "sarahbrown@example.com", "Re: Feedback on Proposal", "1 week ago",
+            "Thank you for sending over the proposal. I've reviewed it and have some thoughts.\nCould we schedule a meeting to discuss my feedback in detail?"),
+        new("David Lee", "davidlee@example.com", "New Project Idea", "1 week ago",
+            "I've been brainstorming and came up with an interesting project concept.\nDo you have time this week to discuss its potential impact and feasibility?"),
+        new("Olivia Wilson", "oliviawilson@example.com", "Vacation Plans", "1 week ago",
+            "Just a heads up that I'll be taking a two-week vacation next month.\nI'll make sure all my projects are up to date before I leave."),
+        new("James Martin", "jamesmartin@example.com", "Re: Conference Registration", "1 week ago",
+            "I've completed the registration for the upcoming tech conference.\nLet me know if you need any additional information from my end."),
+        new("Sophia White", "sophiawhite@example.com", "Team Dinner", "1 week ago",
+            "To celebrate our recent project success, I'd like to organize a team dinner.\nAre you available next Friday evening? Please let me know your preferences."),
+    ];
+
+    private sealed record NavItem(string Title, RenderFragment Icon);
+
+    private sealed record Mail(string Name, string Email, string Subject, string Date, string Teaser);
+}

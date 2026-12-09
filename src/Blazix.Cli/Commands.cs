@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Blazix.Cli;
 
@@ -353,25 +354,37 @@ internal static partial class Commands
                 + $"To switch to {requested}, run migrate icons --to {requested}: it swaps the icons of the components you've added and sets iconLibrary.");
         }
 
-        // As shadcn's add --all: every component, by name, with the dependencies they need resolved in.
-        var names = options.All ? [.. Registry.All().Select(item => item.Name).Order()] : options.Items;
+        // As shadcn's add --all: every component, by name, with the dependencies they need resolved in. Not the blocks,
+        // which are pages: shadcn's --all adds its ui items only.
+        var names = options.All ? [.. Registry.All().Where(item => !item.IsBlock).Select(item => item.Name).Order()] : options.Items;
         var plan = Registry.Resolve(names);
         var usesIcons = false;
+        var pages = new List<string>();
         foreach (var item in plan)
         {
             foreach (var file in item.Files)
             {
                 var content = Render(file, ns, iconLibrary, rtl, out var fileUsesIcons);
                 usesIcons |= fileUsesIcons;
-                project.WriteFile(TargetPath(project, dir, file), content, options.Overwrite);
+                var target = TargetPath(project, dir, item, file);
+                project.WriteFile(target, content, options.Overwrite);
+                if (file == item.Page)
+                {
+                    pages.Add(target);
+                }
             }
             installed[item.Name] = version;
         }
 
-        // The first component gives the namespace types, so its @using goes in now (see Init).
+        // The first component gives the namespace types, so its @using goes in now (see Init). A block's page reaches its
+        // parts the same way: they're in the folder above componentsDir (Components/), a namespace of their own.
         var (_, styles) = Layout(project);
-        AddComponentUsings(project, styles, ns);
+        AddComponentUsings(project, styles, plan.Any(i => i.IsBlock) ? [ns, PartsNamespace(project, dir)] : [ns]);
         AddIconUsings(project, styles, dir, iconLibrary, usesIcons);
+        foreach (var page in pages)
+        {
+            WarnOnSameRoute(project, page);
+        }
 
         if (!options.SkipPackage && plan.Any(i => i.UsesPrimitives))
         {
@@ -410,11 +423,68 @@ internal static partial class Commands
     /// Where a registry file ("Button/Button.razor") goes: its component's folder in componentsDir. A file that
     /// an earlier version copied straight into componentsDir stays there, so it isn't duplicated in a folder.
     /// </summary>
-    private static string TargetPath(Project project, string dir, string file)
+    private static string TargetPath(Project project, string dir, RegistryItem item, string file)
     {
+        if (item.IsBlock)
+        {
+            return file == item.Page
+                ? $"{PagesDirectory(project, dir)}/{Path.GetFileName(file)}"
+                : Join(PartsDirectory(dir), Path.GetFileName(file));
+        }
         var flat = $"{dir}/{Path.GetFileName(file)}";
         return !project.Exists($"{dir}/{file}") && project.Exists(flat) ? flat : $"{dir}/{file}";
     }
+
+    /// <summary>
+    /// Where a block's parts (LoginForm.razor) go: the folder componentsDir is in, as shadcn puts them in components/ beside
+    /// components/ui. Components/UI gives Components/; a componentsDir at the project's root gives the root.
+    /// </summary>
+    private static string PartsDirectory(string dir) =>
+        Path.GetDirectoryName(dir.Replace('\\', '/').TrimEnd('/'))?.Replace('\\', '/') ?? "";
+
+    /// <summary>The Blazor templates' pages folders, in the order <see cref="PagesDirectory"/> tries them.</summary>
+    private static readonly string[] PageFolders = ["Components/Pages", "Pages"];
+
+    /// <summary>
+    /// Where a block's page goes: the app's pages folder, as shadcn writes app/login/page.tsx. The Blazor templates have
+    /// Components/Pages (a Web App) or Pages (a .Client, a standalone WebAssembly app); otherwise a Pages folder beside the parts.
+    /// </summary>
+    private static string PagesDirectory(Project project, string dir) =>
+        PageFolders.FirstOrDefault(candidate => Directory.Exists(project.FullPath(candidate)))
+        ?? Join(PartsDirectory(dir), "Pages");
+
+    /// <summary>The namespace of the parts' folder: Razor gives a component without @namespace its folder's.</summary>
+    private static string PartsNamespace(Project project, string dir) =>
+        string.Join('.', new[] { project.RootNamespace }.Concat(PartsDirectory(dir).Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Project.Identifier)));
+
+    private static string Join(string directory, string file) => directory.Length == 0 ? file : $"{directory}/{file}";
+
+    /// <summary>
+    /// Says when another page of the app answers the route a block's page just took (@page "/login"): Blazor fails on the
+    /// first request to an ambiguous route. shadcn overwrites app/login/page.tsx; here the other page may be anywhere.
+    /// </summary>
+    private static void WarnOnSameRoute(Project project, string page)
+    {
+        if (!project.Exists(page) || RouteDirective().Match(project.ReadText(page)) is not { Success: true } route)
+        {
+            return;
+        }
+        var full = project.FullPath(page);
+        var others = Directory.EnumerateFiles(project.Directory, "*.razor", SearchOption.AllDirectories)
+            .Where(file => IsComponentSource(Path.GetRelativePath(project.Directory, file)) && !string.Equals(Path.GetFullPath(file), Path.GetFullPath(full), StringComparison.OrdinalIgnoreCase))
+            .Where(file => RouteDirective().Matches(File.ReadAllText(file)).Any(m => string.Equals(m.Groups[1].Value, route.Groups[1].Value, StringComparison.OrdinalIgnoreCase)))
+            .Select(project.RelativePathTo)
+            .ToList();
+        if (others.Count > 0)
+        {
+            Console.WriteLine($"{page} answers {route.Groups[1].Value}, as {string.Join(" and ", others)} does: change one's @page, or Blazor fails on that route.");
+        }
+    }
+
+    [GeneratedRegex("""
+        ^@page\s+"([^"]*)"
+        """, RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex RouteDirective();
 
     public static int List(Options options)
     {
@@ -433,10 +503,16 @@ internal static partial class Commands
             // Listing works outside a project too.
         }
 
-        foreach (var item in Registry.All())
+        // The components, then the blocks (pages made of them), as shadcn's registry lists its ui and its blocks apart.
+        var items = Registry.All();
+        foreach (var (heading, group) in new[] { ("Components", items.Where(i => !i.IsBlock)), ("Blocks", items.Where(i => i.IsBlock)) })
         {
-            var mark = installed?.ContainsKey(item.Name) == true ? "✓" : " ";
-            Console.WriteLine($" {mark} {item.Name,-16} {item.Description}");
+            Console.WriteLine(heading == "Components" ? $"{heading}:" : $"\n{heading}:");
+            foreach (var item in group)
+            {
+                var mark = installed?.ContainsKey(item.Name) == true ? "✓" : " ";
+                Console.WriteLine($" {mark} {item.Name,-16} {item.Description}");
+            }
         }
         return 0;
     }
@@ -538,7 +614,10 @@ internal static partial class Commands
         {
             throw new CliException($"not found: {root}");
         }
-        string[] files = File.Exists(root) ? [root] : [.. Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories).Where(IsComponentSource)];
+        string[] files = File.Exists(root)
+            ? [root]
+            : [.. Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories).Where(IsComponentSource)
+                .Concat(BlockCopies(project, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
         var changed = 0;
         foreach (var file in files)
@@ -589,7 +668,10 @@ internal static partial class Commands
         {
             throw new CliException($"not found: {root}");
         }
-        string[] files = File.Exists(root) ? [root] : [.. Directory.EnumerateFiles(root, "*.razor", SearchOption.AllDirectories).Where(IsComponentSource)];
+        string[] files = File.Exists(root)
+            ? [root]
+            : [.. Directory.EnumerateFiles(root, "*.razor", SearchOption.AllDirectories).Where(IsComponentSource)
+                .Concat(BlockCopies(project, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
         // The libraries are asked for when they aren't given, as shadcn asks. The library to migrate from defaults to the current
         // one; the library to migrate to has no default, since the icons have to move somewhere.
@@ -678,6 +760,26 @@ internal static partial class Commands
     }
 
     /// <summary>
+    /// The copies of the blocks added (blazix.json's installed) that are still where add put them, outside componentsDir: the
+    /// migrations cover them too, unless they were given a path.
+    /// </summary>
+    private static IEnumerable<string> BlockCopies(Project project, JsonObject config, Options options)
+    {
+        if (options.Items.Count > 0)
+        {
+            return [];
+        }
+        var dir = (string)config["componentsDir"]!;
+        var installed = config["installed"] as JsonObject ?? [];
+        return Registry.All()
+            .Where(item => item.IsBlock && installed.ContainsKey(item.Name))
+            .SelectMany(item => item.Files.Select(file => TargetPath(project, dir, item, file)))
+            .Where(project.Exists)
+            .Select(project.FullPath)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Asks for an icon library: the names are numbered, and a number or a name answers. Enter takes
     /// <paramref name="defaultLibrary"/>, or gives no answer when there is none. Null when there is no answer, including when
     /// the input has ended, so no answer is made up.
@@ -734,7 +836,10 @@ internal static partial class Commands
     /// </summary>
     public static int RegistryCopy(string from, string to, string ns, bool rtl)
     {
-        var sources = Directory.EnumerateFiles(from, "*.*", SearchOption.AllDirectories).Where(IsComponentSource).ToList();
+        // Blocks are whole pages with no RTL examples in the docs, so the RTL copy leaves them out.
+        var sources = Directory.EnumerateFiles(from, "*.*", SearchOption.AllDirectories)
+            .Where(f => IsComponentSource(f) && !(rtl && Path.GetRelativePath(from, f).Replace('\\', '/').StartsWith("Blocks/", StringComparison.Ordinal)))
+            .ToList();
         var problems = sources.SelectMany(f => Icons.Check(Path.GetRelativePath(from, f), File.ReadAllText(f))).ToList();
         if (problems.Count > 0)
         {
@@ -777,11 +882,11 @@ internal static partial class Commands
     }
 
     private static ItemCheck CheckItem(Upstream upstream, RegistryItem item) =>
-        new(item, [.. item.Files.Select(file => CheckFile(upstream, file))]);
+        new(item, [.. item.Files.Select(file => CheckFile(upstream, item, file))]);
 
-    private static FileCheck CheckFile(Upstream upstream, string file)
+    private static FileCheck CheckFile(Upstream upstream, RegistryItem item, string file)
     {
-        var relative = TargetPath(upstream.Project, upstream.Dir, file);
+        var relative = TargetPath(upstream.Project, upstream.Dir, item, file);
         if (!upstream.Project.Exists(relative))
         {
             return new FileCheck(relative, null);

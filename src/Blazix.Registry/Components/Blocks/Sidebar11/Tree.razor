@@ -1,0 +1,39 @@
+@if (Item.Items.Count == 0)
+{
+    <SidebarMenuButton IsActive="@(Item.Name == "Button.razor")" Class="data-[active=true]:bg-transparent">
+        <IconPlaceholder Lucide="file" Tabler="file" Hugeicons="file-01" Phosphor="file" Remixicon="file-line" FontAwesome="regular/file" aria-hidden="true" />
+        @Item.Name
+    </SidebarMenuButton>
+}
+else
+{
+    <SidebarMenuItem>
+        <Collapsible Class="group/collapsible [&[data-state=open]>button>svg:first-child]:rotate-90"
+                     Open="@(Item.Name is "Components" or "UI")">
+            <CollapsibleTrigger>
+                <Render Context="trigger">
+                    <SidebarMenuButton @attributes="trigger.Attributes">
+                        <IconPlaceholder Lucide="chevron-right" Tabler="chevron-right" Hugeicons="arrow-right-01" Phosphor="caret-right" Remixicon="arrow-right-s-line" FontAwesome="chevron-right" class="transition-transform" aria-hidden="true" />
+                        <IconPlaceholder Lucide="folder" Tabler="folder" Hugeicons="folder-01" Phosphor="folder" Remixicon="folder-line" FontAwesome="regular/folder" aria-hidden="true" />
+                        @Item.Name
+                    </SidebarMenuButton>
+                </Render>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+                <SidebarMenuSub>
+                    @foreach (var subItem in Item.Items)
+                    {
+                        <Tree Item="subItem" />
+                    }
+                </SidebarMenuSub>
+            </CollapsibleContent>
+        </Collapsible>
+    </SidebarMenuItem>
+}
+
+@code {
+    [Parameter, EditorRequired] public Node Item { get; set; } = null!;
+
+    /// <summary>A file, or a folder when it has items.</summary>
+    public sealed record Node(string Name, IReadOnlyList<Node> Items);
+}

@@ -1,0 +1,10 @@
+<SidebarGroup Class="px-0">
+    <SidebarGroupContent>
+        <Calendar Mode="CalendarMode.Single" @bind-Selected="_date" CaptionLayout="CalendarCaptionLayout.Dropdown"
+                  Class="bg-transparent [--cell-size:2.1rem]" />
+    </SidebarGroupContent>
+</SidebarGroup>
+
+@code {
+    private DateOnly? _date = new(DateTime.Today.Year, DateTime.Today.Month, 12);
+}

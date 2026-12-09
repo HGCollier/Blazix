@@ -1,0 +1,30 @@
+<SidebarGroup Class="@Class" @attributes="AdditionalAttributes">
+    <SidebarGroupContent>
+        <SidebarMenu>
+            @foreach (var item in Items)
+            {
+                <SidebarMenuItem @key="item.Title">
+                    <SidebarMenuButton>
+                        <Render Context="link">
+                            <a @attributes="link.Attributes" href="@item.Url">
+                                @item.Icon
+                                <span>@item.Title</span>
+                            </a>
+                        </Render>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            }
+        </SidebarMenu>
+    </SidebarGroupContent>
+</SidebarGroup>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    public sealed record Item(string Title, string Url, RenderFragment Icon);
+}

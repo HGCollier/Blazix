@@ -1,0 +1,36 @@
+<Sidebar @attributes="AdditionalAttributes">
+    <SidebarHeader Class="h-16 border-b border-sidebar-border">
+        <NavUser User="User" />
+    </SidebarHeader>
+    <SidebarContent>
+        <DatePicker />
+        <SidebarSeparator Class="mx-0" />
+        <Calendars Items="CalendarGroups" />
+    </SidebarContent>
+    <SidebarFooter>
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <SidebarMenuButton>
+                    <IconPlaceholder Lucide="plus" Tabler="plus" Hugeicons="plus-sign" Phosphor="plus" Remixicon="add-line" FontAwesome="plus" aria-hidden="true" />
+                    <span>New Calendar</span>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
+    </SidebarFooter>
+    <SidebarRail />
+</Sidebar>
+
+@code {
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    // This is sample data.
+    private static readonly NavUser.UserInfo User = new("blazix", "m@example.com", "/avatars/blazix.svg");
+
+    private static readonly Calendars.Group[] CalendarGroups =
+    [
+        new("My Calendars", ["Personal", "Work", "Family"]),
+        new("Favorites", ["Holidays", "Birthdays"]),
+        new("Other", ["Travel", "Reminders", "Deadlines"]),
+    ];
+}

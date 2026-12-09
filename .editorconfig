@@ -79,3 +79,11 @@ resharper_check_namespace_highlighting = none
 [docs/Blazix.Docs.Client/{Examples,RtlExamples}/Chart*.razor]
 # The examples' data records are read by property name (DataKey="month"), through reflection.
 resharper_not_accessed_positional_property_local_highlighting = none
+
+[src/Blazix.Registry/Components/Blocks/Dashboard01/{ChartAreaInteractive,TableCellViewer}.razor]
+# The chart data records are read by property name (DataKey="desktop"), through reflection.
+resharper_not_accessed_positional_property_local_highlighting = none
+
+[src/Blazix.Registry/Components/Blocks/**.razor]
+# Blocks are pages for an app: their images (/placeholder.svg) live in that app's wwwroot, not in this project.
+resharper_html_path_error_highlighting = none

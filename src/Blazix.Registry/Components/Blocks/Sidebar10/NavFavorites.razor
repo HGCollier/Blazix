@@ -1,0 +1,66 @@
+<SidebarGroup Class="group-data-[collapsible=icon]:hidden">
+    <SidebarGroupLabel>Favorites</SidebarGroupLabel>
+    <SidebarMenu>
+        @foreach (var item in Favorites)
+        {
+            <SidebarMenuItem @key="item.Name">
+                <SidebarMenuButton>
+                    <Render Context="link">
+                        <a @attributes="link.Attributes" href="@item.Url" title="@item.Name">
+                            <span>@item.Emoji</span>
+                            <span>@item.Name</span>
+                        </a>
+                    </Render>
+                </SidebarMenuButton>
+                <DropdownMenu>
+                    <DropdownMenuTrigger>
+                        <Render Context="trigger">
+                            <SidebarMenuAction @attributes="trigger.Attributes" ShowOnHover="true" Class="aria-expanded:bg-muted">
+                                <IconPlaceholder Lucide="more-horizontal" Tabler="dots" Hugeicons="more-horizontal-circle-01" Phosphor="dots-three-outline" Remixicon="more-line" FontAwesome="ellipsis" aria-hidden="true" />
+                                <span class="sr-only">More</span>
+                            </SidebarMenuAction>
+                        </Render>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent Class="w-56 rounded-lg" Side="@(Sidebar.IsMobile ? Side.Bottom : Side.Right)" Align="@(Sidebar.IsMobile ? Align.End : Align.Start)">
+                        <DropdownMenuGroup>
+                            <DropdownMenuItem>
+                                <IconPlaceholder Lucide="star-off" Tabler="star-off" Hugeicons="star-off" Phosphor="star" Remixicon="star-off-line" FontAwesome="star-half-stroke" class="text-muted-foreground" aria-hidden="true" />
+                                <span>Remove from Favorites</span>
+                            </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuGroup>
+                            <DropdownMenuItem>
+                                <IconPlaceholder Lucide="link" Tabler="link" Hugeicons="link" Phosphor="link" Remixicon="links-line" FontAwesome="link" class="text-muted-foreground" aria-hidden="true" />
+                                <span>Copy Link</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem>
+                                <IconPlaceholder Lucide="arrow-up-right" Tabler="arrow-up-right" Hugeicons="arrow-up-right-01" Phosphor="arrow-up-right" Remixicon="arrow-right-up-line" FontAwesome="arrow-up-right-from-square" class="text-muted-foreground" aria-hidden="true" />
+                                <span>Open in New Tab</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem>
+                                <IconPlaceholder Lucide="trash-2" Tabler="trash" Hugeicons="delete-02" Phosphor="trash" Remixicon="delete-bin-line" FontAwesome="trash-can" class="text-muted-foreground" aria-hidden="true" />
+                                <span>Delete</span>
+                            </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </SidebarMenuItem>
+        }
+        <SidebarMenuItem>
+            <SidebarMenuButton Class="text-sidebar-foreground/70">
+                <IconPlaceholder Lucide="more-horizontal" Tabler="dots" Hugeicons="more-horizontal-circle-01" Phosphor="dots-three-outline" Remixicon="more-line" FontAwesome="ellipsis" aria-hidden="true" />
+                <span>More</span>
+            </SidebarMenuButton>
+        </SidebarMenuItem>
+    </SidebarMenu>
+</SidebarGroup>
+
+@code {
+    [CascadingParameter] private SidebarContext Sidebar { get; set; } = null!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<Favorite> Favorites { get; set; } = [];
+
+    public sealed record Favorite(string Name, string Url, string Emoji);
+}

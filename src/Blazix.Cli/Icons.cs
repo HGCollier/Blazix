@@ -197,7 +197,10 @@ internal static partial class Icons
 
     private static string NewLine(string source) => source.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
 
-    /// <summary>Adds the using directives the file doesn't have yet, right after its <c>@namespace</c> line.</summary>
+    /// <summary>
+    /// Adds the using directives the file doesn't have yet, right after its <c>@namespace</c> line, or a block's page's
+    /// <c>@page</c> line: Razor takes directives in any order, but a page reads best with its route first.
+    /// </summary>
     private static string AddUsings(string source, params string[] namespaces)
     {
         var missing = namespaces.Where(ns => !HasUsing(source, ns)).Select(ns => "@using " + ns).ToList();
@@ -342,6 +345,6 @@ internal static partial class Icons
         public string? Value(string name) => Attributes.FirstOrDefault(attribute => attribute.Name == name) is { } found ? found.Value ?? "" : null;
     }
 
-    [GeneratedRegex(@"^@namespace[^\r\n]*(\r?\n)?", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^@(?:namespace|page)[^\r\n]*(\r?\n)?", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NamespaceDirective();
 }

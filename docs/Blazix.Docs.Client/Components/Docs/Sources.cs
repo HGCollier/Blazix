@@ -22,7 +22,11 @@ internal static class Sources
                 Strings(item.Value, "files"),
                 Strings(item.Value, "dependencies"),
                 item.Value.TryGetProperty("usesPrimitives", out var p) && p.GetBoolean(),
-                Strings(item.Value, "packages"));
+                Strings(item.Value, "packages"),
+                String(item.Value, "type") == "block"
+                    ? new RegistryBlock(item.Name, String(item.Value, "description") ?? "", Strings(item.Value, "categories"),
+                        String(item.Value, "page") ?? "", String(item.Value, "iframeHeight"))
+                    : null);
         }
         return items;
     });
@@ -108,6 +112,10 @@ internal static class Sources
 
     public static RegistryItem? Item(string name) => Items.Value.GetValueOrDefault(name);
 
+    /// <summary>The registry's blocks, in its order.</summary>
+    public static IEnumerable<(RegistryBlock Block, RegistryItem Item)> Blocks() =>
+        Items.Value.Values.Where(i => i.Block is not null).Select(i => (i.Block!, i));
+
     public static string Pascal(string name) =>
         string.Concat(name.Split('-', '_', ' ').Where(p => p.Length > 0).Select(p => char.ToUpperInvariant(p[0]) + p[1..]));
 
@@ -125,9 +133,15 @@ internal static class Sources
         return reader.ReadToEnd();
     }
 
+    private static string? String(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) ? value.GetString() : null;
+
     private static string[] Strings(JsonElement element, string property) =>
         element.TryGetProperty(property, out var array) ? [.. array.EnumerateArray().Select(e => e.GetString() ?? "")] : [];
 }
 
-/// <summary>An entry in src/Blazix.Registry/registry.json.</summary>
-internal sealed record RegistryItem(string[] Files, string[] Dependencies, bool UsesPrimitives, string[] Packages);
+/// <summary>An entry in src/Blazix.Registry/registry.json. <paramref name="Block"/> is set for a block.</summary>
+internal sealed record RegistryItem(string[] Files, string[] Dependencies, bool UsesPrimitives, string[] Packages, RegistryBlock? Block);
+
+/// <summary>A block's entry: its page (one of the item's files, the one with @page) and the blocks page's metadata.</summary>
+internal sealed record RegistryBlock(string Name, string Description, string[] Categories, string Page, string? IframeHeight);

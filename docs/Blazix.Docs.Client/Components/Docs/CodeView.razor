@@ -6,15 +6,15 @@
 @* The element that scrolls sideways takes Tab (tabindex="0"), so the arrow keys scroll code that's wider than the page. *@
 @if (LineNumbers)
 {
-    <pre class="@Cn(NumberedPreClasses, Class)"><span aria-hidden="true" class="@GutterClasses">@Gutter</span><code tabindex="0" data-language="@Language" data-line-numbers="" class="@NumberedCodeClasses">@Markup</code></pre>
+    <pre class="@Cn(NumberedPreClasses, Class)"><span aria-hidden="true" class="@Leading(GutterClasses)">@Gutter</span><code tabindex="0" data-language="@Language" data-line-numbers="" class="@Leading(NumberedCodeClasses)">@Markup</code></pre>
 }
 else
 {
-    <pre tabindex="0" class="@Cn(PreClasses, Class)"><code data-language="@Language" class="@CodeClasses">@Markup</code></pre>
+    <pre tabindex="0" class="@Cn(PreClasses, Class)"><code data-language="@Language" class="@Leading(CodeClasses)">@Markup</code></pre>
 }
 
 @code {
-    // The lines and their token colours, in both layouts. pr-12 on each line (not on the scroller, whose end padding
+    // The lines and their token colors, in both layouts. pr-12 on each line (not on the scroller, whose end padding
     // browsers don't all count as scrollable) lets a long line scroll fully clear of the copy button.
     private const string LineClasses =
         "grid font-mono text-sm leading-[1.75] whitespace-pre [box-decoration-break:clone] " +
@@ -65,12 +65,19 @@ else
 
     [Parameter] public bool LineNumbers { get; set; }
 
+    /// <summary>
+    /// Lines 1.5 high, as in shadcn's block and chart code viewers, rather than the 1.75 of the code on its docs pages.
+    /// </summary>
+    [Parameter] public bool Compact { get; set; }
+
     /// <summary>1-based line numbers to shade.</summary>
     [Parameter] public IReadOnlyCollection<int>? Highlight { get; set; }
 
     [Parameter] public string? Class { get; set; }
 
     private IReadOnlyList<string> Lines => Highlighter.Lines(Code, Language);
+
+    private string Leading(string classes) => Compact ? Cn(classes, "leading-normal") : classes;
 
     private bool Highlighted(int index) => Highlight?.Contains(index + 1) == true;
 

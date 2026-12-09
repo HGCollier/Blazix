@@ -1,0 +1,21 @@
+<SidebarMenu>
+    @foreach (var item in Items)
+    {
+        <SidebarMenuItem @key="item.Title">
+            <SidebarMenuButton IsActive="item.IsActive">
+                <Render Context="link">
+                    <a @attributes="link.Attributes" href="@item.Url">
+                        @item.Icon
+                        <span>@item.Title</span>
+                    </a>
+                </Render>
+            </SidebarMenuButton>
+        </SidebarMenuItem>
+    }
+</SidebarMenu>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+
+    public sealed record Item(string Title, string Url, RenderFragment Icon, bool IsActive = false);
+}

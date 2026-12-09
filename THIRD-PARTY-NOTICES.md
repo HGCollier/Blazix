@@ -2,7 +2,7 @@
 
 Blazix includes code ported from, or vendored from, the projects below, and the icon sets under [Icons](#icons). Their licenses require these notices to ship with copies or substantial portions of the code.
 
-Other vendored files keep their own notice at the top of the file: `src/Blazix.Registry/Setup/Vendor/tw-animate.css` (tw-animate-css) and `src/Blazix.Primitives/wwwroot/carousel.js` (Embla Carousel).
+Other vendored files keep their own notice at the top of the file: `src/Blazix.Registry/Setup/Vendor/tw-animate.css` (tw-animate-css), `src/Blazix.Primitives/wwwroot/carousel.js` (Embla Carousel) and `src/Blazix.Primitives/wwwroot/sortable.js` (dnd-kit).
 
 ## shadcn/ui
 

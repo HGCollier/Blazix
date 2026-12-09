@@ -1,0 +1,82 @@
+<div class="flex items-center gap-2 text-sm">
+    <div class="hidden font-medium text-muted-foreground md:inline-block">
+        Edit Oct 08
+    </div>
+    <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" Class="h-7 w-7" aria-label="Favorite">
+        <IconPlaceholder Lucide="star" Tabler="star" Hugeicons="star" Phosphor="star" Remixicon="star-line" FontAwesome="regular/star" aria-hidden="true" />
+    </Button>
+    <Popover @bind-Open="_isOpen">
+        <PopoverTrigger>
+            <Render Context="trigger">
+                <Button @attributes="trigger.Attributes" Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon"
+                        Class="h-7 w-7 data-open:bg-accent" aria-label="More actions">
+                    <IconPlaceholder Lucide="more-horizontal" Tabler="dots" Hugeicons="more-horizontal-circle-01" Phosphor="dots-three-outline" Remixicon="more-line" FontAwesome="ellipsis" aria-hidden="true" />
+                </Button>
+            </Render>
+        </PopoverTrigger>
+        <PopoverContent Class="w-56 overflow-hidden rounded-lg p-0" Align="Align.End">
+            <Sidebar Collapsible="SidebarCollapsible.None" Class="bg-transparent">
+                <SidebarContent>
+                    @foreach (var group in Groups)
+                    {
+                        <SidebarGroup Class="border-b last:border-none">
+                            <SidebarGroupContent Class="gap-0">
+                                <SidebarMenu>
+                                    @foreach (var item in group)
+                                    {
+                                        <SidebarMenuItem>
+                                            <SidebarMenuButton>
+                                                @item.Icon <span>@item.Label</span>
+                                            </SidebarMenuButton>
+                                        </SidebarMenuItem>
+                                    }
+                                </SidebarMenu>
+                            </SidebarGroupContent>
+                        </SidebarGroup>
+                    }
+                </SidebarContent>
+            </Sidebar>
+        </PopoverContent>
+    </Popover>
+</div>
+
+@code {
+    private bool _isOpen;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        _isOpen = true;
+        StateHasChanged();
+    }
+
+    private static readonly ActionItem[][] Groups =
+    [
+        [
+            new ActionItem("Customize Page", @<IconPlaceholder Lucide="settings-2" Tabler="settings" Hugeicons="settings-05" Phosphor="gear" Remixicon="settings-line" FontAwesome="sliders" aria-hidden="true" />),
+            new ActionItem("Turn into wiki", @<IconPlaceholder Lucide="file-text" Tabler="file-text" Hugeicons="file-01" Phosphor="file-text" Remixicon="file-text-line" FontAwesome="regular/file-lines" aria-hidden="true" />),
+        ],
+        [
+            new ActionItem("Copy Link", @<IconPlaceholder Lucide="link" Tabler="link" Hugeicons="link" Phosphor="link" Remixicon="links-line" FontAwesome="link" aria-hidden="true" />),
+            new ActionItem("Duplicate", @<IconPlaceholder Lucide="copy" Tabler="copy" Hugeicons="copy-01" Phosphor="copy" Remixicon="file-copy-line" FontAwesome="copy" aria-hidden="true" />),
+            new ActionItem("Move to", @<IconPlaceholder Lucide="corner-up-right" Tabler="corner-up-right" Hugeicons="redo" Phosphor="arrow-bend-up-right" Remixicon="corner-up-right-line" FontAwesome="share" aria-hidden="true" />),
+            new ActionItem("Move to Trash", @<IconPlaceholder Lucide="trash-2" Tabler="trash" Hugeicons="delete-02" Phosphor="trash" Remixicon="delete-bin-line" FontAwesome="trash-can" aria-hidden="true" />),
+        ],
+        [
+            new ActionItem("Undo", @<IconPlaceholder Lucide="corner-up-left" Tabler="corner-up-left" Hugeicons="undo" Phosphor="arrow-bend-up-left" Remixicon="corner-up-left-line" FontAwesome="reply" aria-hidden="true" />),
+            new ActionItem("View analytics", @<IconPlaceholder Lucide="chart-line" Tabler="chart-line" Hugeicons="chart" Phosphor="chart-line" Remixicon="line-chart-line" FontAwesome="chart-line" aria-hidden="true" />),
+            new ActionItem("Version History", @<IconPlaceholder Lucide="gallery-vertical-end" Tabler="layout-rows" Hugeicons="layout-bottom" Phosphor="rows" Remixicon="gallery-line" FontAwesome="layer-group" aria-hidden="true" />),
+            new ActionItem("Show delete pages", @<IconPlaceholder Lucide="trash" Tabler="trash" Hugeicons="delete-01" Phosphor="trash" Remixicon="delete-bin-line" FontAwesome="trash" aria-hidden="true" />),
+            new ActionItem("Notifications", @<IconPlaceholder Lucide="bell" Tabler="bell" Hugeicons="notification-01" Phosphor="bell" Remixicon="notification-line" FontAwesome="regular/bell" aria-hidden="true" />),
+        ],
+        [
+            new ActionItem("Import", @<IconPlaceholder Lucide="arrow-up" Tabler="arrow-up" Hugeicons="arrow-up-01" Phosphor="arrow-up" Remixicon="arrow-up-line" FontAwesome="arrow-up" aria-hidden="true" />),
+            new ActionItem("Export", @<IconPlaceholder Lucide="arrow-down" Tabler="arrow-down" Hugeicons="arrow-down-01" Phosphor="arrow-down" Remixicon="arrow-down-line" FontAwesome="arrow-down" aria-hidden="true" />),
+        ],
+    ];
+
+    private sealed record ActionItem(string Label, RenderFragment Icon);
+}

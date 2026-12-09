@@ -1041,6 +1041,614 @@
         "collapsible"
       ],
       "usesPrimitives": true
+    },
+    "login-01": {
+      "type": "block",
+      "description": "A simple login form.",
+      "categories": [
+        "authentication",
+        "login"
+      ],
+      "page": "Blocks/Login01/Login.razor",
+      "files": [
+        "Blocks/Login01/Login.razor",
+        "Blocks/Login01/LoginForm.razor"
+      ],
+      "dependencies": [
+        "utils",
+        "button",
+        "card",
+        "field",
+        "input"
+      ]
+    },
+    "login-02": {
+      "type": "block",
+      "description": "A two column login page with a cover image.",
+      "categories": [
+        "authentication",
+        "login"
+      ],
+      "page": "Blocks/Login02/Login.razor",
+      "files": [
+        "Blocks/Login02/Login.razor",
+        "Blocks/Login02/LoginForm.razor"
+      ],
+      "dependencies": [
+        "utils",
+        "button",
+        "field",
+        "input"
+      ]
+    },
+    "login-03": {
+      "type": "block",
+      "description": "A login page with a muted background color.",
+      "categories": [
+        "authentication",
+        "login"
+      ],
+      "page": "Blocks/Login03/Login.razor",
+      "files": [
+        "Blocks/Login03/Login.razor",
+        "Blocks/Login03/LoginForm.razor"
+      ],
+      "dependencies": [
+        "utils",
+        "button",
+        "card",
+        "field",
+        "input"
+      ]
+    },
+    "login-04": {
+      "type": "block",
+      "description": "A login page with form and image.",
+      "categories": [
+        "authentication",
+        "login"
+      ],
+      "page": "Blocks/Login04/Login.razor",
+      "files": [
+        "Blocks/Login04/Login.razor",
+        "Blocks/Login04/LoginForm.razor"
+      ],
+      "dependencies": [
+        "utils",
+        "button",
+        "card",
+        "field",
+        "input"
+      ]
+    },
+    "login-05": {
+      "type": "block",
+      "description": "A simple email-only login page.",
+      "categories": [
+        "authentication",
+        "login"
+      ],
+      "page": "Blocks/Login05/Login.razor",
+      "files": [
+        "Blocks/Login05/Login.razor",
+        "Blocks/Login05/LoginForm.razor"
+      ],
+      "dependencies": [
+        "utils",
+        "button",
+        "field",
+        "input"
+      ]
+    },
+    "signup-01": {
+      "type": "block",
+      "description": "A simple signup form.",
+      "categories": [
+        "authentication",
+        "signup"
+      ],
+      "page": "Blocks/Signup01/Signup.razor",
+      "files": [
+        "Blocks/Signup01/Signup.razor",
+        "Blocks/Signup01/SignupForm.razor"
+      ],
+      "dependencies": [
+        "button",
+        "card",
+        "field",
+        "input"
+      ]
+    },
+    "signup-02": {
+      "type": "block",
+      "description": "A two column signup page with a cover image.",
+      "categories": [
+        "authentication",
+        "signup"
+      ],
+      "page": "Blocks/Signup02/Signup.razor",
+      "files": [
+        "Blocks/Signup02/Signup.razor",
+        "Blocks/Signup02/SignupForm.razor"
+      ],
+      "dependencies": [
+        "utils",
+        "button",
+        "field",
+        "input"
+      ]
+    },
+    "signup-03": {
+      "type": "block",
+      "description": "A signup page with a muted background color.",
+      "categories": [
+        "authentication",
+        "signup"
+      ],
+      "page": "Blocks/Signup03/Signup.razor",
+      "files": [
+        "Blocks/Signup03/Signup.razor",
+        "Blocks/Signup03/SignupForm.razor"
+      ],
+      "dependencies": [
+        "utils",
+        "button",
+        "card",
+        "field",
+        "input"
+      ]
+    },
+    "signup-04": {
+      "type": "block",
+      "description": "A signup page with form and image.",
+      "categories": [
+        "authentication",
+        "signup"
+      ],
+      "page": "Blocks/Signup04/Signup.razor",
+      "files": [
+        "Blocks/Signup04/Signup.razor",
+        "Blocks/Signup04/SignupForm.razor"
+      ],
+      "dependencies": [
+        "utils",
+        "button",
+        "card",
+        "field",
+        "input"
+      ]
+    },
+    "signup-05": {
+      "type": "block",
+      "description": "A simple signup form with social providers.",
+      "categories": [
+        "authentication",
+        "signup"
+      ],
+      "page": "Blocks/Signup05/Signup.razor",
+      "files": [
+        "Blocks/Signup05/Signup.razor",
+        "Blocks/Signup05/SignupForm.razor"
+      ],
+      "dependencies": [
+        "utils",
+        "button",
+        "field",
+        "input"
+      ]
+    },
+    "dashboard-01": {
+      "type": "block",
+      "description": "A dashboard with sidebar, charts and data table.",
+      "categories": [
+        "dashboard"
+      ],
+      "page": "Blocks/Dashboard01/Dashboard.razor",
+      "files": [
+        "Blocks/Dashboard01/Dashboard.razor",
+        "Blocks/Dashboard01/AppSidebar.razor",
+        "Blocks/Dashboard01/ChartAreaInteractive.razor",
+        "Blocks/Dashboard01/DataTable.razor",
+        "Blocks/Dashboard01/NavDocuments.razor",
+        "Blocks/Dashboard01/NavMain.razor",
+        "Blocks/Dashboard01/NavSecondary.razor",
+        "Blocks/Dashboard01/NavUser.razor",
+        "Blocks/Dashboard01/SectionCards.razor",
+        "Blocks/Dashboard01/SiteHeader.razor",
+        "Blocks/Dashboard01/TableCellViewer.razor"
+      ],
+      "dependencies": [
+        "avatar",
+        "badge",
+        "button",
+        "card",
+        "chart",
+        "checkbox",
+        "drawer",
+        "dropdown-menu",
+        "input",
+        "label",
+        "select",
+        "separator",
+        "sidebar",
+        "table",
+        "tabs",
+        "toast",
+        "toggle-group",
+        "tooltip"
+      ],
+      "iframeHeight": "1000px"
+    },
+    "sidebar-01": {
+      "type": "block",
+      "description": "A simple sidebar with navigation grouped by section.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar01/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar01/Dashboard.razor",
+        "Blocks/Sidebar01/AppSidebar.razor",
+        "Blocks/Sidebar01/SearchForm.razor",
+        "Blocks/Sidebar01/VersionSwitcher.razor"
+      ],
+      "dependencies": [
+        "breadcrumb",
+        "dropdown-menu",
+        "label",
+        "separator",
+        "sidebar"
+      ]
+    },
+    "sidebar-02": {
+      "type": "block",
+      "description": "A sidebar with collapsible sections.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar02/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar02/Dashboard.razor",
+        "Blocks/Sidebar02/AppSidebar.razor",
+        "Blocks/Sidebar02/SearchForm.razor",
+        "Blocks/Sidebar02/VersionSwitcher.razor"
+      ],
+      "dependencies": [
+        "breadcrumb",
+        "collapsible",
+        "dropdown-menu",
+        "label",
+        "separator",
+        "sidebar"
+      ]
+    },
+    "sidebar-03": {
+      "type": "block",
+      "description": "A sidebar with submenus.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar03/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar03/Dashboard.razor",
+        "Blocks/Sidebar03/AppSidebar.razor"
+      ],
+      "dependencies": [
+        "breadcrumb",
+        "separator",
+        "sidebar"
+      ]
+    },
+    "sidebar-04": {
+      "type": "block",
+      "description": "A floating sidebar with submenus.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar04/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar04/Dashboard.razor",
+        "Blocks/Sidebar04/AppSidebar.razor"
+      ],
+      "dependencies": [
+        "breadcrumb",
+        "separator",
+        "sidebar"
+      ]
+    },
+    "sidebar-05": {
+      "type": "block",
+      "description": "A sidebar with collapsible submenus.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar05/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar05/Dashboard.razor",
+        "Blocks/Sidebar05/AppSidebar.razor",
+        "Blocks/Sidebar05/SearchForm.razor"
+      ],
+      "dependencies": [
+        "breadcrumb",
+        "collapsible",
+        "label",
+        "separator",
+        "sidebar"
+      ]
+    },
+    "sidebar-06": {
+      "type": "block",
+      "description": "A sidebar with submenus as dropdowns.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar06/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar06/Dashboard.razor",
+        "Blocks/Sidebar06/AppSidebar.razor",
+        "Blocks/Sidebar06/NavMain.razor",
+        "Blocks/Sidebar06/SidebarOptInForm.razor"
+      ],
+      "dependencies": [
+        "breadcrumb",
+        "button",
+        "card",
+        "dropdown-menu",
+        "separator",
+        "sidebar"
+      ]
+    },
+    "sidebar-07": {
+      "type": "block",
+      "description": "A sidebar that collapses to icons.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar07/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar07/Dashboard.razor",
+        "Blocks/Sidebar07/AppSidebar.razor",
+        "Blocks/Sidebar07/NavMain.razor",
+        "Blocks/Sidebar07/NavProjects.razor",
+        "Blocks/Sidebar07/NavUser.razor",
+        "Blocks/Sidebar07/TeamSwitcher.razor"
+      ],
+      "dependencies": [
+        "avatar",
+        "breadcrumb",
+        "collapsible",
+        "dropdown-menu",
+        "separator",
+        "sidebar",
+        "tooltip"
+      ]
+    },
+    "sidebar-08": {
+      "type": "block",
+      "description": "An inset sidebar with secondary navigation.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar08/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar08/Dashboard.razor",
+        "Blocks/Sidebar08/AppSidebar.razor",
+        "Blocks/Sidebar08/NavMain.razor",
+        "Blocks/Sidebar08/NavProjects.razor",
+        "Blocks/Sidebar08/NavSecondary.razor",
+        "Blocks/Sidebar08/NavUser.razor"
+      ],
+      "dependencies": [
+        "avatar",
+        "breadcrumb",
+        "collapsible",
+        "dropdown-menu",
+        "separator",
+        "sidebar",
+        "tooltip"
+      ]
+    },
+    "sidebar-09": {
+      "type": "block",
+      "description": "Collapsible nested sidebars.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar09/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar09/Dashboard.razor",
+        "Blocks/Sidebar09/AppSidebar.razor",
+        "Blocks/Sidebar09/NavUser.razor"
+      ],
+      "dependencies": [
+        "avatar",
+        "breadcrumb",
+        "dropdown-menu",
+        "label",
+        "separator",
+        "sidebar",
+        "switch",
+        "tooltip"
+      ]
+    },
+    "sidebar-10": {
+      "type": "block",
+      "description": "A sidebar in a popover.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar10/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar10/Dashboard.razor",
+        "Blocks/Sidebar10/AppSidebar.razor",
+        "Blocks/Sidebar10/NavActions.razor",
+        "Blocks/Sidebar10/NavFavorites.razor",
+        "Blocks/Sidebar10/NavMain.razor",
+        "Blocks/Sidebar10/NavSecondary.razor",
+        "Blocks/Sidebar10/NavWorkspaces.razor",
+        "Blocks/Sidebar10/TeamSwitcher.razor"
+      ],
+      "dependencies": [
+        "breadcrumb",
+        "button",
+        "collapsible",
+        "dropdown-menu",
+        "popover",
+        "separator",
+        "sidebar"
+      ]
+    },
+    "sidebar-11": {
+      "type": "block",
+      "description": "A sidebar with a collapsible file tree.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar11/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar11/Dashboard.razor",
+        "Blocks/Sidebar11/AppSidebar.razor",
+        "Blocks/Sidebar11/Tree.razor"
+      ],
+      "dependencies": [
+        "breadcrumb",
+        "collapsible",
+        "separator",
+        "sidebar"
+      ]
+    },
+    "sidebar-12": {
+      "type": "block",
+      "description": "A sidebar with a calendar.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar12/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar12/Dashboard.razor",
+        "Blocks/Sidebar12/AppSidebar.razor",
+        "Blocks/Sidebar12/Calendars.razor",
+        "Blocks/Sidebar12/DatePicker.razor",
+        "Blocks/Sidebar12/NavUser.razor"
+      ],
+      "dependencies": [
+        "avatar",
+        "breadcrumb",
+        "calendar",
+        "collapsible",
+        "dropdown-menu",
+        "separator",
+        "sidebar"
+      ]
+    },
+    "sidebar-13": {
+      "type": "block",
+      "description": "A sidebar in a dialog.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar13/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar13/Dashboard.razor",
+        "Blocks/Sidebar13/SettingsDialog.razor"
+      ],
+      "dependencies": [
+        "breadcrumb",
+        "button",
+        "dialog",
+        "sidebar"
+      ]
+    },
+    "sidebar-14": {
+      "type": "block",
+      "description": "A sidebar on the right.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar14/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar14/Dashboard.razor",
+        "Blocks/Sidebar14/AppSidebar.razor"
+      ],
+      "dependencies": [
+        "breadcrumb",
+        "sidebar"
+      ]
+    },
+    "sidebar-15": {
+      "type": "block",
+      "description": "A left and right sidebar.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar15/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar15/Dashboard.razor",
+        "Blocks/Sidebar15/Calendars.razor",
+        "Blocks/Sidebar15/DatePicker.razor",
+        "Blocks/Sidebar15/NavFavorites.razor",
+        "Blocks/Sidebar15/NavMain.razor",
+        "Blocks/Sidebar15/NavSecondary.razor",
+        "Blocks/Sidebar15/NavUser.razor",
+        "Blocks/Sidebar15/NavWorkspaces.razor",
+        "Blocks/Sidebar15/SidebarLeft.razor",
+        "Blocks/Sidebar15/SidebarRight.razor",
+        "Blocks/Sidebar15/TeamSwitcher.razor"
+      ],
+      "dependencies": [
+        "avatar",
+        "breadcrumb",
+        "calendar",
+        "collapsible",
+        "dropdown-menu",
+        "separator",
+        "sidebar"
+      ]
+    },
+    "sidebar-16": {
+      "type": "block",
+      "description": "A sidebar with a sticky site header.",
+      "categories": [
+        "sidebar",
+        "dashboard"
+      ],
+      "page": "Blocks/Sidebar16/Dashboard.razor",
+      "files": [
+        "Blocks/Sidebar16/Dashboard.razor",
+        "Blocks/Sidebar16/AppSidebar.razor",
+        "Blocks/Sidebar16/NavMain.razor",
+        "Blocks/Sidebar16/NavProjects.razor",
+        "Blocks/Sidebar16/NavSecondary.razor",
+        "Blocks/Sidebar16/NavUser.razor",
+        "Blocks/Sidebar16/SearchForm.razor",
+        "Blocks/Sidebar16/SiteHeader.razor"
+      ],
+      "dependencies": [
+        "avatar",
+        "breadcrumb",
+        "button",
+        "collapsible",
+        "dropdown-menu",
+        "label",
+        "separator",
+        "sidebar",
+        "tooltip"
+      ]
     }
   }
 }

@@ -227,7 +227,7 @@ internal static partial class Commands
         {
             throw new CliException("--md prints the pages and --json their URLs: pass one");
         }
-        var components = Registry.All().Where(item => item.Name != "utils")
+        var components = Registry.All().Where(item => item.Name != "utils" && !item.IsBlock)
             .Select(item => (item.Name, Path: $"/docs/components/{item.Name}", Title: item.Description))
             .ToList();
         var pages = components.Concat(GuidePages).ToDictionary(page => page.Name, StringComparer.OrdinalIgnoreCase);

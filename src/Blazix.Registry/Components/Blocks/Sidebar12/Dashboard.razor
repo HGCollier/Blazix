@@ -1,0 +1,26 @@
+@page "/dashboard"
+
+<SidebarProvider>
+    <AppSidebar />
+    <SidebarInset>
+        <header class="sticky top-0 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4">
+            <SidebarTrigger Class="-ml-1" />
+            <Separator Orientation="Orientation.Vertical" Class="mr-2 data-vertical:h-4 data-vertical:self-auto" />
+            <Breadcrumb>
+                <BreadcrumbList>
+                    <BreadcrumbItem>
+                        <BreadcrumbPage>October 2024</BreadcrumbPage>
+                    </BreadcrumbItem>
+                </BreadcrumbList>
+            </Breadcrumb>
+        </header>
+        <div class="flex flex-1 flex-col gap-4 p-4">
+            <div class="grid auto-rows-min gap-4 md:grid-cols-5">
+                @for (var i = 0; i < 20; i++)
+                {
+                    <div @key="i" class="aspect-square rounded-xl bg-muted/50"></div>
+                }
+            </div>
+        </div>
+    </SidebarInset>
+</SidebarProvider>

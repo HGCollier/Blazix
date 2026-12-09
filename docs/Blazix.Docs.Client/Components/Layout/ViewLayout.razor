@@ -1,0 +1,28 @@
+@inherits LayoutComponentBase
+@inject IJSRuntime JsRuntime
+
+@* The layout of /view/{name}, the page a block's preview frames: the block alone, without the surrounding site. *@
+<TooltipProvider Delay="0">
+    @Body
+    <Toaster />
+
+    @* As MainLayout's: the startup script needs it, and a frame that fails says so. *@
+    <div id="blazor-error-ui" data-nosnippet
+         class="fixed inset-x-0 bottom-0 z-1000 hidden items-center gap-3 border-t bg-background px-5 py-3 text-sm text-destructive shadow-lg
+                [[data-docs-leaving]_&]:hidden!">
+        <span data-message="An unhandled error has occurred." class="before:content-[attr(data-message)] [[data-docs-failed]_&]:hidden"></span>
+        <span data-message="This page couldn&apos;t finish loading." class="hidden before:content-[attr(data-message)] [[data-docs-failed]_&]:inline"></span>
+        <a href="." class="reload font-medium underline underline-offset-4">Reload</a>
+        <button type="button" class="dismiss ml-auto text-muted-foreground hover:text-foreground" aria-label="Dismiss">✕</button>
+    </div>
+</TooltipProvider>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JsRuntime.InvokeVoidAsync("docsBoot.ready");
+        }
+    }
+}
