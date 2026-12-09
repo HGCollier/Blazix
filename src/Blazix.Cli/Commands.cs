@@ -416,7 +416,41 @@ internal static partial class Commands
                 Console.WriteLine($"Register {service} for each user: add builder.Services.AddScoped<{service}>(); to {string.Join(" and ", missing)}.");
             }
         }
+        SuggestRenderMode(project, styles, pages);
         return 0;
+    }
+
+    /// <summary>
+    /// Says when a block's page will render statically: in an app whose pages choose their own render mode, a page without
+    /// one doesn't respond: a block's sidebar, menus, forms and charts would do nothing. A standalone WebAssembly app, or one
+    /// whose Routes have a render mode, is interactive everywhere already.
+    /// </summary>
+    private static void SuggestRenderMode(Project project, Project server, List<string> pages)
+    {
+        var standalone = project.IsWebAssembly && server == project;
+        if (standalone || GlobalRenderMode(server) is not null)
+        {
+            return;
+        }
+        var programText = string.Concat(new[] { project, server }.Select(p => p.ProgramFile).OfType<string>().Distinct().Select(File.ReadAllText));
+        var serverMode = programText.Contains("AddInteractiveServerComponents", StringComparison.Ordinal);
+        var webAssemblyMode = programText.Contains("AddInteractiveWebAssemblyComponents", StringComparison.Ordinal);
+        var mode = (serverMode, webAssemblyMode) switch
+        {
+            (true, true) => "InteractiveAuto",
+            (true, false) => "InteractiveServer",
+            (false, true) => "InteractiveWebAssembly",
+            _ => null,
+        };
+        var staticPages = pages.Where(page => project.Exists(page) && !project.ReadText(page).Contains("@rendermode", StringComparison.Ordinal)).ToList();
+        if (staticPages.Count == 0)
+        {
+            return;
+        }
+        var which = string.Join(" and ", staticPages);
+        Console.WriteLine(mode is null
+            ? $"{which} will render statically: the app has no interactive render mode, so the page won't respond to input. See {DocsSite}/docs/installation#render-modes"
+            : $"Give {which} a render mode, e.g. @rendermode {mode}: without one the page renders statically and won't respond to input. See {DocsSite}/docs/installation#render-modes");
     }
 
     /// <summary>
