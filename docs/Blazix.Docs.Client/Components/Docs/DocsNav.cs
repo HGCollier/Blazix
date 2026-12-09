@@ -33,6 +33,7 @@ internal static class DocsNav
         new("Docs", "/docs"),
         new("Components", "/docs/components"),
         new("Primitives", PrimitivesPath),
+        new("Blocks", "/blocks"),
         new("Charts", "/charts"),
     ];
 

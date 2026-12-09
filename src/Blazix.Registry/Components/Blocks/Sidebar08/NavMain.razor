@@ -1,0 +1,57 @@
+<SidebarGroup>
+    <SidebarGroupLabel>Platform</SidebarGroupLabel>
+    <SidebarMenu>
+        @foreach (var item in Items)
+        {
+            <Collapsible @key="item.Title" Open="item.IsActive">
+                <Render Context="collapsible">
+                    <SidebarMenuItem @attributes="collapsible.Attributes">
+                        <SidebarMenuButton>
+                            <Tooltip>@item.Title</Tooltip>
+                            <Render Context="link">
+                                <a @attributes="link.Attributes" href="@item.Url">
+                                    @item.Icon
+                                    <span>@item.Title</span>
+                                </a>
+                            </Render>
+                        </SidebarMenuButton>
+                        @if (item.Items is { Count: > 0 })
+                        {
+                            <CollapsibleTrigger>
+                                <Render Context="trigger">
+                                    <SidebarMenuAction @attributes="trigger.Attributes" Class="aria-expanded:rotate-90">
+                                        <IconPlaceholder Lucide="chevron-right" Tabler="chevron-right" Hugeicons="arrow-right-01" Phosphor="caret-right" Remixicon="arrow-right-s-line" FontAwesome="chevron-right" aria-hidden="true" />
+                                        <span class="sr-only">Toggle</span>
+                                    </SidebarMenuAction>
+                                </Render>
+                            </CollapsibleTrigger>
+                            <CollapsibleContent>
+                                <SidebarMenuSub>
+                                    @foreach (var subItem in item.Items)
+                                    {
+                                        <SidebarMenuSubItem @key="subItem.Title">
+                                            <SidebarMenuSubButton>
+                                                <Render Context="link">
+                                                    <a @attributes="link.Attributes" href="@subItem.Url"><span>@subItem.Title</span></a>
+                                                </Render>
+                                            </SidebarMenuSubButton>
+                                        </SidebarMenuSubItem>
+                                    }
+                                </SidebarMenuSub>
+                            </CollapsibleContent>
+                        }
+                    </SidebarMenuItem>
+                </Render>
+            </Collapsible>
+        }
+    </SidebarMenu>
+</SidebarGroup>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+
+    /// <summary>A section, with the pages under it.</summary>
+    public sealed record Item(string Title, string Url, RenderFragment Icon, bool IsActive = false, IReadOnlyList<SubItem>? Items = null);
+
+    public sealed record SubItem(string Title, string Url);
+}

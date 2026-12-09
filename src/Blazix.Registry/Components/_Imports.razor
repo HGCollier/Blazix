@@ -1,3 +1,6 @@
 @* Registry-only (not copied). Each component sets @namespace Blazix.Registry itself, which the CLI rewrites to the
-   app's: Razor would otherwise put each component folder (Button/, Dialog/...) in a namespace of its own. *@
+   app's: Razor would otherwise put each component folder (Button/, Dialog/...) in a namespace of its own. The blocks
+   (Blocks/) are the exception: each block's folder is a namespace of its own, so that two blocks' LoginForms don't
+   clash, and their files reach the components through the @using below, as an app's pages do through its _Imports. *@
 @using Microsoft.AspNetCore.Components.Web
+@using Blazix.Registry

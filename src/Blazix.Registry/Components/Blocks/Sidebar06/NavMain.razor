@@ -1,0 +1,44 @@
+<SidebarGroup>
+    <SidebarMenu>
+        @foreach (var item in Items)
+        {
+            <DropdownMenu @key="item.Title">
+                <SidebarMenuItem>
+                    <DropdownMenuTrigger>
+                        <Render Context="trigger">
+                            <SidebarMenuButton @attributes="trigger.Attributes" Class="aria-expanded:bg-muted">
+                                @item.Title
+                                <IconPlaceholder Lucide="more-horizontal" Tabler="dots" Hugeicons="more-horizontal-circle-01" Phosphor="dots-three-outline" Remixicon="more-line" FontAwesome="ellipsis" class="ml-auto" aria-hidden="true" />
+                            </SidebarMenuButton>
+                        </Render>
+                    </DropdownMenuTrigger>
+                    @if (item.Items is { Count: > 0 } subItems)
+                    {
+                        <DropdownMenuContent Side="@(Sidebar.IsMobile ? Side.Bottom : Side.Right)" Align="@(Sidebar.IsMobile ? Align.End : Align.Start)"
+                                             Class="min-w-56 rounded-lg">
+                            @foreach (var subItem in subItems)
+                            {
+                                <DropdownMenuItem @key="subItem.Title">
+                                    <Render Context="link">
+                                        <a @attributes="link.Attributes" href="@subItem.Url">@subItem.Title</a>
+                                    </Render>
+                                </DropdownMenuItem>
+                            }
+                        </DropdownMenuContent>
+                    }
+                </SidebarMenuItem>
+            </DropdownMenu>
+        }
+    </SidebarMenu>
+</SidebarGroup>
+
+@code {
+    [CascadingParameter] private SidebarContext Sidebar { get; set; } = null!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+
+    /// <summary>A menu with the pages its dropdown links to.</summary>
+    public sealed record Item(string Title, IReadOnlyList<SubItem>? Items = null);
+
+    public sealed record SubItem(string Title, string Url);
+}

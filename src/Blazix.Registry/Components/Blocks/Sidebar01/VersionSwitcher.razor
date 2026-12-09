@@ -1,0 +1,43 @@
+<SidebarMenu>
+    <SidebarMenuItem>
+        <DropdownMenu>
+            <DropdownMenuTrigger>
+                <Render Context="trigger">
+                    <SidebarMenuButton @attributes="trigger.Attributes" Size="SidebarMenuButtonSize.Lg"
+                                       Class="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground">
+                        <div class="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                            <IconPlaceholder Lucide="gallery-vertical-end" Tabler="layout-rows" Hugeicons="layout-bottom" Phosphor="rows" Remixicon="gallery-line" FontAwesome="layer-group" class="size-4" aria-hidden="true" />
+                        </div>
+                        <div class="flex flex-col gap-0.5 leading-none">
+                            <span class="font-medium">Documentation</span>
+                            <span class="">v@(_selectedVersion)</span>
+                        </div>
+                        <IconPlaceholder Lucide="chevrons-up-down" Tabler="selector" Hugeicons="unfold-more" Phosphor="caret-up-down" Remixicon="arrow-up-down-line" FontAwesome="sort" class="ml-auto" aria-hidden="true" />
+                    </SidebarMenuButton>
+                </Render>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent Align="Align.Start">
+                @foreach (var version in Versions)
+                {
+                    <DropdownMenuItem @key="version" OnClick="@(() => _selectedVersion = version)">
+                        v@(version)
+                        @if (version == _selectedVersion)
+                        {
+                            <IconPlaceholder Lucide="check" Tabler="check" Hugeicons="tick-02" Phosphor="check" Remixicon="check-line" FontAwesome="check" class="ml-auto" aria-hidden="true" />
+                        }
+                    </DropdownMenuItem>
+                }
+            </DropdownMenuContent>
+        </DropdownMenu>
+    </SidebarMenuItem>
+</SidebarMenu>
+
+@code {
+    private string? _selectedVersion;
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Versions { get; set; } = [];
+
+    [Parameter, EditorRequired] public string DefaultVersion { get; set; } = "";
+
+    protected override void OnInitialized() => _selectedVersion = DefaultVersion;
+}

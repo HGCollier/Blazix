@@ -1,0 +1,71 @@
+<SidebarMenu>
+    <SidebarMenuItem>
+        <DropdownMenu>
+            <DropdownMenuTrigger>
+                <Render Context="trigger">
+                    <SidebarMenuButton @attributes="trigger.Attributes" Size="SidebarMenuButtonSize.Lg"
+                                       Class="md:h-8 md:p-0 data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground">
+                        <Avatar Class="h-8 w-8 rounded-lg">
+                            <AvatarImage Src="@User.Avatar" alt="@User.Name" />
+                            <AvatarFallback Class="rounded-lg">BX</AvatarFallback>
+                        </Avatar>
+                        <div class="grid flex-1 text-left text-sm leading-tight">
+                            <span class="truncate font-medium">@User.Name</span>
+                            <span class="truncate text-xs">@User.Email</span>
+                        </div>
+                        <IconPlaceholder Lucide="chevrons-up-down" Tabler="selector" Hugeicons="unfold-more" Phosphor="caret-up-down" Remixicon="arrow-up-down-line" FontAwesome="sort" class="ml-auto size-4" aria-hidden="true" />
+                    </SidebarMenuButton>
+                </Render>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent Class="min-w-56 rounded-lg" Side="@(Sidebar.IsMobile ? Side.Bottom : Side.Right)" Align="Align.End" SideOffset="4">
+                <DropdownMenuLabel Class="p-0 font-normal">
+                    <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                        <Avatar Class="h-8 w-8 rounded-lg">
+                            <AvatarImage Src="@User.Avatar" alt="@User.Name" />
+                            <AvatarFallback Class="rounded-lg">BX</AvatarFallback>
+                        </Avatar>
+                        <div class="grid flex-1 text-left text-sm leading-tight">
+                            <span class="truncate font-medium">@User.Name</span>
+                            <span class="truncate text-xs">@User.Email</span>
+                        </div>
+                    </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                    <DropdownMenuItem>
+                        <IconPlaceholder Lucide="sparkles" Tabler="sparkles" Hugeicons="sparkles" Phosphor="sparkle" Remixicon="sparkling-line" FontAwesome="wand-magic-sparkles" aria-hidden="true" />
+                        Upgrade to Pro
+                    </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                    <DropdownMenuItem>
+                        <IconPlaceholder Lucide="badge-check" Tabler="rosette-discount-check" Hugeicons="checkmark-badge-01" Phosphor="check-circle" Remixicon="checkbox-circle-line" FontAwesome="certificate" aria-hidden="true" />
+                        Account
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                        <IconPlaceholder Lucide="credit-card" Tabler="credit-card" Hugeicons="credit-card" Phosphor="credit-card" Remixicon="bank-card-line" FontAwesome="regular/credit-card" aria-hidden="true" />
+                        Billing
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                        <IconPlaceholder Lucide="bell" Tabler="bell" Hugeicons="notification-01" Phosphor="bell" Remixicon="notification-line" FontAwesome="regular/bell" aria-hidden="true" />
+                        Notifications
+                    </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem>
+                    <IconPlaceholder Lucide="log-out" Tabler="logout" Hugeicons="logout-01" Phosphor="sign-out" Remixicon="logout-box-line" FontAwesome="right-from-bracket" aria-hidden="true" />
+                    Log out
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    </SidebarMenuItem>
+</SidebarMenu>
+
+@code {
+    [CascadingParameter] private SidebarContext Sidebar { get; set; } = null!;
+
+    [Parameter, EditorRequired] public UserInfo User { get; set; } = null!;
+
+    public sealed record UserInfo(string Name, string Email, string Avatar);
+}

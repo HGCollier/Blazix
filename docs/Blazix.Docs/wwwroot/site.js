@@ -28,6 +28,19 @@ export function toggleTheme() {
   applyTheme(dark);
 }
 
+// Another page of the site switched the theme: follow it, as next-themes does. The blocks page shows each block in a
+// frame, so its previews switch with the surrounding page (the event comes to every other page of the origin).
+addEventListener('storage', (e) => {
+  if (e.key !== 'theme' && e.key !== null) {
+    return;
+  }
+  const theme = e.key === null ? null : e.newValue;
+  const dark = theme === 'dark' || ((theme === null || theme === 'system') && matchMedia('(prefers-color-scheme: dark)').matches);
+  if (dark !== document.documentElement.classList.contains('dark')) {
+    applyTheme(dark);
+  }
+});
+
 /** @param {EventTarget | null} target */
 function isTyping(target) {
   return (target instanceof HTMLElement && target.isContentEditable) || target instanceof HTMLInputElement ||
@@ -53,7 +66,15 @@ document.addEventListener('click', (e) => {
   const link = /** @type {HTMLElement} */ (e.target).closest?.('a[href^="#"]');
   if (!link) return;
   const id = decodeURIComponent(/** @type {HTMLAnchorElement} */ (link).getAttribute('href')?.slice(1) ?? '');
-  const target = id ? document.getElementById(id) : null;
+  if (!id) {
+    // A bare "#", the placeholder the examples and blocks link to: stay on this page and go to its top, as the link
+    // does without <base href="/">. The click still reaches the link's own handlers (a menu item it selects).
+    e.preventDefault();
+    history.pushState(history.state, '', `${location.pathname}${location.search}#`);
+    scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    return;
+  }
+  const target = document.getElementById(id);
   if (!target) return;
   e.preventDefault();
   e.stopPropagation();

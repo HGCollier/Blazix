@@ -9,7 +9,15 @@ namespace Blazix.Cli;
 /// Packages its components build on, besides Blazix.Primitives. A Blazix package is added at the CLI's version, and another
 /// at the version after its @, as in Markdig@1.6.0.
 /// </param>
-internal sealed record RegistryItem(string Name, string Description, string[] Files, string[] Dependencies, bool UsesPrimitives, string[] Services, string[] Packages);
+/// <param name="Page">
+/// A block's page (Blocks/Login03/Login.razor), the one of its files with the @page directive; null for a component.
+/// A block is a page and the parts it's made of, which <c>add</c> copies beside the app's pages rather than into
+/// componentsDir.
+/// </param>
+internal sealed record RegistryItem(string Name, string Description, string[] Files, string[] Dependencies, bool UsesPrimitives, string[] Services, string[] Packages, string? Page = null)
+{
+    public bool IsBlock => Page is not null;
+}
 
 internal static partial class Registry
 {
@@ -36,7 +44,8 @@ internal static partial class Registry
             kv.Value["dependencies"]?.AsArray().Select(d => (string)d!).ToArray() ?? [],
             (bool?)kv.Value["usesPrimitives"] ?? false,
             kv.Value["services"]?.AsArray().Select(s => (string)s!).ToArray() ?? [],
-            kv.Value["packages"]?.AsArray().Select(p => (string)p!).ToArray() ?? []))];
+            kv.Value["packages"]?.AsArray().Select(p => (string)p!).ToArray() ?? [],
+            (string?)kv.Value["page"]))];
     }
 
     /// <summary>A package's id, and its version: the one after its @, or else the CLI's <paramref name="cliVersion"/>.</summary>

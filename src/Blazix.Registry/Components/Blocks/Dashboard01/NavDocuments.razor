@@ -1,0 +1,57 @@
+<SidebarGroup Class="group-data-[collapsible=icon]:hidden">
+    <SidebarGroupLabel>Documents</SidebarGroupLabel>
+    <SidebarMenu>
+        @foreach (var item in Items)
+        {
+            <SidebarMenuItem @key="item.Name">
+                <SidebarMenuButton>
+                    <Render Context="link">
+                        <a @attributes="link.Attributes" href="@item.Url">
+                            @item.Icon
+                            <span>@item.Name</span>
+                        </a>
+                    </Render>
+                </SidebarMenuButton>
+                <DropdownMenu>
+                    <DropdownMenuTrigger>
+                        <Render Context="trigger">
+                            <SidebarMenuAction @attributes="trigger.Attributes" ShowOnHover="true" Class="aria-expanded:bg-muted">
+                                <IconPlaceholder Lucide="more-horizontal" Tabler="dots" Hugeicons="more-horizontal-circle-01" Phosphor="dots-three-outline" Remixicon="more-line" FontAwesome="ellipsis" aria-hidden="true" />
+                                <span class="sr-only">More</span>
+                            </SidebarMenuAction>
+                        </Render>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent Class="w-24" Side="@(Sidebar.IsMobile ? Side.Bottom : Side.Right)" Align="@(Sidebar.IsMobile ? Align.End : Align.Start)">
+                        <DropdownMenuItem>
+                            <IconPlaceholder Lucide="folder" Tabler="folder" Hugeicons="folder-01" Phosphor="folder" Remixicon="folder-line" FontAwesome="regular/folder" aria-hidden="true" />
+                            <span>Open</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                            <IconPlaceholder Lucide="share" Tabler="share-3" Hugeicons="share-01" Phosphor="share" Remixicon="share-line" FontAwesome="share-from-square" aria-hidden="true" />
+                            <span>Share</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem Destructive="true">
+                            <IconPlaceholder Lucide="trash-2" Tabler="trash" Hugeicons="delete-02" Phosphor="trash" Remixicon="delete-bin-line" FontAwesome="trash-can" aria-hidden="true" />
+                            <span>Delete</span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </SidebarMenuItem>
+        }
+        <SidebarMenuItem>
+            <SidebarMenuButton Class="text-sidebar-foreground/70">
+                <IconPlaceholder Lucide="more-horizontal" Tabler="dots" Hugeicons="more-horizontal-circle-01" Phosphor="dots-three-outline" Remixicon="more-line" FontAwesome="ellipsis" class="text-sidebar-foreground/70" aria-hidden="true" />
+                <span>More</span>
+            </SidebarMenuButton>
+        </SidebarMenuItem>
+    </SidebarMenu>
+</SidebarGroup>
+
+@code {
+    [CascadingParameter] private SidebarContext Sidebar { get; set; } = null!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<Document> Items { get; set; } = [];
+
+    public sealed record Document(string Name, string Url, RenderFragment Icon);
+}

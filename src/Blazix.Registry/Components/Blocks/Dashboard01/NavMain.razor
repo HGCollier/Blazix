@@ -1,0 +1,39 @@
+<SidebarGroup>
+    <SidebarGroupContent Class="flex flex-col gap-2">
+        <SidebarMenu>
+            <SidebarMenuItem Class="flex items-center gap-2">
+                <SidebarMenuButton Class="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground">
+                    <Tooltip>Quick Create</Tooltip>
+                    <ChildContent>
+                        <IconPlaceholder Lucide="circle-plus" Tabler="circle-plus-filled" Hugeicons="plus-sign-circle" Phosphor="plus-circle" Remixicon="add-circle-fill" FontAwesome="circle-plus" aria-hidden="true" />
+                        <span>Quick Create</span>
+                    </ChildContent>
+                </SidebarMenuButton>
+                <Button Size="ButtonSize.Icon" Class="size-8 group-data-[collapsible=icon]:opacity-0" Variant="ButtonVariant.Outline">
+                    <IconPlaceholder Lucide="mail" Tabler="mail" Hugeicons="mail-01" Phosphor="envelope" Remixicon="mail-line" FontAwesome="regular/envelope" aria-hidden="true" />
+                    <span class="sr-only">Inbox</span>
+                </Button>
+            </SidebarMenuItem>
+        </SidebarMenu>
+        <SidebarMenu>
+            @foreach (var item in Items)
+            {
+                <SidebarMenuItem @key="item.Title">
+                    <SidebarMenuButton>
+                        <Tooltip>@item.Title</Tooltip>
+                        <ChildContent>
+                            @item.Icon
+                            <span>@item.Title</span>
+                        </ChildContent>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            }
+        </SidebarMenu>
+    </SidebarGroupContent>
+</SidebarGroup>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+
+    public sealed record Item(string Title, RenderFragment? Icon = null);
+}

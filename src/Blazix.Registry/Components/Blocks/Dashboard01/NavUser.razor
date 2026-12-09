@@ -1,0 +1,69 @@
+<SidebarMenu>
+    <SidebarMenuItem>
+        <DropdownMenu>
+            <DropdownMenuTrigger>
+                <Render Context="trigger">
+                    <SidebarMenuButton @attributes="trigger.Attributes" Size="SidebarMenuButtonSize.Lg" Class="aria-expanded:bg-muted">
+                        <Avatar Class="size-8 rounded-lg grayscale">
+                            <AvatarImage Src="@User.Avatar" alt="@User.Name" />
+                            <AvatarFallback Class="rounded-lg">BX</AvatarFallback>
+                        </Avatar>
+                        <div class="grid flex-1 text-left text-sm leading-tight">
+                            <span class="truncate font-medium">@User.Name</span>
+                            <span class="truncate text-xs text-foreground/70">
+                                @User.Email
+                            </span>
+                        </div>
+                        <IconPlaceholder Lucide="ellipsis-vertical" Tabler="dots-vertical" Hugeicons="more-vertical-circle-01" Phosphor="dots-three-vertical" Remixicon="more-2-line" FontAwesome="ellipsis-vertical" class="ml-auto size-4" aria-hidden="true" />
+                    </SidebarMenuButton>
+                </Render>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent Class="min-w-56" Side="@(Sidebar.IsMobile ? Side.Bottom : Side.Right)" Align="Align.End" SideOffset="4">
+                <DropdownMenuGroup>
+                    <DropdownMenuLabel Class="p-0 font-normal">
+                        <div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                            <Avatar Class="size-8">
+                                <AvatarImage Src="@User.Avatar" alt="@User.Name" />
+                                <AvatarFallback Class="rounded-lg">BX</AvatarFallback>
+                            </Avatar>
+                            <div class="grid flex-1 text-left text-sm leading-tight">
+                                <span class="truncate font-medium">@User.Name</span>
+                                <span class="truncate text-xs text-muted-foreground">
+                                    @User.Email
+                                </span>
+                            </div>
+                        </div>
+                    </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                    <DropdownMenuItem>
+                        <IconPlaceholder Lucide="circle-user-round" Tabler="user-circle" Hugeicons="user-circle-02" Phosphor="user-circle" Remixicon="user-line" FontAwesome="regular/circle-user" aria-hidden="true" />
+                        Account
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                        <IconPlaceholder Lucide="credit-card" Tabler="credit-card" Hugeicons="credit-card" Phosphor="credit-card" Remixicon="bank-card-line" FontAwesome="regular/credit-card" aria-hidden="true" />
+                        Billing
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                        <IconPlaceholder Lucide="bell" Tabler="notification" Hugeicons="notification-03" Phosphor="bell" Remixicon="notification-3-line" FontAwesome="regular/bell" aria-hidden="true" />
+                        Notifications
+                    </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem>
+                    <IconPlaceholder Lucide="log-out" Tabler="logout" Hugeicons="logout-01" Phosphor="sign-out" Remixicon="logout-box-line" FontAwesome="right-from-bracket" aria-hidden="true" />
+                    Log out
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    </SidebarMenuItem>
+</SidebarMenu>
+
+@code {
+    [CascadingParameter] private SidebarContext Sidebar { get; set; } = null!;
+
+    [Parameter, EditorRequired] public UserInfo User { get; set; } = null!;
+
+    public sealed record UserInfo(string Name, string Email, string Avatar);
+}

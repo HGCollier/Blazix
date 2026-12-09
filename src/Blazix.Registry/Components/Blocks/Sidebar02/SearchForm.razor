@@ -1,0 +1,14 @@
+<form @attributes="AdditionalAttributes">
+    <SidebarGroup Class="py-0">
+        <SidebarGroupContent Class="relative">
+            <Label for="search" Class="sr-only">Search</Label>
+            <SidebarInput id="search" placeholder="Search the docs..." Class="pl-8" />
+            <IconPlaceholder Lucide="search" Tabler="search" Hugeicons="search-01" Phosphor="magnifying-glass" Remixicon="search-line" FontAwesome="magnifying-glass" class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 opacity-50 select-none" aria-hidden="true" />
+        </SidebarGroupContent>
+    </SidebarGroup>
+</form>
+
+@code {
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+}

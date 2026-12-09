@@ -88,7 +88,7 @@
              @SiteTheme
              selection:bg-foreground selection:text-background">
     <Routes @rendermode="PageRenderMode" />
-    @if (PageRenderMode is not null)
+    @if (PageRenderMode is not null && !IsBlockView)
     {
         @* The prerendered page shows before WebAssembly runs it, and nothing on it responds until then: this says it's
            still loading, with how much Blazor has downloaded (--blazor-load-percentage-text). It fades in after a
@@ -115,6 +115,9 @@
 
     // The pages run on WebAssembly, prerendered here; the error page (excluded from interactive routing) stays static.
     private IComponentRenderMode? PageRenderMode => HttpContext.AcceptsInteractiveRouting() ? InteractiveWebAssembly : null;
+
+    // A block's page, framed by the blocks page (/view/login-03): the frame shows no loading indicator of its own.
+    private bool IsBlockView => HttpContext.Request.Path.StartsWithSegments("/view", StringComparison.OrdinalIgnoreCase);
 
     // The header height, and no transitions while site.js switches the theme (next-themes' disableTransitionOnChange).
     private const string HtmlClasses =

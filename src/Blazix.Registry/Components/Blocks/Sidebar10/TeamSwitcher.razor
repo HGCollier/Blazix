@@ -1,0 +1,58 @@
+@if (_activeTeam is not null)
+{
+    <SidebarMenu>
+        <SidebarMenuItem>
+            <DropdownMenu>
+                <DropdownMenuTrigger>
+                    <Render Context="trigger">
+                        <SidebarMenuButton @attributes="trigger.Attributes" Class="w-fit px-1.5">
+                            <div class="flex aspect-square size-5 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
+                                @_activeTeam.Logo
+                            </div>
+                            <span class="truncate font-medium">@_activeTeam.Name</span>
+                            <IconPlaceholder Lucide="chevron-down" Tabler="chevron-down" Hugeicons="arrow-down-01" Phosphor="caret-down" Remixicon="arrow-down-s-line" FontAwesome="chevron-down" class="opacity-50" aria-hidden="true" />
+                        </SidebarMenuButton>
+                    </Render>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent Class="w-64 rounded-lg" Align="Align.Start" Side="Side.Bottom" SideOffset="4">
+                    <DropdownMenuGroup>
+                        <DropdownMenuLabel Class="text-xs text-muted-foreground">
+                            Teams
+                        </DropdownMenuLabel>
+                        @foreach (var (team, index) in Teams.Select((team, index) => (team, index)))
+                        {
+                            <DropdownMenuItem @key="team.Name" OnClick="@(() => _activeTeam = team)" Class="gap-2 p-2">
+                                <div class="flex size-6 items-center justify-center rounded-xs border">
+                                    @team.Logo
+                                </div>
+                                @team.Name
+                                <DropdownMenuShortcut>⌘@(index + 1)</DropdownMenuShortcut>
+                            </DropdownMenuItem>
+                        }
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                        <DropdownMenuItem Class="gap-2 p-2">
+                            <div class="flex size-6 items-center justify-center rounded-md border bg-background">
+                                <IconPlaceholder Lucide="plus" Tabler="plus" Hugeicons="plus-sign" Phosphor="plus" Remixicon="add-line" FontAwesome="plus" class="size-4" aria-hidden="true" />
+                            </div>
+                            <div class="font-medium text-muted-foreground">
+                                Add team
+                            </div>
+                        </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </SidebarMenuItem>
+    </SidebarMenu>
+}
+
+@code {
+    private Team? _activeTeam;
+
+    [Parameter, EditorRequired] public IReadOnlyList<Team> Teams { get; set; } = [];
+
+    public sealed record Team(string Name, RenderFragment Logo);
+
+    protected override void OnInitialized() => _activeTeam = Teams.FirstOrDefault();
+}

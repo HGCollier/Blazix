@@ -1,0 +1,57 @@
+<Sidebar Collapsible="SidebarCollapsible.Offcanvas" Variant="Variant" @attributes="AdditionalAttributes">
+    <SidebarHeader>
+        <SidebarMenu>
+            <SidebarMenuItem>
+                <SidebarMenuButton Class="data-[slot=sidebar-menu-button]:p-1.5!">
+                    <Render Context="link">
+                        <a @attributes="link.Attributes" href="#">
+                            <IconPlaceholder Lucide="command" Tabler="inner-shadow-top" Hugeicons="command" Phosphor="command" Remixicon="command-line" FontAwesome="terminal" class="size-5!" aria-hidden="true" />
+                            <span class="text-base font-semibold">Acme Inc.</span>
+                        </a>
+                    </Render>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
+    </SidebarHeader>
+    <SidebarContent>
+        <NavMain Items="NavItems" />
+        <NavDocuments Items="Documents" />
+        <NavSecondary Items="NavSecondaryItems" Class="mt-auto" />
+    </SidebarContent>
+    <SidebarFooter>
+        <NavUser User="User" />
+    </SidebarFooter>
+</Sidebar>
+
+@code {
+    [Parameter] public SidebarVariant Variant { get; set; } = SidebarVariant.Sidebar;
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    // This is sample data.
+    private static readonly NavUser.UserInfo User = new("blazix", "m@example.com", "/avatars/blazix.svg");
+
+    private static readonly NavMain.Item[] NavItems =
+    [
+        new("Dashboard", @<IconPlaceholder Lucide="layout-dashboard" Tabler="dashboard" Hugeicons="dashboard-square-01" Phosphor="squares-four" Remixicon="dashboard-line" FontAwesome="gauge" aria-hidden="true" />),
+        new("Lifecycle", @<IconPlaceholder Lucide="list" Tabler="list-details" Hugeicons="menu-01" Phosphor="list" Remixicon="list-unordered" FontAwesome="list" aria-hidden="true" />),
+        new("Analytics", @<IconPlaceholder Lucide="chart-bar" Tabler="chart-bar" Hugeicons="chart-histogram" Phosphor="chart-bar" Remixicon="bar-chart-line" FontAwesome="chart-column" aria-hidden="true" />),
+        new("Projects", @<IconPlaceholder Lucide="folder" Tabler="folder" Hugeicons="folder-01" Phosphor="folder" Remixicon="folder-line" FontAwesome="regular/folder" aria-hidden="true" />),
+        new("Team", @<IconPlaceholder Lucide="users" Tabler="users" Hugeicons="user-group" Phosphor="users" Remixicon="group-line" FontAwesome="users" aria-hidden="true" />),
+    ];
+
+    private static readonly NavSecondary.Item[] NavSecondaryItems =
+    [
+        new("Settings", "#", @<IconPlaceholder Lucide="settings-2" Tabler="settings" Hugeicons="settings-05" Phosphor="gear" Remixicon="settings-line" FontAwesome="sliders" aria-hidden="true" />),
+        new("Get Help", "#", @<IconPlaceholder Lucide="circle-help" Tabler="help" Hugeicons="help-circle" Phosphor="question" Remixicon="question-line" FontAwesome="regular/circle-question" aria-hidden="true" />),
+        new("Search", "#", @<IconPlaceholder Lucide="search" Tabler="search" Hugeicons="search-01" Phosphor="magnifying-glass" Remixicon="search-line" FontAwesome="magnifying-glass" aria-hidden="true" />),
+    ];
+
+    private static readonly NavDocuments.Document[] Documents =
+    [
+        new("Data Library", "#", @<IconPlaceholder Lucide="database" Tabler="database" Hugeicons="database-01" Phosphor="database" Remixicon="database-2-line" FontAwesome="database" aria-hidden="true" />),
+        new("Reports", "#", @<IconPlaceholder Lucide="file-chart-column" Tabler="report" Hugeicons="analytics-01" Phosphor="chart-line" Remixicon="file-chart-line" FontAwesome="file-lines" aria-hidden="true" />),
+        new("Word Assistant", "#", @<IconPlaceholder Lucide="file" Tabler="file-word" Hugeicons="file-01" Phosphor="file" Remixicon="file-line" FontAwesome="regular/file" aria-hidden="true" />),
+    ];
+}

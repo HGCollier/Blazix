@@ -1,0 +1,90 @@
+<Sidebar Class="border-r-0" @attributes="AdditionalAttributes">
+    <SidebarHeader>
+        <TeamSwitcher Teams="Teams" />
+        <NavMain Items="NavItems" />
+    </SidebarHeader>
+    <SidebarContent>
+        <NavFavorites Favorites="Favorites" />
+        <NavWorkspaces Workspaces="Workspaces" />
+        <NavSecondary Items="NavSecondaryItems" Class="mt-auto" />
+    </SidebarContent>
+    <SidebarRail />
+</Sidebar>
+
+@code {
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    // This is sample data.
+    private static readonly TeamSwitcher.Team[] Teams =
+    [
+        new("Acme Inc", @<IconPlaceholder Lucide="terminal" Tabler="command" Hugeicons="command" Phosphor="command" Remixicon="command-line" FontAwesome="terminal" aria-hidden="true" />),
+        new("Acme Corp.", @<IconPlaceholder Lucide="audio-lines" Tabler="wave-sine" Hugeicons="audio-wave-01" Phosphor="waveform" Remixicon="pulse-line" FontAwesome="wave-square" aria-hidden="true" />),
+        new("Evil Corp.", @<IconPlaceholder Lucide="terminal" Tabler="command" Hugeicons="command" Phosphor="command" Remixicon="command-line" FontAwesome="terminal" aria-hidden="true" />),
+    ];
+
+    private static readonly NavMain.Item[] NavItems =
+    [
+        new("Search", "#", @<IconPlaceholder Lucide="search" Tabler="search" Hugeicons="search-01" Phosphor="magnifying-glass" Remixicon="search-line" FontAwesome="magnifying-glass" aria-hidden="true" />),
+        new("Ask AI", "#", @<IconPlaceholder Lucide="sparkles" Tabler="sparkles" Hugeicons="sparkles" Phosphor="sparkle" Remixicon="sparkling-line" FontAwesome="wand-magic-sparkles" aria-hidden="true" />),
+        new("Home", "#", @<IconPlaceholder Lucide="home" Tabler="home" Hugeicons="home-01" Phosphor="house" Remixicon="home-line" FontAwesome="house" aria-hidden="true" />, IsActive: true),
+        new("Inbox", "#", @<IconPlaceholder Lucide="inbox" Tabler="inbox" Hugeicons="inbox" Phosphor="tray" Remixicon="inbox-line" FontAwesome="inbox" aria-hidden="true" />),
+    ];
+
+    private static readonly NavSecondary.Item[] NavSecondaryItems =
+    [
+        new("Calendar", "#", @<IconPlaceholder Lucide="calendar" Tabler="calendar" Hugeicons="calendar-01" Phosphor="calendar" Remixicon="calendar-line" FontAwesome="regular/calendar" aria-hidden="true" />),
+        new("Settings", "#", @<IconPlaceholder Lucide="settings-2" Tabler="settings" Hugeicons="settings-05" Phosphor="gear" Remixicon="settings-line" FontAwesome="sliders" aria-hidden="true" />),
+        new("Templates", "#", @<IconPlaceholder Lucide="blocks" Tabler="cube" Hugeicons="cube" Phosphor="cube" Remixicon="box-3-line" FontAwesome="cubes" aria-hidden="true" />),
+        new("Trash", "#", @<IconPlaceholder Lucide="trash-2" Tabler="trash" Hugeicons="delete-02" Phosphor="trash" Remixicon="delete-bin-line" FontAwesome="trash-can" aria-hidden="true" />),
+        new("Help", "#", @<IconPlaceholder Lucide="message-circle-question" Tabler="message-question" Hugeicons="message-question" Phosphor="chat-circle" Remixicon="question-line" FontAwesome="regular/circle-question" aria-hidden="true" />),
+    ];
+
+    private static readonly NavFavorites.Favorite[] Favorites =
+    [
+        new("Project Management & Task Tracking", "#", "📊"),
+        new("Family Recipe Collection & Meal Planning", "#", "🍳"),
+        new("Fitness Tracker & Workout Routines", "#", "💪"),
+        new("Book Notes & Reading List", "#", "📚"),
+        new("Sustainable Gardening Tips & Plant Care", "#", "🌱"),
+        new("Language Learning Progress & Resources", "#", "🗣️"),
+        new("Home Renovation Ideas & Budget Tracker", "#", "🏠"),
+        new("Personal Finance & Investment Portfolio", "#", "💰"),
+        new("Movie & TV Show Watchlist with Reviews", "#", "🎬"),
+        new("Daily Habit Tracker & Goal Setting", "#", "✅"),
+    ];
+
+    private static readonly NavWorkspaces.Workspace[] Workspaces =
+    [
+        new("Personal Life Management", "🏠",
+        [
+            new NavWorkspaces.Page("Daily Journal & Reflection", "📔"),
+            new NavWorkspaces.Page("Health & Wellness Tracker", "🍏"),
+            new NavWorkspaces.Page("Personal Growth & Learning Goals", "🌟"),
+        ]),
+        new("Professional Development", "💼",
+        [
+            new NavWorkspaces.Page("Career Objectives & Milestones", "🎯"),
+            new NavWorkspaces.Page("Skill Acquisition & Training Log", "🧠"),
+            new NavWorkspaces.Page("Networking Contacts & Events", "🤝"),
+        ]),
+        new("Creative Projects", "🎨",
+        [
+            new NavWorkspaces.Page("Writing Ideas & Story Outlines", "✍️"),
+            new NavWorkspaces.Page("Art & Design Portfolio", "🖼️"),
+            new NavWorkspaces.Page("Music Composition & Practice Log", "🎵"),
+        ]),
+        new("Home Management", "🏡",
+        [
+            new NavWorkspaces.Page("Household Budget & Expense Tracking", "💰"),
+            new NavWorkspaces.Page("Home Maintenance Schedule & Tasks", "🔧"),
+            new NavWorkspaces.Page("Family Calendar & Event Planning", "📅"),
+        ]),
+        new("Travel & Adventure", "🧳",
+        [
+            new NavWorkspaces.Page("Trip Planning & Itineraries", "🗺️"),
+            new NavWorkspaces.Page("Travel Bucket List & Inspiration", "🌎"),
+            new NavWorkspaces.Page("Travel Journal & Photo Gallery", "📸"),
+        ]),
+    ];
+}

@@ -1,0 +1,25 @@
+<header class="sticky top-0 z-50 flex w-full items-center border-b bg-background">
+    <div class="flex h-(--header-height) w-full items-center gap-2 px-4">
+        <Button Class="h-8 w-8" Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon" aria-label="Toggle Sidebar"
+                @onclick="Sidebar.ToggleAsync">
+            <IconPlaceholder Lucide="panel-left" Tabler="layout-sidebar" Hugeicons="sidebar-left" Phosphor="sidebar" Remixicon="layout-left-line" FontAwesome="table-columns" aria-hidden="true" />
+        </Button>
+        <Separator Orientation="Orientation.Vertical" Class="mr-2 data-vertical:h-4 data-vertical:self-auto" />
+        <Breadcrumb Class="hidden sm:block">
+            <BreadcrumbList>
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Build Your Application</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbPage>Data Fetching</BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
+        <SearchForm class="w-full sm:ml-auto sm:w-auto" />
+    </div>
+</header>
+
+@code {
+    [CascadingParameter] private SidebarContext Sidebar { get; set; } = null!;
+}

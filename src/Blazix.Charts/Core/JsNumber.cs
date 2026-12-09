@@ -9,8 +9,32 @@ namespace Blazix.Charts.Core;
 /// </summary>
 internal static class JsNumber
 {
+    /// <summary>How many formatted numbers <see cref="Format"/> keeps before it starts over.</summary>
+    private const int FormattedLimit = 8192;
+
+    // A chart formats thousands of numbers on every redraw, many of them more than once (an area's outline is the top
+    // of its fill, and its animation data repeats both). Interpreted, as Blazor WebAssembly runs without AOT, formatting
+    // a double costs about twenty times a dictionary lookup.
+    [ThreadStatic] private static Dictionary<double, string>? _formatted;
+
     /// <summary>JavaScript's <c>Number.prototype.toString()</c>: the shortest round-tripping digits, laid out the JS way.</summary>
     public static string Format(double value)
+    {
+        var formatted = _formatted ??= new Dictionary<double, string>();
+        if (formatted.TryGetValue(value, out var known))
+        {
+            return known;
+        }
+        if (formatted.Count >= FormattedLimit)
+        {
+            formatted.Clear();
+        }
+        var text = FormatUncached(value);
+        formatted[value] = text;
+        return text;
+    }
+
+    private static string FormatUncached(double value)
     {
         if (double.IsNaN(value))
         {
@@ -27,6 +51,13 @@ internal static class JsNumber
         if (value == 0)
         {
             return "0";
+        }
+        // Without an exponent, .NET's shortest round-trip string is already the JS one: the same digits, laid out the
+        // same way, so only exponent notation, which .NET starts sooner than JS, needs the work below.
+        var plain = value.ToString(CultureInfo.InvariantCulture);
+        if (plain.IndexOf('E') < 0)
+        {
+            return plain;
         }
         // .NET's "R" gives the same shortest digits as JS; only where it switches to exponent notation differs.
         var r = value.ToString("R", CultureInfo.InvariantCulture);

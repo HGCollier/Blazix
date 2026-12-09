@@ -1,0 +1,257 @@
+@implements IDisposable
+@inject DocsConfig Config
+@inject IJSRuntime JsRuntime
+
+@*
+    One block on the blocks page (shadcn's BlockDisplay and BlockViewer): a toolbar, the block in a frame that can be
+    resized to try its breakpoints, and its code as `blazix add` writes it. The frame is /view/{name}, the block on a
+    page of its own: blocks fill the viewport (min-h-svh, a fixed sidebar), so only a frame shows them as an app does.
+    Below lg there is no toolbar, as in shadcn's; the frame shows the block at the phone's width instead of shadcn's
+    screenshot, which would show a desktop layout the phone never gets.
+*@
+<div id="@Name" data-view="@_view" style="@($"--height: {Block.IframeHeight ?? BlocksCatalog.DefaultHeight}")"
+     class="group/block-view-wrapper flex min-w-0 scroll-mt-24 flex-col-reverse items-stretch gap-4 overflow-hidden md:flex-col">
+    <div class="hidden w-full items-center gap-2 pl-2 md:pr-6 lg:flex">
+        <Tabs Value="@_view" ValueChanged="SetView">
+            <TabsList Class="grid h-8! grid-cols-2 items-center rounded-lg p-1 *:data-[slot=tabs-trigger]:h-6 *:data-[slot=tabs-trigger]:rounded-sm *:data-[slot=tabs-trigger]:px-2 *:data-[slot=tabs-trigger]:text-xs">
+                <TabsTrigger Value="preview">Preview</TabsTrigger>
+                <TabsTrigger Value="code">Code</TabsTrigger>
+            </TabsList>
+        </Tabs>
+        <Separator Orientation="Orientation.Vertical" Class="mx-2 h-4! data-vertical:self-center" />
+        <a href="@($"#{Name}")" class="flex-1 text-center text-sm font-medium underline-offset-2 hover:underline md:flex-auto md:text-left">
+            @Block.Description.TrimEnd('.')
+        </a>
+        <div class="ml-auto flex items-center gap-2">
+            <div class="h-8 items-center gap-1.5 rounded-md border p-[3px] shadow-none">
+                <ToggleGroup Value="@_width" ValueChanged="ResizeAsync"
+                             Class="gap-1 *:data-[slot=toggle-group-item]:size-6! *:data-[slot=toggle-group-item]:rounded-sm!">
+                    <ToggleGroupItem Value="100" title="Desktop" aria-label="Desktop">
+                        <Icon Data="LucideIcons.Monitor" />
+                    </ToggleGroupItem>
+                    <ToggleGroupItem Value="60" title="Tablet" aria-label="Tablet">
+                        <Icon Data="LucideIcons.Tablet" />
+                    </ToggleGroupItem>
+                    <ToggleGroupItem Value="30" title="Mobile" aria-label="Mobile">
+                        <Icon Data="LucideIcons.Smartphone" />
+                    </ToggleGroupItem>
+                    <Separator Orientation="Orientation.Vertical" Class="h-4! data-vertical:self-center" />
+                    <a href="@Source" target="_blank" title="Open in New Tab"
+                       class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.Icon, "size-6 rounded-sm p-0")">
+                        <span class="sr-only">Open in New Tab</span>
+                        <Icon Data="LucideIcons.Fullscreen" />
+                    </a>
+                    <Separator Orientation="Orientation.Vertical" Class="h-4! data-vertical:self-center" />
+                    <Button Size="ButtonSize.Icon" Variant="ButtonVariant.Ghost" Class="size-6 rounded-sm p-0" title="Refresh Preview"
+                            @onclick="@(() => _frame++)">
+                        <Icon Data="LucideIcons.RotateCw" />
+                        <span class="sr-only">Refresh Preview</span>
+                    </Button>
+                </ToggleGroup>
+            </div>
+            <Separator Orientation="Orientation.Vertical" Class="mx-1 h-4! data-vertical:self-center" />
+            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="w-fit gap-1 px-2 shadow-none" @onclick="CopyCommandAsync">
+                <Icon Data="@(_copied ? LucideIcons.Check : LucideIcons.Terminal)" />
+                <span>@Command</span>
+            </Button>
+            <span aria-live="polite" class="sr-only">@(_copied ? "Copied" : "")</span>
+        </div>
+    </div>
+
+    <div class="flex h-[600px] group-data-[view=code]/block-view-wrapper:hidden lg:h-(--height)">
+        <div class="relative grid w-full gap-4">
+            <div class="absolute inset-0 right-4 hidden [background-image:radial-gradient(#d4d4d4_1px,transparent_1px)] [background-size:20px_20px] lg:block dark:[background-image:radial-gradient(#404040_1px,transparent_1px)]"></div>
+            <ResizablePanelGroup @ref="_group" Orientation="Orientation.Horizontal"
+                                 Class="relative z-10 after:absolute after:inset-0 after:z-0 after:rounded-xl after:bg-surface/50 lg:after:right-3">
+                <ResizablePanel Id="@PreviewPanel" DefaultSize="100" MinSize="30"
+                                Class="relative overflow-hidden rounded-xl border bg-background">
+                    <iframe @key="_frame" src="@Source" title="@($"{Name}: {Block.Description}")" loading="lazy" height="100%"
+                            class="relative z-20 no-scrollbar size-full bg-background"></iframe>
+                </ResizablePanel>
+                <ResizableHandle Class="relative hidden w-3 bg-transparent p-0 after:absolute after:top-1/2 after:right-0 after:h-8 after:w-[6px] after:translate-x-[-1px] after:-translate-y-1/2 after:rounded-full after:bg-border after:transition-all after:hover:h-10 lg:block" />
+                <ResizablePanel DefaultSize="0" MinSize="0" />
+            </ResizablePanelGroup>
+        </div>
+    </div>
+
+    @if (_codeOpened)
+    {
+        <div class="mr-[14px] flex overflow-hidden rounded-xl border bg-(--code) text-(--code-foreground) group-data-[view=preview]/block-view-wrapper:hidden md:h-(--height)">
+            <div class="w-72">
+                <SidebarProvider Class="flex min-h-full! flex-col border-r">
+                    <Sidebar Collapsible="SidebarCollapsible.None" Class="w-full flex-1">
+                        <SidebarGroupLabel Class="h-12 rounded-none border-b px-4 text-sm">Files</SidebarGroupLabel>
+                        <SidebarGroup Class="p-0">
+                            <SidebarGroupContent>
+                                <SidebarMenu Class="translate-x-0 gap-1.5">
+                                    @foreach (var node in Tree)
+                                    {
+                                        @TreeItem((node, 1))
+                                    }
+                                </SidebarMenu>
+                            </SidebarGroupContent>
+                        </SidebarGroup>
+                    </Sidebar>
+                </SidebarProvider>
+            </div>
+            @if (ActiveFile is { } file)
+            {
+                <figure data-code-figure class="mx-0! mt-0 flex min-w-0 flex-1 flex-col rounded-xl border-none text-sm">
+                    <figcaption class="flex h-12 shrink-0 items-center gap-2 border-b px-4 py-2 text-(--code-foreground) [&_svg]:size-4 [&_svg]:text-(--code-foreground) [&_svg]:opacity-70">
+                        <Icon Data="LucideIcons.FileCode" />
+                        @file.Target
+                        <div class="ml-auto flex items-center gap-2">
+                            <CopyButton Value="@file.Source" Icon="LucideIcons.Clipboard" Class="static size-7 rounded-[6px] bg-transparent" />
+                        </div>
+                    </figcaption>
+                    <CodeView @key="file.Target" Code="@file.Source" Language="razor" LineNumbers="true" Compact="true" Class="no-scrollbar min-h-0 flex-1 overflow-y-auto" />
+                </figure>
+            }
+        </div>
+    }
+
+    <div class="flex flex-col gap-2 lg:hidden">
+        <div class="flex items-center gap-2 px-2">
+            <div class="line-clamp-1 text-sm font-medium">@Block.Description</div>
+            <div class="ml-auto shrink-0 font-mono text-xs text-muted-foreground">@Name</div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string FileRowClasses =
+        "rounded-none pl-(--index) whitespace-nowrap hover:bg-muted-foreground/15 focus:bg-muted-foreground/15 " +
+        "focus-visible:bg-muted-foreground/15 active:bg-muted-foreground/15 data-[active]:bg-muted-foreground/15";
+
+    private ResizablePanelGroup? _group;
+    private string _view = "preview";
+    private IReadOnlyList<string>? _width = ["100"];
+    private int _frame;
+    private bool _codeOpened;
+    private string? _activeFile;
+    private bool _copied;
+    private CancellationTokenSource? _reset;
+
+    /// <summary>The block's registry name, e.g. "login-03".</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    private RegistryBlock Block { get; set; } = null!;
+
+    private IReadOnlyList<BlockFile> Files { get; set; } = [];
+
+    private IReadOnlyList<FileNode> Tree { get; set; } = [];
+
+    private BlockFile? ActiveFile => Files.FirstOrDefault(f => f.Target == _activeFile);
+
+    private string Source => $"/view/{Name}";
+
+    private string PreviewPanel => $"{Name}-preview";
+
+    private string Command => DocsConfig.Command(Config.Runner, $"add {Name}");
+
+    protected override void OnInitialized() => Config.Changed += OnConfigChanged;
+
+    protected override void OnParametersSet()
+    {
+        Block = BlocksCatalog.Find(Name) ?? throw new InvalidOperationException($"No block '{Name}' in registry.json.");
+        Files = BlocksCatalog.Files(Name);
+        Tree = FileNode.Build(Files.Select(f => f.Target));
+        _activeFile ??= Files.FirstOrDefault()?.Target;
+    }
+
+    private void SetView(string? view)
+    {
+        _view = view ?? "preview";
+        _codeOpened |= _view == "code";
+    }
+
+    // The sizes shadcn's toolbar gives the frame: the whole width, 60% and 30% of it.
+    private async Task ResizeAsync(IReadOnlyList<string>? value)
+    {
+        if (value is not [var width])
+        {
+            return;
+        }
+        _width = value;
+        _view = "preview";
+        if (_group is not null)
+        {
+            await _group.SetLayoutAsync(new Dictionary<string, double> { [PreviewPanel] = double.Parse(width, System.Globalization.CultureInfo.InvariantCulture) });
+        }
+    }
+
+    private async Task CopyCommandAsync()
+    {
+        if (!await BrowserClipboard.CopyAsync(JsRuntime, Command))
+        {
+            return;
+        }
+        _copied = true;
+        // As CopyButton's: the check goes back to the terminal 2 seconds after the last copy.
+        if (_reset is not null)
+        {
+            await _reset.CancelAsync();
+            _reset.Dispose();
+        }
+        _reset = new CancellationTokenSource();
+        var token = _reset.Token;
+        _ = Task.Delay(TimeSpan.FromSeconds(2), token).ContinueWith(_ => InvokeAsync(() =>
+        {
+            _copied = false;
+            StateHasChanged();
+        }), token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+    }
+
+    private void OnConfigChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Config.Changed -= OnConfigChanged;
+        _reset?.Cancel();
+        _reset?.Dispose();
+    }
+
+    // A file, or a folder with its files, at a depth (1 for the top), as shadcn's Tree draws them.
+    private RenderFragment TreeItem((FileNode Node, int Index) item) => __builder =>
+    {
+        var (node, index) = item;
+        if (node.Children is null)
+        {
+            <SidebarMenuItem>
+                <SidebarMenuButton IsActive="@(node.Path == _activeFile)" @onclick="@(() => _activeFile = node.Path)" Class="@FileRowClasses"
+                                   data-index="@index" style="@($"--index: {Rem(index * (index == 2 ? 1.2 : 1.3))}")">
+                    <Icon Data="LucideIcons.ChevronRight" class="invisible" />
+                    <Icon Data="LucideIcons.File" class="h-4 w-4" />
+                    @node.Name
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        }
+        else
+        {
+            <SidebarMenuItem>
+                <Collapsible Open="true" Class="group/collapsible">
+                    <CollapsibleTrigger>
+                        <Render Context="trigger">
+                            <SidebarMenuButton @attributes="trigger.Attributes" style="@($"--index: {Rem(index * (index == 1 ? 1 : 1.2))}")"
+                                               Class="@Cn(FileRowClasses, "[&[data-panel-open]>svg:first-child]:rotate-90")">
+                                <Icon Data="LucideIcons.ChevronRight" class="transition-transform" />
+                                <Icon Data="LucideIcons.Folder" />
+                                @node.Name
+                            </SidebarMenuButton>
+                        </Render>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                        <SidebarMenuSub Class="m-0 w-full translate-x-0 border-none p-0">
+                            @foreach (var child in node.Children)
+                            {
+                                @TreeItem((child, index + 1))
+                            }
+                        </SidebarMenuSub>
+                    </CollapsibleContent>
+                </Collapsible>
+            </SidebarMenuItem>
+        }
+    };
+
+    private static string Rem(double value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "rem";
+}

@@ -1,0 +1,177 @@
+@using Charts = Blazix.Charts
+<Drawer SwipeDirection="@(Sidebar.IsMobile ? DrawerSwipeDirection.Down : DrawerSwipeDirection.Right)">
+    <DrawerTrigger>
+        <Render Context="trigger">
+            <Button @attributes="trigger.Attributes" Variant="ButtonVariant.Link" Class="w-fit px-0 text-left text-foreground">
+                @Item.Header
+            </Button>
+        </Render>
+    </DrawerTrigger>
+    <DrawerContent>
+        <DrawerHeader Class="gap-1">
+            <DrawerTitle>@Item.Header</DrawerTitle>
+            <DrawerDescription>
+                Showing total visitors for the last 6 months
+            </DrawerDescription>
+        </DrawerHeader>
+        <div class="flex flex-col gap-4 overflow-y-auto px-4 text-sm">
+            @if (!Sidebar.IsMobile)
+            {
+                @* Blazix.Charts has a Label too, so its components go by their full names here. *@
+                <ChartContainer Config="ChartConfig">
+                    <Blazix.Charts.AreaChart Data="ChartData" Margin="new Charts.Margin(5, 10, 5, 0)">
+                        <Blazix.Charts.CartesianGrid Vertical="false" />
+                        <Blazix.Charts.XAxis DataKey="month" TickLine="false" AxisLine="false" TickMargin="8"
+                               TickFormatter="@((value, _) => value?.ToString()?[..3] ?? "")" Hide="true" />
+                        <ChartTooltip Cursor="false">
+                            <Content>
+                                <ChartTooltipContent Props="context" Indicator="Charts.TooltipIndicator.Dot" />
+                            </Content>
+                        </ChartTooltip>
+                        <Blazix.Charts.Area DataKey="mobile" Type="Charts.CurveType.Natural" Fill="var(--color-mobile)" FillOpacity="0.6" Stroke="var(--color-mobile)" StackId="a" />
+                        <Blazix.Charts.Area DataKey="desktop" Type="Charts.CurveType.Natural" Fill="var(--color-desktop)" FillOpacity="0.4" Stroke="var(--color-desktop)" StackId="a" />
+                    </Blazix.Charts.AreaChart>
+                </ChartContainer>
+                <Separator />
+                <div class="grid gap-2">
+                    <div class="flex gap-2 leading-none font-medium">
+                        Trending up by 5.2% this month
+                        <IconPlaceholder Lucide="trending-up" Tabler="trending-up" Hugeicons="chart-up" Phosphor="trend-up" Remixicon="arrow-up-line" FontAwesome="arrow-trend-up" class="size-4" aria-hidden="true" />
+                    </div>
+                    <div class="text-muted-foreground">
+                        Showing total visitors for the last 6 months. This is just
+                        some random text to test the layout. It spans multiple lines
+                        and should wrap around.
+                    </div>
+                </div>
+                <Separator />
+            }
+            <form class="flex flex-col gap-4">
+                <div class="flex flex-col gap-3">
+                    <Label for="header">Header</Label>
+                    <Input id="header" Value="@Item.Header" />
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-3">
+                        <Label for="type">Type</Label>
+                        <Select Value="@Item.Type" Items="Types">
+                            <SelectTrigger id="type" Class="w-full">
+                                <SelectValue Placeholder="Select a type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    @foreach (var type in Types)
+                                    {
+                                        <SelectItem @key="type.Value" Value="@type.Value">
+                                            @type.Label
+                                        </SelectItem>
+                                    }
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div class="flex flex-col gap-3">
+                        <Label for="status">Status</Label>
+                        <Select Value="@Item.Status" Items="Statuses">
+                            <SelectTrigger id="status" Class="w-full">
+                                <SelectValue Placeholder="Select a status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    <SelectItem Value="Done">Done</SelectItem>
+                                    <SelectItem Value="In Progress">In Progress</SelectItem>
+                                    <SelectItem Value="Not Started">Not Started</SelectItem>
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-3">
+                        <Label for="target">Target</Label>
+                        <Input id="target" Value="@Item.Target" />
+                    </div>
+                    <div class="flex flex-col gap-3">
+                        <Label for="limit">Limit</Label>
+                        <Input id="limit" Value="@Item.Limit" />
+                    </div>
+                </div>
+                <div class="flex flex-col gap-3">
+                    <Label for="reviewer">Reviewer</Label>
+                    <Select Value="@Item.Reviewer" Items="Reviewers">
+                        <SelectTrigger id="reviewer" Class="w-full">
+                            <SelectValue Placeholder="Select a reviewer" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                <SelectItem Value="Eddie Lake">Eddie Lake</SelectItem>
+                                <SelectItem Value="Jamik Tashpulatov">
+                                    Jamik Tashpulatov
+                                </SelectItem>
+                                <SelectItem Value="Emily Whalen">Emily Whalen</SelectItem>
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </form>
+        </div>
+        <DrawerFooter>
+            <Button>Submit</Button>
+            <DrawerClose>
+                <Render Context="close">
+                    <Button @attributes="close.Attributes" Variant="ButtonVariant.Outline">Done</Button>
+                </Render>
+            </DrawerClose>
+        </DrawerFooter>
+    </DrawerContent>
+</Drawer>
+
+@code {
+    [CascadingParameter] private SidebarContext Sidebar { get; set; } = null!;
+
+    [Parameter, EditorRequired] public DataTable.Item Item { get; set; } = null!;
+
+    private static readonly ChartConfig ChartConfig = new()
+    {
+        ["desktop"] = new ChartConfigItem { Label = "Desktop", Color = "var(--primary)" },
+        ["mobile"] = new ChartConfigItem { Label = "Mobile", Color = "var(--primary)" },
+    };
+
+    private static readonly MonthVisitors[] ChartData =
+    [
+        new("January", 186, 80),
+        new("February", 305, 200),
+        new("March", 237, 120),
+        new("April", 73, 190),
+        new("May", 209, 130),
+        new("June", 214, 140),
+    ];
+
+    private static readonly SelectOption[] Types =
+    [
+        new("Table of Contents", "Table of Contents"),
+        new("Executive Summary", "Executive Summary"),
+        new("Technical Approach", "Technical Approach"),
+        new("Design", "Design"),
+        new("Capabilities", "Capabilities"),
+        new("Focus Documents", "Focus Documents"),
+        new("Narrative", "Narrative"),
+        new("Cover Page", "Cover Page"),
+    ];
+
+    private static readonly SelectOption[] Statuses =
+    [
+        new("Done", "Done"),
+        new("In Progress", "In Progress"),
+        new("Not Started", "Not Started"),
+    ];
+
+    private static readonly SelectOption[] Reviewers =
+    [
+        new("Eddie Lake", "Eddie Lake"),
+        new("Jamik Tashpulatov", "Jamik Tashpulatov"),
+        new("Emily Whalen", "Emily Whalen"),
+    ];
+
+    private sealed record MonthVisitors(string Month, int Desktop, int Mobile);
+}

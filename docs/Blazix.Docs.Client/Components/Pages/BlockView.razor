@@ -1,0 +1,38 @@
+@page "/view/{Name}"
+@layout ViewLayout
+@using Blazix.Docs.Components.Blocks
+
+@* A block on its own page, which the blocks page frames (shadcn's /view/[style]/[name]). *@
+<PageTitle>@Name - Blazix</PageTitle>
+@if (Block is not null)
+{
+    <HeadContent><meta name="description" content="@Block.Description" /></HeadContent>
+}
+
+<div class="bg-background *:data-[slot=card]:has-[[data-slot=chart]]:shadow-none">
+    @if (PageType is not null)
+    {
+        <DynamicComponent Type="PageType" />
+    }
+</div>
+
+@code {
+    /// <summary>The block's registry name, e.g. "login-03".</summary>
+    [Parameter] public string Name { get; set; } = "";
+
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+
+    private RegistryBlock? Block { get; set; }
+
+    private Type? PageType { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        Block = BlocksCatalog.Find(Name);
+        PageType = Block is null ? null : BlocksCatalog.PageType(Block);
+        if (PageType is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

@@ -1,0 +1,64 @@
+<SidebarGroup>
+    <SidebarGroupLabel>Workspaces</SidebarGroupLabel>
+    <SidebarGroupContent>
+        <SidebarMenu>
+            @foreach (var workspace in Workspaces)
+            {
+                <Collapsible @key="workspace.Name">
+                    <SidebarMenuItem>
+                        <SidebarMenuButton>
+                            <Render Context="link">
+                                <a @attributes="link.Attributes" href="#">
+                                    <span>@workspace.Emoji</span>
+                                    <span>@workspace.Name</span>
+                                </a>
+                            </Render>
+                        </SidebarMenuButton>
+                        <CollapsibleTrigger>
+                            <Render Context="trigger">
+                                <SidebarMenuAction @attributes="trigger.Attributes" ShowOnHover="true"
+                                                   Class="left-2 bg-sidebar-accent text-sidebar-accent-foreground data-open:rotate-90">
+                                    <IconPlaceholder Lucide="chevron-right" Tabler="chevron-right" Hugeicons="arrow-right-01" Phosphor="caret-right" Remixicon="arrow-right-s-line" FontAwesome="chevron-right" aria-hidden="true" />
+                                </SidebarMenuAction>
+                            </Render>
+                        </CollapsibleTrigger>
+                        <SidebarMenuAction ShowOnHover="true">
+                            <IconPlaceholder Lucide="plus" Tabler="plus" Hugeicons="plus-sign" Phosphor="plus" Remixicon="add-line" FontAwesome="plus" aria-hidden="true" />
+                        </SidebarMenuAction>
+                        <CollapsibleContent>
+                            <SidebarMenuSub>
+                                @foreach (var item in workspace.Pages)
+                                {
+                                    <SidebarMenuSubItem @key="item.Name">
+                                        <SidebarMenuSubButton>
+                                            <Render Context="link">
+                                                <a @attributes="link.Attributes" href="#">
+                                                    <span>@item.Emoji</span>
+                                                    <span>@item.Name</span>
+                                                </a>
+                                            </Render>
+                                        </SidebarMenuSubButton>
+                                    </SidebarMenuSubItem>
+                                }
+                            </SidebarMenuSub>
+                        </CollapsibleContent>
+                    </SidebarMenuItem>
+                </Collapsible>
+            }
+            <SidebarMenuItem>
+                <SidebarMenuButton Class="text-sidebar-foreground/70">
+                    <IconPlaceholder Lucide="more-horizontal" Tabler="dots" Hugeicons="more-horizontal-circle-01" Phosphor="dots-three-outline" Remixicon="more-line" FontAwesome="ellipsis" aria-hidden="true" />
+                    <span>More</span>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+        </SidebarMenu>
+    </SidebarGroupContent>
+</SidebarGroup>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Workspace> Workspaces { get; set; } = [];
+
+    public sealed record Workspace(string Name, string Emoji, IReadOnlyList<Page> Pages);
+
+    public sealed record Page(string Name, string Emoji);
+}

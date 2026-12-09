@@ -1,0 +1,65 @@
+<Sidebar Collapsible="SidebarCollapsible.Icon" @attributes="AdditionalAttributes">
+    <SidebarHeader>
+        <TeamSwitcher Teams="Teams" />
+    </SidebarHeader>
+    <SidebarContent>
+        <NavMain Items="NavItems" />
+        <NavProjects Projects="Projects" />
+    </SidebarContent>
+    <SidebarFooter>
+        <NavUser User="User" />
+    </SidebarFooter>
+    <SidebarRail />
+</Sidebar>
+
+@code {
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    // This is sample data.
+    private static readonly NavUser.UserInfo User = new("blazix", "m@example.com", "/avatars/blazix.svg");
+
+    private static readonly TeamSwitcher.Team[] Teams =
+    [
+        new("Acme Inc", @<IconPlaceholder Lucide="gallery-vertical-end" Tabler="layout-rows" Hugeicons="layout-bottom" Phosphor="rows" Remixicon="gallery-line" FontAwesome="layer-group" aria-hidden="true" />, "Enterprise"),
+        new("Acme Corp.", @<IconPlaceholder Lucide="audio-lines" Tabler="wave-sine" Hugeicons="audio-wave-01" Phosphor="waveform" Remixicon="pulse-line" FontAwesome="wave-square" aria-hidden="true" />, "Startup"),
+        new("Evil Corp.", @<IconPlaceholder Lucide="terminal" Tabler="command" Hugeicons="command" Phosphor="command" Remixicon="command-line" FontAwesome="terminal" aria-hidden="true" />, "Free"),
+    ];
+
+    private static readonly NavMain.Item[] NavItems =
+    [
+        new("Playground", @<IconPlaceholder Lucide="terminal-square" Tabler="terminal-2" Hugeicons="computer-terminal-01" Phosphor="terminal" Remixicon="terminal-box-line" FontAwesome="terminal" aria-hidden="true" />, IsActive: true, Items:
+        [
+            new NavMain.SubItem("History", "#"),
+            new NavMain.SubItem("Starred", "#"),
+            new NavMain.SubItem("Settings", "#"),
+        ]),
+        new("Models", @<IconPlaceholder Lucide="bot" Tabler="robot" Hugeicons="robotic" Phosphor="robot" Remixicon="robot-line" FontAwesome="robot" aria-hidden="true" />, Items:
+        [
+            new NavMain.SubItem("Genesis", "#"),
+            new NavMain.SubItem("Explorer", "#"),
+            new NavMain.SubItem("Quantum", "#"),
+        ]),
+        new("Documentation", @<IconPlaceholder Lucide="book-open" Tabler="book" Hugeicons="book-open-02" Phosphor="book-open" Remixicon="book-open-line" FontAwesome="book-open" aria-hidden="true" />, Items:
+        [
+            new NavMain.SubItem("Introduction", "#"),
+            new NavMain.SubItem("Get Started", "#"),
+            new NavMain.SubItem("Tutorials", "#"),
+            new NavMain.SubItem("Changelog", "#"),
+        ]),
+        new("Settings", @<IconPlaceholder Lucide="settings-2" Tabler="settings" Hugeicons="settings-05" Phosphor="gear" Remixicon="settings-line" FontAwesome="sliders" aria-hidden="true" />, Items:
+        [
+            new NavMain.SubItem("General", "#"),
+            new NavMain.SubItem("Team", "#"),
+            new NavMain.SubItem("Billing", "#"),
+            new NavMain.SubItem("Limits", "#"),
+        ]),
+    ];
+
+    private static readonly NavProjects.Project[] Projects =
+    [
+        new("Design Engineering", "#", @<IconPlaceholder Lucide="frame" Tabler="frame" Hugeicons="crop" Phosphor="crop" Remixicon="crop-line" FontAwesome="crop-simple" aria-hidden="true" />),
+        new("Sales & Marketing", "#", @<IconPlaceholder Lucide="pie-chart" Tabler="chart-pie" Hugeicons="pie-chart" Phosphor="chart-pie" Remixicon="pie-chart-line" FontAwesome="chart-pie" aria-hidden="true" />),
+        new("Travel", "#", @<IconPlaceholder Lucide="map" Tabler="map" Hugeicons="maps" Phosphor="map-trifold" Remixicon="map-line" FontAwesome="map" aria-hidden="true" />),
+    ];
+}

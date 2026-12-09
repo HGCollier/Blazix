@@ -1611,9 +1611,14 @@ class ChartController {
         return;
       }
     }
+    // With nothing to point at there's nothing to place: return before measuring, which would make the browser lay the
+    // page out again on every resize and redraw.
+    if (!coordinate) {
+      return;
+    }
     const rect = el.getBoundingClientRect();
     const active = el.getAttribute("data-active") === "true";
-    if (!(rect.width > 0 && rect.height > 0) || !coordinate) {
+    if (!(rect.width > 0 && rect.height > 0)) {
       return;
     }
     const [vx, vy, vw, vh] = settings.viewBox;
@@ -1729,15 +1734,50 @@ export function createChart(wrapper, dotnet) {
 class ResizeController {
   constructor(element, dotnet, debounce) {
     this.timer = 0;
+    this.wait = 0;
     this.last = null;
-    const report = (width, height) => {
+    this.busy = false;
+    this.pending = null;
+    this.ready = 0;
+    this.disposed = false;
+    const send = (width, height) => {
       const w = Math.round(width);
       const h = Math.round(height);
       if (this.last && this.last[0] === w && this.last[1] === h) {
         return;
       }
       this.last = [w, h];
-      dotnet.invokeMethodAsync("Resize", width, height).catch(() => {});
+      this.busy = true;
+      const start = performance.now();
+      dotnet.invokeMethodAsync("Resize", width, height).catch(() => {}).finally(() => {
+        this.busy = false;
+        // A redraw that fits in a frame follows every resize, as recharts redraws. A slower one (a big chart, or an app
+        // on the WebAssembly interpreter) would take every frame of a resize, leaving none to paint or follow the
+        // pointer in. So after a slow redraw the next waits twice as long as this one took, then draws the latest size.
+        const took = performance.now() - start;
+        this.ready = took > 16 ? performance.now() + 2 * took : 0;
+        flush();
+      });
+    };
+    const flush = () => {
+      if (this.disposed || this.busy || this.wait || !this.pending) {
+        return;
+      }
+      const delay = this.ready - performance.now();
+      if (delay > 0) {
+        this.wait = setTimeout(() => {
+          this.wait = 0;
+          flush();
+        }, delay);
+        return;
+      }
+      const [width, height] = this.pending;
+      this.pending = null;
+      send(width, height);
+    };
+    const report = (width, height) => {
+      this.pending = [width, height];
+      flush();
     };
     this.observer = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -1764,7 +1804,9 @@ class ResizeController {
 
   // noinspection JSUnusedGlobalSymbols
   dispose() {
+    this.disposed = true;
     clearTimeout(this.timer);
+    clearTimeout(this.wait);
     this.observer.disconnect();
   }
 }

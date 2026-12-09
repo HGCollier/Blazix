@@ -1,0 +1,57 @@
+<SidebarGroup Class="group-data-[collapsible=icon]:hidden">
+    <SidebarGroupLabel>Projects</SidebarGroupLabel>
+    <SidebarMenu>
+        @foreach (var item in Projects)
+        {
+            <SidebarMenuItem @key="item.Name">
+                <SidebarMenuButton>
+                    <Render Context="link">
+                        <a @attributes="link.Attributes" href="@item.Url">
+                            @item.Icon
+                            <span>@item.Name</span>
+                        </a>
+                    </Render>
+                </SidebarMenuButton>
+                <DropdownMenu>
+                    <DropdownMenuTrigger>
+                        <Render Context="trigger">
+                            <SidebarMenuAction @attributes="trigger.Attributes" ShowOnHover="true" Class="aria-expanded:bg-muted">
+                                <IconPlaceholder Lucide="more-horizontal" Tabler="dots" Hugeicons="more-horizontal-circle-01" Phosphor="dots-three-outline" Remixicon="more-line" FontAwesome="ellipsis" aria-hidden="true" />
+                                <span class="sr-only">More</span>
+                            </SidebarMenuAction>
+                        </Render>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent Class="w-48" Side="@(Sidebar.IsMobile ? Side.Bottom : Side.Right)" Align="@(Sidebar.IsMobile ? Align.End : Align.Start)">
+                        <DropdownMenuItem>
+                            <IconPlaceholder Lucide="folder" Tabler="folder" Hugeicons="folder-01" Phosphor="folder" Remixicon="folder-line" FontAwesome="regular/folder" class="text-muted-foreground" aria-hidden="true" />
+                            <span>View Project</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                            <IconPlaceholder Lucide="share" Tabler="share-2" Hugeicons="share-03" Phosphor="share" Remixicon="share-line" FontAwesome="share-from-square" class="text-muted-foreground" aria-hidden="true" />
+                            <span>Share Project</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem>
+                            <IconPlaceholder Lucide="trash-2" Tabler="trash" Hugeicons="delete-02" Phosphor="trash" Remixicon="delete-bin-line" FontAwesome="trash-can" class="text-muted-foreground" aria-hidden="true" />
+                            <span>Delete Project</span>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </SidebarMenuItem>
+        }
+        <SidebarMenuItem>
+            <SidebarMenuButton>
+                <IconPlaceholder Lucide="more-horizontal" Tabler="dots" Hugeicons="more-horizontal-circle-01" Phosphor="dots-three-outline" Remixicon="more-line" FontAwesome="ellipsis" aria-hidden="true" />
+                <span>More</span>
+            </SidebarMenuButton>
+        </SidebarMenuItem>
+    </SidebarMenu>
+</SidebarGroup>
+
+@code {
+    [CascadingParameter] private SidebarContext Sidebar { get; set; } = null!;
+
+    [Parameter, EditorRequired] public IReadOnlyList<Project> Projects { get; set; } = [];
+
+    public sealed record Project(string Name, string Url, RenderFragment Icon);
+}

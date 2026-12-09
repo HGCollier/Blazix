@@ -1,0 +1,96 @@
+<Sidebar Side="Side" @attributes="AdditionalAttributes">
+    <SidebarContent>
+        <SidebarGroup>
+            <SidebarGroupLabel>Table of Contents</SidebarGroupLabel>
+            <SidebarGroupContent>
+                <SidebarMenu>
+                    @foreach (var item in NavMain)
+                    {
+                        <SidebarMenuItem @key="item.Title">
+                            <SidebarMenuButton Class="font-medium">
+                                <Render Context="link">
+                                    <a @attributes="link.Attributes" href="@item.Url">
+                                        @item.Title
+                                    </a>
+                                </Render>
+                            </SidebarMenuButton>
+                            @if (item.Items.Length > 0)
+                            {
+                                <SidebarMenuSub>
+                                    @foreach (var subItem in item.Items)
+                                    {
+                                        <SidebarMenuSubItem @key="subItem.Title">
+                                            <SidebarMenuSubButton IsActive="subItem.IsActive">
+                                                <Render Context="link">
+                                                    <a @attributes="link.Attributes" href="@subItem.Url">@subItem.Title</a>
+                                                </Render>
+                                            </SidebarMenuSubButton>
+                                        </SidebarMenuSubItem>
+                                    }
+                                </SidebarMenuSub>
+                            }
+                        </SidebarMenuItem>
+                    }
+                </SidebarMenu>
+            </SidebarGroupContent>
+        </SidebarGroup>
+    </SidebarContent>
+    <SidebarRail />
+</Sidebar>
+
+@code {
+    [Parameter] public SidebarSide Side { get; set; } = SidebarSide.Left;
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    // This is sample data.
+    private static readonly NavGroup[] NavMain =
+    [
+        new("Getting Started", "#",
+        [
+            new NavItem("Installation", "#"),
+            new NavItem("Project Structure", "#"),
+        ]),
+        new("Build Your Application", "#",
+        [
+            new NavItem("Routing", "#"),
+            new NavItem("Data Fetching", "#", IsActive: true),
+            new NavItem("Rendering", "#"),
+            new NavItem("Caching", "#"),
+            new NavItem("Styling", "#"),
+            new NavItem("Optimizing", "#"),
+            new NavItem("Configuring", "#"),
+            new NavItem("Testing", "#"),
+            new NavItem("Authentication", "#"),
+            new NavItem("Deploying", "#"),
+            new NavItem("Upgrading", "#"),
+            new NavItem("Examples", "#"),
+        ]),
+        new("API Reference", "#",
+        [
+            new NavItem("Components", "#"),
+            new NavItem("File Conventions", "#"),
+            new NavItem("Functions", "#"),
+            new NavItem("blazix.json Options", "#"),
+            new NavItem("CLI", "#"),
+            new NavItem("Render Modes", "#"),
+        ]),
+        new("Architecture", "#",
+        [
+            new NavItem("Accessibility", "#"),
+            new NavItem("Hot Reload", "#"),
+            new NavItem("Razor Compiler", "#"),
+            new NavItem("Supported Browsers", "#"),
+            new NavItem("AOT Compilation", "#"),
+        ]),
+        new("Community", "#",
+        [
+            new NavItem("Contribution Guide", "#"),
+        ]),
+    ];
+
+    private sealed record NavGroup(string Title, string Url, NavItem[] Items);
+
+    private sealed record NavItem(string Title, string Url, bool IsActive = false);
+}

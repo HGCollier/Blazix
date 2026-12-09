@@ -1,0 +1,98 @@
+<Sidebar @attributes="AdditionalAttributes">
+    <SidebarHeader>
+        <VersionSwitcher Versions="Versions" DefaultVersion="@Versions[0]" />
+        <SearchForm />
+    </SidebarHeader>
+    <SidebarContent Class="gap-0">
+        @* We create a collapsible SidebarGroup for each parent. *@
+        @foreach (var group in NavMain)
+        {
+            <Collapsible @key="group.Title" title="@group.Title" Open="true" Class="group/collapsible">
+                <SidebarGroup>
+                    <SidebarGroupLabel Class="group/label text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                        <Render Context="label">
+                            <CollapsibleTrigger @attributes="label.Attributes">
+                                @group.Title
+                                <IconPlaceholder Lucide="chevron-right" Tabler="chevron-right" Hugeicons="arrow-right-01" Phosphor="caret-right" Remixicon="arrow-right-s-line" FontAwesome="chevron-right" class="ml-auto transition-transform group-data-open/collapsible:rotate-90" aria-hidden="true" />
+                            </CollapsibleTrigger>
+                        </Render>
+                    </SidebarGroupLabel>
+                    <CollapsibleContent>
+                        <SidebarGroupContent>
+                            <SidebarMenu>
+                                @foreach (var item in group.Items)
+                                {
+                                    <SidebarMenuItem @key="item.Title">
+                                        <SidebarMenuButton IsActive="item.IsActive">
+                                            <Render Context="link">
+                                                <a @attributes="link.Attributes" href="@item.Url">@item.Title</a>
+                                            </Render>
+                                        </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                }
+                            </SidebarMenu>
+                        </SidebarGroupContent>
+                    </CollapsibleContent>
+                </SidebarGroup>
+            </Collapsible>
+        }
+    </SidebarContent>
+    <SidebarRail />
+</Sidebar>
+
+@code {
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    // This is sample data.
+    private static readonly string[] Versions = ["1.0.1", "1.1.0-alpha", "2.0.0-beta1"];
+
+    private static readonly NavGroup[] NavMain =
+    [
+        new("Getting Started",
+        [
+            new NavItem("Installation", "#"),
+            new NavItem("Project Structure", "#"),
+        ]),
+        new("Build Your Application",
+        [
+            new NavItem("Routing", "#"),
+            new NavItem("Data Fetching", "#", IsActive: true),
+            new NavItem("Rendering", "#"),
+            new NavItem("Caching", "#"),
+            new NavItem("Styling", "#"),
+            new NavItem("Optimizing", "#"),
+            new NavItem("Configuring", "#"),
+            new NavItem("Testing", "#"),
+            new NavItem("Authentication", "#"),
+            new NavItem("Deploying", "#"),
+            new NavItem("Upgrading", "#"),
+            new NavItem("Examples", "#"),
+        ]),
+        new("API Reference",
+        [
+            new NavItem("Components", "#"),
+            new NavItem("File Conventions", "#"),
+            new NavItem("Functions", "#"),
+            new NavItem("blazix.json Options", "#"),
+            new NavItem("CLI", "#"),
+            new NavItem("Render Modes", "#"),
+        ]),
+        new("Architecture",
+        [
+            new NavItem("Accessibility", "#"),
+            new NavItem("Hot Reload", "#"),
+            new NavItem("Razor Compiler", "#"),
+            new NavItem("Supported Browsers", "#"),
+            new NavItem("AOT Compilation", "#"),
+        ]),
+        new("Community",
+        [
+            new NavItem("Contribution Guide", "#"),
+        ]),
+    ];
+
+    private sealed record NavGroup(string Title, NavItem[] Items);
+
+    private sealed record NavItem(string Title, string Url, bool IsActive = false);
+}

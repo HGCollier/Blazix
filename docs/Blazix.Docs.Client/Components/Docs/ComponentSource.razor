@@ -8,7 +8,7 @@
                         class="@SiteButton.Get(SiteButton.Ghost, SiteButton.SizeSm, "h-7 rounded-md px-2 text-muted-foreground")">
                     @(_open ? "Collapse" : "Expand")
                 </button>
-                <Separator Orientation="Orientation.Vertical" Class="mx-1.5 h-4!" />
+                <Separator Orientation="Orientation.Vertical" Class="mx-1.5 h-4! data-vertical:self-center" />
             </div>
             <div id="@_id" class="relative mt-6 overflow-hidden group-data-[state=closed]/collapsible:max-h-64 group-data-[state=closed]/collapsible:[content-visibility:auto] [&>figure]:mt-0 [&>figure]:md:mx-0!">
                 <CodeFigure Code="@source" Language="@Language" Title="@DisplayTitle" LineNumbers="true" />
