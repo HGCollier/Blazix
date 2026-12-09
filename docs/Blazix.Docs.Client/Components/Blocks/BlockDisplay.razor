@@ -58,7 +58,7 @@
         </div>
     </div>
 
-    <div class="flex h-[600px] group-data-[view=code]/block-view-wrapper:hidden lg:h-(--height)">
+    <div class="hidden group-data-[view=code]/block-view-wrapper:hidden lg:flex lg:h-(--height)">
         <div class="relative grid w-full gap-4">
             <div class="absolute inset-0 right-4 hidden [background-image:radial-gradient(#d4d4d4_1px,transparent_1px)] [background-size:20px_20px] lg:block dark:[background-image:radial-gradient(#404040_1px,transparent_1px)]"></div>
             <ResizablePanelGroup @ref="_group" Orientation="Orientation.Horizontal"
@@ -114,6 +114,13 @@
         <div class="flex items-center gap-2 px-2">
             <div class="line-clamp-1 text-sm font-medium">@Block.Description</div>
             <div class="ml-auto shrink-0 font-mono text-xs text-muted-foreground">@Name</div>
+        </div>
+        @* As shadcn's: below lg, where the frame would be too narrow to show the block, a picture of it at 1440x900. *@
+        <div class="overflow-hidden rounded-xl border">
+            <img src="@($"/images/blocks/{Name}-light.webp")" alt="@Name" data-block="@Name" width="1440" height="900" loading="lazy"
+                 class="object-cover dark:hidden" />
+            <img src="@($"/images/blocks/{Name}-dark.webp")" alt="@Name" data-block="@Name" width="1440" height="900" loading="lazy"
+                 class="hidden object-cover dark:block" />
         </div>
     </div>
 </div>
