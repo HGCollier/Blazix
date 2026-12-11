@@ -5,9 +5,11 @@
   <ItemGroup>
     <!-- Lowest version we support, so consumers can float to any 10.0.x patch. -->
     <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />
+    <!-- CVE-2026-136568 (GHSA-rqwp-67g9-2w53): ASP.NET Core denial of service, fixed in 10.0.16. Components.Web's floor pulls in 10.0.0, and NuGet's audit fails the restore on that under TreatWarningsAsErrors. The libraries that reference Components.Web declare this one, so their packages set the floor for consumers too. -->
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <!-- The docs app: its WebAssembly client and host, and the FluentValidation form guide. -->
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <!-- The AI Elements examples' chats. 10.x: its dependencies are the 10.0 abstractions the docs already use. -->
     <PackageVersion Include="Microsoft.Extensions.AI" Version="10.11.1" />
