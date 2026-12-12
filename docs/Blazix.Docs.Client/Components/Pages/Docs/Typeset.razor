@@ -9,6 +9,7 @@
     </p>
     <p>A typeset is just a small preset class. You can have multiple typesets in your app, for different contexts.</p>
     <CodeFigure Code="@PresetCode" Language="css" />
+    <a href="/typeset" data-not-typeset class="@ButtonVariants.Get(ButtonVariant.Default, ButtonSize.Sm, "mt-6")">Build your typeset</a>
 
     <hr />
 
@@ -34,7 +35,15 @@
 
     <hr />
 
-    <DocsHeading Title="Installation" />
+    <DocsHeading Title="Building Your Typeset" />
+    <p>
+        Create your typeset in the <a href="/typeset">typeset builder</a>. Pick your fonts and rhythm, then preview them on docs, chat, articles, and
+        other real content.
+    </p>
+    <p>
+        The panel gives you the <code>typeset.css</code> file, the command that installs your fonts (<code>blazix fonts</code>, which self-hosts them as
+        <code>init</code> does the theme&apos;s), a preset class with your choices, and the wrapper to add around your content.
+    </p>
     <p>Copy <code>typeset.css</code> next to <code>Styles/app.css</code>:</p>
     <ComponentSource Setup="typeset.css" />
     <p>Import it in <code>Styles/app.css</code>, after Tailwind and your theme:</p>
@@ -54,7 +63,10 @@
         <li><strong><code>--typeset-flow</code></strong> sets the space between blocks. Headings and other elements derive their spacing from it.</li>
     </ul>
     <p>The font variables tell Typeset which families to use. Leave them alone and it follows your app. Colors and radius come from your theme too.</p>
-    <p>Typeset doesn&apos;t set a maximum width. Your layout owns that, so put a <code>max-width</code> on the wrapper.</p>
+    <p>
+        Typeset doesn&apos;t set a maximum width. Your layout owns that. The Measure control in the builder adds a <code>max-width</code> to the wrapper
+        instead of hiding it in the stylesheet.
+    </p>
     <p>You can keep more than one preset in the same app. Here is a tighter one for chat and a roomier one for docs:</p>
     <CodeFigure Code="@PresetsCode" Language="css" />
     <CodeFigure Code="@PresetsUsageCode" />

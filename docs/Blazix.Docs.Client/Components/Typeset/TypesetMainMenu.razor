@@ -1,0 +1,49 @@
+@using Blazix.Icons.Hugeicons
+@using Blazix.Primitives
+@* The customizer's menu (shadcn's typeset main-menu.tsx). shadcn's also binds R (Shuffle), Shift+R (Reset) and D
+   (Light/Dark); the site has no single-key shortcuts (WCAG 2.1.4, see site.js), so those are only menu items here.
+   Undo and Redo keep theirs, which typeset.js binds. *@
+
+<TypesetPicker Lockable="false" AlignOffset="-8" Class="w-full"
+               TriggerClass="flex items-center justify-between gap-2 rounded-lg px-1.75 ring-1 ring-foreground/10 focus-visible:ring-1">
+    <TriggerContent>
+        <span class="font-medium">Menu</span>
+        <Icon Data="HugeiconsIcons.Menu09" class="size-5" />
+    </TriggerContent>
+    <ChildContent>
+        <MenuGroup>
+            <MenuItem class="@TypesetPicker.ItemClasses" OnClick="@OnShuffle">Shuffle</MenuItem>
+            <MenuItem class="@TypesetPicker.ItemClasses" OnClick="@OnToggleTheme">Light/Dark</MenuItem>
+        </MenuGroup>
+        <MenuSeparator class="@TypesetPicker.SeparatorClasses" />
+        <MenuGroup>
+            <MenuItem class="@TypesetPicker.ItemClasses" OnClick="@OnUndo" Disabled="@(!CanUndo)">
+                Undo <span class="@TypesetPicker.ShortcutClasses">@(IsMac ? "⌘Z" : "Ctrl+Z")</span>
+            </MenuItem>
+            <MenuItem class="@TypesetPicker.ItemClasses" OnClick="@OnRedo" Disabled="@(!CanRedo)">
+                Redo <span class="@TypesetPicker.ShortcutClasses">@(IsMac ? "⇧⌘Z" : "Ctrl+Shift+Z")</span>
+            </MenuItem>
+            <MenuSeparator class="@TypesetPicker.SeparatorClasses" />
+            <MenuItem class="@TypesetPicker.ItemClasses" OnClick="@OnReset">Reset</MenuItem>
+        </MenuGroup>
+    </ChildContent>
+</TypesetPicker>
+
+@code {
+    [Parameter] public bool CanUndo { get; set; }
+
+    [Parameter] public bool CanRedo { get; set; }
+
+    /// <summary>Whether the shortcuts read with ⌘.</summary>
+    [Parameter] public bool IsMac { get; set; }
+
+    [Parameter] public EventCallback OnShuffle { get; set; }
+
+    [Parameter] public EventCallback OnToggleTheme { get; set; }
+
+    [Parameter] public EventCallback OnUndo { get; set; }
+
+    [Parameter] public EventCallback OnRedo { get; set; }
+
+    [Parameter] public EventCallback OnReset { get; set; }
+}

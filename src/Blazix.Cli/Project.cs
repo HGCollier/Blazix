@@ -154,6 +154,14 @@ internal sealed partial class Project
         Console.WriteLine($"  wrote {relative}");
     }
 
+    /// <summary>Writes a binary file (a font), replacing one there, without a line of output for each.</summary>
+    public void WriteBytes(string relative, byte[] content)
+    {
+        var full = Full(relative);
+        System.IO.Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllBytes(full, content);
+    }
+
     public bool MoveIfExists(string from, string to)
     {
         if (!File.Exists(Full(from)) || File.Exists(Full(to)))

@@ -22,7 +22,12 @@
 
     <ItemGroup>
         <!-- Compiled here rather than in the registry: it reads the Tailwind settings from the app's own assembly. -->
-        <Compile Include="..\..\src\Blazix.Registry\Setup\TailwindWatcher.cs" Link="TailwindWatcher.cs"/>
+        <Compile Include="..\..\src\Blazix.Registry\Setup\TailwindWatcher.cs" Link="TailwindWatcher.cs"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- /typeset.css, the stylesheet the typeset builder's prompt has an agent download, as shadcn's site serves its own. -->
+        <Content Include="..\..\src\Blazix.Registry\Setup\Vendor\typeset.css" Link="wwwroot\typeset.css"/>
     </ItemGroup>
 
     <PropertyGroup>

@@ -69,6 +69,8 @@
             <EmbeddedResource Include="@(_DocsRegistryFile)" LogicalName="registry/%(_DocsRegistryFile.ResourcePath)" WithCulture="false"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\registry.json" LogicalName="registry.json"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\Vendor\typeset.css" LogicalName="setup/typeset.css"/>
+            <!-- The fonts the typeset builder offers, as blazix fonts installs them. -->
+            <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\fonts.json" LogicalName="setup/fonts.json"/>
             <!-- With their folder: AiElements/MessagePage.razor is another page than Components/MessagePage.razor. -->
             <EmbeddedResource Include="@(_DocsPage)" LogicalName="pages/%(_DocsPage.RecursiveDir)%(_DocsPage.Filename)%(_DocsPage.Extension)" WithCulture="false"/>
             <!-- Their own folder: Primitives/Pages/AccordionPage.razor is another page than Components/AccordionPage.razor. -->
@@ -152,6 +154,8 @@
         <ProjectReference Include="..\..\src\Blazix.Registry\Blazix.Registry.csproj"/>
         <!-- The icons in the examples and the site, as an app writes them: <Icon Data="LucideIcons.ChevronRight" />. -->
         <ProjectReference Include="..\..\src\Blazix.Icons.Lucide\Blazix.Icons.Lucide.csproj"/>
+        <!-- The typeset builder's controls, drawn with shadcn's icons for them. -->
+        <ProjectReference Include="..\..\src\Blazix.Icons.Hugeicons\Blazix.Icons.Hugeicons.csproj"/>
         <!-- The registry as copied with "rtl": true, for the RTL examples (RtlExamples/). -->
         <ProjectReference Include="..\Blazix.Registry.Rtl\Blazix.Registry.Rtl.csproj"/>
     </ItemGroup>

@@ -7,6 +7,7 @@ dnx Blazix.Cli init                # once: Tailwind (standalone binary), theme t
 dnx Blazix.Cli add dropdown-menu   # copies the component and its dependencies
 dnx Blazix.Cli diff dropdown-menu  # what add --overwrite would change in your copy
 dnx Blazix.Cli list                # what's available / installed
+dnx Blazix.Cli fonts inter lora    # self-host fonts for your own styles (a typeset), or list them
 dnx Blazix.Cli info --json         # the project as the CLI sees it, for agents and scripts
 dnx Blazix.Cli docs dialog         # the docs page of a component, or with no names, the guides
 dnx Blazix.Cli docs dialog --md    # the page itself, as Markdown with each example's whole code
@@ -24,6 +25,17 @@ Options: `--project <path>` (when a folder has several projects), `--dir <folder
 `--rtl` (`init`, copy components right-to-left ready), `--icon-library <name>` (`init`, the components' icon set),
 `--all` (`add`, every component), `--overwrite` (`add`, replace files you already have),
 `--skip-package` (don't touch package references).
+
+`init` picks the theme it writes into `Styles/theme.css` as [shadcn/create](https://ui.shadcn.com/create) does:
+`--base-color` (the grays: `neutral`, `stone`, `zinc`, `mauve`, `olive`, `mist`, `taupe`), `--theme` (the primary color: the
+base color's own, or `blue`, `emerald`, `rose` and 14 more), `--chart-color`, `--radius` (`none`, `small`, `medium`, `large`),
+`--font` and `--font-heading` (Geist by default, or any of shadcn's 26 fonts), `--menu-accent bold` and `--pointer`. It
+downloads the fonts from npm (their Fontsource packages, checked against their hashes) into `wwwroot/fonts`, so the app
+serves them itself. It never overwrites an existing `theme.css`. See https://blazix-ui.com/docs/theming.
+
+```bash
+dnx Blazix.Cli init --base-color stone --theme blue --font inter --radius large
+```
 
 `dnx Blazix.Cli diff` previews what `add --overwrite` would change, before you run it. With no items, it says whether each
 component you've added still matches this version's copy. With items (and their dependencies), it shows the changes to their

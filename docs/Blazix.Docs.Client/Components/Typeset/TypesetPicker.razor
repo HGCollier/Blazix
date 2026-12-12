@@ -1,0 +1,94 @@
+@using Blazix.Primitives
+@using Blazix.Icons.Hugeicons
+@* A control of the typeset builder: a trigger showing a choice, and a menu of the others (shadcn's typeset picker.tsx,
+   a copy of create's, on the Menu primitives as its is on Base UI's). Below md the menus open above the customizer card
+   (AnchorId), beside the trigger from md up. A lockable choice has a lock button, which keeps it as it is on Shuffle.
+   The menus open in the customizer card, which is always dark, where shadcn's portal out of it: their dark: classes are
+   [:root.dark_&]: here, so they follow the page's theme, as shadcn's do. *@
+
+<div class="@Cn("group/picker relative", Class)">
+    <MenuRoot OnOpenChange="@OpenChangedAsync">
+        <MenuTrigger data-slot="dropdown-menu-trigger" class="@Cn(TriggerClasses, TriggerClass)">
+            @TriggerContent
+        </MenuTrigger>
+        @* A picker's items preview on the specimen while they're hovered or focused (data-typeset-param, see typeset.js),
+           until the pointer leaves the list (data-typeset-picker) or the menu closes. *@
+        <MenuPopup data-slot="dropdown-menu-content" data-typeset-picker
+                   Side="@(IsMobile ? Side.Top : Side.Right)" Align="@(IsMobile ? Align.Center : Align.Start)"
+                   SideOffset="20" AlignOffset="@AlignOffset" Anchor="@(IsMobile ? AnchorId : null)"
+                   PositionerAttributes="@Positioner"
+                   class="@Cn(PopupClasses, PopupClass)">
+            @ChildContent
+        </MenuPopup>
+    </MenuRoot>
+    @if (Lockable)
+    {
+        <button type="button" title="@(Locked ? "Unlock" : "Lock")" aria-label="@(Locked ? "Unlock" : "Lock")"
+                data-locked="@(Locked ? "true" : "false")" @onclick="OnToggleLock"
+                class="absolute top-1/2 right-8 flex size-4 -translate-y-1/2 cursor-pointer items-center justify-center rounded opacity-0 ring-foreground/60 transition-opacity outline-none
+                       group-focus-within/picker:opacity-100 group-hover/picker:opacity-100 focus:opacity-100 focus-visible:ring-1 data-[locked=true]:opacity-100 max-md:hidden pointer-coarse:hidden">
+            <Icon Data="@(Locked ? HugeiconsIcons.SquareLock01 : HugeiconsIcons.SquareUnlock01)" class="size-5 text-foreground" />
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>The customizer card's id: the menus open above it below md.</summary>
+    public const string AnchorId = "typeset-customizer";
+
+    private const string TriggerClasses =
+        "relative w-36 shrink-0 touch-manipulation rounded-xl p-3 ring-1 ring-foreground/10 select-none hover:bg-muted " +
+        "focus-visible:ring-foreground/50 focus-visible:outline-none disabled:opacity-50 data-popup-open:bg-muted md:w-full md:rounded-lg md:px-2.5 md:py-2";
+
+    private const string PopupClasses =
+        "z-50 no-scrollbar max-h-(--available-height) w-[calc(var(--available-width)-(--spacing(6)))] min-w-32 origin-(--transform-origin) translate-y-2 " +
+        "overflow-x-hidden overflow-y-auto rounded-xl border-0 bg-neutral-950/80 p-1.5 text-neutral-100 ring-1 ring-neutral-950/80 backdrop-blur-xl " +
+        "outline-none md:w-52 [:root.dark_&]:bg-neutral-800/90 [:root.dark_&]:ring-neutral-700/50 data-closed:overflow-hidden";
+
+    /// <summary>A menu's group label, separator, item and shortcut: shadcn's PickerLabel, PickerSeparator, PickerItem and PickerShortcut.</summary>
+    public const string LabelClasses = "px-2 py-1.5 text-xs font-medium text-neutral-400 data-inset:pl-8";
+
+    /// <inheritdoc cref="LabelClasses" />
+    public const string SeparatorClasses = "-mx-1.5 my-1.5 h-px bg-neutral-600 [:root.dark_&]:bg-neutral-700";
+
+    /// <inheritdoc cref="LabelClasses" />
+    public const string ItemClasses =
+        "group/dropdown-menu-item relative flex cursor-default items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium outline-hidden select-none " +
+        "**:text-neutral-100 focus:bg-neutral-600 focus:text-neutral-100 focus:**:text-neutral-100 data-inset:pl-8 [:root.dark_&]:focus:bg-neutral-700/80 " +
+        "pointer-coarse:gap-3 pointer-coarse:py-2.5 pointer-coarse:pl-3 pointer-coarse:text-base data-disabled:pointer-events-none data-disabled:opacity-50 " +
+        "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+
+    /// <inheritdoc cref="LabelClasses" />
+    public const string ShortcutClasses = "ml-auto text-xs tracking-widest text-neutral-400! group-focus/dropdown-menu-item:text-neutral-100";
+
+    private static readonly IReadOnlyDictionary<string, object> Positioner = new Dictionary<string, object> { ["class"] = "isolate z-50 outline-none" };
+
+    /// <summary>What the trigger shows: the control's label and its choice.</summary>
+    [Parameter, EditorRequired] public RenderFragment TriggerContent { get; set; } = null!;
+
+    /// <summary>The menu: a <see cref="MenuRadioGroup"/> of <see cref="TypesetPickerItem"/>s.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+
+    [Parameter] public bool IsMobile { get; set; }
+
+    [Parameter] public int AlignOffset { get; set; }
+
+    /// <summary>Whether the choice has a lock button.</summary>
+    [Parameter] public bool Lockable { get; set; } = true;
+
+    [Parameter] public bool Locked { get; set; }
+
+    [Parameter] public EventCallback OnToggleLock { get; set; }
+
+    /// <summary>Runs when the menu closes, to end its preview.</summary>
+    [Parameter] public EventCallback OnClosed { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter] public string? PopupClass { get; set; }
+
+    /// <summary>More classes for the trigger, merged over its own.</summary>
+    [Parameter] public string? TriggerClass { get; set; }
+
+    private Task OpenChangedAsync(OpenChangeEventArgs e) => e.Open ? Task.CompletedTask : OnClosed.InvokeAsync();
+}

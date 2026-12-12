@@ -12,7 +12,9 @@
     <CliCommand Args="init" />
     <p><strong>Options</strong></p>
     <CodeFigure Code="@InitOptionsCode" Language="text" />
-    <p>Running <code>init</code> again updates the build files and the vendored CSS. It never overwrites <code>Styles/theme.css</code> or <code>Styles/app.css</code>, which are yours.</p>
+    <p>The theme options pick the colors, radius and fonts <code>init</code> writes into <code>Styles/theme.css</code>, as <a href="https://ui.shadcn.com/create">shadcn/create</a> does. See <a href="/docs/theming#base-colors">Theming</a> for each one, and the fonts.</p>
+    <CliCommand Args="init --base-color stone --theme blue --font inter --radius large" />
+    <p>Running <code>init</code> again updates the build files and the vendored CSS. It never overwrites <code>Styles/theme.css</code> or <code>Styles/app.css</code>, which are yours, so it refuses the theme options once <code>Styles/theme.css</code> exists. To pick again, delete it and <code>Styles/Fonts</code> first.</p>
 
     <DocsHeading Title="add" />
     <p>Use the <code>add</code> command to add components to your project. It also adds the components they depend on, and the packages they use: <code>Blazix.Primitives</code>, and the icon package for your <code>iconLibrary</code>.</p>
@@ -52,6 +54,16 @@
     <p>Use the <code>list</code> command to see the components you can add. The ones you&apos;ve added are marked.</p>
     <CliCommand Args="list" />
 
+    <DocsHeading Title="fonts" />
+    <p>
+        Use the <code>fonts</code> command to self-host fonts for your own styles, such as the body, heading and code fonts of a
+        <a href="/docs/typeset">typeset</a>. It installs them as <code>init</code> installs the theme&apos;s: each font&apos;s files from its Fontsource
+        package on npm into <code>wwwroot/fonts/&lt;font&gt;</code>, and its <code>@@font-face</code> rules into <code>Styles/Fonts/&lt;font&gt;.css</code>.
+        Then import those in <code>Styles/app.css</code>. The <a href="/typeset">typeset builder</a> gives you the command for the fonts you pick.
+    </p>
+    <CliCommand Args="fonts inter lora geist-mono" />
+    <p>With no fonts, it lists them: the same fonts <code>init --font</code> offers.</p>
+
     <DocsHeading Title="info" />
     <p>Use the <code>info</code> command to see your project as the CLI sees it: the components project and its server host, the render modes it enables, the settings in <code>blazix.json</code>, the icon library, the components you&apos;ve added, and the paths of your theme, <code>_Imports.razor</code> and <code>Program.cs</code> files.</p>
     <CliCommand Args="info" />
@@ -83,6 +95,19 @@
                                  lucide, tabler, hugeicons, phosphor, remixicon, fontawesome
           --skip-package         don't add the Blazix.Primitives or icon package
           --keep-bootstrap       keep the Bootstrap that dotnet new's Blazor templates link
+
+        Theme (Styles/theme.css):
+          --base-color <name>    the grays (default: neutral)
+                                 neutral, stone, zinc, mauve, olive, mist, taupe
+          --theme <name>         the primary color (default: the base color's own)
+                                 amber, blue, cyan, emerald, fuchsia, green, indigo, lime, orange, pink, purple,
+                                 red, rose, sky, teal, violet, yellow
+          --chart-color <name>   chart-1 to chart-5, from the themes (default: the theme's)
+          --radius <name>        default, none, small, medium, large (default: default, 0.625rem)
+          --font <name>          the body font (default: geist), downloaded into wwwroot/fonts
+          --font-heading <name>  the components' titles' font (default: inherit, the body font)
+          --menu-accent <name>   subtle (default), or bold: highlighted menu items in the primary color
+          --pointer              a pointer cursor on buttons
         """;
 
     private const string MigrateOptionsCode = """

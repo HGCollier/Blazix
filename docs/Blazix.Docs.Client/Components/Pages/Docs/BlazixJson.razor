@@ -26,6 +26,14 @@
     <p>The icon set the components draw their icons from: <code>lucide</code>, <code>tabler</code>, <code>hugeicons</code>, <code>phosphor</code>, <code>remixicon</code> or <code>fontawesome</code>. <code>add</code> and <code>init</code> install its package, such as <code>Blazix.Icons.Lucide</code>. Set it with <code>init --icon-library</code> or <code>migrate icons</code>. Defaults to <code>lucide</code>. See <a href="/docs/icons">Icons</a>.</p>
     <CodeFigure Code="@IconLibraryCode" Language="json" Title="blazix.json" />
 
+    <DocsHeading Title="baseColor" />
+    <p>The base color <code>init</code> gave <code>Styles/theme.css</code>: <code>neutral</code>, <code>stone</code>, <code>zinc</code>, <code>mauve</code>, <code>olive</code>, <code>mist</code> or <code>taupe</code>. Set it with <code>init --base-color</code>. Defaults to <code>neutral</code>. It records what <code>init</code> wrote, as shadcn&apos;s <code>tailwind.baseColor</code> does: changing it doesn&apos;t change <code>theme.css</code>. See <a href="/docs/theming#base-colors">Theming</a>.</p>
+    <CodeFigure Code="@BaseColorCode" Language="json" Title="blazix.json" />
+
+    <DocsHeading Title="menuAccent" />
+    <p>How <code>init</code> made the highlighted items of menus and lists: <code>subtle</code>, in the muted accent color, or <code>bold</code>, in the primary color. Set it with <code>init --menu-accent</code>. Defaults to <code>subtle</code>. Like <code>baseColor</code>, it records what <code>init</code> wrote.</p>
+    <CodeFigure Code="@MenuAccentCode" Language="json" Title="blazix.json" />
+
     <DocsHeading Title="installed" />
     <p>What you&apos;ve added, with the version each came from. <code>list</code> marks these. To pick up a newer version of a component, run <code>add &lt;name&gt; --overwrite</code> and review the diff.</p>
     <CodeFigure Code="@InstalledCode" Language="json" Title="blazix.json" />
@@ -39,6 +47,8 @@
           "version": "0.1.0",
           "rtl": false,
           "iconLibrary": "lucide",
+          "baseColor": "neutral",
+          "menuAccent": "subtle",
           "installed": {
             "utils": "0.1.0",
             "button": "0.1.0"
@@ -67,6 +77,18 @@
     private const string IconLibraryCode = """
         {
           "iconLibrary": "tabler"
+        }
+        """;
+
+    private const string BaseColorCode = """
+        {
+          "baseColor": "stone"
+        }
+        """;
+
+    private const string MenuAccentCode = """
+        {
+          "menuAccent": "bold"
         }
         """;
 

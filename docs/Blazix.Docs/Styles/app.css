@@ -19,6 +19,12 @@
 @source not "../../Blazix.Docs.Client/bin";
 @source not "../../Blazix.Docs.Client/obj";
 
+/* The components mark their titles cn-font-heading, which add writes as font-heading when the theme has a heading font.
+   The docs run the registry's own files, so the marker is the utility here. */
+@utility cn-font-heading {
+    font-family: var(--font-heading), sans-serif;
+}
+
 /* RTL examples show in the language picked, in its own typeface as shadcn's do (Geist has no Arabic or Hebrew, so the
    browser would fall back to a system font of a different size). Google Fonts serves only the subsets a page uses. */
 [data-slot="preview"][lang="ar"] {

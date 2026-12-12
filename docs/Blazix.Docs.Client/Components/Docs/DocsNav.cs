@@ -35,6 +35,7 @@ internal static class DocsNav
         new("Primitives", PrimitivesPath),
         new("Blocks", "/blocks"),
         new("Charts", "/charts"),
+        new("Typeset", "/typeset"),
     ];
 
     /// <summary>The styled components' getting-started pages.</summary>

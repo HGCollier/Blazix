@@ -11,9 +11,12 @@ internal static partial class Commands
 
         Usage:
           blazix init [--project <path>] [--dir Components/UI] [--rtl] [--icon-library <name>] [--skip-package] [--keep-bootstrap]
+                      [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>] [--font <name>]
+                      [--font-heading <name>] [--menu-accent subtle|bold] [--pointer]
           blazix add <item...> | --all [--project <path>] [--overwrite] [--skip-package]
           blazix diff [item...] [--project <path>]
           blazix list [--project <path>]
+          blazix fonts [font...] [--project <path>]
           blazix info [--json] [--project <path>]
           blazix docs [item...] [--md | --json]
           blazix migrate rtl [path] [--project <path>] [--yes]
@@ -25,6 +28,19 @@ internal static partial class Commands
         --icon-library sets "iconLibrary" in blazix.json: the icon set the components draw their icons from. init and add
         install its package (Blazix.Icons.Lucide, .Tabler, ...): lucide (the default), tabler, hugeicons, phosphor,
         remixicon, fontawesome.
+
+        --base-color, --theme, --chart-color, --radius, --font, --font-heading, --menu-accent and --pointer pick the theme
+        init writes into Styles/theme.css, as shadcn's create does: the grays (neutral, stone, zinc, mauve, olive, mist,
+        taupe), the primary color (the base color's own, or amber, blue, cyan, emerald, fuchsia, green, indigo, lime, orange,
+        pink, purple, red, rose, sky, teal, violet, yellow), the chart colors (the theme's, or one of those), the radius
+        (default, none, small, medium, large), the body font and the titles' font (geist by default; see
+        https://blazix-ui.com/docs/theming#fonts), whether highlighted menu items are subtle or bold (the primary color),
+        and a pointer cursor on buttons. init downloads the fonts from npm into wwwroot/fonts. It never overwrites an
+        existing theme.css: delete it, and Styles/Fonts, to pick again.
+
+        fonts installs fonts for your own styles, such as a typeset (https://blazix-ui.com/typeset), as init installs the
+        theme's: into wwwroot/fonts, with their @font-face rules in Styles/Fonts/<font>.css for Styles/app.css to import.
+        With no fonts, it lists them.
 
         --keep-bootstrap leaves the Bootstrap that dotnet new's Blazor templates link. init otherwise removes the link
         (Bootstrap's !important utilities override Tailwind's) and the template's app.css rules for Bootstrap's classes.
@@ -64,6 +80,30 @@ internal static partial class Commands
             Console.WriteLine($"  Tailwind runs in {styles.Name}, the host that serves {project.Name}'s pages");
         }
 
+        // 0. The theme, checked, and its fonts, downloaded, before init writes anything: theme.css is the app's, which init
+        //    writes once and never overwrites.
+        ThemeChoices? theme = null;
+        var fonts = new List<(Font Font, Fonts.Files Files)>();
+        if (styles.Exists("Styles/theme.css"))
+        {
+            if (Theme.Requested(options))
+            {
+                throw new CliException("Styles/theme.css exists, and init never overwrites it. For another theme, delete it and Styles/Fonts, "
+                    + "and run init again with the options.");
+            }
+        }
+        else
+        {
+            theme = Theme.Resolve(options);
+            using var http = new HttpClient();
+            foreach (var name in theme.FontHeading == "inherit" ? [theme.Font] : new[] { theme.Font, theme.FontHeading })
+            {
+                var font = Fonts.Get(name);
+                Console.WriteLine($"  downloading {font.Title} ({font.Package} {font.Version})");
+                fonts.Add((font, Fonts.Download(font, http, "Styles/theme.css imports it")));
+            }
+        }
+
         // 1. Tailwind without Node: MSBuild targets + dev-time watcher. The watcher is a hosted service,
         //    so it needs a server; a standalone WebAssembly app recompiles the CSS on each build instead.
         styles.WriteFile("Tailwind.targets", Registry.Read("Setup/Tailwind.targets"));
@@ -100,7 +140,23 @@ internal static partial class Commands
         }
         styles.WriteFile("Styles/Vendor/tw-animate.css", Registry.Read("Setup/Vendor/tw-animate.css"));
         styles.WriteFile("Styles/Vendor/variants.css", Registry.Read("Setup/Vendor/variants.css"));
-        styles.WriteFile("Styles/theme.css", Registry.Read("Setup/theme.css"), overwrite: false);
+        if (theme is null)
+        {
+            styles.WriteFile("Styles/theme.css", Registry.Read("Setup/theme.css"), overwrite: false);
+        }
+        else
+        {
+            foreach (var (font, files) in fonts)
+            {
+                foreach (var (path, bytes) in files.Assets)
+                {
+                    styles.WriteBytes(path, bytes);
+                }
+                Console.WriteLine($"  wrote wwwroot/fonts/{font.Name} ({files.Assets.Count} files)");
+                styles.WriteFile($"Styles/Fonts/{font.Name}.css", files.Css);
+            }
+            styles.WriteFile("Styles/theme.css", Theme.Css(theme));
+        }
         var clientSources = "";
         if (styles != project)
         {
@@ -156,6 +212,9 @@ internal static partial class Commands
         var config = new JsonObject
         {
             ["namespace"] = ns, ["componentsDir"] = dir, ["version"] = version, ["rtl"] = options.Rtl, ["iconLibrary"] = iconLibrary,
+            // As shadcn's components.json keeps them: the base color and the menu accent of the theme init wrote.
+            ["baseColor"] = theme?.BaseColor ?? (string?)existing?["baseColor"] ?? ThemeChoices.Default.BaseColor,
+            ["menuAccent"] = theme?.MenuAccent ?? (string?)existing?["menuAccent"] ?? ThemeChoices.Default.MenuAccent,
             ["installed"] = installed ?? new JsonObject(),
         };
         WriteConfig(configPath, config);
@@ -356,6 +415,7 @@ internal static partial class Commands
 
         // As shadcn's add --all: every component, by name, with the dependencies they need resolved in. Not the blocks,
         // which are pages: shadcn's --all adds its ui items only.
+        var headingFont = Theme.HasHeadingFont(Layout(project).Styles);
         var names = options.All ? [.. Registry.All().Where(item => !item.IsBlock).Select(item => item.Name).Order()] : options.Items;
         var plan = Registry.Resolve(names);
         var usesIcons = false;
@@ -364,7 +424,7 @@ internal static partial class Commands
         {
             foreach (var file in item.Files)
             {
-                var content = Render(file, ns, iconLibrary, rtl, out var fileUsesIcons);
+                var content = Render(file, ns, iconLibrary, rtl, headingFont, out var fileUsesIcons);
                 usesIcons |= fileUsesIcons;
                 var target = TargetPath(project, dir, item, file);
                 project.WriteFile(target, content, options.Overwrite);
@@ -520,6 +580,65 @@ internal static partial class Commands
         """, RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RouteDirective();
 
+    /// <summary>
+    /// Self-hosts fonts for the app's own styles (the body, heading and code fonts of a typeset), the way init does the theme's:
+    /// each font's files into wwwroot/fonts/&lt;name&gt; and its @font-face rules into Styles/Fonts/&lt;name&gt;.css. The
+    /// app's Styles/app.css imports them, so they're its choice, as Fontsource's import is in shadcn's typeset. With no
+    /// fonts, lists them.
+    /// </summary>
+    public static int InstallFonts(Options options)
+    {
+        if (options.Items.Count == 0)
+        {
+            foreach (var name in Fonts.Names)
+            {
+                var font = Fonts.Get(name);
+                Console.WriteLine($"  {name,-20} {font.Title,-22} {font.Type}");
+            }
+            return 0;
+        }
+
+        var unknown = options.Items.Where(name => !Fonts.Names.Contains(name)).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new CliException($"unknown font{(unknown.Count == 1 ? "" : "s")} {string.Join(", ", unknown.Select(n => $"'{n}'"))}. "
+                + $"Available: {string.Join(", ", Fonts.Names)}");
+        }
+        var (_, styles) = Layout(Project.Find(options.Project));
+
+        // Every font downloaded before any is written, as init does.
+        var fonts = new List<(Font Font, Fonts.Files Files)>();
+        using (var http = new HttpClient())
+        {
+            foreach (var font in options.Items.Distinct().Select(Fonts.Get))
+            {
+                Console.WriteLine($"  downloading {font.Title} ({font.Package} {font.Version})");
+                fonts.Add((font, Fonts.Download(font, http, "import it in Styles/app.css")));
+            }
+        }
+        foreach (var (font, files) in fonts)
+        {
+            foreach (var (path, bytes) in files.Assets)
+            {
+                styles.WriteBytes(path, bytes);
+            }
+            Console.WriteLine($"  wrote wwwroot/fonts/{font.Name} ({files.Assets.Count} files)");
+            styles.WriteFile($"Styles/Fonts/{font.Name}.css", files.Css);
+        }
+
+        var imports = string.Join("\n", fonts.Select(f => $"  @import \"./Fonts/{f.Font.Name}.css\";"));
+        var families = string.Join("\n", fonts.Select(f => $"  {f.Font.Name}: {f.Font.Family}"));
+        Console.WriteLine($"""
+
+            Done. Import them in Styles/app.css, after the other imports:
+            {imports}
+
+            Their font families:
+            {families}
+            """);
+        return 0;
+    }
+
     public static int List(Options options)
     {
         JsonObject? installed = null;
@@ -566,7 +685,7 @@ internal static partial class Commands
         }
         var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
         var upstream = new Upstream(project, (string)config["componentsDir"]!, (string)config["namespace"]!,
-            Icons.Library((string?)config["iconLibrary"]), (bool?)config["rtl"] ?? false, version);
+            Icons.Library((string?)config["iconLibrary"]), (bool?)config["rtl"] ?? false, Theme.HasHeadingFont(Layout(project).Styles), version);
 
         if (options.Items.Count > 0)
         {
@@ -882,7 +1001,9 @@ internal static partial class Commands
         foreach (var file in sources)
         {
             var relative = Path.GetRelativePath(from, file);
-            var content = Icons.Transform(relative, Registry.RewriteComponentNamespace(File.ReadAllText(file), ns), Icons.Default, out _);
+            // As add copies them into a project init sets up now, whose theme has a heading font.
+            var source = Theme.ResolveFontMarkers(File.ReadAllText(file), headingFont: true);
+            var content = Icons.Transform(relative, Registry.RewriteComponentNamespace(source, ns), Icons.Default, out _);
             if (rtl)
             {
                 content = Rtl.Transform(relative, content);
@@ -898,7 +1019,7 @@ internal static partial class Commands
     }
 
     /// <summary>What add writes into a project: where each registry file goes, and how it's rendered there.</summary>
-    private sealed record Upstream(Project Project, string Dir, string Namespace, string IconLibrary, bool Rtl, string Version);
+    private sealed record Upstream(Project Project, string Dir, string Namespace, string IconLibrary, bool Rtl, bool HeadingFont, string Version);
 
     /// <summary>A registry item, and how each of its files compares with the project's copy.</summary>
     private sealed record ItemCheck(RegistryItem Item, List<FileCheck> Files)
@@ -925,7 +1046,7 @@ internal static partial class Commands
         {
             return new FileCheck(relative, null);
         }
-        var content = Render(file, upstream.Namespace, upstream.IconLibrary, upstream.Rtl, out _);
+        var content = Render(file, upstream.Namespace, upstream.IconLibrary, upstream.Rtl, upstream.HeadingFont, out _);
         return new FileCheck(relative, LineDiff.Compare(upstream.Project.ReadText(relative), content,
             $"{relative} (yours)", $"{relative} (blazix {upstream.Version})"));
     }
@@ -972,12 +1093,13 @@ internal static partial class Commands
 
     /// <summary>
     /// The registry's file as add writes it: in the app's namespace, with its icons drawn from the set and, when
-    /// <paramref name="rtl"/>, its classes mapped. <paramref name="usesIcons"/> says whether it had any icons.
+    /// <paramref name="rtl"/>, its classes mapped, and its titles in the heading font when the theme has one (see
+    /// <see cref="Theme.HasHeadingFont"/>). <paramref name="usesIcons"/> says whether it had any icons.
     /// </summary>
-    private static string Render(string file, string ns, string iconLibrary, bool rtl, out bool usesIcons)
+    private static string Render(string file, string ns, string iconLibrary, bool rtl, bool headingFont, out bool usesIcons)
     {
-        var content = Icons.Transform(file, Registry.RewriteComponentNamespace(Registry.Read("Components/" + file), ns),
-            iconLibrary, out usesIcons);
+        var source = Theme.ResolveFontMarkers(Registry.Read("Components/" + file), headingFont);
+        var content = Icons.Transform(file, Registry.RewriteComponentNamespace(source, ns), iconLibrary, out usesIcons);
         return rtl ? Rtl.Transform(file, content) : content;
     }
 

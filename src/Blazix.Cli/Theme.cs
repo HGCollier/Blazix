@@ -1,0 +1,227 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Blazix.Cli;
+
+/// <summary>
+/// The look init gives Styles/theme.css, as shadcn's create picks it: a base color (the grays), a theme (the primary
+/// color, or the base color's own), the chart colors, the radius, the fonts, the menu accent and the pointer cursor.
+/// </summary>
+internal sealed record ThemeChoices(
+    string BaseColor, string Theme, string ChartColor, string Radius, string Font, string FontHeading, string MenuAccent, bool Pointer)
+{
+    public static readonly ThemeChoices Default = new("neutral", "neutral", "neutral", "default", "geist", "inherit", "subtle", false);
+}
+
+internal static partial class Theme
+{
+    private static readonly Lazy<JsonObject> Catalog = new(() => JsonNode.Parse(Registry.Read("Setup/themes.json"))!.AsObject());
+
+    private static JsonObject BaseColors => Catalog.Value["baseColors"]!.AsObject();
+    private static JsonObject Themes => Catalog.Value["themes"]!.AsObject();
+    private static JsonObject Radii => Catalog.Value["radii"]!.AsObject();
+
+    private static readonly string[] MenuAccents = ["subtle", "bold"];
+
+    /// <summary>Whether any of init's theme options was given.</summary>
+    public static bool Requested(Options options) =>
+        options.BaseColor is not null || options.Theme is not null || options.ChartColor is not null || options.Radius is not null
+        || options.Font is not null || options.FontHeading is not null || options.MenuAccent is not null || options.Pointer;
+
+    /// <summary>The options' choices, checked, with the defaults of those not given: the theme is the base color's own.</summary>
+    public static ThemeChoices Resolve(Options options)
+    {
+        var defaults = ThemeChoices.Default;
+        var baseColor = Pick(options.BaseColor ?? defaults.BaseColor, BaseColors.Select(kv => kv.Key), "base color");
+        var themes = ThemesFor(baseColor);
+        var theme = Pick(options.Theme ?? baseColor, themes, "theme", $" for base color {baseColor}");
+        var chartColor = Pick(options.ChartColor ?? theme, themes, "chart color", $" for base color {baseColor}");
+        var radius = Pick(options.Radius ?? defaults.Radius, Radii.Select(kv => kv.Key), "radius");
+        var font = Pick(options.Font ?? defaults.Font, Fonts.Names, "font");
+        var fontHeading = Pick(options.FontHeading ?? defaults.FontHeading, ["inherit", .. Fonts.Names], "heading font");
+        var menuAccent = Pick(options.MenuAccent ?? defaults.MenuAccent, MenuAccents, "menu accent");
+        // A heading font that is the body font is the body font's, as shadcn's create normalizes it.
+        return new ThemeChoices(baseColor, theme, chartColor, radius, font, fontHeading == font ? "inherit" : fontHeading, menuAccent, options.Pointer);
+    }
+
+    /// <summary>The themes a base color takes: its own, and the colored ones.</summary>
+    private static List<string> ThemesFor(string baseColor) => [baseColor, .. Themes.Select(kv => kv.Key)];
+
+    private static string Pick(string value, IEnumerable<string> allowed, string what, string context = "")
+    {
+        var key = value.Trim().ToLowerInvariant();
+        var names = allowed.ToList();
+        return names.Contains(key) ? key : throw new CliException($"unknown {what} '{value}'{context}. Available: {string.Join(", ", names)}");
+    }
+
+    /// <summary>
+    /// Styles/theme.css for the choices: the registry's (neutral, Geist) with the colors, radius and fonts swapped, and
+    /// the fonts' @font-face files imported. As shadcn's create builds it: the base color's tokens, then the theme's over
+    /// them, then the chart color's chart-1 to chart-5; a bold menu accent makes accent the primary color.
+    /// </summary>
+    public static string Css(ThemeChoices choices)
+    {
+        var light = Vars(BaseColors[choices.BaseColor]!["light"]);
+        var dark = Vars(BaseColors[choices.BaseColor]!["dark"]);
+        if (choices.Theme != choices.BaseColor)
+        {
+            Overlay(light, Vars(Themes[choices.Theme]!["light"]));
+            Overlay(dark, Vars(Themes[choices.Theme]!["dark"]));
+        }
+        var chart = choices.ChartColor == choices.BaseColor ? BaseColors[choices.BaseColor]! : Themes[choices.ChartColor]!;
+        for (var i = 1; i <= 5; i++)
+        {
+            light[$"chart-{i}"] = (string)chart["light"]![$"chart-{i}"]!;
+            dark[$"chart-{i}"] = (string)chart["dark"]![$"chart-{i}"]!;
+        }
+        if (choices.MenuAccent == "bold")
+        {
+            foreach (var vars in new[] { light, dark })
+            {
+                vars["accent"] = vars["primary"];
+                vars["accent-foreground"] = vars["primary-foreground"];
+            }
+        }
+        if ((string?)Radii[choices.Radius] is { } radius)
+        {
+            light["radius"] = radius;
+        }
+
+        // The working copy's line endings are the checkout's; the replacements below are written with \n.
+        var css = Registry.Read("Setup/theme.css").ReplaceLineEndings("\n");
+        css = SetBlock(css, ":root", light);
+        css = SetBlock(css, ".dark", dark);
+
+        var body = Fonts.Get(choices.Font);
+        var heading = choices.FontHeading == "inherit" ? $"var({body.Variable})" : Fonts.Get(choices.FontHeading).Family;
+        css = Replace(css, DefaultFontLines(),
+            $"  {body.Variable}: {body.Family};\n  --font-heading: {heading};\n", "the font tokens");
+        css = Replace(css, "    @apply font-sans;\n", $"    @apply {body.Variable[2..]};\n", "the html font");
+        if (choices.Pointer)
+        {
+            css = Replace(css, BodyRuleEnd, BodyRuleEnd + PointerRule, "the body rule");
+        }
+
+        var fonts = choices.FontHeading == "inherit" ? [choices.Font] : new[] { choices.Font, choices.FontHeading };
+        var imports = string.Concat(fonts.Select(f => $"@import \"./Fonts/{f}.css\";\n"));
+        css = Replace(css, HeaderEnd, HeaderEnd + imports + "\n", "the header comment");
+        return Replace(css, DefaultSummary, Summary(choices), "the header's summary");
+    }
+
+    /// <summary>The header comment's first line, which gives the choices.</summary>
+    private static string Summary(ThemeChoices c)
+    {
+        var parts = new List<string> { "style \"nova\"", $"base color \"{c.BaseColor}\"", $"theme \"{c.Theme}\"" };
+        if (c.ChartColor != c.Theme)
+        {
+            parts.Add($"chart color \"{c.ChartColor}\"");
+        }
+        if (c.Radius != "default")
+        {
+            parts.Add($"radius \"{c.Radius}\"");
+        }
+        parts.Add($"font {Fonts.Get(c.Font).Title}");
+        if (c.FontHeading != "inherit")
+        {
+            parts.Add($"heading font {Fonts.Get(c.FontHeading).Title}");
+        }
+        if (c.MenuAccent != "subtle")
+        {
+            parts.Add($"menu accent \"{c.MenuAccent}\"");
+        }
+        if (c.Pointer)
+        {
+            parts.Add("pointer cursor");
+        }
+        // Wrapped as the rest of the comment is, under 120 columns.
+        var lines = new List<string> { "  Design tokens for Blazix components:" };
+        foreach (var part in parts.Select((p, i) => p + (i < parts.Count - 1 ? "," : ".")))
+        {
+            if (lines[^1].Length + 1 + part.Length > 118)
+            {
+                lines.Add(" ");
+            }
+            lines[^1] += " " + part;
+        }
+        return string.Concat(lines.Select(line => line + "\n"));
+    }
+
+    private const string DefaultSummary = "  Design tokens for Blazix components: style \"nova\", base color \"neutral\", theme \"neutral\", font Geist.\n";
+    private const string HeaderEnd = "*/\n\n";
+    private const string BodyRuleEnd = "    @apply bg-background text-foreground antialiased;\n  }\n";
+
+    // The selector shadcn's create gives the pointer cursor.
+    private const string PointerRule =
+        "  button:not(:disabled),\n  [role=\"button\"]:not(:disabled) {\n    cursor: pointer;\n  }\n";
+
+    private static string DefaultFontLines()
+    {
+        var geist = Fonts.Get("geist");
+        return $"  {geist.Variable}: {geist.Family};\n  --font-heading: var({geist.Variable});\n";
+    }
+
+    private static Dictionary<string, string> Vars(JsonNode? node) =>
+        node!.AsObject().ToDictionary(kv => kv.Key, kv => (string)kv.Value!);
+
+    private static void Overlay(Dictionary<string, string> target, Dictionary<string, string> source)
+    {
+        foreach (var (key, value) in source)
+        {
+            target[key] = value;
+        }
+    }
+
+    /// <summary>Sets the values of a block's custom properties. Each one the choices give must be in the block, and each in it given.</summary>
+    private static string SetBlock(string css, string selector, Dictionary<string, string> vars)
+    {
+        var start = css.IndexOf($"\n{selector} {{\n", StringComparison.Ordinal);
+        var end = start < 0 ? -1 : css.IndexOf("\n}\n", start, StringComparison.Ordinal);
+        if (end < 0)
+        {
+            throw new CliException($"Setup/theme.css has no {selector} block");
+        }
+        var seen = new HashSet<string>();
+        var block = Declaration.Replace(css[start..end], m =>
+        {
+            var name = m.Groups["name"].Value;
+            if (!vars.TryGetValue(name, out var value))
+            {
+                throw new CliException($"Setup/theme.css's {selector} sets --{name}, which the theme has no value for");
+            }
+            seen.Add(name);
+            return $"{m.Groups["lead"].Value}{value};";
+        });
+        var missing = vars.Keys.Where(k => !seen.Contains(k)).ToList();
+        return missing.Count > 0
+            ? throw new CliException($"Setup/theme.css's {selector} doesn't set {string.Join(", ", missing.Select(k => "--" + k))}")
+            : css[..start] + block + css[end..];
+    }
+
+    private static string Replace(string css, string find, string replacement, string what)
+    {
+        var index = css.IndexOf(find, StringComparison.Ordinal);
+        return index < 0 || css.IndexOf(find, index + 1, StringComparison.Ordinal) >= 0
+            ? throw new CliException($"Setup/theme.css doesn't have {what} once")
+            : css[..index] + replacement + css[(index + find.Length)..];
+    }
+
+    [GeneratedRegex(@"(?<lead>^\s*--(?<name>[a-z0-9-]+):\s*)[^;]+;", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Declaration { get; }
+
+    /// <summary>
+    /// Whether the project's theme sets <c>--font-heading</c>, as theme.css does from this version on. The components mark
+    /// their titles cn-font-heading, which add writes as font-heading when it does, and drops when it doesn't, as shadcn's
+    /// add does: an earlier theme.css has no heading font.
+    /// </summary>
+    public static bool HasHeadingFont(Project styles) =>
+        styles.Exists("Styles/theme.css") && styles.ReadText("Styles/theme.css").Contains("--font-heading:", StringComparison.Ordinal);
+
+    public static string ResolveFontMarkers(string source, bool headingFont) =>
+        headingFont ? HeadingMarker.Replace(source, "font-heading") : HeadingMarkerAndSpace.Replace(source, "");
+
+    [GeneratedRegex(@"\bcn-font-heading\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HeadingMarker { get; }
+
+    [GeneratedRegex(@"\bcn-font-heading\b ?", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HeadingMarkerAndSpace { get; }
+}

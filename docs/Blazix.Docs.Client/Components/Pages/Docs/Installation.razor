@@ -60,7 +60,7 @@
         The CSS is recompiled on each build.
     </p>
     <Callout>
-        <code>init</code> asks for Geist and falls back to the system font. To get Geist, load it in <code>App.razor</code>&apos;s <code>&lt;head&gt;</code>. The comment at the top of <code>Styles/theme.css</code> shows how.
+        <code>init</code> downloads Geist into <code>wwwroot/fonts</code>, so the app serves the font itself. Pick another with <code>--font</code>, and the colors and radius with the other theme options: see <a href="/docs/theming#base-colors">Theming</a>.
     </Callout>
 
     <DocsHeading Title="Render Modes" />
