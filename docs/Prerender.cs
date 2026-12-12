@@ -301,8 +301,9 @@ namespace Blazix.Docs.Prerendering
 {
     internal static partial class Patterns
     {
-        // A page's route: the first line of a .razor file (ReadAllText drops a byte order mark). Not one quoted in a code sample.
-        [GeneratedRegex(@"\A@page ""([^""]+)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+        // A page's routes: the @page lines a .razor file starts with (ReadAllText drops a byte order mark), each match picking
+        // up where the last ended. Not one quoted in a code sample further down.
+        [GeneratedRegex(@"\G@page ""([^""]+)""(?:\r?\n|\z)", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
         public static partial Regex PageDirective();
 
         [GeneratedRegex(@"\b(?<attr>href|src)=""(?<url>[^""]*)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
