@@ -1,18 +1,22 @@
 /*
-  Design tokens for Blazix components (style "nova", theme "neutral", font Geist). This file is yours: edit it freely.
-  Components only use the semantic names (bg-popover, text-muted-foreground, ring-foreground/10, ...),
-  so re-theming means changing values here, not touching components. Variables from any theme
-  that uses these names can be pasted into :root and .dark as they are.
+  Design tokens for Blazix components: style "nova", base color "neutral", theme "neutral", font Geist.
 
-  Font: --font-sans asks for Geist and falls back to the system font. To get Geist, load it, e.g.
-  in App.razor's <head>:
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap" />
+  This file is yours: edit it freely. Components only use the semantic names (bg-popover, text-muted-foreground,
+  ring-foreground/10, ...), so re-theming means changing values here, not touching components. Variables from any
+  theme that uses these names can be pasted into :root and .dark as they are. init's --base-color, --theme,
+  --chart-color, --radius, --font, --font-heading, --menu-accent and --pointer pick them for you, as shadcn's create
+  does.
+
+  Fonts: init copies the font's files into wwwroot/fonts and its @font-face rules into Styles/Fonts, which the
+  @import above loads. --font-heading is the font of the components' titles (font-heading), the body font's unless
+  you pick another.
 */
 
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: 'Geist Variable', sans-serif;
+  --font-heading: var(--font-sans);
 }
 
 @theme inline {
@@ -129,6 +133,9 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
   }
   body {
     /* antialiased on <body>: Blazor apps have no layout file for it. */

@@ -10,6 +10,7 @@ Every command takes `-p, --project <path>` for a folder with several projects. F
 - add
 - diff
 - list
+- fonts
 - info
 - docs
 - migrate icons
@@ -23,6 +24,8 @@ Sets up a Blazor project: Tailwind (the standalone CLI, no Node.js), theme token
 
 ```bash
 dnx -y Blazix.Cli init [--dir Components/UI] [--rtl] [--icon-library <set>] [--skip-package] [--keep-bootstrap]
+    [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>] [--font <name>] [--font-heading <name>]
+    [--menu-accent subtle|bold] [--pointer]
 ```
 
 - `--dir`: where components go (default `Components/UI`). The namespace follows: `MyApp.Components.UI`.
@@ -30,12 +33,18 @@ dnx -y Blazix.Cli init [--dir Components/UI] [--rtl] [--icon-library <set>] [--s
 - `--icon-library`: `lucide` (default), `tabler`, `hugeicons`, `phosphor`, `remixicon`, `fontawesome`.
 - `--skip-package`: don't add package references.
 - `--keep-bootstrap`: leave the Bootstrap that `dotnet new`'s Blazor templates come with.
+- The theme, as shadcn/create picks it: `--base-color` (`neutral` default, `stone`, `zinc`, `mauve`, `olive`, `mist`,
+  `taupe`), `--theme` (the primary color: the base color's own, or `amber`, `blue`, `cyan`, `emerald`, `fuchsia`, `green`,
+  `indigo`, `lime`, `orange`, `pink`, `purple`, `red`, `rose`, `sky`, `teal`, `violet`, `yellow`), `--chart-color` (the
+  theme's, or one of those), `--radius` (`default`, `none`, `small`, `medium`, `large`), `--font` and `--font-heading`
+  (`geist` default; the list is in `dnx -y Blazix.Cli docs theming`), `--menu-accent bold` (highlighted menu items in the
+  primary color) and `--pointer` (a pointer cursor on buttons). Only while there's no `theme.css`: init never overwrites it.
 
 What it changes, all plain files the user owns:
 
 - `Tailwind.targets`, imported in the .csproj: Tailwind builds `Styles/app.css` into `wwwroot/app.css` on each build.
 - `TailwindWatcher.cs` and a line in Program.cs: recompiles during `dotnet watch` (not in a standalone WebAssembly app).
-- `Styles/app.css` (entry point), `Styles/theme.css` (tokens), `Styles/Vendor/*` (animations, variants). An existing `wwwroot/app.css` moves to `Styles/site.css` and is imported.
+- `Styles/app.css` (entry point), `Styles/theme.css` (tokens), `Styles/Vendor/*` (animations, variants), and the font: its files in `wwwroot/fonts/<font>`, downloaded from npm, and its `@font-face` rules in `Styles/Fonts/<font>.css`. An existing `wwwroot/app.css` moves to `Styles/site.css` and is imported.
 - The template's Bootstrap: removes the `<link>` to it from `App.razor` or `index.html`, and the template `app.css`'s rules for links, `.btn-*`, `.form-*` and validation outlines. The template's `MainLayout` and `NavMenu` use Bootstrap's classes: replace them with `Sidebar`, then the user can delete `wwwroot/lib/bootstrap`.
 - A global using for `Blazix.Primitives`; the components' `@using` goes in `_Imports.razor` with the first component, and `Blazix.Icons` and the icon set's with the first component that has icons.
 - The `Blazix.Primitives` and icon packages.
@@ -84,6 +93,19 @@ Every component with a one-line description; the added ones are marked `✓`. Wo
 
 ---
 
+## fonts
+
+```bash
+dnx -y Blazix.Cli fonts inter lora geist-mono
+```
+
+Self-hosts fonts for the app's own styles, such as the body, heading and code fonts of a typeset (https://blazix-ui.com/typeset
+builds one), as `init` does the theme's: each font's files from its Fontsource package on npm into `wwwroot/fonts/<font>`, and
+its `@font-face` rules into `Styles/Fonts/<font>.css`. It prints the `@import` lines to add to `Styles/app.css` and each
+font's family. With no fonts, it lists them (the same as `init --font`'s). Needs the network.
+
+---
+
 ## info
 
 ```bash
@@ -107,6 +129,8 @@ With `--json` it always prints JSON and exits 0; a problem finding the project i
 | `version` | The CLI version that set the project up. |
 | `rtl` | Components are copied with logical classes. |
 | `iconLibrary` | The icon set. |
+| `baseColor` | The grays `init` gave `theme.css` (`neutral`, `stone`, ...). |
+| `menuAccent` | `subtle`, or `bold`: `init` made `accent` the primary color. |
 | `icons` | `package` (NuGet), `namespace` (for `@using`), `className` (what `Data=` names, e.g. `LucideIcons`). |
 | `installed` | Added components, each with the version it came from. |
 | `resolvedPaths` | Absolute paths: `blazixJson`, `components`, `imports` (`_Imports.razor`), `appCss`, `themeCss`, `programs` (each Program.cs that registers services). |

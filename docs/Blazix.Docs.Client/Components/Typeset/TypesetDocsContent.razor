@@ -1,0 +1,201 @@
+@implements IDisposable
+@inject DocsConfig Config
+@inject IJSRuntime JsRuntime
+@inject NavigationManager Navigation
+@* The builder's Get Code (shadcn's typeset docs-panel.tsx): the steps to install the typeset picked, and the same as one
+   prompt for a coding agent. Its framework picker chooses how to load the fonts; a Blazor app has one way, blazix fonts,
+   so here it chooses how to run the CLI, as the docs' commands do. *@
+
+<Tabs @bind-Value="_tab" Class="flex min-h-0 flex-1 flex-col gap-0">
+    <div class="flex items-center justify-between gap-2 border-b px-4 py-3">
+        <TabsList>
+            <TabsTrigger Value="docs">Docs</TabsTrigger>
+            <TabsTrigger Value="prompt">Prompt</TabsTrigger>
+        </TabsList>
+    </div>
+    <div class="min-h-0 flex-1 scroll-fade overflow-y-auto p-4 md:p-6">
+        <TabsContent Value="docs" Class="flex flex-col gap-6">
+            <section class="flex flex-col gap-2.5">
+                <h3 class="text-sm font-medium">1. Create typeset.css</h3>
+                <p class="text-sm leading-relaxed text-muted-foreground">
+                    Copy the stylesheet into a <code class="font-mono">typeset.css</code> file next to your
+                    <code class="font-mono">Styles/app.css</code>, then import it after the theme:
+                </p>
+                <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="w-fit" @onclick="CopyCssAsync">
+                    <Icon Data="@(_copied == "css" ? LucideIcons.Check : LucideIcons.Copy)" data-icon="inline-start" />
+                    Copy typeset.css
+                </Button>
+                @Code(ImportCode)
+            </section>
+            <section class="flex flex-col gap-2.5">
+                <h3 class="text-sm font-medium">2. Add the fonts</h3>
+                <div class="rounded-lg bg-muted/60">
+                    <div class="flex items-center gap-3 px-3 pt-2">
+                        @foreach (var runner in Runners)
+                        {
+                            <button type="button" data-active="@(runner == Config.Runner ? "true" : "false")" aria-pressed="@(runner == Config.Runner ? "true" : "false")"
+                                    class="font-mono text-xs text-muted-foreground transition-colors hover:text-foreground data-[active=true]:text-foreground"
+                                    @onclick="() => Config.SetRunner(runner)">
+                                @runner
+                            </button>
+                        }
+                    </div>
+                    <pre class="overflow-x-auto p-3 font-mono text-xs leading-relaxed">@FontsCommand</pre>
+                </div>
+                <p class="text-sm leading-relaxed text-muted-foreground">Then import them in your CSS file:</p>
+                @Code(FontsCss)
+            </section>
+            <section class="flex flex-col gap-2.5">
+                <h3 class="text-sm font-medium">3. Create your custom typeset</h3>
+                @Code(PresetFile)
+            </section>
+            <section class="flex flex-col gap-2.5">
+                <h3 class="text-sm font-medium">4. Wrap your content</h3>
+                @Code(Usage)
+            </section>
+        </TabsContent>
+        <TabsContent Value="prompt" Class="flex flex-col gap-2.5">
+            <p class="text-sm leading-relaxed text-muted-foreground">One prompt with your picks baked in. Copy it and paste it into your coding agent.</p>
+            @Code(Prompt, "max-h-102 scroll-fade overflow-y-auto whitespace-pre-wrap")
+            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="w-fit" @onclick="CopyPromptAsync">
+                <Icon Data="@(_copied == "prompt" ? LucideIcons.Check : LucideIcons.Copy)" data-icon="inline-start" />
+                Copy Prompt
+            </Button>
+        </TabsContent>
+    </div>
+</Tabs>
+<span aria-live="polite" class="sr-only">@(_copied is null ? "" : "Copied")</span>
+
+@code {
+    private static readonly string[] Runners = ["dnx", "dotnet"];
+
+    private const string ImportCode = """
+        @import "./theme.css";
+        @import "./typeset.css";
+        """;
+
+    private string? _tab = "docs";
+    private string? _copied;
+    private CancellationTokenSource? _reset;
+
+    [Parameter, EditorRequired] public TypesetParams Params { get; set; } = TypesetParams.Default;
+
+    // The fonts picked, each once: the body, the heading (unless it's the body's) and the code font.
+    private List<TypesetFont> Fonts =>
+    [
+        .. new[] { Params.Body, Params.Heading, Params.Mono }.Where(id => id != "inherit").Distinct()
+            .Select(TypesetModel.FindFont).OfType<TypesetFont>(),
+    ];
+
+    private string PresetName => $"typeset-{Params.Item}";
+
+    private string FontsCommand => DocsConfig.Command(Config.Runner, "fonts " + string.Join(' ', Fonts.Select(f => f.Id)));
+
+    private string FontsCss => string.Join('\n',
+    [
+        "/* Styles/app.css */",
+        .. Fonts.Select(f => $"@import \"./Fonts/{f.Id}.css\";"),
+        "",
+        ":root {",
+        .. Fonts.Select(f => $"  --font-{f.Id}: {f.Family};"),
+        "}",
+    ]);
+
+    private string PresetCss => $$"""
+        .{{PresetName}} {
+          --typeset-font-body: var(--font-{{Params.Body}});
+          --typeset-font-heading: var(--font-{{(Params.Heading == "inherit" ? Params.Body : Params.Heading)}});
+          --typeset-font-mono: var(--font-{{Params.Mono}});
+          --typeset-size: {{Params.Scale}}px;
+          --typeset-leading: {{Params.Leading}};
+          --typeset-flow: {{Params.Flow}};
+        }
+        """;
+
+    private string PresetFile => $"/* Styles/app.css */\n@import \"./typeset.css\";\n\n{PresetCss}";
+
+    private string Usage => $"""
+        <div class="typeset {PresetName} max-w-[{TypesetModel.MeasureWidth(Params.Measure)}]">
+            @((MarkupString)html)
+        </div>
+        """;
+
+    private string Prompt => $"""
+        Install typeset in this Blazor project.
+
+        Typeset is a single stylesheet that styles rendered markdown: wrap the output in a `typeset` container and everything inside (headings, lists, tables, code, blockquotes, math) is styled. Everything outside is untouched.
+
+        1. Download {Navigation.ToAbsoluteUri("typeset.css")} and save it as typeset.css next to the project's Styles/app.css (the CSS file Tailwind compiles, which blazix init writes). If the file already exists, replace it with the downloaded copy.
+
+        2. Import it in Styles/app.css, after the theme import:
+
+        @import "./typeset.css";
+
+        3. Install the fonts, which the Blazix CLI self-hosts in wwwroot/fonts:
+
+        {FontsCommand}
+
+        Then import them in Styles/app.css:
+
+        {FontsCss}
+
+        4. Add this preset to Styles/app.css, after the typeset import. If a class named .{PresetName} already exists, update its values in place. Leave any other typeset-* presets untouched: they are separate surfaces:
+
+        {PresetCss}
+
+        5. Do not apply the class anywhere yet. Search the project for surfaces that render markdown or rich content: HTML from Markdig (Markdown.ToHtml) rendered as a MarkupString, CMS content renderers, prose classes. Present the candidates you find as a short list and ask the user which surface should use typeset. Then wrap only the surface they pick:
+
+        {Usage}
+
+        If the picked surface already has its own typography (a prose class, styled markdown components), list those styles and let the user decide what to remove before wrapping. Blazix's Markdown component styles its own output: typeset leaves components with a data-slot attribute alone.
+
+        Notes:
+
+        - To exclude an embedded component from typeset styles, add the not-typeset class or the data-not-typeset attribute to it.
+        - Verify on the surface the user picked: headings, lists, tables, and code inside the container should be styled with no classes on the content itself.
+        - Docs: {Navigation.ToAbsoluteUri("docs/typeset")}
+        """;
+
+    protected override void OnInitialized() => Config.Changed += OnConfigChanged;
+
+    private void OnConfigChanged() => InvokeAsync(StateHasChanged);
+
+    private static RenderFragment Code(string text, string? preClass = null) => __builder =>
+    {
+        <div class="relative rounded-lg bg-muted/60">
+            <pre class="@Cn("overflow-x-auto p-3 font-mono text-sm leading-relaxed", preClass)">@text</pre>
+        </div>
+    };
+
+    private Task CopyCssAsync() => CopyAsync("css", Sources.SetupFile("typeset.css") + "\n");
+
+    private Task CopyPromptAsync() => CopyAsync("prompt", Prompt);
+
+    private async Task CopyAsync(string what, string text)
+    {
+        if (!await BrowserClipboard.CopyAsync(JsRuntime, text))
+        {
+            return;
+        }
+        _copied = what;
+        if (_reset is not null)
+        {
+            await _reset.CancelAsync();
+            _reset.Dispose();
+        }
+        _reset = new CancellationTokenSource();
+        var token = _reset.Token;
+        _ = Task.Delay(TimeSpan.FromSeconds(2), token).ContinueWith(_ => InvokeAsync(() =>
+        {
+            _copied = null;
+            StateHasChanged();
+        }), token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+    }
+
+    public void Dispose()
+    {
+        Config.Changed -= OnConfigChanged;
+        _reset?.Cancel();
+        _reset?.Dispose();
+    }
+}

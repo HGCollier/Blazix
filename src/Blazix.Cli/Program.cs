@@ -6,6 +6,7 @@ using Blazix.Cli;
 //   add <item...>|--all  copy components (and their dependencies) into your project, with their icon package
 //   diff [item...]       preview what add --overwrite would change in your components
 //   list                 show what's available
+//   fonts [font...]      self-host fonts for your own styles (a typeset), or list them
 //   info [--json]        the project as the CLI sees it: config, installed components, icons, paths
 //   docs [item...]       the docs pages of components and guides
 //   migrate rtl [path]   make components you already copied right-to-left ready
@@ -22,6 +23,7 @@ try
         ["add", .. var rest] => Commands.Add(Options.Parse(rest), version),
         ["diff", .. var rest] => Commands.Diff(Options.Parse(rest), version),
         ["list", .. var rest] => Commands.List(Options.Parse(rest)),
+        ["fonts", .. var rest] => Commands.InstallFonts(Options.Parse(rest)),
         ["info", .. var rest] => Commands.Info(Options.Parse(rest), version),
         ["docs", .. var rest] => Commands.Docs(Options.Parse(rest)),
         ["migrate", "rtl", .. var rest] => Commands.MigrateRtl(Options.Parse(rest)),

@@ -1,0 +1,66 @@
+@using Blazix.Primitives
+@* A typeset builder control for a font: the heading's, the body's or the code's (shadcn's font-picker.tsx). Every one offers
+   every font, grouped by type; the heading's first choice is the body's font. *@
+
+<TypesetPicker IsMobile="IsMobile" PopupClass="max-h-96" Locked="Locked" OnToggleLock="@OnToggleLock" OnClosed="@OnClosed">
+    <TriggerContent>
+        <div class="flex flex-col justify-start text-left">
+            <div class="text-xs text-muted-foreground">@Label</div>
+            <div class="line-clamp-1 max-w-[80%] truncate text-sm font-medium text-foreground">@Current.Label</div>
+        </div>
+        <div class="pointer-events-none absolute top-1/2 right-4 flex size-4 -translate-y-1/2 items-center justify-center text-base text-foreground select-none md:right-2.5"
+             style="font-family: @Current.Family" aria-hidden="true">
+            Aa
+        </div>
+    </TriggerContent>
+    <ChildContent>
+        <MenuRadioGroup Value="@Value" ValueChanged="@OnChange">
+            @if (Param == "heading")
+            {
+                <MenuGroup>
+                    <TypesetPickerItem Param="heading" Value="inherit">@BodyFont.Label</TypesetPickerItem>
+                </MenuGroup>
+                <MenuSeparator class="@TypesetPicker.SeparatorClasses" />
+            }
+            @foreach (var (type, title) in Groups)
+            {
+                <MenuGroup>
+                    <MenuGroupLabel class="@TypesetPicker.LabelClasses">@title</MenuGroupLabel>
+                    @foreach (var font in TypesetModel.Fonts.Where(f => f.Type == type))
+                    {
+                        <TypesetPickerItem Param="@Param" Value="@font.Id">@font.Label</TypesetPickerItem>
+                    }
+                </MenuGroup>
+            }
+        </MenuRadioGroup>
+    </ChildContent>
+</TypesetPicker>
+
+@code {
+    private static readonly (string Type, string Title)[] Groups = [("sans", "Sans"), ("serif", "Serif"), ("mono", "Mono")];
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The param it sets: "heading", "body" or "mono".</summary>
+    [Parameter, EditorRequired] public string Param { get; set; } = "";
+
+    /// <summary>The font picked, or "inherit" for a heading in the body's font.</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    /// <summary>The body's font, which "inherit" means.</summary>
+    [Parameter, EditorRequired] public string Body { get; set; } = "";
+
+    [Parameter] public EventCallback<string?> OnChange { get; set; }
+
+    [Parameter] public bool IsMobile { get; set; }
+
+    [Parameter] public bool Locked { get; set; }
+
+    [Parameter] public EventCallback OnToggleLock { get; set; }
+
+    [Parameter] public EventCallback OnClosed { get; set; }
+
+    private TypesetFont BodyFont => TypesetModel.FindFont(Body) ?? TypesetModel.Fonts[0];
+
+    private TypesetFont Current => Value == "inherit" ? BodyFont : TypesetModel.FindFont(Value) ?? BodyFont;
+}

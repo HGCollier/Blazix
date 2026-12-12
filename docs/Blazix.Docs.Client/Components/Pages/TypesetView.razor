@@ -1,0 +1,65 @@
+@page "/view/typeset/docs"
+@page "/view/typeset/chat"
+@page "/view/typeset/article"
+@page "/view/typeset/changelog"
+@page "/view/typeset/notes"
+@layout ViewLayout
+@using System.Text.Json
+@using Blazix.Docs.Components.Typeset
+@* A typeset specimen, which the typeset builder frames (shadcn's /preview/typeset/[name]). Static: no WebAssembly starts
+   in the frame. The --preview-* variables are the builder's choices, the defaults here: typeset-preview.js, first in the
+   wrapper, sets them from the query string before the specimen below is parsed, and then from the builder's messages.
+   One literal route each, so the prerender saves every specimen. *@
+@attribute [ExcludeFromInteractiveRouting]
+
+<PageTitle>Typeset - Blazix</PageTitle>
+
+<div class="flex min-h-svh justify-center px-6 pt-8 pb-24 font-(family-name:--preview-font) [--font-heading:var(--preview-font-heading)] [--font-mono:var(--preview-font-mono)] md:pt-24 md:pb-32"
+     style="@DefaultVariables">
+    <script src="@Assets["typeset-preview.js"]" data-config="@Config"></script>
+    <div class="w-full max-w-(--preview-measure) text-(length:--preview-size) [&_.typeset]:[--typeset-leading:var(--preview-leading)] [&_.typeset]:[--typeset-flow:var(--preview-flow)]">
+        @if (Item == "chat")
+        {
+            <div class="flex w-full flex-col gap-10">
+                <div class="ml-auto w-fit max-w-[65%] rounded-3xl bg-muted px-4 py-2.5">@TypesetFixtures.ChatQuestion</div>
+                <div class="typeset w-full">@((MarkupString)TypesetFixtures.Html(Item))</div>
+            </div>
+        }
+        else
+        {
+            <div class="typeset w-full">@((MarkupString)TypesetFixtures.Html(Item))</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+
+    // The route's last segment: /view/typeset/chat is the chat specimen.
+    private string Item => new Uri(Navigation.Uri).Segments[^1];
+
+    private static readonly string DefaultVariables = string.Join("; ",
+        $"--preview-font: {TypesetModel.FindFont(TypesetParams.Default.Body)!.Family}",
+        $"--preview-font-heading: {TypesetModel.FindFont(TypesetParams.Default.Body)!.Family}",
+        $"--preview-font-mono: {TypesetModel.FindFont(TypesetParams.Default.Mono)!.Family}",
+        $"--preview-size: {TypesetParams.Default.Scale}px",
+        $"--preview-measure: {TypesetModel.MeasureWidth(TypesetParams.Default.Measure)}",
+        $"--preview-leading: {TypesetParams.Default.Leading}",
+        $"--preview-flow: {TypesetParams.Default.Flow}");
+
+    // What typeset-preview.js needs to apply params the way the builder sends them: each font's family and stylesheet,
+    // each measure's width, and the values each param accepts.
+    private static readonly string Config = JsonSerializer.Serialize(new
+    {
+        defaults = TypesetParams.Keys.ToDictionary(key => key, TypesetParams.Default.Get),
+        fonts = TypesetModel.Fonts.ToDictionary(font => font.Id, font => new { family = font.Family, stylesheet = font.Stylesheet }),
+        measures = TypesetModel.Measures.ToDictionary(m => m.Option.Value, m => m.Width),
+        values = new Dictionary<string, IEnumerable<string>>
+        {
+            ["scale"] = TypesetModel.Sizes.Select(o => o.Value),
+            ["measure"] = TypesetModel.Measures.Select(m => m.Option.Value),
+            ["flow"] = TypesetModel.Flows.Select(o => o.Value),
+            ["leading"] = TypesetModel.Leadings.Select(o => o.Value),
+        },
+    });
+}

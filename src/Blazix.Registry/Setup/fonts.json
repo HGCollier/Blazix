@@ -1,0 +1,265 @@
+{
+  "source": "https://github.com/shadcn-ui/ui/tree/c666d3cf934de461faf5ebfb24717cf06ab3bbd5/apps/v4/lib/font-definitions.ts, with each package's latest version on npm",
+  "fonts": {
+    "geist": {
+      "title": "Geist",
+      "type": "sans",
+      "family": "'Geist Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/geist",
+      "version": "5.3.1",
+      "integrity": "sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==",
+      "license": "OFL-1.1"
+    },
+    "inter": {
+      "title": "Inter",
+      "type": "sans",
+      "family": "'Inter Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/inter",
+      "version": "5.3.1",
+      "integrity": "sha512-McJ04rv2/XRd98ijTMKdCTKTDn3DLEiKQ3ZwZ2/DZ+SZPLDVyBkmECYEOV322SwIljiiUzis+IZ6NxZ7+bUPQQ==",
+      "license": "OFL-1.1"
+    },
+    "noto-sans": {
+      "title": "Noto Sans",
+      "type": "sans",
+      "family": "'Noto Sans Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/noto-sans",
+      "version": "5.3.1",
+      "integrity": "sha512-0gTcGz9cgdVkek5D/eg611+2tb+cksWMBU76i/FJZmBIUraTDUDJKRiyxWGneubCbOUY1aQURcNzvzMFJBvQug==",
+      "license": "OFL-1.1"
+    },
+    "nunito-sans": {
+      "title": "Nunito Sans",
+      "type": "sans",
+      "family": "'Nunito Sans Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/nunito-sans",
+      "version": "5.3.1",
+      "integrity": "sha512-5J/sDtwpJ9AnX70ztj6ZhzG+AI6rzjrLqBjGYp/A4qxrCbJiU93+J5I6piwvrD6q/lAc9x7aRUaLtJ4hlniDag==",
+      "license": "OFL-1.1"
+    },
+    "figtree": {
+      "title": "Figtree",
+      "type": "sans",
+      "family": "'Figtree Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/figtree",
+      "version": "5.3.1",
+      "integrity": "sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw==",
+      "license": "OFL-1.1"
+    },
+    "roboto": {
+      "title": "Roboto",
+      "type": "sans",
+      "family": "'Roboto Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/roboto",
+      "version": "5.3.1",
+      "integrity": "sha512-EwmnbMFAw4WSkTuo6P2UFdOxW5EEN/A2dVMWy1w22/NXbH2yo0opHgaN95lbdKYoGsWBv11LbTesm8oX42DijQ==",
+      "license": "OFL-1.1"
+    },
+    "raleway": {
+      "title": "Raleway",
+      "type": "sans",
+      "family": "'Raleway Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/raleway",
+      "version": "5.3.1",
+      "integrity": "sha512-TGHi5mqPBSOYs4SwDNbrcwxbDRiLAx2EJSLKtSQKYCcClB+MLKIDWm7SIpurYlxOCB1cJnfTxlDx5JQblqIh8A==",
+      "license": "OFL-1.1"
+    },
+    "dm-sans": {
+      "title": "DM Sans",
+      "type": "sans",
+      "family": "'DM Sans Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/dm-sans",
+      "version": "5.3.1",
+      "integrity": "sha512-0BcrkzE8zG/6tShi1iXIZ2HXRflTtgtKICxRGOOls/+oxrOhDRbDGdmHvRIe4DY6XcDVP6fukIQJGBSmNEygeg==",
+      "license": "OFL-1.1"
+    },
+    "public-sans": {
+      "title": "Public Sans",
+      "type": "sans",
+      "family": "'Public Sans Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/public-sans",
+      "version": "5.3.1",
+      "integrity": "sha512-CqFfKAccDwwTjSB+8xcAyiCbOcd9V35/Jm/X01OjmAkzTX5+MO78vw09oNfX9qxYcdEf+/wTc0X0SjcEIkMXEQ==",
+      "license": "OFL-1.1"
+    },
+    "outfit": {
+      "title": "Outfit",
+      "type": "sans",
+      "family": "'Outfit Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/outfit",
+      "version": "5.3.1",
+      "integrity": "sha512-o4c2iq5H9aqz5Rwq+JIG+HWDWms24n1FBPsAFp8r5a02iez7e6OYfv5bjpopzeDEhm+UC2k4azdkyMyFlLNfxg==",
+      "license": "OFL-1.1"
+    },
+    "oxanium": {
+      "title": "Oxanium",
+      "type": "sans",
+      "family": "'Oxanium Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/oxanium",
+      "version": "5.3.1",
+      "integrity": "sha512-SyJ4EXDtrR7OMATBOm+mge+P7LfMsm5+99b7kL3KITOmtBtUUJ9x3ResUoDnpdHcvjSdsTPvIYRPzTuF5zMKsQ==",
+      "license": "OFL-1.1"
+    },
+    "manrope": {
+      "title": "Manrope",
+      "type": "sans",
+      "family": "'Manrope Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/manrope",
+      "version": "5.3.2",
+      "integrity": "sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==",
+      "license": "OFL-1.1"
+    },
+    "space-grotesk": {
+      "title": "Space Grotesk",
+      "type": "sans",
+      "family": "'Space Grotesk Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/space-grotesk",
+      "version": "5.3.1",
+      "integrity": "sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg==",
+      "license": "OFL-1.1"
+    },
+    "montserrat": {
+      "title": "Montserrat",
+      "type": "sans",
+      "family": "'Montserrat Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/montserrat",
+      "version": "5.3.1",
+      "integrity": "sha512-KlgXE1upHkZ4oVuzjI1RgIvHweICnltgti0Z5UA+Yq9bUuHb/1KL9NSeQlqNWLFNmvyfoeffak00DBmW1XfQRg==",
+      "license": "OFL-1.1"
+    },
+    "ibm-plex-sans": {
+      "title": "IBM Plex Sans",
+      "type": "sans",
+      "family": "'IBM Plex Sans Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/ibm-plex-sans",
+      "version": "5.3.1",
+      "integrity": "sha512-q1+RXYULMId4Bi579nef8g5v1frmpfniMguOQrVzENha/xDrXlwP2WNl6hkZuNm0lLfHKHIaxVpZX85TKnaoyw==",
+      "license": "OFL-1.1"
+    },
+    "source-sans-3": {
+      "title": "Source Sans 3",
+      "type": "sans",
+      "family": "'Source Sans 3 Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/source-sans-3",
+      "version": "5.3.2",
+      "integrity": "sha512-G1t3yt64PlbNXspYNxXe3chh/cv6K1gTOmV36MCaDkmfTyNOaUB7Aqhs/ceUlOxIDvn1rOpwV2eViE/ke+F+Gw==",
+      "license": "OFL-1.1"
+    },
+    "instrument-sans": {
+      "title": "Instrument Sans",
+      "type": "sans",
+      "family": "'Instrument Sans Variable', sans-serif",
+      "variable": "--font-sans",
+      "package": "@fontsource-variable/instrument-sans",
+      "version": "5.3.1",
+      "integrity": "sha512-wzGCv+XcXpLmEGHols6perKNHgP9yzf4Qvrr2Q7z10wb2SxAHmYJDsVzXSGhBrabKMalfFHBC0zOIL6MiGkK9A==",
+      "license": "OFL-1.1"
+    },
+    "jetbrains-mono": {
+      "title": "JetBrains Mono",
+      "type": "mono",
+      "family": "'JetBrains Mono Variable', monospace",
+      "variable": "--font-mono",
+      "package": "@fontsource-variable/jetbrains-mono",
+      "version": "5.3.1",
+      "integrity": "sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==",
+      "license": "OFL-1.1"
+    },
+    "geist-mono": {
+      "title": "Geist Mono",
+      "type": "mono",
+      "family": "'Geist Mono Variable', monospace",
+      "variable": "--font-mono",
+      "package": "@fontsource-variable/geist-mono",
+      "version": "5.3.1",
+      "integrity": "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw==",
+      "license": "OFL-1.1"
+    },
+    "noto-serif": {
+      "title": "Noto Serif",
+      "type": "serif",
+      "family": "'Noto Serif Variable', serif",
+      "variable": "--font-serif",
+      "package": "@fontsource-variable/noto-serif",
+      "version": "5.3.1",
+      "integrity": "sha512-huxuz7yZHMGGKTV+DYNnjQ5u8cVUXjh69GaIvQJiPUQiCNKnA5KS5wnaYd5UPJDAwf28AgNNWAOqPq8uem5jVg==",
+      "license": "OFL-1.1"
+    },
+    "roboto-slab": {
+      "title": "Roboto Slab",
+      "type": "serif",
+      "family": "'Roboto Slab Variable', serif",
+      "variable": "--font-serif",
+      "package": "@fontsource-variable/roboto-slab",
+      "version": "5.3.1",
+      "integrity": "sha512-W9QZZGzQsa+mcyrW46G3E40JefYtyqxIkIFnLO5NZknFKK4W6XrBCWaH4r8vADf0rNPhRXyy4zzZJulD+FVArw==",
+      "license": "Apache-2.0"
+    },
+    "merriweather": {
+      "title": "Merriweather",
+      "type": "serif",
+      "family": "'Merriweather Variable', serif",
+      "variable": "--font-serif",
+      "package": "@fontsource-variable/merriweather",
+      "version": "5.3.1",
+      "integrity": "sha512-XC98fyLAd0UrK31H0DTDO4pjp6uW0kjcDF45kNsZZeOWXiBB/gZvPmomtdzzEPcUZM++x2tRUWfc/GcWBNC87Q==",
+      "license": "OFL-1.1"
+    },
+    "lora": {
+      "title": "Lora",
+      "type": "serif",
+      "family": "'Lora Variable', serif",
+      "variable": "--font-serif",
+      "package": "@fontsource-variable/lora",
+      "version": "5.3.1",
+      "integrity": "sha512-kXjw7bJFMe0PThUQpjXZM7L5kX032oawElrlALrzLUSae7nVD3h0UDxDPjJXU/Cq5ZllGt04lrlIuSLdwk+KfQ==",
+      "license": "OFL-1.1"
+    },
+    "playfair-display": {
+      "title": "Playfair Display",
+      "type": "serif",
+      "family": "'Playfair Display Variable', serif",
+      "variable": "--font-serif",
+      "package": "@fontsource-variable/playfair-display",
+      "version": "5.3.1",
+      "integrity": "sha512-mdMgIReoDsChVlJ+HMEVLtSV0TdeMA0mCQxmMuBZhPQvJ2Cz92swOUx7L+f7tgZBj+iJF51auwTsAoItvL+ehw==",
+      "license": "OFL-1.1"
+    },
+    "eb-garamond": {
+      "title": "EB Garamond",
+      "type": "serif",
+      "family": "'EB Garamond Variable', serif",
+      "variable": "--font-serif",
+      "package": "@fontsource-variable/eb-garamond",
+      "version": "5.3.1",
+      "integrity": "sha512-OY6UVQUBqX74jfIQaqS2uIYBEd7Qu1nubjHhh8nuZsXrYDNZYwd3yrXCue2t/0P79RgEDZkPGHLYjOmeaU2BRA==",
+      "license": "OFL-1.1"
+    },
+    "instrument-serif": {
+      "title": "Instrument Serif",
+      "type": "serif",
+      "family": "'Instrument Serif', serif",
+      "variable": "--font-serif",
+      "package": "@fontsource/instrument-serif",
+      "version": "5.3.1",
+      "integrity": "sha512-Z1xRLMeqGfl774ebhwMG7LeOjheQVb/y8vonL7stYirkT/tKA506JJr2Pa0gwHBaiYMMf6CN+cw9bpPhBKdhHQ==",
+      "license": "OFL-1.1"
+    }
+  }
+}

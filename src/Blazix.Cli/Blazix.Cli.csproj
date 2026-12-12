@@ -54,6 +54,9 @@
       <EmbeddedResource Include="$(_BlazixRegistry)Setup\Tailwind.targets" LogicalName="Setup/Tailwind.targets" />
       <EmbeddedResource Include="$(_BlazixRegistry)Setup\TailwindWatcher.cs" LogicalName="Setup/TailwindWatcher.cs" />
       <EmbeddedResource Include="$(_BlazixRegistry)Setup\theme.css" LogicalName="Setup/theme.css" />
+      <!-- The theme options' colors and fonts, from shadcn's registry (see their "source"). -->
+      <EmbeddedResource Include="$(_BlazixRegistry)Setup\themes.json" LogicalName="Setup/themes.json" />
+      <EmbeddedResource Include="$(_BlazixRegistry)Setup\fonts.json" LogicalName="Setup/fonts.json" />
       <EmbeddedResource Include="$(_BlazixRegistry)Setup\Vendor\tw-animate.css" LogicalName="Setup/Vendor/tw-animate.css" />
       <EmbeddedResource Include="$(_BlazixRegistry)Setup\Vendor\variants.css" LogicalName="Setup/Vendor/variants.css" />
     </ItemGroup>

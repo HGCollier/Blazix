@@ -6,7 +6,7 @@ Other vendored files keep their own notice at the top of the file: `src/Blazix.R
 
 ## shadcn/ui
 
-The styled components in `src/Blazix.Registry/Components`, the design tokens in `src/Blazix.Registry/Setup/theme.css`, the docs' content and examples, and the vendored `src/Blazix.Registry/Setup/Vendor/variants.css` and `src/Blazix.Registry/Setup/Vendor/typeset.css`.
+The styled components in `src/Blazix.Registry/Components`, the design tokens in `src/Blazix.Registry/Setup/theme.css`, the theme and font choices in `src/Blazix.Registry/Setup/themes.json` and `src/Blazix.Registry/Setup/fonts.json`, the docs' content and examples, and the vendored `src/Blazix.Registry/Setup/Vendor/variants.css` and `src/Blazix.Registry/Setup/Vendor/typeset.css`.
 
 ```
 MIT License

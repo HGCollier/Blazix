@@ -81,8 +81,9 @@ Tokens switch under a `.dark` class, on `<html>` for the whole app or on any ele
 
 ## Fonts
 
-`theme.css` asks for Geist and falls back to the system font. Its top comment shows how to load Geist in the `<head>` of `App.razor`.
-To use another font, load it there and change `--font-sans` in `theme.css`.
+`init` downloads the font (Geist unless `--font` names another) into `wwwroot/fonts`, writes its `@font-face` rules into
+`Styles/Fonts/<font>.css`, and sets `--font-sans` (or `--font-serif`, `--font-mono`) and `--font-heading` in `theme.css`.
+The components' titles use `font-heading`. To use a font of your own, add its `@font-face` rules and change those tokens.
 
 ---
 

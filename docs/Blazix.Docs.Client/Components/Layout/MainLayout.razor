@@ -2,7 +2,9 @@
 @inject IJSRuntime JsRuntime
 
 <TooltipProvider Delay="0">
-    <div data-slot="layout" class="group/layout relative z-10 flex min-h-svh flex-col overscroll-none bg-background">
+    @* A page that fills the window (the typeset builder's designer) keeps the layout to its height, as shadcn's. *@
+    <div data-slot="layout"
+         class="group/layout relative z-10 flex min-h-svh flex-col overscroll-none bg-background has-data-[slot=designer]:h-svh has-data-[slot=designer]:overflow-hidden">
         @* First in the tab order: past the header to the page itself (#main-content, the <main> of each layout). *@
         <a href="#main-content"
            class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md focus:ring-3 focus:ring-ring/50 focus:outline-none">

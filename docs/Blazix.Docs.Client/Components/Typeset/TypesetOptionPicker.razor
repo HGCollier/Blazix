@@ -1,0 +1,48 @@
+@using Blazix.Primitives
+@* A typeset builder control with a few choices: the measure, the size, the leading or the flow (shadcn's option-picker.tsx). *@
+
+<TypesetPicker Class="@Class" IsMobile="IsMobile" Locked="Locked" OnToggleLock="@OnToggleLock" OnClosed="@OnClosed">
+    <TriggerContent>
+        <div class="flex min-w-0 flex-col justify-start pr-8 text-left">
+            <div class="text-xs text-muted-foreground">@Label</div>
+            <div class="line-clamp-1 text-sm font-medium text-foreground">@Options.FirstOrDefault(o => o.Value == Value)?.Label</div>
+        </div>
+        <div class="pointer-events-none absolute top-1/2 right-4 flex size-4 -translate-y-1/2 items-center justify-center text-foreground select-none md:right-2.5">
+            @Icon
+        </div>
+    </TriggerContent>
+    <ChildContent>
+        <MenuRadioGroup Value="@Value" ValueChanged="@OnChange">
+            @foreach (var option in Options)
+            {
+                <TypesetPickerItem Param="@Param" Value="@option.Value">@option.Label</TypesetPickerItem>
+            }
+        </MenuRadioGroup>
+    </ChildContent>
+</TypesetPicker>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The param it sets: "measure", "scale", "leading" or "flow".</summary>
+    [Parameter, EditorRequired] public string Param { get; set; } = "";
+
+    [Parameter, EditorRequired] public IReadOnlyList<TypesetOption> Options { get; set; } = [];
+
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    [Parameter] public EventCallback<string?> OnChange { get; set; }
+
+    /// <summary>The trigger's glyph.</summary>
+    [Parameter] public RenderFragment? Icon { get; set; }
+
+    [Parameter] public bool IsMobile { get; set; }
+
+    [Parameter] public bool Locked { get; set; }
+
+    [Parameter] public EventCallback OnToggleLock { get; set; }
+
+    [Parameter] public EventCallback OnClosed { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}

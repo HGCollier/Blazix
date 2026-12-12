@@ -1,0 +1,25 @@
+@using Blazix.Primitives
+@* A choice in a typeset picker's menu (shadcn's PickerRadioItem). It previews on the specimen while hovered or
+   focused: typeset.js reads its param and value. *@
+
+<MenuRadioItem data-slot="dropdown-menu-radio-item" Value="@Value" data-typeset-param="@Param" data-typeset-value="@Value"
+               class="relative flex cursor-default items-center gap-2 rounded-lg py-1.5 pr-8 pl-2 text-sm font-medium outline-hidden select-none **:text-neutral-100
+                      focus:bg-neutral-600 focus:text-neutral-100 focus:**:text-neutral-100 data-inset:pl-8 [:root.dark_&]:focus:bg-neutral-700/80
+                      pointer-coarse:gap-3 pointer-coarse:py-2.5 pointer-coarse:pl-3 pointer-coarse:text-base data-disabled:pointer-events-none data-disabled:opacity-50
+                      [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
+    <span class="pointer-events-none absolute right-2 flex items-center justify-center" data-slot="dropdown-menu-radio-item-indicator">
+        <MenuRadioItemIndicator>
+            <Icon Data="LucideIcons.Check" class="size-4 pointer-coarse:size-5" />
+        </MenuRadioItemIndicator>
+    </span>
+    @ChildContent
+</MenuRadioItem>
+
+@code {
+    /// <summary>The param the item previews: "body", "scale"...</summary>
+    [Parameter, EditorRequired] public string Param { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

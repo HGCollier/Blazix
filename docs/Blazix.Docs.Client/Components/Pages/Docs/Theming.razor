@@ -32,7 +32,7 @@
         </table>
     </DocsTable>
 
-    <DocsHeading Title="Radius Scale" />
+    <DocsHeading Title="Radius Scale" Id="radius-scale" />
     <p><code>--radius</code> is the base radius token for your theme.</p>
     <p>We derive a small radius scale from it so components can use consistent corner sizes while still sharing a single source of truth.</p>
     <CodeFigure Code="@RadiusCode" Language="css" Title="Styles/theme.css" LineNumbers="true" />
@@ -50,10 +50,80 @@
     <p>You can now use <code>bg-warning</code> and <code>text-warning-foreground</code> in your components.</p>
     <CodeFigure Code="@WarningUsageCode" />
 
-    <DocsHeading Title="Other Themes" />
+    <DocsHeading Title="Base Colors" />
     <p>
-        <code>Styles/theme.css</code> starts with the <code>neutral</code> theme. The variables of any theme that uses the same token
-        names paste straight into <code>:root</code> and <code>.dark</code>.
+        The base color is the grays: the background, the borders, the muted text, and every other token the theme doesn&apos;t color.
+        Pick it with <code>init --base-color</code>, and <code>init</code> writes its tokens into <code>Styles/theme.css</code> and records it as
+        <a href="/docs/blazix-json#basecolor"><code>baseColor</code></a>.
+    </p>
+    <p>The available base colors are: <strong>Neutral</strong>, <strong>Stone</strong>, <strong>Zinc</strong>, <strong>Mauve</strong>, <strong>Olive</strong>, <strong>Mist</strong>, and <strong>Taupe</strong>.</p>
+    <CliCommand Args="init --base-color stone" />
+
+    <DocsHeading Title="Themes" />
+    <p>
+        The theme is the primary color: <code>primary</code>, <code>sidebar-primary</code> and the charts. It&apos;s the base color&apos;s own unless you pick
+        one with <code>init --theme</code>: <strong>Amber</strong>, <strong>Blue</strong>, <strong>Cyan</strong>, <strong>Emerald</strong>, <strong>Fuchsia</strong>,
+        <strong>Green</strong>, <strong>Indigo</strong>, <strong>Lime</strong>, <strong>Orange</strong>, <strong>Pink</strong>, <strong>Purple</strong>, <strong>Red</strong>,
+        <strong>Rose</strong>, <strong>Sky</strong>, <strong>Teal</strong>, <strong>Violet</strong>, or <strong>Yellow</strong>.
+    </p>
+    <p><code>--chart-color</code> takes <code>chart-1</code> to <code>chart-5</code> from another theme, or from the base color. They follow the theme otherwise.</p>
+    <CliCommand Args="init --base-color stone --theme blue --chart-color emerald" />
+
+    <DocsHeading Title="Radius" />
+    <p><code>init --radius</code> sets <code>--radius</code>, and with it the whole <a href="#radius-scale">radius scale</a>:</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Name</th><th><code>--radius</code></th></tr></thead>
+            <tbody>
+                <tr><th scope="row"><code>default</code></th><td><code>0.625rem</code>, the theme&apos;s</td></tr>
+                <tr><th scope="row"><code>none</code></th><td><code>0</code></td></tr>
+                <tr><th scope="row"><code>small</code></th><td><code>0.45rem</code></td></tr>
+                <tr><th scope="row"><code>medium</code></th><td><code>0.625rem</code></td></tr>
+                <tr><th scope="row"><code>large</code></th><td><code>0.875rem</code></td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+
+    <DocsHeading Title="Fonts" />
+    <p>
+        <code>init --font</code> picks the body font, and <code>--font-heading</code> the font of the components&apos; titles: the titles of cards, dialogs,
+        alert dialogs, sheets, drawers, empty states and questionnaires use <code>font-heading</code>. The heading font is the body font unless you pick another. The default is Geist.
+    </p>
+    <p>
+        <code>init</code> self-hosts them, as shadcn does with Fontsource for apps without <code>next/font</code>: it downloads each font&apos;s Fontsource
+        package from npm, at a pinned version checked against its hash, and copies the font&apos;s WOFF2 files and license into
+        <code>wwwroot/fonts/&lt;font&gt;</code> and their <code>@@font-face</code> rules into <code>Styles/Fonts/&lt;font&gt;.css</code>, which
+        <code>Styles/theme.css</code> imports. The browser loads only the subsets a page uses.
+    </p>
+    <CliCommand Args="init --font lora --font-heading geist" />
+    <CodeFigure Code="@FontTokensCode" Language="css" Title="Styles/theme.css" />
+    <p>A serif or monospace body font sets <code>--font-serif</code> or <code>--font-mono</code> instead, and <code>html</code> uses it.</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Name</th><th>Font</th><th>Type</th></tr></thead>
+            <tbody>
+                @foreach (var (name, title, type) in Fonts)
+                {
+                    <tr><th scope="row"><code>@name</code></th><td>@title</td><td>@type</td></tr>
+                }
+            </tbody>
+        </table>
+    </DocsTable>
+
+    <DocsHeading Title="Menu Accent" />
+    <p>
+        <code>init --menu-accent bold</code> makes <code>accent</code> the primary color, so the highlighted items of menus, lists and ghost buttons
+        show in it. The default, <code>subtle</code>, keeps the base color&apos;s.
+    </p>
+
+    <DocsHeading Title="Pointer Cursor" />
+    <p><code>init --pointer</code> gives buttons a pointer cursor. See <a href="/docs/components/button#cursor">Button</a>.</p>
+
+    <DocsHeading Title="Changing the Theme" />
+    <p>
+        <code>init</code> never overwrites <code>Styles/theme.css</code>: it&apos;s yours. To pick again, delete it and <code>Styles/Fonts</code> and run
+        <code>init</code> with the new options, or paste the variables of any theme that uses the same token names into <code>:root</code>
+        and <code>.dark</code>.
     </p>
 </DocsPage>
 
@@ -121,6 +191,46 @@
           --color-warning-foreground: var(--warning-foreground);
         }
         """;
+
+    private const string FontTokensCode = """
+        @import "./Fonts/lora.css";
+        @import "./Fonts/geist.css";
+
+        @theme {
+          --font-serif: 'Lora Variable', serif;
+          --font-heading: 'Geist Variable', sans-serif;
+        }
+        """;
+
+    private static readonly (string Name, string Title, string Type)[] Fonts =
+    [
+        ("geist", "Geist", "Sans"),
+        ("inter", "Inter", "Sans"),
+        ("noto-sans", "Noto Sans", "Sans"),
+        ("nunito-sans", "Nunito Sans", "Sans"),
+        ("figtree", "Figtree", "Sans"),
+        ("roboto", "Roboto", "Sans"),
+        ("raleway", "Raleway", "Sans"),
+        ("dm-sans", "DM Sans", "Sans"),
+        ("public-sans", "Public Sans", "Sans"),
+        ("outfit", "Outfit", "Sans"),
+        ("oxanium", "Oxanium", "Sans"),
+        ("manrope", "Manrope", "Sans"),
+        ("space-grotesk", "Space Grotesk", "Sans"),
+        ("montserrat", "Montserrat", "Sans"),
+        ("ibm-plex-sans", "IBM Plex Sans", "Sans"),
+        ("source-sans-3", "Source Sans 3", "Sans"),
+        ("instrument-sans", "Instrument Sans", "Sans"),
+        ("jetbrains-mono", "JetBrains Mono", "Mono"),
+        ("geist-mono", "Geist Mono", "Mono"),
+        ("noto-serif", "Noto Serif", "Serif"),
+        ("roboto-slab", "Roboto Slab", "Serif"),
+        ("merriweather", "Merriweather", "Serif"),
+        ("lora", "Lora", "Serif"),
+        ("playfair-display", "Playfair Display", "Serif"),
+        ("eb-garamond", "EB Garamond", "Serif"),
+        ("instrument-serif", "Instrument Serif", "Serif"),
+    ];
 
     private const string WarningUsageCode = """
         <div class="bg-warning text-warning-foreground"></div>
