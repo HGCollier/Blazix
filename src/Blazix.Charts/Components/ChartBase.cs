@@ -17,7 +17,9 @@ public abstract partial class ChartBase : IAsyncDisposable
 
     private ChartModel? _model;
     private int _modelVersion = -1;
-    private int _syncedVersion = -1;
+    // The model the browser hit-tests against. Every new model is sent, including one the chart's own parameters
+    // rebuilt (a new width, say) without a new version.
+    private ChartModel? _syncedModel;
     private ElementReference _wrapper;
     private IJSObjectReference? _module;
     private DotNetObjectReference<ChartInterop>? _interop;
@@ -268,7 +270,7 @@ public abstract partial class ChartBase : IAsyncDisposable
         {
             return;
         }
-        var needsSync = _syncedVersion != _modelVersion || Context.HasPendingMeasurements;
+        var needsSync = !ReferenceEquals(_syncedModel, _model) || Context.HasPendingMeasurements;
         if (!needsSync)
         {
             return;
@@ -285,7 +287,7 @@ public abstract partial class ChartBase : IAsyncDisposable
                 Hit = BuildHitModel(_model),
                 Tooltip = BuildTooltipSettings(),
             };
-            _syncedVersion = _modelVersion;
+            _syncedModel = _model;
             var result = await controller.InvokeAsync<SyncResult?>("sync", payload);
             if (_disposed || result is null)
             {
