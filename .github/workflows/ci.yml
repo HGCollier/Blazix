@@ -24,6 +24,20 @@ jobs:
           global-json-file: global.json
       - run: dotnet build -c Release
 
+  # The oldest SDK global.json allows, so what add copies builds for people who haven't updated theirs. In a folder of
+  # its own: global.json would pick the runner's newer ones.
+  oldest-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.100
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+      - run: test "$(dotnet --version)" = 10.0.100
+      - run: dotnet build -c Release
+
   # Its own job, on both kinds of file system: the CLI writes paths, links and line endings.
   test:
     strategy:
