@@ -52,8 +52,11 @@ internal static partial class Theme
         return new ThemeChoices(baseColor, theme, chartColor, choices["radius"], font, choices["fontHeading"], choices["menuAccent"], options.Pointer);
     }
 
+    /// <summary>The base colors, as themes.json lists them.</summary>
+    public static IEnumerable<string> BaseColorNames => BaseColors.Select(kv => kv.Key);
+
     /// <summary>The themes a base color takes: its own, and the colored ones.</summary>
-    private static List<string> ThemesFor(string baseColor) => [baseColor, .. Themes.Select(kv => kv.Key)];
+    public static List<string> ThemesFor(string baseColor) => [baseColor, .. Themes.Select(kv => kv.Key)];
 
     private static string Pick(string value, IEnumerable<string> allowed, string what, string context = "")
     {
@@ -116,7 +119,7 @@ internal static partial class Theme
         return Replace(css, DefaultSummary, Summary(choices, style), "the header's summary");
     }
 
-    /// <summary>The header comment's first line, which gives the choices.</summary>
+    /// <summary>The header comment's first line, which gives the choices (<see cref="ReadChoices"/> reads them back).</summary>
     private static string Summary(ThemeChoices c, string style)
     {
         var parts = new List<string> { $"style \"{style}\"", $"base color \"{c.BaseColor}\"", $"theme \"{c.Theme}\"" };
@@ -153,6 +156,52 @@ internal static partial class Theme
         }
         return string.Concat(lines.Select(line => line + "\n"));
     }
+
+    /// <summary>
+    /// The choices a theme.css init or apply wrote was made with, from its header comment (see <see cref="Summary"/>): apply
+    /// --only keeps the ones it doesn't change. Null when the header doesn't give them, as before 0.11.0.
+    /// </summary>
+    public static ThemeChoices? ReadChoices(string css)
+    {
+        var start = css.IndexOf("Design tokens for Blazix components:", StringComparison.Ordinal);
+        var end = start < 0 ? -1 : css.IndexOf(".\n", start, StringComparison.Ordinal);
+        if (end < 0)
+        {
+            return null;
+        }
+        var summary = Whitespace.Replace(css[start..end], " ");
+        var baseColor = Quoted("base color");
+        var theme = Quoted("(?<!chart color )theme");
+        var font = BodyFont.Match(summary) is { Success: true } body ? FontNamed(body.Groups["title"].Value) : null;
+        if (baseColor is null || theme is null || font is null)
+        {
+            return null;
+        }
+        var heading = HeadingFont.Match(summary) is { Success: true } h ? FontNamed(h.Groups["title"].Value) : "inherit";
+        return heading is null
+            ? null
+            : new ThemeChoices(baseColor, theme, Quoted("chart color") ?? theme, Quoted("radius") ?? "default", font, heading,
+                Quoted("menu accent") ?? "subtle", summary.Contains("pointer cursor", StringComparison.Ordinal));
+
+        string? Quoted(string name)
+        {
+            var pattern = $"""
+                \b{name} "(?<value>[^"]+)"
+                """;
+            return Regex.Match(summary, pattern, RegexOptions.None, TimeSpan.FromSeconds(1)) is { Success: true } m ? m.Groups["value"].Value : null;
+        }
+
+        static string? FontNamed(string title) => Fonts.Names.FirstOrDefault(name => Fonts.Get(name).Title == title.Trim());
+    }
+
+    [GeneratedRegex(@"\s+", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Whitespace { get; }
+
+    [GeneratedRegex(@"(?<!heading )\bfont (?<title>[^,]+)", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex BodyFont { get; }
+
+    [GeneratedRegex(@"\bheading font (?<title>[^,]+)", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HeadingFont { get; }
 
     private const string DefaultSummary = "  Design tokens for Blazix components: style \"nova\", base color \"neutral\", theme \"neutral\", font Geist.\n";
     private const string HeaderEnd = "*/\n\n";

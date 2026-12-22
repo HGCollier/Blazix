@@ -1,0 +1,123 @@
+@page "/view/create/preview-02"
+@layout CreateViewLayout
+@implements IAsyncDisposable
+@using Blazix.Docs.Components.Typeset
+@inject IJSRuntime JsRuntime
+@inject NavigationManager Navigation
+@* The create page's preview, which the page frames (shadcn's /preview/[base]/[name]): the components in the choices of
+   the URL's preset code, and then of the page's messages. As shadcn's, the components keep their cn-* markers, and
+   create.css (shadcn's style-registry.css) has every style's rules for them under the style's class, which
+   create-preview.js puts on <body>, along with the menu color's classes on the menus. The icon library, and the style
+   for the cards that draw it themselves, are cascading values, so a change to them renders those parts again in
+   place. The colors, radius and fonts are the theme's tokens, in the style element below. The prerender can't see the
+   URL, so the frame shows nothing until WebAssembly runs. One literal route each, so the prerender saves every
+   preview. *@
+
+<PageTitle>Create - Blazix</PageTitle>
+<HeadContent>
+    <link rel="stylesheet" href="@Assets["create.css"]" />
+</HeadContent>
+
+@if (_params is { } p)
+{
+    <style>@CreateModel.ThemeCss(p)</style>
+    @foreach (var stylesheet in new[] { p.Font, p.FontHeading }.Select(CreateModel.FindFont).OfType<TypesetFont>().Select(f => f.Stylesheet).Distinct())
+    {
+        <link rel="stylesheet" href="@stylesheet" />
+    }
+    @* After the style's class is on <body>, which the components' classes need, as shadcn's DesignSystemProvider
+       renders nothing before. *@
+    @if (_ready)
+    {
+        <CascadingValue Name="Style" Value="p.Style">
+            <CascadingValue Name="IconLibrary" Value="p.IconLibrary">
+                <div class="relative bg-background">
+                    <Preview02 />
+                </div>
+            </CascadingValue>
+        </CascadingValue>
+    }
+}
+
+@code {
+    private CreateParams? _params;
+    private bool _ready;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _handle;
+    private DotNetObjectReference<CreatePreviewPage>? _self;
+
+    protected override void OnInitialized()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            return;
+        }
+        var query = new Uri(Navigation.Uri).Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Select(pair => pair.Split('=', 2))
+            .GroupBy(parts => Uri.UnescapeDataString(parts[0]))
+            .ToDictionary(group => group.Key, group => Uri.UnescapeDataString(group.First().ElementAtOrDefault(1) ?? ""));
+        _params = CreateParams.Parse(query.GetValueOrDefault);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !RendererInfo.IsInteractive)
+        {
+            return;
+        }
+        _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./" + Assets["create-preview.js"]);
+        _self = DotNetObjectReference.Create(this);
+        _handle = await _module.InvokeAsync<IJSObjectReference>("connect", _self);
+        await SyncBodyAsync();
+        _ready = true;
+        StateHasChanged();
+    }
+
+    /// <summary>The page's choices, as typeset.js sends them: each key's value.</summary>
+    [JSInvokable]
+    public async Task Apply(Dictionary<string, string> values)
+    {
+        // In the keys' order, the base color before the theme it takes, the body font before the heading's.
+        var next = CreateParams.Keys.Aggregate(CreateParams.Default with { Item = _params?.Item ?? CreateParams.Default.Item },
+            (p, key) => p.With(key, values.GetValueOrDefault(key)));
+        if (next == _params)
+        {
+            return;
+        }
+        _params = next;
+        StateHasChanged();
+        await SyncBodyAsync();
+    }
+
+    // The style's class on <body>, as shadcn's, for create.css and the preview's style-* variants, also on what opens in
+    // portals; and the menu color, which create-preview.js gives the menus as shadcn's DesignSystemProvider does.
+    private async Task SyncBodyAsync()
+    {
+        if (_handle is not null && _params is { } p)
+        {
+            await _handle.InvokeVoidAsync("setBody", $"style-{p.Style}", $"base-color-{p.BaseColor}");
+            await _handle.InvokeVoidAsync("setMenuColor", p.MenuColor);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_handle is not null)
+            {
+                await _handle.InvokeVoidAsync("dispose");
+                await _handle.DisposeAsync();
+            }
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is gone, and its listeners with it.
+        }
+        _self?.Dispose();
+    }
+}

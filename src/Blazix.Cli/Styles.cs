@@ -69,6 +69,26 @@ internal static partial class Styles
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Every style's markers as CSS rules under the style's class, as shadcn's style files (registry/styles/style-nova.css)
+    /// write them, for the docs' create page: its preview keeps the markers, and changes style with the class on
+    /// <c>&lt;body&gt;</c>, as shadcn's does.
+    /// </summary>
+    public static string PreviewCss()
+    {
+        var css = new StringBuilder();
+        foreach (var style in Names)
+        {
+            css.Append(".style-").Append(style).Append(" {\n");
+            foreach (var (marker, classes) in Map(style).Where(m => m.Value.Length > 0))
+            {
+                css.Append("  .").Append(marker).Append(" {\n    @apply ").Append(classes).Append(";\n  }\n");
+            }
+            css.Append("}\n");
+        }
+        return css.ToString();
+    }
+
     // The strings with markers to give classes.
     private static List<(int Start, int End)> Spans(string source)
     {

@@ -1,0 +1,9 @@
+/* Compiled by Blazix.Docs.csproj into wwwroot/create.css, which only the create page's preview loads (CreatePreviewPage),
+   as shadcn's preview loads its style-registry.css. Edit this file, not the output. */
+/* Each style's rules for the cn-* markers of the registry's components, which the preview renders, under the style's
+   class, which the preview puts on <body> (written on build by Blazix.Docs.csproj, from the style maps `add` uses). In
+   the base layer, as shadcn's, so the components' own classes win. */
+@import "./Generated/styles.css" layer(base);
+
+/* app.css's theme and variants, without its rules, which the preview has from app.css itself. */
+@reference "./app.css";

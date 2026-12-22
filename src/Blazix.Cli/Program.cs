@@ -3,6 +3,7 @@ using Blazix.Cli;
 
 // blazix: copies styled components into a Blazor project.
 //   init                 set up Tailwind (no Node), theme tokens, Blazix.Primitives, the icon package and usings
+//   apply <preset>       restyle the project with a preset from https://blazix-ui.com/create
 //   add <item...>|--all  copy components (and their dependencies) into your project, with their icon package
 //   diff [item...]       preview what add --overwrite would change in your components
 //   list                 show what's available
@@ -20,6 +21,7 @@ try
     return args switch
     {
         ["init", .. var rest] => Commands.Init(Options.Parse(rest), version),
+        ["apply", .. var rest] => Commands.Apply(Options.Parse(rest), version),
         ["add", .. var rest] => Commands.Add(Options.Parse(rest), version),
         ["diff", .. var rest] => Commands.Diff(Options.Parse(rest), version),
         ["list", .. var rest] => Commands.List(Options.Parse(rest)),
@@ -32,6 +34,7 @@ try
         ["rtl-copy", var from, var to, var ns] => Commands.RegistryCopy(from, to, ns, rtl: true),
         ["copy", var from, var to, var ns] => Commands.RegistryCopy(from, to, ns, rtl: false),
         ["copy", var from, var to, var ns, var style] => Commands.RegistryCopy(from, to, ns, rtl: false, Styles.Pick(style)),
+        ["style-css", var to] => Commands.StyleCss(to),
         ["--version"] => Print(version),
         _ => Print(Commands.Usage),
     };

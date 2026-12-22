@@ -1,0 +1,67 @@
+@using Blazix.Charts
+
+<Card>
+    <CardHeader>
+        <CardTitle>Stock Performance</CardTitle>
+        <CardDescription>6-month price history.</CardDescription>
+    </CardHeader>
+    <CardContent Class="flex flex-col gap-4">
+        <FieldGroup>
+            <Field>
+                <FieldLabel for="ticker-select">Ticker</FieldLabel>
+                <Combobox Items="Tickers" Value="@_ticker" ValueChanged="@(value => _ticker = value ?? _ticker)">
+                    <ComboboxInput id="ticker-select" Placeholder="Search ticker..." />
+                    <ComboboxContent>
+                        <ComboboxEmpty>No tickers found.</ComboboxEmpty>
+                        <ComboboxList>
+                            <Template Context="item">
+                                <ComboboxItem Value="@item">@item</ComboboxItem>
+                            </Template>
+                        </ComboboxList>
+                    </ComboboxContent>
+                </Combobox>
+            </Field>
+        </FieldGroup>
+        <Separator Class="style-sera:hidden" />
+        <ChartContainer Config="ChartConfig" Class="h-[200px] w-full">
+            <AreaChart AccessibilityLayer="true" Data="Data" Margin="new Margin(8, 0, 0, 0)">
+                <defs>
+                    <linearGradient id="fillPrice" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="var(--color-price)" stop-opacity="0.3" />
+                        <stop offset="100%" stop-color="var(--color-price)" stop-opacity="0.05" />
+                    </linearGradient>
+                </defs>
+                <CartesianGrid Vertical="false" StrokeDasharray="3 3" />
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" HideLabel="true" />
+                    </Content>
+                </ChartTooltip>
+                <Area Type="CurveType.Monotone" DataKey="price" Stroke="var(--color-price)" StrokeWidth="2" Fill="url(#fillPrice)" />
+            </AreaChart>
+        </ChartContainer>
+    </CardContent>
+</Card>
+
+@code {
+    private sealed record Price(string Month, int Value);
+
+    private static readonly string[] Tickers = ["VOO", "VIG", "AAPL", "MSFT", "GOOGL", "AMZN", "TSLA"];
+
+    private static readonly Dictionary<string, Price[]> ChartData = new()
+    {
+        ["VOO"] = [new Price("Jan", 412), new Price("Feb", 438), new Price("Mar", 395), new Price("Apr", 450), new Price("May", 420), new Price("Jun", 462)],
+        ["AAPL"] = [new Price("Jan", 185), new Price("Feb", 210), new Price("Mar", 172), new Price("Apr", 198), new Price("May", 178), new Price("Jun", 215)],
+    };
+
+    private static readonly Price[] DefaultData = [new("Jan", 100), new("Feb", 118), new("Mar", 95), new("Apr", 125), new("May", 108), new("Jun", 130)];
+
+    private static readonly ChartConfig ChartConfig = new()
+    {
+        ["price"] = new ChartConfigItem { Label = "Price", Color = "var(--chart-1)" },
+    };
+
+    private string _ticker = "VOO";
+
+    private Price[] Data => ChartData.GetValueOrDefault(_ticker, DefaultData);
+}

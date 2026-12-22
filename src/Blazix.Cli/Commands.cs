@@ -10,9 +10,10 @@ internal static partial class Commands
         blazix — copy Blazix components into your Blazor project as source you own.
 
         Usage:
-          blazix init [--project <path>] [--dir Components/UI] [--style <name>] [--rtl] [--icon-library <name>]
+          blazix init [--project <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <name>]
                       [--skip-package] [--keep-bootstrap] [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>]
                       [--font <name>] [--font-heading <name>] [--menu-accent subtle|bold] [--menu-color <name>] [--pointer]
+          blazix apply <preset> [--only theme,font] [--yes] [--project <path>] [--skip-package]
           blazix add <item...> | --all [--project <path>] [--overwrite] [--skip-package]
           blazix diff [item...] [--project <path>]
           blazix list [--project <path>]
@@ -21,6 +22,15 @@ internal static partial class Commands
           blazix docs [item...] [--md | --json]
           blazix migrate rtl [path] [--project <path>] [--yes]
           blazix migrate icons [path] [--from <name>] [--to <name>] [--yes] [--project <path>]
+
+        --preset gives init a preset's choices: a code from https://blazix-ui.com/create (shadcn's codes work too), the
+        create page's URL, or a style's name (nova, vega, maia, lyra, mira, luma, sera, rhea), with the icons and fonts it
+        comes with. An option given as well wins over the preset's choice.
+
+        apply gives a project a preset's look: it rewrites Styles/theme.css, and adds the components you've added again,
+        overwriting them, in the preset's style, icons and menus. It confirms first (--yes skips that): commit or stash your
+        changes before, so you can go back. --only theme rewrites theme.css's colors, radius and menu accent, and --only font
+        its fonts, and leave the rest, the components too.
 
         --style sets "style" in blazix.json: the look add gives the components, one of shadcn's styles. nova (the default),
         vega, maia, lyra, mira, luma, rhea, sera. Components you've already added keep theirs: add --overwrite restyles them.
@@ -42,9 +52,9 @@ internal static partial class Commands
         pink, purple, red, rose, sky, teal, violet, yellow), the chart colors (the theme's, or one of those), the radius
         (default, none, small, medium, large), the body font and the titles' font (geist by default; see
         https://blazix-ui.com/docs/theming#fonts), whether highlighted menu items are subtle or bold (the primary color),
-        and a pointer cursor on buttons. As on shadcn's create page, Lyra and Sera are square (radius none), Rhea has no large
+        and a pointer cursor on buttons. As on the create page, Lyra and Sera are square (radius none), Rhea has no large
         radius, and translucent menus take the subtle accent. init downloads the fonts from npm into wwwroot/fonts. It never
-        overwrites an existing theme.css: delete it, and Styles/Fonts, to pick again.
+        overwrites an existing theme.css: apply --preset rewrites it, or delete it, and Styles/Fonts, to pick again.
 
         fonts installs fonts for your own styles, such as a typeset (https://blazix-ui.com/typeset), as init installs the
         theme's: into wwwroot/fonts, with their @font-face rules in Styles/Fonts/<font>.css for Styles/app.css to import.
@@ -88,9 +98,10 @@ internal static partial class Commands
             Console.WriteLine($"  Tailwind runs in {styles.Name}, the host that serves {project.Name}'s pages");
         }
 
-        // 0. The style, the menus and the theme, checked, and the theme's fonts, downloaded, before init writes anything:
-        //    theme.css is the app's, which init writes once and never overwrites. Running init again keeps the style and the
-        //    menus unless options change them.
+        // 0. The preset, the style, the menus and the theme, checked, and the theme's fonts, downloaded, before init writes
+        //    anything: theme.css is the app's, which init writes once and never overwrites (apply does). Running init again
+        //    keeps the style and the menus unless options change them.
+        options = WithPreset(options);
         var configPath = Path.Combine(project.Directory, ConfigFile);
         var existing = File.Exists(configPath) ? JsonNode.Parse(File.ReadAllText(configPath)) : null;
         var style = Styles.Pick(options.Style ?? (string?)existing?["style"]);
@@ -101,20 +112,14 @@ internal static partial class Commands
         {
             if (Theme.Requested(options))
             {
-                throw new CliException("Styles/theme.css exists, and init never overwrites it. For another theme, delete it and Styles/Fonts, "
-                    + "and run init again with the options.");
+                throw new CliException("Styles/theme.css exists, and init never overwrites it. For another theme, run apply --preset, which "
+                    + "rewrites it, or delete it and Styles/Fonts, and run init again with the options.");
             }
         }
         else
         {
             theme = Theme.Resolve(options, style, menuColor);
-            using var http = new HttpClient();
-            foreach (var name in theme.FontHeading == "inherit" ? [theme.Font] : new[] { theme.Font, theme.FontHeading })
-            {
-                var font = Fonts.Get(name);
-                Console.WriteLine($"  downloading {font.Title} ({font.Package} {font.Version})");
-                fonts.Add((font, Fonts.Download(font, http, "Styles/theme.css imports it")));
-            }
+            fonts = DownloadFonts(theme);
         }
 
         // 1. Tailwind without Node: MSBuild targets + dev-time watcher. The watcher is a hosted service,
@@ -159,16 +164,7 @@ internal static partial class Commands
         }
         else
         {
-            foreach (var (font, files) in fonts)
-            {
-                foreach (var (path, bytes) in files.Assets)
-                {
-                    styles.WriteBytes(path, bytes);
-                }
-                Console.WriteLine($"  wrote wwwroot/fonts/{font.Name} ({files.Assets.Count} files)");
-                styles.WriteFile($"Styles/Fonts/{font.Name}.css", files.Css);
-            }
-            styles.WriteFile("Styles/theme.css", Theme.Css(theme, style));
+            WriteTheme(styles, theme, style, fonts);
         }
         var clientSources = "";
         if (styles != project)
@@ -1041,6 +1037,22 @@ internal static partial class Commands
             {
                 File.WriteAllText(target, content);
             }
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// Writes every style's rules for the markers, which the docs' create page has Tailwind compile for its preview: that
+    /// renders the registry's own components, which keep the markers, as shadcn's renders its base registry. Its classes
+    /// are the ones <c>add</c> writes, from the same maps.
+    /// </summary>
+    public static int StyleCss(string to)
+    {
+        var content = Styles.PreviewCss();
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(to))!);
+        if (!File.Exists(to) || File.ReadAllText(to) != content)
+        {
+            File.WriteAllText(to, content);
         }
         return 0;
     }

@@ -1,0 +1,118 @@
+@* shadcn's open-preset.tsx: opens a preset code someone pasted, with or without the CLI's flag. It's a
+   dialog, and a drawer on a phone. The create page's menu opens it too, so the page owns whether it's open. *@
+
+@if (IsMobile)
+{
+    <Drawer Open="@Open" OpenChanged="@OnOpenChangedAsync">
+        <DrawerTrigger>
+            <Render Context="trigger">
+                <Button @attributes="trigger.Attributes" Variant="ButtonVariant.Outline" Class="@TriggerClasses">@Label</Button>
+            </Render>
+        </DrawerTrigger>
+        <DrawerContent Class="dark rounded-t-2xl!">
+            <DrawerHeader>
+                <DrawerTitle Class="text-xl">@Title</DrawerTitle>
+                <DrawerDescription>@Description</DrawerDescription>
+            </DrawerHeader>
+            <form @onsubmit="SubmitAsync">
+                <div class="px-4 py-2">@Fields</div>
+                <DrawerFooter>
+                    <Button Type="ButtonType.Submit" Class="h-10" Disabled="@(_code is null)">Open</Button>
+                    <DrawerClose>
+                        <Render Context="close">
+                            <Button @attributes="close.Attributes" Variant="ButtonVariant.Outline" Class="h-10">Cancel</Button>
+                        </Render>
+                    </DrawerClose>
+                </DrawerFooter>
+            </form>
+        </DrawerContent>
+    </Drawer>
+}
+else
+{
+    <Dialog Open="@Open" OpenChanged="@OnOpenChangedAsync">
+        <DialogTrigger>
+            <Render Context="trigger">
+                <Button @attributes="trigger.Attributes" Variant="ButtonVariant.Outline" Class="@TriggerClasses">@Label</Button>
+            </Render>
+        </DialogTrigger>
+        <DialogContent Class="dark">
+            <form @onsubmit="SubmitAsync">
+                <DialogHeader>
+                    <DialogTitle>@Title</DialogTitle>
+                    <DialogDescription>@Description</DialogDescription>
+                </DialogHeader>
+                <div class="py-4">@Fields</div>
+                <DialogFooter>
+                    <DialogClose>
+                        <Render Context="close">
+                            <Button @attributes="close.Attributes" Variant="ButtonVariant.Outline">Cancel</Button>
+                        </Render>
+                    </DialogClose>
+                    <Button Type="ButtonType.Submit" Disabled="@(_code is null)">Open</Button>
+                </DialogFooter>
+            </form>
+        </DialogContent>
+    </Dialog>
+}
+
+@code {
+    private const string Example = "b2D0wqNxT";
+    private const string Title = "Open Preset";
+    private const string Description = "Paste a preset code to load a saved configuration.";
+
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>Runs with the code to open.</summary>
+    [Parameter] public EventCallback<string> OnOpenPreset { get; set; }
+
+    [Parameter] public bool IsMobile { get; set; }
+
+    [Parameter] public string Label { get; set; } = "Open Preset";
+
+    [Parameter] public string? Class { get; set; }
+
+    private string _input = "";
+    private string? _code;
+
+    private bool IsInvalid => _input.Trim().Length > 0 && _code is null;
+
+    private string TriggerClasses =>
+        Cn("touch-manipulation bg-transparent! px-2! py-0! text-sm! transition-none select-none hover:bg-muted! pointer-coarse:h-10!", Class);
+
+    private RenderFragment Fields =>
+        @<Field data-invalid="@(IsInvalid ? "true" : null)">
+            <FieldLabel for="preset-code" Class="sr-only">Preset code</FieldLabel>
+            <FieldContent>
+                <Input id="preset-code" Value="@_input" ValueChanged="@OnInput" placeholder="@($"{Example} or --preset {Example}")"
+                       autocapitalize="none" autocorrect="off" spellcheck="false" aria-invalid="@(IsInvalid ? "true" : null)" Class="h-10 md:h-8" />
+            </FieldContent>
+        </Field>;
+
+    private void OnInput(string? value)
+    {
+        _input = value ?? "";
+        _code = CreateParams.ParsePresetInput(_input);
+    }
+
+    private async Task OnOpenChangedAsync(bool open)
+    {
+        if (!open)
+        {
+            OnInput("");
+        }
+        await OpenChanged.InvokeAsync(open);
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_code is not { } code)
+        {
+            return;
+        }
+        await OnOpenPreset.InvokeAsync(code);
+        await OnOpenChangedAsync(false);
+    }
+}

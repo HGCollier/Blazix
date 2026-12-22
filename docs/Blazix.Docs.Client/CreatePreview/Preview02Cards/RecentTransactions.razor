@@ -1,0 +1,67 @@
+<Card>
+    <CardHeader>
+        <CardTitle>Recent Transactions</CardTitle>
+        <CardDescription>Your latest account activity.</CardDescription>
+        <CardAction>
+            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm">View All</Button>
+        </CardAction>
+    </CardHeader>
+    <CardContent>
+        <Table>
+            <TableBody>
+                @foreach (var t in Transactions)
+                {
+                    <TableRow @key="t.Name">
+                        <TableCell Class="w-10">
+                            <div class="flex size-10 items-center justify-center rounded-lg bg-muted">
+                                <PreviewIcon Lucide="t.Lucide" Tabler="t.Tabler" Hugeicons="t.Hugeicons" Phosphor="t.Phosphor" Remixicon="t.Remixicon" FontAwesome="t.FontAwesome" class="size-4 shrink-0" />
+                            </div>
+                        </TableCell>
+                        <TableCell>
+                            <div class="flex flex-col">
+                                <span class="font-medium">@t.Name</span>
+                                <span class="text-sm text-muted-foreground">@t.Category</span>
+                            </div>
+                        </TableCell>
+                        <TableCell Class="text-sm text-muted-foreground">@t.Date</TableCell>
+                        <TableCell Class="text-right">
+                            <span class="@Cn("text-sm font-semibold tabular-nums", t.AmountClass)">@t.Amount</span>
+                        </TableCell>
+                        <TableCell Class="w-8">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger>
+                                    <Render>
+                                        <Button @attributes="context.Attributes" Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSm">
+                                            <PreviewIcon Lucide="@LucideIcons.Ellipsis" Tabler="@TablerIcons.DotsVertical" Hugeicons="@HugeiconsIcons.MoreVerticalCircle01" Phosphor="@PhosphorIcons.DotsThree" Remixicon="@RemixIcons.More2Line" FontAwesome="@FontAwesomeIcons.Solid.Ellipsis" />
+                                        </Button>
+                                    </Render>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent Align="Align.End">
+                                    <DropdownMenuItem>View details</DropdownMenuItem>
+                                    <DropdownMenuItem>Add note</DropdownMenuItem>
+                                    <DropdownMenuItem>Categorize</DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem>Dispute</DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </TableCell>
+                    </TableRow>
+                }
+            </TableBody>
+        </Table>
+    </CardContent>
+</Card>
+
+@code {
+    private sealed record Transaction(IconData Lucide, IconData Tabler, IconData Hugeicons, IconData Phosphor, IconData Remixicon, IconData FontAwesome, string Name, string Category,
+        string Date, string Amount, string? AmountClass = null);
+
+    private static readonly Transaction[] Transactions =
+    [
+        new(LucideIcons.Coffee, TablerIcons.Coffee, HugeiconsIcons.Coffee01, PhosphorIcons.Coffee, RemixIcons.CupLine, FontAwesomeIcons.Solid.MugHot, "Blue Bottle Coffee", "Food & Drink", "Today, 10:24 AM", "-$6.50"),
+        new(LucideIcons.ShoppingCart, TablerIcons.ShoppingCart, HugeiconsIcons.ShoppingCart01, PhosphorIcons.ShoppingCart, RemixIcons.ShoppingCartLine, FontAwesomeIcons.Solid.CartShopping, "Whole Foods Market", "Groceries", "Yesterday", "-$142.30"),
+        new(LucideIcons.Wallet, TablerIcons.Wallet, HugeiconsIcons.Wallet01, PhosphorIcons.Wallet, RemixIcons.WalletLine, FontAwesomeIcons.Solid.Wallet, "Stripe Payout", "Income", "Oct 12", "+$4,200.00", "text-emerald-500"),
+        new(LucideIcons.Car, TablerIcons.Car, HugeiconsIcons.Car01, PhosphorIcons.Car, RemixIcons.CarLine, FontAwesomeIcons.Solid.Car, "Uber Technologies", "Transport", "Oct 11", "-$24.10"),
+        new(LucideIcons.Tv, TablerIcons.DeviceTv, HugeiconsIcons.Tv01, PhosphorIcons.Television, RemixIcons.TvLine, FontAwesomeIcons.Solid.Tv, "Netflix Subscription", "Entertainment", "Oct 10", "-$19.99"),
+    ];
+}

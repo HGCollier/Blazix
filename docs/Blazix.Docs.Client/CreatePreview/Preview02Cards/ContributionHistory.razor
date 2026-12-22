@@ -1,0 +1,59 @@
+@using Blazix.Charts
+
+<Card>
+    <CardHeader>
+        <CardTitle>Contribution History</CardTitle>
+        <CardDescription>Last 6 months of activity</CardDescription>
+    </CardHeader>
+    <CardContent>
+        <ChartContainer Config="ChartConfig" Class="h-[200px] w-full">
+            <BarChart AccessibilityLayer="true" Data="ChartData" Margin="new Margin(8, 0, 0, 0)">
+                <XAxis DataKey="month" TickLine="false" TickMargin="8" AxisLine="false" />
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" HideLabel="true" Class="min-w-40" />
+                    </Content>
+                </ChartTooltip>
+                <Bar DataKey="amount" Fill="var(--color-amount)" Radius="@(IsRounded ? new double[] { 6, 6, 0, 0 } : 0)" MaxBarSize="40" />
+            </BarChart>
+        </ChartContainer>
+    </CardContent>
+    <CardContent>
+        <div class="grid w-full grid-cols-1 gap-3 md:grid-cols-2">
+            <Item Variant="ItemVariant.Muted" Class="flex-col items-stretch">
+                <ItemContent Class="gap-1">
+                    <ItemDescription Class="text-xs font-medium tracking-wider text-muted-foreground uppercase">Upcoming</ItemDescription>
+                    <span class="cn-font-heading text-lg font-semibold">May 25, 2024</span>
+                    <span class="text-sm text-muted-foreground">$1,000 scheduled</span>
+                </ItemContent>
+            </Item>
+            <Item Variant="ItemVariant.Muted" Class="flex-col items-stretch">
+                <ItemContent Class="gap-1">
+                    <ItemDescription Class="text-xs font-medium tracking-wider text-muted-foreground uppercase">Auto-Save Plan</ItemDescription>
+                    <span class="cn-font-heading text-lg font-semibold">Accelerated</span>
+                    <span class="text-sm text-muted-foreground">Recurring weekly</span>
+                </ItemContent>
+            </Item>
+        </div>
+    </CardContent>
+    <CardFooter>
+        <Button Class="w-full">View Full Report</Button>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record Contribution(string Month, int Amount);
+
+    private static readonly Contribution[] ChartData =
+        [new("Dec", 800), new("Jan", 1100), new("Feb", 900), new("Mar", 1300), new("Apr", 750), new("May", 1400)];
+
+    private static readonly ChartConfig ChartConfig = new()
+    {
+        ["amount"] = new ChartConfigItem { Label = "Contribution", Color = "var(--chart-2)" },
+    };
+
+    // The style picked (CreatePreviewPage), whose change renders the card again.
+    [CascadingParameter(Name = "Style")] private string? Style { get; set; }
+
+    private bool IsRounded => Style is not ("lyra" or "sera");
+}

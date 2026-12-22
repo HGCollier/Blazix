@@ -4,7 +4,8 @@
       The registry's components as `blazix add` copies them in the nova style (and Lucide icons), in the namespace
       Blazix.Registry.Nova: most of the docs render these, like shadcn's generated apps/v4/styles/base-nova/, and show
       them in their installation steps in the registry's namespace. The registry's own files mark each styled part with
-      a cn-* class that only add swaps for the style's classes, so rendering those would show none of the style. Generated into
+      a cn-* class that only add swaps for the style's classes, so rendering those would show none of the style; the
+      create page's preview renders them with every style's rules for the classes, as shadcn's does. Generated into
       Components/ (ignored by git) on every build by the CLI's copy, from src/Blazix.Registry/Components, so edit those,
       not these. The blocks' pages are Blazix.Registry.Nova.Components.Blocks.Login01.Login and so on.
     -->

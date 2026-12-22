@@ -17,6 +17,9 @@
 @source "../../Blazix.Registry.Luma/Generated";
 /* The same components as `add` copies them with "rtl": true, which the RTL examples use (generated on build). */
 @source "../../Blazix.Registry.Rtl/Generated";
+/* The registry's own components, with their cn-* markers, which the create preview renders: their own classes are here,
+   and create.css has the markers'. */
+@source "../../../src/Blazix.Registry/Components";
 /* The pages, examples and site, in the WebAssembly client. */
 @source "../../Blazix.Docs.Client";
 @source not "../bin";
@@ -24,11 +27,23 @@
 @source not "../../Blazix.Docs.Client/bin";
 @source not "../../Blazix.Docs.Client/obj";
 
-/* The components mark their titles cn-font-heading, which add writes as font-heading. The home page's cards,
-   ported from shadcn's, keep the marker in their own markup, as shadcn's do, so here it's the utility. */
+/* The components mark their titles cn-font-heading, which add writes as font-heading. The cards the home page and the
+   create preview port from shadcn's keep the marker in their own markup, as shadcn's do, and so do the create preview's
+   components, so here it's the utility. */
 @utility cn-font-heading {
     font-family: var(--font-heading), sans-serif;
 }
+
+/* The create preview's variants for one style, as shadcn's (style-lyra:md:w-[2600px]): the frame puts the style's class on
+   <body>. */
+@custom-variant style-vega (&:where(.style-vega *));
+@custom-variant style-nova (&:where(.style-nova *));
+@custom-variant style-maia (&:where(.style-maia *));
+@custom-variant style-lyra (&:where(.style-lyra *));
+@custom-variant style-mira (&:where(.style-mira *));
+@custom-variant style-luma (&:where(.style-luma *));
+@custom-variant style-sera (&:where(.style-sera *));
+@custom-variant style-rhea (&:where(.style-rhea *));
 
 /* RTL examples show in the language picked, in its own typeface as shadcn's do (Geist has no Arabic or Hebrew, so the
    browser would fall back to a system font of a different size). Google Fonts serves only the subsets a page uses. */

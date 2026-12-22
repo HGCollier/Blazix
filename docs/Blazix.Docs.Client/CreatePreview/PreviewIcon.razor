@@ -1,0 +1,28 @@
+@* An icon of the create page's preview (shadcn's icon-placeholder.tsx): named in each library the page offers, it draws
+   the one picked (CreatePreviewPage's "IconLibrary"). *@
+<Icon Data="@Drawing" @attributes="AdditionalAttributes" />
+
+@code {
+    [Parameter, EditorRequired] public IconData Lucide { get; set; } = null!;
+    [Parameter, EditorRequired] public IconData Tabler { get; set; } = null!;
+    [Parameter, EditorRequired] public IconData Hugeicons { get; set; } = null!;
+    [Parameter, EditorRequired] public IconData Phosphor { get; set; } = null!;
+    [Parameter, EditorRequired] public IconData Remixicon { get; set; } = null!;
+    [Parameter, EditorRequired] public IconData FontAwesome { get; set; } = null!;
+
+    // The library picked: lucide, tabler, hugeicons, phosphor, remixicon or fontawesome.
+    [CascadingParameter(Name = "IconLibrary")] private string? Library { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private IconData Drawing => Library switch
+    {
+        "tabler" => Tabler,
+        "hugeicons" => Hugeicons,
+        "phosphor" => Phosphor,
+        "remixicon" => Remixicon,
+        "fontawesome" => FontAwesome,
+        _ => Lucide,
+    };
+}

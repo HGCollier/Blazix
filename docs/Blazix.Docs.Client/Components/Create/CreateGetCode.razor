@@ -1,0 +1,287 @@
+@using Blazix.Icons.Hugeicons
+@implements IDisposable
+@inject DocsConfig Config
+@inject IJSRuntime JsRuntime
+@* shadcn's project-form.tsx, the Get Code dialog: the command that sets a new project up with the preset (or a prompt
+   for an agent), the one that applies it to a project that has Blazix, and the theme's tokens. shadcn's picks a
+   framework template and a base too; a Blazix project is a Blazor app. The site header's button and the customizer's
+   open it, so the create page owns whether it's open. *@
+
+<Dialog Open="@Open" OpenChanged="@OpenChanged">
+    <DialogContent Class="@ContentClasses">
+        <div class="flex min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-2xl">
+            <DialogHeader Class="border-b px-6 py-5">
+                <DialogTitle Class="sr-only">Get Code</DialogTitle>
+                <ToggleGroup Value="@([_tab])" ValueChanged="@OnTabChanged" aria-label="Project type" Spacing="2" Class="@PressedClasses">
+                    <ToggleGroupItem Value="new-project">New Project</ToggleGroupItem>
+                    <ToggleGroupItem Value="existing-project">Existing Project</ToggleGroupItem>
+                    <ToggleGroupItem Value="theme">Theme</ToggleGroupItem>
+                </ToggleGroup>
+            </DialogHeader>
+            @switch (_tab)
+            {
+                case "new-project":
+                    <div class="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto">
+                        <FieldGroup Class="shrink-0 px-6 py-4">
+                            <FieldSet>
+                                <FieldLegend Variant="FieldLegendVariant.Label" Class="sr-only">Options</FieldLegend>
+                                <Field Orientation="FieldOrientation.Horizontal">
+                                    <FieldLabel for="pointer">
+                                        <Icon Data="HugeiconsIcons.HandPointingRight04" class="size-4 -rotate-90" aria-hidden="true" />
+                                        Use pointer on buttons
+                                    </FieldLabel>
+                                    <Switch id="pointer" @bind-Checked="_pointer" />
+                                </Field>
+                                <FieldSeparator Class="-mx-6" />
+                                <Field Orientation="FieldOrientation.Horizontal">
+                                    <FieldLabel for="rtl">
+                                        <Icon Data="HugeiconsIcons.Globe02" class="size-4" aria-hidden="true" />
+                                        Enable RTL support
+                                    </FieldLabel>
+                                    <Switch id="rtl" @bind-Checked="_rtl" />
+                                </Field>
+                            </FieldSet>
+                        </FieldGroup>
+                        <DialogFooter Class="m-0 min-h-0 min-w-0 p-6">
+                            <div class="flex min-h-0 w-full min-w-0 flex-col gap-3">
+                                <Tabs Value="@Config.Runner" ValueChanged="Config.SetRunner"
+                                      Class="@Cn("min-h-0 min-w-0 gap-0 overflow-hidden rounded-xl border-0 ring-1 ring-border", _copyMode == "prompt" ? "min-h-32" : "shrink-0")">
+                                    <div class="flex shrink-0 items-center gap-2 p-1">
+                                        <ToggleGroup Value="@([_copyMode])" ValueChanged="@OnCopyModeChanged" aria-label="Copy as" Size="ToggleSize.Sm" Spacing="1"
+                                                     Class="@PressedClasses">
+                                            <ToggleGroupItem Value="prompt">Prompt</ToggleGroupItem>
+                                            <ToggleGroupItem Value="command">Command</ToggleGroupItem>
+                                        </ToggleGroup>
+                                        <TabsList Class="@Cn("ml-auto bg-transparent font-mono", _copyMode == "prompt" ? "hidden" : null)">
+                                            @RunnerTriggers
+                                        </TabsList>
+                                    </div>
+                                    @foreach (var runner in Runners)
+                                    {
+                                        <TabsContent Value="@runner" Class="min-h-0 overflow-y-auto border-t bg-popover">
+                                            <div class="relative p-3">
+                                                @if (_copyMode == "prompt")
+                                                {
+                                                    <pre class="font-mono text-sm leading-relaxed break-words whitespace-pre-wrap">@Prompt</pre>
+                                                }
+                                                else
+                                                {
+                                                    <div class="no-scrollbar overflow-x-auto">
+                                                        <code class="font-mono text-sm whitespace-nowrap">@DocsConfig.Command(runner, InitArgs)</code>
+                                                    </div>
+                                                }
+                                            </div>
+                                        </TabsContent>
+                                    }
+                                </Tabs>
+                                <Button Class="h-9 w-full shrink-0" @onclick="CopyNewProjectAsync">
+                                    @CopyNewProjectLabel
+                                </Button>
+                            </div>
+                        </DialogFooter>
+                    </div>
+                    break;
+                case "existing-project":
+                    <div class="no-scrollbar overflow-y-auto">
+                        <FieldGroup Class="px-6 py-4">
+                            <FieldSet Class="gap-3">
+                                <FieldLegend Variant="FieldLegendVariant.Label">Apply Preset</FieldLegend>
+                                <FieldDescription>Pick which parts of the preset to apply.</FieldDescription>
+                                <RadioGroup Value="@_applyMode" ValueChanged="@(value => _applyMode = value ?? "full")" aria-label="Apply">
+                                    @foreach (var mode in ApplyModes)
+                                    {
+                                        <FieldLabel for="@($"apply-{mode.Value}")">
+                                            <Field Orientation="FieldOrientation.Horizontal">
+                                                <RadioGroupItem Value="@mode.Value" id="@($"apply-{mode.Value}")" />
+                                                <FieldContent>
+                                                    <FieldTitle>@mode.Title</FieldTitle>
+                                                    <FieldDescription>@mode.Description</FieldDescription>
+                                                </FieldContent>
+                                            </Field>
+                                        </FieldLabel>
+                                    }
+                                </RadioGroup>
+                            </FieldSet>
+                        </FieldGroup>
+                        <DialogFooter Class="m-0 min-w-0 p-6">
+                            <div class="flex w-full min-w-0 flex-col gap-3">
+                                <Tabs Value="@Config.Runner" ValueChanged="Config.SetRunner"
+                                      Class="min-w-0 gap-0 overflow-hidden rounded-xl border-0 ring-1 ring-border">
+                                    <div class="flex items-center gap-2 py-1 pr-1.5 pl-1">
+                                        <TabsList Class="bg-transparent font-mono">@RunnerTriggers</TabsList>
+                                        <Button Size="ButtonSize.IconSm" Variant="ButtonVariant.Ghost" Class="ml-auto" @onclick="CopyApplyAsync">
+                                            <Icon Data="@(_copied == "apply" ? HugeiconsIcons.Tick02 : HugeiconsIcons.Copy01)" aria-hidden="true" />
+                                            <span class="sr-only">Copy command</span>
+                                        </Button>
+                                    </div>
+                                    @foreach (var runner in Runners)
+                                    {
+                                        <TabsContent Value="@runner">
+                                            <div class="relative overflow-hidden border-t bg-popover p-3">
+                                                <div class="no-scrollbar overflow-x-auto">
+                                                    <code class="font-mono text-sm whitespace-nowrap">@DocsConfig.Command(runner, ApplyArgs)</code>
+                                                </div>
+                                            </div>
+                                        </TabsContent>
+                                    }
+                                </Tabs>
+                                <Button Class="h-9 w-full" @onclick="CopyApplyAsync">@(_copied == "apply" ? "Copied" : "Copy Command")</Button>
+                            </div>
+                        </DialogFooter>
+                    </div>
+                    break;
+                default:
+                    <div class="no-scrollbar overflow-y-auto">
+                        <FieldGroup Class="min-w-0 px-6 py-4">
+                            <FieldSet Class="min-w-0 gap-3">
+                                <FieldLegend Variant="FieldLegendVariant.Label">Theme Tokens</FieldLegend>
+                                <FieldDescription>Copy the CSS variables for this preset.</FieldDescription>
+                                <div class="w-full min-w-0 overflow-hidden rounded-xl border-0 ring-1 ring-border">
+                                    <div class="flex items-center gap-2 py-1 pr-1.5 pl-3">
+                                        <div class="min-w-0 truncate font-mono text-sm text-muted-foreground">Styles/theme.css</div>
+                                        <Button Size="ButtonSize.IconSm" Variant="ButtonVariant.Ghost" Class="ml-auto" @onclick="CopyThemeAsync">
+                                            <Icon Data="@(_copied == "theme" ? HugeiconsIcons.Tick02 : HugeiconsIcons.Copy01)" aria-hidden="true" />
+                                            <span class="sr-only">Copy theme</span>
+                                        </Button>
+                                    </div>
+                                    <div class="relative no-scrollbar max-h-[45svh] overflow-auto border-t bg-popover p-3">
+                                        <pre class="min-w-max font-mono leading-normal whitespace-pre"><code>@ThemeCss</code></pre>
+                                    </div>
+                                </div>
+                            </FieldSet>
+                        </FieldGroup>
+                        <DialogFooter Class="m-0 min-w-0 p-6">
+                            <Button Class="h-9 w-full" @onclick="CopyThemeAsync">@(_copied == "theme" ? "Copied" : "Copy Theme")</Button>
+                        </DialogFooter>
+                    </div>
+                    break;
+            }
+        </div>
+        <span aria-live="polite" class="sr-only">@(_copied is null ? "" : "Copied")</span>
+    </DialogContent>
+</Dialog>
+
+@code {
+    private const string ContentClasses =
+        "dark top-[64px] no-scrollbar flex max-h-[calc(100svh-80px)] translate-y-0 flex-col rounded-2xl p-0 shadow-xl " +
+        "**:data-[slot=dialog-close]:top-4.5 **:data-[slot=dialog-close]:right-4 **:data-[slot=field-separator]:h-2 sm:max-w-xl";
+
+    private const string PressedClasses = "**:data-[slot=toggle-group-item]:data-pressed:bg-neutral-700/70";
+
+    // What the CLI's agent skill installs with, and how the prompt runs the CLI (as the skill does, without asking).
+    private const string SkillCommand = "npx skills add HGCollier/Blazix";
+
+    private static readonly string[] Runners = ["dnx", "dotnet"];
+
+    private static readonly ApplyMode[] ApplyModes =
+    [
+        new("full", "Full preset", "Everything from the preset, including components, theme, and fonts.", ""),
+        new("theme", "Theme only", "Theme tokens only, like colors and radius. Components stay as they are.", " --only theme"),
+        new("font", "Fonts only", "Only preset fonts for body and headings. Components stay as they are.", " --only font"),
+    ];
+
+    private string _tab = "new-project";
+    private string _copyMode = "prompt";
+    private string _applyMode = "full";
+    private bool _pointer;
+    private bool _rtl;
+    private string? _copied;
+    private CancellationTokenSource? _reset;
+
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The create page's choices.</summary>
+    [Parameter, EditorRequired] public CreateParams Params { get; set; } = null!;
+
+    private string Code => Params.Encode();
+
+    private string InitArgs => $"init --preset {Code}" + (_pointer ? " --pointer" : "") + (_rtl ? " --rtl" : "");
+
+    private string ApplyArgs => $"apply --preset {Code}" + ApplyModes.First(m => m.Value == _applyMode).Flag;
+
+    private string Prompt =>
+        $"""
+        Make sure the Blazix skill is installed. If not, install it with:
+
+        {SkillCommand}
+
+        Then create a new Blazor app, and set Blazix up in its folder with the following command:
+
+        dnx -y Blazix.Cli {InitArgs}
+        """;
+
+    private string ThemeCss => CreateModel.TokensCss(Params);
+
+    private string CopyNewProjectLabel
+    {
+        get
+        {
+            if (_copied == _copyMode)
+            {
+                return "Copied";
+            }
+            return _copyMode == "prompt" ? "Copy Prompt" : "Copy Command";
+        }
+    }
+
+    private static RenderFragment RunnerTriggers =>
+        @<text>
+            @foreach (var runner in Runners)
+            {
+                <TabsTrigger Value="@runner" Class="py-0 leading-none data-active:shadow-none">@runner</TabsTrigger>
+            }
+        </text>;
+
+    protected override void OnInitialized() => Config.Changed += OnConfigChanged;
+
+    private void OnConfigChanged() => InvokeAsync(StateHasChanged);
+
+    private void OnTabChanged(IReadOnlyList<string>? values) => _tab = values is [var tab, ..] ? tab : "new-project";
+
+    private void OnCopyModeChanged(IReadOnlyList<string>? values)
+    {
+        if (values is [var mode, ..])
+        {
+            _copyMode = mode;
+        }
+    }
+
+    private Task CopyNewProjectAsync() =>
+        CopyAsync(_copyMode, _copyMode == "prompt" ? Prompt : DocsConfig.Command(Config.Runner, InitArgs));
+
+    private Task CopyApplyAsync() => CopyAsync("apply", DocsConfig.Command(Config.Runner, ApplyArgs));
+
+    private Task CopyThemeAsync() => CopyAsync("theme", ThemeCss);
+
+    private async Task CopyAsync(string target, string text)
+    {
+        if (!await BrowserClipboard.CopyAsync(JsRuntime, text))
+        {
+            return;
+        }
+        _copied = target;
+        if (_reset is not null)
+        {
+            await _reset.CancelAsync();
+            _reset.Dispose();
+        }
+        _reset = new CancellationTokenSource();
+        var token = _reset.Token;
+        _ = Task.Delay(TimeSpan.FromSeconds(2), token).ContinueWith(_ => InvokeAsync(() =>
+        {
+            _copied = null;
+            StateHasChanged();
+        }), token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+    }
+
+    public void Dispose()
+    {
+        Config.Changed -= OnConfigChanged;
+        _reset?.Cancel();
+        _reset?.Dispose();
+    }
+
+    private sealed record ApplyMode(string Value, string Title, string Description, string Flag);
+}

@@ -1,0 +1,76 @@
+<Card>
+    <CardHeader>
+        <CardTitle>Transfer Funds</CardTitle>
+        <CardDescription>Move money between your connected accounts.</CardDescription>
+        <CardAction>
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSm" Class="bg-muted">
+                <PreviewIcon Lucide="@LucideIcons.X" Tabler="@TablerIcons.X" Hugeicons="@HugeiconsIcons.Cancel01" Phosphor="@PhosphorIcons.X" Remixicon="@RemixIcons.CloseLine" FontAwesome="@FontAwesomeIcons.Solid.Xmark" />
+            </Button>
+        </CardAction>
+    </CardHeader>
+    <CardContent>
+        <FieldGroup>
+            <Field>
+                <FieldLabel for="transfer-amount">Amount to Transfer</FieldLabel>
+                <InputGroup>
+                    <InputGroupAddon>
+                        <InputGroupText>$</InputGroupText>
+                    </InputGroupAddon>
+                    <InputGroupInput id="transfer-amount" Value="1,200.00" />
+                </InputGroup>
+            </Field>
+            <Field>
+                <FieldLabel for="from-account">From Account</FieldLabel>
+                @AccountSelect("from-account", FromAccounts, "checking")
+            </Field>
+            <Field>
+                <FieldLabel for="to-account">To Account</FieldLabel>
+                @AccountSelect("to-account", ToAccounts, "savings")
+            </Field>
+            <Item Variant="ItemVariant.Muted" Class="flex-col items-stretch">
+                <ItemContent Class="gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-muted-foreground">Estimated arrival</span>
+                        <span class="text-sm font-medium">Today, Apr 14</span>
+                    </div>
+                    <Separator />
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-muted-foreground">Transaction fee</span>
+                        <span class="text-sm font-medium tabular-nums">$0.00</span>
+                    </div>
+                    <Separator />
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-medium">Total amount</span>
+                        <span class="text-sm font-semibold tabular-nums">$1,200.00</span>
+                    </div>
+                </ItemContent>
+            </Item>
+        </FieldGroup>
+    </CardContent>
+    <CardFooter>
+        <Button Class="w-full">Confirm Transfer</Button>
+    </CardFooter>
+</Card>
+
+@code {
+    private static readonly SelectOption[] FromAccounts =
+        [new("checking", "Main Checking (··8402) — $12,450.00"), new("business", "Business (··7731) — $8,920.00")];
+
+    private static readonly SelectOption[] ToAccounts =
+        [new("savings", "High Yield Savings (··1192) — $42,100.00"), new("investment", "Investment (··3349) — $18,200.00")];
+
+    private static RenderFragment AccountSelect(string id, SelectOption[] accounts, string value) =>
+        @<Select Items="accounts" Value="@value">
+            <SelectTrigger id="@id" Class="w-full">
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectGroup>
+                    @foreach (var item in accounts)
+                    {
+                        <SelectItem @key="item.Value" Value="@item.Value">@item.Label</SelectItem>
+                    }
+                </SelectGroup>
+            </SelectContent>
+        </Select>;
+}

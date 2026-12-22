@@ -1,0 +1,52 @@
+@using System.Globalization
+
+<Card>
+    <CardHeader>
+        <CardTitle>Living Room</CardTitle>
+        <CardDescription>Roller Shades</CardDescription>
+    </CardHeader>
+    <CardContent Class="flex flex-col gap-4">
+        <div class="flex h-32 flex-col overflow-hidden rounded-lg border bg-muted">
+            <div class="bg-muted-foreground transition-all duration-300" style="height: @(_position.ToString(CultureInfo.InvariantCulture))%"></div>
+        </div>
+        <div class="flex items-center gap-3">
+            <span class="text-xs font-medium tracking-wider text-muted-foreground uppercase">Open</span>
+            <Slider @bind-Value="_position" Max="100" Class="flex-1" />
+            <span class="text-xs font-medium tracking-wider text-muted-foreground uppercase">Close</span>
+        </div>
+    </CardContent>
+    <CardFooter>
+        <ToggleGroup Value="@([Preset])" ValueChanged="SetPreset" Variant="ToggleVariant.Outline" Spacing="1" Class="w-full">
+            <ToggleGroupItem Value="open" Class="flex-1">Open</ToggleGroupItem>
+            <ToggleGroupItem Value="half" Class="flex-1">Half</ToggleGroupItem>
+            <ToggleGroupItem Value="closed" Class="flex-1">Closed</ToggleGroupItem>
+        </ToggleGroup>
+    </CardFooter>
+</Card>
+
+@code {
+    private double _position = 50;
+
+    private string Preset
+    {
+        get
+        {
+            if (_position <= 10)
+            {
+                return "open";
+            }
+            return _position >= 90 ? "closed" : "half";
+        }
+    }
+
+    private void SetPreset(IReadOnlyList<string>? value)
+    {
+        _position = value?.FirstOrDefault() switch
+        {
+            "open" => 0,
+            "half" => 50,
+            "closed" => 100,
+            _ => _position,
+        };
+    }
+}

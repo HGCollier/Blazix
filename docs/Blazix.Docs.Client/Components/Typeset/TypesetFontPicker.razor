@@ -15,10 +15,10 @@
     </TriggerContent>
     <ChildContent>
         <MenuRadioGroup Value="@Value" ValueChanged="@OnChange">
-            @if (Param == "heading")
+            @if (Param is "heading" or "fontHeading")
             {
                 <MenuGroup>
-                    <TypesetPickerItem Param="heading" Value="inherit">@BodyFont.Label</TypesetPickerItem>
+                    <TypesetPickerItem Param="@Param" Value="inherit">@BodyFont.Label</TypesetPickerItem>
                 </MenuGroup>
                 <MenuSeparator class="@TypesetPicker.SeparatorClasses" />
             }
@@ -26,7 +26,7 @@
             {
                 <MenuGroup>
                     <MenuGroupLabel class="@TypesetPicker.LabelClasses">@title</MenuGroupLabel>
-                    @foreach (var font in TypesetModel.Fonts.Where(f => f.Type == type))
+                    @foreach (var font in Fonts.Where(f => f.Type == type))
                     {
                         <TypesetPickerItem Param="@Param" Value="@font.Id">@font.Label</TypesetPickerItem>
                     }
@@ -41,7 +41,7 @@
 
     [Parameter, EditorRequired] public string Label { get; set; } = "";
 
-    /// <summary>The param it sets: "heading", "body" or "mono".</summary>
+    /// <summary>The param it sets: "heading", "body" or "mono"; the create page's "fontHeading" or "font".</summary>
     [Parameter, EditorRequired] public string Param { get; set; } = "";
 
     /// <summary>The font picked, or "inherit" for a heading in the body's font.</summary>
@@ -49,6 +49,9 @@
 
     /// <summary>The body's font, which "inherit" means.</summary>
     [Parameter, EditorRequired] public string Body { get; set; } = "";
+
+    /// <summary>The fonts it offers: the typeset builder's, or the create page's (<see cref="TypesetModel.AllFonts"/>).</summary>
+    [Parameter] public IReadOnlyList<TypesetFont> Fonts { get; set; } = TypesetModel.Fonts;
 
     [Parameter] public EventCallback<string?> OnChange { get; set; }
 
@@ -60,7 +63,9 @@
 
     [Parameter] public EventCallback OnClosed { get; set; }
 
-    private TypesetFont BodyFont => TypesetModel.FindFont(Body) ?? TypesetModel.Fonts[0];
+    private TypesetFont BodyFont => Find(Body) ?? Fonts[0];
 
-    private TypesetFont Current => Value == "inherit" ? BodyFont : TypesetModel.FindFont(Value) ?? BodyFont;
+    private TypesetFont Current => Value == "inherit" ? BodyFont : Find(Value) ?? BodyFont;
+
+    private TypesetFont? Find(string id) => Fonts.FirstOrDefault(font => font.Id == id);
 }

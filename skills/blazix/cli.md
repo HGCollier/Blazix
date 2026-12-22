@@ -7,6 +7,7 @@ Every command takes `-p, --project <path>` for a folder with several projects. F
 ## Contents
 
 - init
+- apply
 - add
 - diff
 - list
@@ -23,12 +24,18 @@ Every command takes `-p, --project <path>` for a folder with several projects. F
 Sets up a Blazor project: Tailwind (the standalone CLI, no Node.js), theme tokens, usings, packages and `blazix.json`.
 
 ```bash
-dnx -y Blazix.Cli init [--dir Components/UI] [--rtl] [--icon-library <set>] [--skip-package] [--keep-bootstrap]
-    [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>] [--font <name>] [--font-heading <name>]
-    [--menu-accent subtle|bold] [--pointer]
+dnx -y Blazix.Cli init [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <set>] [--skip-package]
+    [--keep-bootstrap] [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>] [--font <name>]
+    [--font-heading <name>] [--menu-accent subtle|bold] [--menu-color <name>] [--pointer]
 ```
 
 - `--dir`: where components go (default `Components/UI`). The namespace follows: `MyApp.Components.UI`.
+- `--preset`: every choice at once: a code from https://blazix-ui.com/create (codes from shadcn/create work too), the create
+  page's URL, or a style's name (`lyra`), which comes with its icons and fonts. An option given as well wins.
+- `--style`: the components' style, as shadcn/create picks it: `nova` (default), `vega`, `maia`, `lyra`, `mira`, `luma`,
+  `rhea`, `sera`. Components already added keep theirs: `add <name> --overwrite` restyles them.
+- `--menu-color`: the components' menus: `default`, `inverted` (dark menus, in a light app too), `default-translucent`,
+  `inverted-translucent` (blurred, see-through).
 - `--rtl`: copy components right-to-left ready (`"rtl": true`).
 - `--icon-library`: `lucide` (default), `tabler`, `hugeicons`, `phosphor`, `remixicon`, `fontawesome`.
 - `--skip-package`: don't add package references.
@@ -38,7 +45,8 @@ dnx -y Blazix.Cli init [--dir Components/UI] [--rtl] [--icon-library <set>] [--s
   `indigo`, `lime`, `orange`, `pink`, `purple`, `red`, `rose`, `sky`, `teal`, `violet`, `yellow`), `--chart-color` (the
   theme's, or one of those), `--radius` (`default`, `none`, `small`, `medium`, `large`), `--font` and `--font-heading`
   (`geist` default; the list is in `dnx -y Blazix.Cli docs theming`), `--menu-accent bold` (highlighted menu items in the
-  primary color) and `--pointer` (a pointer cursor on buttons). Only while there's no `theme.css`: init never overwrites it.
+  primary color) and `--pointer` (a pointer cursor on buttons). Only while there's no `theme.css`: init never overwrites it
+  (`apply` does). Lyra and Sera get radius `none`, Rhea has no `large`, and translucent menus take the subtle accent.
 
 What it changes, all plain files the user owns:
 
@@ -54,6 +62,24 @@ In a Blazor Web App with a `.Client` project, run it in either project or the so
 files and vendored CSS, and never overwrites `theme.css` or `app.css`.
 
 `wwwroot/app.css` is build output: the user can add it to `.gitignore`.
+
+---
+
+## apply
+
+Gives an initialized project a preset's look, as shadcn's `apply`: rewrites `Styles/theme.css` (colors, radius, fonts),
+sets `style`, `iconLibrary` and `menuColor` in `blazix.json`, and adds every added component again with `--overwrite` in
+the new style, icons and menus. Blocks are left alone.
+
+```bash
+dnx -y Blazix.Cli apply <preset> [--only theme,font] [--yes] [--skip-package]
+```
+
+- `<preset>` (or `--preset`): a code from the create page, its URL, or a style's name.
+- `--only theme`: only `theme.css`'s colors, radius and menu accent; `--only font`: only its fonts. Neither touches the
+  components.
+- It confirms first. Local edits to the components are overwritten: ask the user before running it, and have them commit
+  first. Pass `--yes` only once they've agreed.
 
 ---
 
@@ -127,10 +153,12 @@ With `--json` it always prints JSON and exits 0; a problem finding the project i
 | `namespace` | The components' namespace (from `blazix.json`). |
 | `componentsDir` | Where components are, relative to the project. |
 | `version` | The CLI version that set the project up. |
+| `style` | The style components are copied in (`nova`, `vega`, ...). |
 | `rtl` | Components are copied with logical classes. |
 | `iconLibrary` | The icon set. |
 | `baseColor` | The grays `init` gave `theme.css` (`neutral`, `stone`, ...). |
 | `menuAccent` | `subtle`, or `bold`: `init` made `accent` the primary color. |
+| `menuColor` | How the components' menus were copied: `default`, `inverted`, `default-translucent`, `inverted-translucent`. |
 | `icons` | `package` (NuGet), `namespace` (for `@using`), `className` (what `Data=` names, e.g. `LucideIcons`). |
 | `installed` | Added components, each with the version it came from. |
 | `resolvedPaths` | Absolute paths: `blazixJson`, `components`, `imports` (`_Imports.razor`), `appCss`, `themeCss`, `programs` (each Program.cs that registers services). |

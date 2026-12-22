@@ -18,11 +18,14 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Blazix.Docs.Client\Blazix.Docs.Client.csproj"/>
+        <!-- Built first, for its style-css command (GenerateCreateStyles); nothing references its assembly. -->
+        <ProjectReference Include="..\..\src\Blazix.Cli\Blazix.Cli.csproj" ReferenceOutputAssembly="false" Private="false"/>
     </ItemGroup>
 
     <ItemGroup>
         <!-- Compiled here rather than in the registry: it reads the Tailwind settings from the app's own assembly. -->
         <Compile Include="..\..\src\Blazix.Registry\Setup\TailwindWatcher.cs" Link="TailwindWatcher.cs"/>
+
     </ItemGroup>
 
     <ItemGroup>
@@ -36,9 +39,51 @@
              Blazix.Registry.Luma regenerate their components while they build, which would otherwise happen after the
              CSS compiled, leaving out the RTL-only classes (ps-2.5, end-2.5). -->
         <TailwindDependsOn>ResolveProjectReferences</TailwindDependsOn>
-        <TailwindSources>..\Blazix.Registry.Nova\Components\**\*.razor;..\Blazix.Registry.Nova\Components\**\*.cs;..\..\src\Blazix.Registry\Setup\**\*.css;..\Blazix.Docs.Client\Components\**\*.razor;..\Blazix.Docs.Client\Components\**\*.cs;..\Blazix.Docs.Client\Examples\**\*.razor;..\Blazix.Docs.Client\RtlExamples\**\*.razor;..\Blazix.Registry.Rtl\Generated\**\*.razor;..\Blazix.Registry.Rtl\Generated\**\*.cs;..\Blazix.Docs.Client\RheaExamples\**\*.razor;..\Blazix.Registry.Rhea\Generated\**\*.razor;..\Blazix.Registry.Rhea\Generated\**\*.cs;..\Blazix.Docs.Client\Home\**\*.razor;..\Blazix.Registry.Luma\Generated\**\*.razor;..\Blazix.Registry.Luma\Generated\**\*.cs;..\Blazix.Docs.Client\Primitives\**\*.razor;..\Blazix.Docs.Client\Primitives\**\*.css</TailwindSources>
+        <TailwindSources>..\Blazix.Registry.Nova\Components\**\*.razor;..\Blazix.Registry.Nova\Components\**\*.cs;..\..\src\Blazix.Registry\Setup\**\*.css;..\..\src\Blazix.Registry\Components\**\*.razor;..\..\src\Blazix.Registry\Components\**\*.cs;..\Blazix.Docs.Client\CreatePreview\**\*.razor;..\Blazix.Docs.Client\Components\**\*.razor;..\Blazix.Docs.Client\Components\**\*.cs;..\Blazix.Docs.Client\Examples\**\*.razor;..\Blazix.Docs.Client\RtlExamples\**\*.razor;..\Blazix.Registry.Rtl\Generated\**\*.razor;..\Blazix.Registry.Rtl\Generated\**\*.cs;..\Blazix.Docs.Client\RheaExamples\**\*.razor;..\Blazix.Registry.Rhea\Generated\**\*.razor;..\Blazix.Registry.Rhea\Generated\**\*.cs;..\Blazix.Docs.Client\Home\**\*.razor;..\Blazix.Registry.Luma\Generated\**\*.razor;..\Blazix.Registry.Luma\Generated\**\*.cs;..\Blazix.Docs.Client\Primitives\**\*.razor;..\Blazix.Docs.Client\Primitives\**\*.css</TailwindSources>
     </PropertyGroup>
 
     <Import Project="..\..\src\Blazix.Registry\Setup\Tailwind.targets"/>
+
+    <!-- The inputs of GenerateCreateStyles, defined in a target so that IDEs don't take them for this project's. -->
+    <Target Name="_CreateStylesSources">
+        <ItemGroup>
+            <_CreateStylesSource Include="..\..\src\Blazix.Registry\Setup\Styles\*.json;..\..\src\Blazix.Cli\*.cs"/>
+        </ItemGroup>
+    </Target>
+
+    <!-- The rules create.css imports: every style's classes for the cn-* markers, from the style maps `add` uses, written
+         into Styles/Generated/ (ignored by git) by the CLI's style-css. -->
+    <Target Name="GenerateCreateStyles" BeforeTargets="BeforeBuild" DependsOnTargets="ResolveProjectReferences;_CreateStylesSources"
+            Inputs="@(_CreateStylesSource)" Outputs="Styles\Generated\styles.css">
+        <MSBuild Projects="..\..\src\Blazix.Cli\Blazix.Cli.csproj" Targets="GetTargetPath">
+            <Output TaskParameter="TargetOutputs" PropertyName="_CreateStylesCliPath"/>
+        </MSBuild>
+        <!-- An IDE's design-time build doesn't build references: build the CLI for real when it's missing. -->
+        <MSBuild Projects="..\..\src\Blazix.Cli\Blazix.Cli.csproj" Targets="Build" Condition="!Exists('$(_CreateStylesCliPath)')"
+                 Properties="DesignTimeBuild=false;SkipCompilerExecution=false;ProvideCommandLineArgs=false;BuildProjectReferences=true"/>
+        <Exec Command="dotnet &quot;$(_CreateStylesCliPath)&quot; style-css Styles/Generated/styles.css" WorkingDirectory="$(MSBuildProjectDirectory)"/>
+        <Touch Files="Styles\Generated\styles.css"/>
+    </Target>
+
+    <!-- The stylesheet of the create page's preview, Styles/create.css, compiled as Tailwind.targets compiles app.css,
+         which it references. Built only by builds: TailwindWatcher keeps just app.css fresh. -->
+    <Target Name="TailwindBuildCreate" AfterTargets="TailwindBuild" DependsOnTargets="GenerateCreateStyles"
+            Condition="'$(TailwindEnabled)' != 'false'"
+            Inputs="Styles\create.css;Styles\Generated\styles.css;$(TailwindInput);$(MSBuildThisFileFullPath);$(_TailwindStamp)"
+            Outputs="wwwroot\create.css">
+        <Exec Command="&quot;$(TailwindExecutable)&quot; --input Styles/create.css --output wwwroot/create.css$(_TailwindMinify)"
+              WorkingDirectory="$(MSBuildProjectDirectory)"
+              StandardErrorImportance="low"
+              StandardOutputImportance="low"/>
+    </Target>
+
+    <!-- On a fresh clone the output didn't exist when the SDK globbed wwwroot/**, as Tailwind.targets adds app.css. -->
+    <Target Name="TailwindIncludeCreate" AfterTargets="TailwindBuildCreate" Condition="Exists('wwwroot\create.css')">
+        <ItemGroup>
+            <_TailwindCreateContent Include="@(Content)" Condition="'%(FullPath)' == '$(MSBuildProjectDirectory)\wwwroot\create.css'"/>
+            <Content Include="wwwroot\create.css" ExcludeFromSingleFile="true" CopyToPublishDirectory="PreserveNewest"
+                     Condition="'@(_TailwindCreateContent)' == ''"/>
+        </ItemGroup>
+    </Target>
 
 </Project>

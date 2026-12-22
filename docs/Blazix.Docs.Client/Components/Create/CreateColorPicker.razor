@@ -1,0 +1,58 @@
+@using Blazix.Docs.Components.Typeset
+@using Blazix.Primitives
+@* A control of the create page for a color the base color takes: the theme or the chart color (shadcn's theme-picker.tsx and
+   chart-color-picker.tsx). The base color's own first, then the colored ones. *@
+
+<TypesetPicker IsMobile="IsMobile" PopupClass="max-h-92" Locked="Locked" OnToggleLock="@OnToggleLock" OnClosed="@OnClosed">
+    <TriggerContent>
+        <div class="flex flex-col justify-start text-left">
+            <div class="text-xs text-muted-foreground">@Label</div>
+            <div class="text-sm font-medium text-foreground">@Current.Label</div>
+        </div>
+        <div style="--color: @(Current.IsBaseColor ? Current.Dark["muted-foreground"] : Current.Dark["primary"])"
+             class="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 rounded-full bg-(--color) select-none md:right-2.5"></div>
+    </TriggerContent>
+    <ChildContent>
+        <MenuRadioGroup Value="@Value" ValueChanged="@OnChange">
+            <MenuGroup>
+                @foreach (var color in Colors.Where(c => c.IsBaseColor))
+                {
+                    <TypesetPickerItem Param="@Param" Value="@color.Value">@color.Label</TypesetPickerItem>
+                }
+            </MenuGroup>
+            <MenuSeparator class="@TypesetPicker.SeparatorClasses" />
+            <MenuGroup>
+                @foreach (var color in Colors.Where(c => !c.IsBaseColor))
+                {
+                    <TypesetPickerItem Param="@Param" Value="@color.Value">@color.Label</TypesetPickerItem>
+                }
+            </MenuGroup>
+        </MenuRadioGroup>
+    </ChildContent>
+</TypesetPicker>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The param it sets: "theme" or "chartColor".</summary>
+    [Parameter, EditorRequired] public string Param { get; set; } = "";
+
+    /// <summary>The base color, whose themes it offers.</summary>
+    [Parameter, EditorRequired] public string BaseColor { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    [Parameter] public EventCallback<string?> OnChange { get; set; }
+
+    [Parameter] public bool IsMobile { get; set; }
+
+    [Parameter] public bool Locked { get; set; }
+
+    [Parameter] public EventCallback OnToggleLock { get; set; }
+
+    [Parameter] public EventCallback OnClosed { get; set; }
+
+    private IEnumerable<CreateColor> Colors => CreateModel.ThemesFor(BaseColor);
+
+    private CreateColor Current => CreateModel.Color(Value);
+}

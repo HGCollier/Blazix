@@ -1,0 +1,55 @@
+@using Blazix.Charts
+
+<div class="grid grid-cols-2 gap-3">
+    <Card>
+        <CardContent>
+            <CardDescription>Card Balance</CardDescription>
+            <CardTitle Class="text-2xl tabular-nums">US$12.94</CardTitle>
+            <CardDescription Class="tabular-nums">US$11,337.06 Available</CardDescription>
+        </CardContent>
+    </Card>
+    <Card Class="flex flex-col justify-between">
+        <CardContent Class="flex flex-1 flex-col justify-between">
+            <div class="flex flex-col gap-1">
+                <CardDescription>Payment Due</CardDescription>
+                <CardTitle Class="text-2xl">1 Apr</CardTitle>
+            </div>
+            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Class="mt-3 w-full">Pay Early</Button>
+        </CardContent>
+    </Card>
+    <Card Class="col-span-2">
+        <CardContent Class="flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+                <CardDescription>Yearly Activity</CardDescription>
+                <Badge Variant="BadgeVariant.Secondary">+US$0.25 Daily Cash</Badge>
+            </div>
+            <ChartContainer Config="ChartConfig" Class="h-20 w-full">
+                <BarChart Data="ActivityData" Margin="new Margin(4, 0, 0, 0)">
+                    <XAxis DataKey="month" TickLine="false" TickMargin="4" AxisLine="false" TickFormatter="@((value, _) => value?.ToString()?[..1] ?? "")"
+                           Class="text-[10px]" />
+                    <ChartTooltip Cursor="false">
+                        <Content>
+                            <ChartTooltipContent Props="context" HideLabel="true" />
+                        </Content>
+                    </ChartTooltip>
+                    <Bar DataKey="amount" Fill="var(--color-amount)" Radius="@(new double[] { 3, 3, 0, 0 })" />
+                </BarChart>
+            </ChartContainer>
+        </CardContent>
+    </Card>
+</div>
+
+@code {
+    private sealed record Activity(string Month, int Amount);
+
+    private static readonly Activity[] ActivityData =
+    [
+        new("Jan", 40), new("Feb", 55), new("Mar", 35), new("Apr", 60), new("May", 45), new("Jun", 50),
+        new("Jul", 65), new("Aug", 40), new("Sep", 55), new("Oct", 70), new("Nov", 45), new("Dec", 80),
+    ];
+
+    private static readonly ChartConfig ChartConfig = new()
+    {
+        ["amount"] = new ChartConfigItem { Label = "Activity", Color = "var(--chart-2)" },
+    };
+}

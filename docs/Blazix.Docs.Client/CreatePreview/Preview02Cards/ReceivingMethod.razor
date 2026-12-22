@@ -1,0 +1,51 @@
+<Card>
+    <CardHeader>
+        <CardDescription>Payout Preferences</CardDescription>
+        <CardTitle>Receiving Method</CardTitle>
+        <CardAction>
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSm" Class="bg-muted">
+                <PreviewIcon Lucide="@LucideIcons.X" Tabler="@TablerIcons.X" Hugeicons="@HugeiconsIcons.Cancel01" Phosphor="@PhosphorIcons.X" Remixicon="@RemixIcons.CloseLine" FontAwesome="@FontAwesomeIcons.Solid.Xmark" />
+            </Button>
+        </CardAction>
+    </CardHeader>
+    <CardContent>
+        <FieldGroup>
+            <Field>
+                <FieldLabel for="account-holder">Account Holder Name</FieldLabel>
+                <Input
+                    id="account-holder"
+                    Value="Synthetic Horizons Music LLC" />
+            </Field>
+            <FieldSet>
+                <FieldLegend Variant="FieldLegendVariant.Label">Receiving Method</FieldLegend>
+                <RadioGroup Value="bank" Class="grid grid-cols-1 items-start gap-3 md:grid-cols-2 style-sera:grid-cols-1">
+                    <FieldLabel for="method-bank">
+                        <Field Orientation="FieldOrientation.Horizontal" Class="pb-2.5">
+                            <RadioGroupItem Value="bank" id="method-bank" />
+                            <FieldContent>
+                                <FieldTitle>Bank Transfer</FieldTitle>
+                                <FieldDescription>SWIFT / IBAN</FieldDescription>
+                            </FieldContent>
+                        </Field>
+                    </FieldLabel>
+                    <FieldLabel for="method-paypal">
+                        <Field Orientation="FieldOrientation.Horizontal" Class="pb-2.5">
+                            <RadioGroupItem Value="paypal" id="method-paypal" />
+                            <FieldContent>
+                                <FieldTitle>PayPal</FieldTitle>
+                                <FieldDescription Class="line-clamp-1">Instant Payout</FieldDescription>
+                            </FieldContent>
+                        </Field>
+                    </FieldLabel>
+                </RadioGroup>
+            </FieldSet>
+            <Field>
+                <FieldLabel for="iban">IBAN / Account Number</FieldLabel>
+                <Input id="iban" placeholder="DE89 3704 0044 ...." />
+            </Field>
+        </FieldGroup>
+    </CardContent>
+    <CardFooter>
+        <Button Class="w-full" Disabled="true">Save Payout Settings</Button>
+    </CardFooter>
+</Card>
