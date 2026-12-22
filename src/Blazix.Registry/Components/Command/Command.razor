@@ -4,7 +4,7 @@
 @implements IAsyncDisposable
 
 <div @ref="_root" data-slot="command" tabindex="-1" @attributes="AdditionalAttributes" cmdk-root=""
-     class="@Cn("flex size-full flex-col overflow-hidden rounded-xl! bg-popover p-1 text-popover-foreground", Class)">
+     class="@Cn("cn-command flex size-full flex-col overflow-hidden", Class)">
     <label cmdk-label="" for="@InputId" id="@LabelId" style="@SrOnly">@(Label ?? AdditionalAttributes?.GetValueOrDefault("aria-label"))</label>
     <CascadingValue Value="this">
         @ChildContent

@@ -4,15 +4,21 @@
 
 <UseRender DefaultTagName="div" Render="@Render" data-slot="item" data-variant="@VariantName" data-size="@SizeName" role="@Role" @attributes="AdditionalAttributes"
            class="@Cn(
-                 "group/item flex w-full flex-wrap items-center rounded-lg border text-sm transition-colors duration-100 outline-none " +
-                 "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors [a]:hover:bg-muted",
+                 "cn-item group/item flex w-full flex-wrap items-center transition-colors duration-100 outline-none " +
+                 "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 " +
+                 "[a]:transition-colors",
                  Variant switch
                  {
-                     ItemVariant.Outline => "border-border",
-                     ItemVariant.Muted => "border-transparent bg-muted/50",
-                     _ => "border-transparent",
+                     ItemVariant.Outline => "cn-item-variant-outline",
+                     ItemVariant.Muted => "cn-item-variant-muted",
+                     _ => "cn-item-variant-default",
                  },
-                 Size == ItemSize.Xs ? "gap-2 px-2.5 py-2 in-data-[slot=dropdown-menu-content]:p-0" : "gap-2.5 px-3 py-2.5",
+                 Size switch
+                 {
+                     ItemSize.Sm => "cn-item-size-sm",
+                     ItemSize.Xs => "cn-item-size-xs",
+                     _ => "cn-item-size-default",
+                 },
                  Class)">
     @ChildContent
 </UseRender>

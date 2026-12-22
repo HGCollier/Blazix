@@ -1,4 +1,4 @@
-using static Blazix.Registry.ClassNames;
+using static Blazix.Registry.Nova.ClassNames;
 
 namespace Blazix.Docs.Components.Site;
 

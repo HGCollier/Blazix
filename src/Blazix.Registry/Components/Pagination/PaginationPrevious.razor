@@ -1,10 +1,10 @@
 @namespace Blazix.Registry
 @using static Blazix.Registry.ClassNames
 
-<PaginationLink aria-label="Go to previous page" Size="ButtonSize.Default" Class="@Cn("pl-1.5!", Class)" IsActive="@IsActive" @attributes="AdditionalAttributes">
+<PaginationLink aria-label="Go to previous page" Size="ButtonSize.Default" Class="@Cn("cn-pagination-previous", Class)" IsActive="@IsActive" @attributes="AdditionalAttributes">
     <IconPlaceholder Lucide="chevron-left" Tabler="chevron-left" Hugeicons="arrow-left-01" Phosphor="caret-left" Remixicon="arrow-left-s-line" FontAwesome="chevron-left"
                      aria-hidden="true" class="cn-rtl-flip" data-icon="inline-start" />
-    <span class="hidden sm:block">@Text</span>
+    <span class="cn-pagination-previous-text hidden sm:block">@Text</span>
 </PaginationLink>
 
 @code {

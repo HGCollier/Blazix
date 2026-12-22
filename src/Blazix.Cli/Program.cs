@@ -31,6 +31,7 @@ try
         // Not for apps: the docs build renders its RTL examples and its installation steps from copies made by these.
         ["rtl-copy", var from, var to, var ns] => Commands.RegistryCopy(from, to, ns, rtl: true),
         ["copy", var from, var to, var ns] => Commands.RegistryCopy(from, to, ns, rtl: false),
+        ["copy", var from, var to, var ns, var style] => Commands.RegistryCopy(from, to, ns, rtl: false, Styles.Pick(style)),
         ["--version"] => Print(version),
         _ => Print(Commands.Usage),
     };

@@ -2,7 +2,7 @@
 @using static Blazix.Registry.ClassNames
 
 <Input data-slot="sidebar-input" data-sidebar="input" @attributes="AdditionalAttributes" Value="@Value" ValueChanged="@ValueChanged"
-       Class="@Cn("h-8 w-full bg-background shadow-none", Class)" />
+       Class="@Cn("cn-sidebar-input", Class)" />
 
 @code {
     [Parameter] public string? Value { get; set; }

@@ -80,6 +80,16 @@ resharper_check_namespace_highlighting = none
 # The examples' data records are read by property name (DataKey="month"), through reflection.
 resharper_not_accessed_positional_property_local_highlighting = none
 
+[src/Blazix.Registry/Components/**.{cs,razor}]
+# The registry's public API (the records passed to render fragments) is for the apps that copy it, and the docs render
+# the copy docs/Blazix.Registry.Nova makes, so nothing in this solution reads it. Don't report it as unused.
+resharper_not_accessed_positional_property_global_highlighting = none
+
+[docs/Blazix.Registry.Nova/Components/**.{cs,razor}]
+# The CLI's copy of the registry, written on every build, is in one namespace (Blazix.Registry.Nova), whatever its
+# folders.
+resharper_check_namespace_highlighting = none
+
 [src/Blazix.Registry/Components/Blocks/Dashboard01/{ChartAreaInteractive,TableCellViewer}.razor]
 # The chart data records are read by property name (DataKey="desktop"), through reflection.
 resharper_not_accessed_positional_property_local_highlighting = none

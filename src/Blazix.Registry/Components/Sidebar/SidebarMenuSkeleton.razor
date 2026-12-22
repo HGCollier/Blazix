@@ -2,12 +2,12 @@
 @using static Blazix.Registry.ClassNames
 
 <div data-slot="sidebar-menu-skeleton" data-sidebar="menu-skeleton" @attributes="AdditionalAttributes"
-     class="@Cn("flex h-8 items-center gap-2 rounded-md px-2", Class)">
+     class="@Cn("cn-sidebar-menu-skeleton flex items-center", Class)">
     @if (ShowIcon)
     {
-        <Skeleton Class="size-4 rounded-md" data-sidebar="menu-skeleton-icon" />
+        <Skeleton Class="cn-sidebar-menu-skeleton-icon" data-sidebar="menu-skeleton-icon" />
     }
-    <Skeleton Class="h-4 max-w-(--skeleton-width) flex-1" data-sidebar="menu-skeleton-text" style="@($"--skeleton-width:{_width}")" />
+    <Skeleton Class="cn-sidebar-menu-skeleton-text max-w-(--skeleton-width) flex-1" data-sidebar="menu-skeleton-text" style="@($"--skeleton-width:{_width}")" />
 </div>
 
 @code {

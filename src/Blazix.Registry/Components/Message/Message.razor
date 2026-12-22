@@ -2,7 +2,7 @@
 @using static Blazix.Registry.ClassNames
 
 <div data-slot="message" data-align="@(Align == MessageAlign.End ? "end" : "start")" @attributes="AdditionalAttributes"
-     class="@Cn("group/message relative flex w-full min-w-0 gap-2 text-sm data-[align=end]:flex-row-reverse", Class)">
+     class="@Cn("cn-message group/message relative flex w-full min-w-0 data-[align=end]:flex-row-reverse", Class)">
     @ChildContent
 </div>
 

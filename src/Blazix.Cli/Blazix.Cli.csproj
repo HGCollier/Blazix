@@ -23,6 +23,8 @@
   <ItemGroup>
     <!-- The components' icons in every set (generated, plain C#): the references `add` writes for blazix.json's "iconLibrary", and the SVG `migrate icons` converts. -->
     <Compile Include="..\Blazix.Registry\Icons\RegistryIcons.g.cs" Link="RegistryIcons.g.cs" />
+    <!-- Merges a style's classes into a component's, as the components' Cn does at run time. -->
+    <Compile Include="..\Blazix.Registry\Components\Utils\ClassNames.cs" Link="ClassNames.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -57,6 +59,8 @@
       <!-- The theme options' colors and fonts, from shadcn's registry (see their "source"). -->
       <EmbeddedResource Include="$(_BlazixRegistry)Setup\themes.json" LogicalName="Setup/themes.json" />
       <EmbeddedResource Include="$(_BlazixRegistry)Setup\fonts.json" LogicalName="Setup/fonts.json" />
+      <_BlazixStyle Include="$(_BlazixRegistry)Setup\Styles\*" />
+      <EmbeddedResource Include="@(_BlazixStyle)" LogicalName="Setup/Styles/%(_BlazixStyle.Filename)%(_BlazixStyle.Extension)" />
       <EmbeddedResource Include="$(_BlazixRegistry)Setup\Vendor\tw-animate.css" LogicalName="Setup/Vendor/tw-animate.css" />
       <EmbeddedResource Include="$(_BlazixRegistry)Setup\Vendor\variants.css" LogicalName="Setup/Vendor/variants.css" />
     </ItemGroup>

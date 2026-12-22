@@ -5,9 +5,10 @@
 <Blazix.Primitives.TabsList data-slot="tabs-list" @attributes="AdditionalAttributes" Render="@Render" ActivateOnFocus="@ActivateOnFocus" LoopFocus="@LoopFocus"
                           data-variant="@(Variant == TabsListVariant.Line ? "line" : "default")"
                           class="@Cn(
-                              "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground " +
-                              "group-data-horizontal/tabs:h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col data-[variant=line]:rounded-none",
-                              Variant == TabsListVariant.Line ? "gap-1 bg-transparent" : "bg-muted",
+                              "cn-tabs-list group/tabs-list inline-flex w-fit items-center justify-center " +
+                              "text-muted-foreground group-data-vertical/tabs:h-fit " +
+                              "group-data-vertical/tabs:flex-col",
+                              Variant == TabsListVariant.Line ? "cn-tabs-list-variant-line gap-1 bg-transparent" : "cn-tabs-list-variant-default bg-muted",
                               Class)">
     @ChildContent
 </Blazix.Primitives.TabsList>

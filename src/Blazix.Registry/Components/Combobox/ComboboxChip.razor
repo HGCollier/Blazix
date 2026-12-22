@@ -4,17 +4,16 @@
 
 <Blazix.Primitives.ComboboxChip data-slot="combobox-chip" @attributes="AdditionalAttributes" Value="@Value"
                               class="@Cn(
-                                  "flex h-[calc(--spacing(5.25))] w-fit items-center justify-center gap-1 rounded-sm bg-muted px-1.5 text-xs font-medium " +
-                                  "whitespace-nowrap text-foreground has-disabled:pointer-events-none has-disabled:cursor-not-allowed " +
-                                  "has-disabled:opacity-50 has-data-[slot=combobox-chip-remove]:pr-0",
+                                  "cn-combobox-chip has-disabled:pointer-events-none has-disabled:cursor-not-allowed " +
+                                  "has-disabled:opacity-50",
                                   Class)">
     @ChildContent
     @if (ShowRemove)
     {
         <ComboboxChipRemove data-slot="combobox-chip-remove" Value="@Value" data-size="icon-xs"
-                            class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.IconXs, "-ml-1 opacity-50 hover:opacity-100")">
+                            class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.IconXs, "cn-combobox-chip-remove")">
             <IconPlaceholder Lucide="x" Tabler="x" Hugeicons="cancel-01" Phosphor="x" Remixicon="close-line" FontAwesome="xmark"
-                             aria-hidden="true" class="pointer-events-none" />
+                             aria-hidden="true" class="cn-combobox-chip-indicator-icon pointer-events-none" />
         </ComboboxChipRemove>
     }
 </Blazix.Primitives.ComboboxChip>

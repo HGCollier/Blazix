@@ -3,9 +3,9 @@
 
 <div data-slot="bubble-reactions" data-align="@(Align == BubbleAlign.Start ? "start" : "end")" data-side="@(Side == BubbleReactionsSide.Top ? "top" : "bottom")" @attributes="AdditionalAttributes"
      class="@Cn(
-         "absolute z-10 flex w-fit shrink-0 items-center justify-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-sm ring-3 ring-card has-[button]:p-0",
-         Side == BubbleReactionsSide.Top ? "top-0 -translate-y-3/4" : "bottom-0 translate-y-3/4",
-         Align == BubbleAlign.Start ? "left-3" : "right-3",
+         "cn-bubble-reactions absolute z-10 flex w-fit items-center justify-center",
+         Side == BubbleReactionsSide.Top ? "cn-bubble-reactions-side-top" : "cn-bubble-reactions-side-bottom",
+         Align == BubbleAlign.Start ? "cn-bubble-reactions-align-start" : "cn-bubble-reactions-align-end",
          Class)">
     @ChildContent
 </div>

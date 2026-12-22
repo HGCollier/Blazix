@@ -2,7 +2,7 @@
 @using static Blazix.Registry.ClassNames
 
 <Blazix.Primitives.QuestionnaireTitle data-slot="questionnaire-title" @attributes="AdditionalAttributes" Render="@Render"
-                                    class="@Cn("cn-font-heading text-base leading-snug font-medium text-pretty [&:not(:has(~[data-slot=questionnaire-description]))]:mb-4", Class)">
+                                    class="@Cn("cn-questionnaire-title cn-font-heading text-pretty", Class)">
     @ChildContent
 </Blazix.Primitives.QuestionnaireTitle>
 

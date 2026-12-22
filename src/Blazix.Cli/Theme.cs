@@ -28,8 +28,12 @@ internal static partial class Theme
         options.BaseColor is not null || options.Theme is not null || options.ChartColor is not null || options.Radius is not null
         || options.Font is not null || options.FontHeading is not null || options.MenuAccent is not null || options.Pointer;
 
-    /// <summary>The options' choices, checked, with the defaults of those not given: the theme is the base color's own.</summary>
-    public static ThemeChoices Resolve(Options options)
+    /// <summary>
+    /// The options' choices, checked, with the defaults of those not given (the theme is the base color's own), and kept
+    /// as shadcn's create keeps them for <paramref name="style"/> and <paramref name="menuColor"/> (see
+    /// <see cref="PresetCode.Normalize"/>).
+    /// </summary>
+    public static ThemeChoices Resolve(Options options, string style, string menuColor)
     {
         var defaults = ThemeChoices.Default;
         var baseColor = Pick(options.BaseColor ?? defaults.BaseColor, BaseColors.Select(kv => kv.Key), "base color");
@@ -40,8 +44,12 @@ internal static partial class Theme
         var font = Pick(options.Font ?? defaults.Font, Fonts.Names, "font");
         var fontHeading = Pick(options.FontHeading ?? defaults.FontHeading, ["inherit", .. Fonts.Names], "heading font");
         var menuAccent = Pick(options.MenuAccent ?? defaults.MenuAccent, MenuAccents, "menu accent");
-        // A heading font that is the body font is the body font's, as shadcn's create normalizes it.
-        return new ThemeChoices(baseColor, theme, chartColor, radius, font, fontHeading == font ? "inherit" : fontHeading, menuAccent, options.Pointer);
+        var choices = new Dictionary<string, string>
+        {
+            ["style"] = style, ["radius"] = radius, ["menuColor"] = menuColor, ["menuAccent"] = menuAccent, ["font"] = font, ["fontHeading"] = fontHeading,
+        };
+        PresetCode.Normalize(choices);
+        return new ThemeChoices(baseColor, theme, chartColor, choices["radius"], font, choices["fontHeading"], choices["menuAccent"], options.Pointer);
     }
 
     /// <summary>The themes a base color takes: its own, and the colored ones.</summary>
@@ -59,7 +67,7 @@ internal static partial class Theme
     /// the fonts' @font-face files imported. As shadcn's create builds it: the base color's tokens, then the theme's over
     /// them, then the chart color's chart-1 to chart-5; a bold menu accent makes accent the primary color.
     /// </summary>
-    public static string Css(ThemeChoices choices)
+    public static string Css(ThemeChoices choices, string style)
     {
         var light = Vars(BaseColors[choices.BaseColor]!["light"]);
         var dark = Vars(BaseColors[choices.BaseColor]!["dark"]);
@@ -105,13 +113,13 @@ internal static partial class Theme
         var fonts = choices.FontHeading == "inherit" ? [choices.Font] : new[] { choices.Font, choices.FontHeading };
         var imports = string.Concat(fonts.Select(f => $"@import \"./Fonts/{f}.css\";\n"));
         css = Replace(css, HeaderEnd, HeaderEnd + imports + "\n", "the header comment");
-        return Replace(css, DefaultSummary, Summary(choices), "the header's summary");
+        return Replace(css, DefaultSummary, Summary(choices, style), "the header's summary");
     }
 
     /// <summary>The header comment's first line, which gives the choices.</summary>
-    private static string Summary(ThemeChoices c)
+    private static string Summary(ThemeChoices c, string style)
     {
-        var parts = new List<string> { "style \"nova\"", $"base color \"{c.BaseColor}\"", $"theme \"{c.Theme}\"" };
+        var parts = new List<string> { $"style \"{style}\"", $"base color \"{c.BaseColor}\"", $"theme \"{c.Theme}\"" };
         if (c.ChartColor != c.Theme)
         {
             parts.Add($"chart color \"{c.ChartColor}\"");

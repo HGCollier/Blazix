@@ -6,11 +6,11 @@
                   Checked="@Checked" CheckedChanged="@CheckedChanged" Disabled="@Disabled" CloseOnClick="@CloseOnClick" Label="@Label"
                   data-inset="@Inset"
                   class="@Cn(
-                      "relative flex cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none " +
-                      "focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 " +
-                      "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+                      "cn-context-menu-checkbox-item relative flex cursor-default items-center outline-hidden " +
+                      "select-none data-disabled:pointer-events-none data-disabled:opacity-50 " +
+                      "[&_svg]:pointer-events-none [&_svg]:shrink-0",
                       Class)">
-    <span class="pointer-events-none absolute right-2">
+    <span class="cn-context-menu-item-indicator pointer-events-none">
         <MenuCheckboxItemIndicator>
             <IconPlaceholder Lucide="check" Tabler="check" Hugeicons="tick-02" Phosphor="check" Remixicon="check-line" FontAwesome="check"
                              aria-hidden="true" />

@@ -98,9 +98,10 @@ internal static class Sources
             : ($"Blazix.Docs.Examples.{example}Example", $"examples/{example}Example.razor");
     }
 
-    /// <summary>A registry file's source, as the CLI copies it.</summary>
+    /// <summary>A registry file's source, as the CLI copies it: the nova copy's, whose namespace shows as the registry's.</summary>
     public static string? RegistryFile(string file) =>
-        Cache.GetOrAdd("registry:" + file, static key => Read("registry/" + key["registry:".Length..])?.Replace("\r\n", "\n").TrimEnd('\n'));
+        Cache.GetOrAdd("registry:" + file, static key => Read("registry/" + key["registry:".Length..])?
+            .Replace("Blazix.Registry.Nova", "Blazix.Registry", StringComparison.Ordinal).Replace("\r\n", "\n").TrimEnd('\n'));
 
     /// <summary>A helper component in Examples/ that a page shows in full, e.g. "FluentValidationValidator.razor".</summary>
     public static string? ExampleFile(string name) =>

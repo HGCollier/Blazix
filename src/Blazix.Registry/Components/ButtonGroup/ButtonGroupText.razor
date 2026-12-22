@@ -4,8 +4,7 @@
 
 <UseRender DefaultTagName="div" Render="@Render" data-slot="button-group-text" @attributes="AdditionalAttributes"
            class="@Cn(
-               "flex items-center gap-2 rounded-lg border bg-muted px-2.5 text-sm font-medium [&_svg]:pointer-events-none " +
-               "[&_svg:not([class*='size-'])]:size-4",
+               "cn-button-group-text flex items-center [&_svg]:pointer-events-none",
                Class)">
     @ChildContent
 </UseRender>
