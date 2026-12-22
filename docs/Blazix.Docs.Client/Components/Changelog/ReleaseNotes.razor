@@ -1,0 +1,54 @@
+@using Markdig
+@using HtmlRenderer = Markdig.Renderers.HtmlRenderer
+@using Markdig.Syntax
+@using Table = Markdig.Extensions.Tables.Table
+@using Markdig.Syntax.Inlines
+@using Inline = Blazix.Docs.Components.Docs.Inline
+@using MarkdigDocument = Markdig.Markdown
+
+@* The headings and code are the docs' own, so they look and link like the rest of the docs. *@
+@foreach (var block in _blocks)
+{
+    switch (block)
+    {
+        case HeadingBlock heading:
+            <DocsHeading @key="block" Title="@Text(heading)" Level="@(heading.Level + (Nested ? 1 : 0))" NoToc="@Nested"
+                         Id="@(Nested ? $"{Release.Slug}-{Inline.Slug(Text(heading))}" : null)" />
+            break;
+        case FencedCodeBlock fence:
+            <CodeFigure @key="block" Code="@fence.Lines.ToString()" Language="bash" />
+            break;
+        case Table table:
+            <DocsTable @key="block">@((MarkupString)Html(table))</DocsTable>
+            break;
+        default:
+            @((MarkupString)Html(block))
+            break;
+    }
+}
+
+@code {
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UsePipeTables().UseAutoLinks().DisableHtml().Build();
+
+    private IReadOnlyList<Block> _blocks = [];
+
+    [Parameter, EditorRequired] public Release Release { get; set; } = null!;
+
+    /// <summary>Under the release's own heading, on the page of the latest ones: its headings are a level down, and not in the table of contents.</summary>
+    [Parameter] public bool Nested { get; set; }
+
+    protected override void OnParametersSet() =>
+        _blocks = [.. MarkdigDocument.Parse(Release.Text, Pipeline)];
+
+    private static string Text(HeadingBlock heading) =>
+        string.Concat(heading.Inline!.Descendants<LeafInline>().Select(inline => inline is CodeInline span ? $"`{span.Content}`" : inline.ToString()));
+
+    private static string Html(Block block)
+    {
+        using var writer = new StringWriter();
+        var renderer = new HtmlRenderer(writer);
+        Pipeline.Setup(renderer);
+        renderer.Render(block);
+        return writer.ToString();
+    }
+}

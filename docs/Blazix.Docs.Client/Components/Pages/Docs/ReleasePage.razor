@@ -1,0 +1,27 @@
+@page "/docs/changelog/{Slug}"
+@using Blazix.Docs.Components.Changelog
+@inject NavigationManager Navigation
+
+@if (_release is not null)
+{
+    <DocsPage @key="_release.Version" Title="@_release.Title" Description="@_release.Description">
+        <p class="text-muted-foreground">@_release.DateText. See <a href="/docs/changelog">every release</a>.</p>
+        <ReleaseNotes Release="@_release" />
+    </DocsPage>
+}
+
+@code {
+    private Release? _release;
+
+    /// <summary>The release's version, with dashes: "v0-10-0".</summary>
+    [Parameter] public string Slug { get; set; } = "";
+
+    protected override void OnParametersSet()
+    {
+        _release = Release.Find(Slug);
+        if (_release is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

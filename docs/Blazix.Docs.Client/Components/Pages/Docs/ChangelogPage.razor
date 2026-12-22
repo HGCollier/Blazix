@@ -1,0 +1,37 @@
+@page "/docs/changelog"
+@using Blazix.Docs.Components.Changelog
+
+<DocsPage Title="Changelog" Description="Latest updates and announcements.">
+    <Actions>
+        <a href="/rss.xml" target="_blank" rel="noopener noreferrer" class="@ButtonVariants.Get(ButtonVariant.Secondary, ButtonSize.Sm, "h-8 shadow-none md:h-7 md:text-[0.8rem]")">
+            <Icon Data="LucideIcons.Rss" /> RSS
+        </a>
+    </Actions>
+    <ChildContent>
+        @foreach (var release in Release.All.Take(LatestCount))
+        {
+            <article @key="release.Version" class="mb-12 border-b pb-12">
+                <DocsHeading Title="@release.Title" Id="@release.Slug" />
+                <p class="text-muted-foreground"><a href="@release.Href">@release.DateText</a></p>
+                <ReleaseNotes Release="@release" Nested="true" />
+            </article>
+        }
+        <DocsHeading Title="More Updates" />
+        <ul data-not-typeset class="mt-6 grid auto-rows-fr gap-3 sm:grid-cols-2">
+            @foreach (var release in Release.All.Skip(LatestCount))
+            {
+                <li @key="release.Version">
+                    <a href="@release.Href" class="flex size-full flex-col rounded-2xl bg-(--surface) px-4 py-3 text-(--surface-foreground) transition-colors hover:bg-(--surface)/80">
+                        <span class="text-xs text-muted-foreground">@release.DateText</span>
+                        <span class="text-sm font-medium">@release.Title</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </ChildContent>
+</DocsPage>
+
+@code {
+    /// <summary>How many releases show in full, as on shadcn's. The rest are links.</summary>
+    private const int LatestCount = 5;
+}

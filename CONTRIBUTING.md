@@ -133,6 +133,12 @@ Data attributes and CSS variables are public API, so treat changes to them as br
 
 Push a tag like `v0.2.0` and [`.github/workflows/release.yml`](.github/workflows/release.yml) packs the packages at that version and pushes them to NuGet with Trusted Publishing, so there's no API key to store. It fails if no package is at the tag's version, or if the CLI is and another package isn't.
 
+Each release's notes are a file in `docs/Blazix.Docs.Client/Changelog`, named after the version, which the [changelog](https://blazix-ui.com/docs/changelog) and its RSS feed read. Add it in the pull request that changes the version, then give the GitHub release the same notes, without the first lines (the title, date and description):
+
+```bash
+tail -n +7 docs/Blazix.Docs.Client/Changelog/0.12.0.md | gh release create v0.12.0 --verify-tag --title v0.12.0 --notes-file -
+```
+
 ## Not done yet
 
 - **The components built on third-party libraries**: Sonner (Toast covers it) and Code Block's Markdown example (it needs Streamdown), and primitives for those libraries.

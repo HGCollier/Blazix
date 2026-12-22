@@ -52,7 +52,8 @@ internal static partial class SearchIndex
     {
         var route = PageRoute().Match(source);
         var title = PageTitle().Match(source);
-        if (!route.Success || !title.Success)
+        // Not a page whose route has a parameter, such as a release's: it's one source for many pages.
+        if (!route.Success || !title.Success || route.Groups[1].Value.Contains('{'))
         {
             return;
         }

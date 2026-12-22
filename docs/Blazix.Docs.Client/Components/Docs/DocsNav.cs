@@ -54,6 +54,7 @@ internal static class DocsNav
         new("RTL", "/docs/rtl"),
         new("CLI", "/docs/cli"),
         new("Skills", "/docs/skills", IsNew: true),
+        new("Changelog", "/docs/changelog"),
     ];
 
     public static readonly IReadOnlyList<DocsLink> Components =

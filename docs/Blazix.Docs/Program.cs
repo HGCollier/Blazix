@@ -34,6 +34,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapMarkdownPages();
+app.MapChangelogFeed();
 app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()
     .AddAdditionalAssemblies(typeof(DocsServices).Assembly);

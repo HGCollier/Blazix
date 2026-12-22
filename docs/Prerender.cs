@@ -171,9 +171,9 @@ try
         }
     }
 
-    // 3. The Markdown pages' index for agents (https://llmstxt.org), and all of them in one file. Before the assets: a
-    // page links llms.txt, which would otherwise be fetched as one.
-    foreach (var file in new[] { "llms.txt", "llms-full.txt" })
+    // 3. The Markdown pages' index for agents (https://llmstxt.org), all of them in one file, and the changelog's feed.
+    // Before the assets: the pages link llms.txt and the feed, which would otherwise be fetched as such.
+    foreach (var file in new[] { "llms.txt", "llms-full.txt", "rss.xml" })
     {
         // Relative to the app's root, the client's base address.
         using var response = await http.GetAsync(file);
