@@ -4,7 +4,7 @@
 @if (Root is { Ready: true, Count: 0 })
 {
     <div data-slot="command-empty" @attributes="AdditionalAttributes" cmdk-empty="" role="presentation"
-         class="@Cn("py-6 text-center text-sm", Class)">
+         class="@Cn("cn-command-empty", Class)">
         @ChildContent
     </div>
 }

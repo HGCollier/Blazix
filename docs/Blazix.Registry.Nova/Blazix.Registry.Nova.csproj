@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <!--
+      The registry's components as `blazix add` copies them in the nova style (and Lucide icons), in the namespace
+      Blazix.Registry.Nova: most of the docs render these, like shadcn's generated apps/v4/styles/base-nova/, and show
+      them in their installation steps in the registry's namespace. The registry's own files mark each styled part with
+      a cn-* class that only add swaps for the style's classes, so rendering those would show none of the style. Generated into
+      Components/ (ignored by git) on every build by the CLI's copy, from src/Blazix.Registry/Components, so edit those,
+      not these. The blocks' pages are Blazix.Registry.Nova.Components.Blocks.Login01.Login and so on.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>Blazix.Registry.Nova</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <!-- The items come from the generating target: a glob would see last build's files before it runs. -->
+        <EnableDefaultItems>false</EnableDefaultItems>
+        <_NovaRegistry>$(MSBuildThisFileDirectory)..\..\src\Blazix.Registry\Components\</_NovaRegistry>
+        <_NovaGenerated>$(MSBuildThisFileDirectory)Components\</_NovaGenerated>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <SupportedPlatform Include="browser"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Components.Web"/>
+        <ProjectReference Include="..\..\src\Blazix.Primitives\Blazix.Primitives.csproj"/>
+        <ProjectReference Include="..\..\src\Blazix.Charts\Blazix.Charts.csproj"/>
+        <PackageReference Include="Markdig"/>
+        <!-- The copies draw their icons with the Icon component and the Lucide icons, as `add` writes them by default. -->
+        <ProjectReference Include="..\..\src\Blazix.Icons.Lucide\Blazix.Icons.Lucide.csproj"/>
+        <!-- Built first, for its copy command; nothing references its assembly. -->
+        <ProjectReference Include="..\..\src\Blazix.Cli\Blazix.Cli.csproj" ReferenceOutputAssembly="false" Private="false"/>
+        <Using Include="Blazix.Primitives"/>
+    </ItemGroup>
+
+    <!--
+      The generating target's inputs, defined in a target rather than a top-level ItemGroup, so they exist only during
+      a build. IDEs (Rider, Visual Studio) evaluate top-level items and would treat the registry's .razor/.cs files as
+      part of this project as well as of src/Blazix.Registry, which the docs reference too.
+    -->
+    <Target Name="_NovaSources">
+        <ItemGroup>
+            <_NovaSource Include="$(_NovaRegistry)**\*.razor;$(_NovaRegistry)**\*.cs;..\..\src\Blazix.Registry\Setup\Styles\*;..\..\src\Blazix.Cli\*.cs;..\..\src\Blazix.Registry\Icons\RegistryIcons.g.cs"/>
+        </ItemGroup>
+    </Target>
+
+    <Target Name="GenerateNovaRegistry" BeforeTargets="PrepareForBuild" DependsOnTargets="ResolveProjectReferences;_NovaSources"
+            Inputs="@(_NovaSource)" Outputs="$(_NovaGenerated).stamp">
+        <MSBuild Projects="..\..\src\Blazix.Cli\Blazix.Cli.csproj" Targets="GetTargetPath">
+            <Output TaskParameter="TargetOutputs" PropertyName="_NovaCliPath"/>
+        </MSBuild>
+        <!-- An IDE's design-time build (Rider, Visual Studio) doesn't build references, and its properties skip the
+             compiler: build the CLI for real when it's missing (a normal build has built it as a reference already). -->
+        <MSBuild Projects="..\..\src\Blazix.Cli\Blazix.Cli.csproj" Targets="Build" Condition="!Exists('$(_NovaCliPath)')"
+                 Properties="DesignTimeBuild=false;SkipCompilerExecution=false;ProvideCommandLineArgs=false;BuildProjectReferences=true"/>
+        <RemoveDir Directories="$(_NovaGenerated)"/>
+        <Exec Command="dotnet &quot;$(_NovaCliPath)&quot; copy &quot;$(_NovaRegistry.TrimEnd('\'))&quot; &quot;$(_NovaGenerated.TrimEnd('\'))&quot; Blazix.Registry.Nova nova"/>
+        <Touch Files="$(_NovaGenerated).stamp" AlwaysCreate="true"/>
+    </Target>
+
+    <!-- Added after generating, every build (also when generating was up to date), so Razor and C# compile them. -->
+    <Target Name="IncludeNovaRegistry" AfterTargets="GenerateNovaRegistry" BeforeTargets="PrepareForBuild">
+        <ItemGroup>
+            <Content Include="$(_NovaGenerated)**\*.razor"/>
+            <Compile Include="$(_NovaGenerated)**\*.cs"/>
+        </ItemGroup>
+    </Target>
+
+</Project>

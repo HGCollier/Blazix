@@ -4,7 +4,7 @@
 
 <Button data-slot="carousel-next" Type="@Type" Variant="@Variant" Size="@Size" Disabled="@(!Carousel.CanScrollNext)"
         @onclick="Carousel.ScrollNextAsync" @attributes="AdditionalAttributes"
-        Class="@Cn("absolute touch-manipulation rounded-full",
+        Class="@Cn("cn-carousel-next absolute touch-manipulation",
                    Carousel.Orientation == Orientation.Horizontal ? "inset-y-0 -inset-e-12 my-auto" : "-bottom-12 left-1/2 -translate-x-1/2 rotate-90",
                    Class)">
     <IconPlaceholder Lucide="chevron-right" Tabler="chevron-right" Hugeicons="arrow-right-01" Phosphor="caret-right" Remixicon="arrow-right-s-line" FontAwesome="chevron-right"

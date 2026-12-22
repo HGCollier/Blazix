@@ -5,7 +5,7 @@
 @* Announced as it appears (role="alert"), and describes the field's control while it shows (aria-describedby). *@
 @if (IsShown)
 {
-    <div id="@_id" role="alert" data-slot="field-error" @attributes="AdditionalAttributes" class="@Cn("text-sm font-normal text-destructive", Class)">
+    <div id="@_id" role="alert" data-slot="field-error" @attributes="AdditionalAttributes" class="@Cn("cn-field-error font-normal", Class)">
         @if (ChildContent is not null)
         {
             @ChildContent

@@ -5,7 +5,7 @@
 @implements IDisposable
 
 <Button data-slot="code-block-copy-button" Type="@Type" data-copied="@_copied" Variant="@Variant" Size="@Size" aria-label="@(_copied ? "Copied" : "Copy")"
-        @attributes="AdditionalAttributes" Class="@Cn(Class)" @onclick="CopyAsync">
+        @attributes="AdditionalAttributes" Class="@Cn("cn-code-block-copy-button", Class)" @onclick="CopyAsync">
     @if (_copied)
     {
         <IconPlaceholder Lucide="check" Tabler="check" Hugeicons="tick-02" Phosphor="check" Remixicon="check-line" FontAwesome="check"

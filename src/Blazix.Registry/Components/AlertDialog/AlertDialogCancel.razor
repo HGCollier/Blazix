@@ -1,8 +1,9 @@
 @namespace Blazix.Registry
 @using Blazix.Primitives
+@using static Blazix.Registry.ClassNames
 
 <AlertDialogClose data-slot="alert-dialog-cancel" @attributes="AdditionalAttributes" Disabled="@Disabled"
-                  class="@ButtonVariants.Get(Variant, Size, Class)">
+                  class="@ButtonVariants.Get(Variant, Size, Cn("cn-alert-dialog-cancel", Class))">
     @ChildContent
 </AlertDialogClose>
 

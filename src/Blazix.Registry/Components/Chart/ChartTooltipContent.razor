@@ -6,7 +6,7 @@
 {
     var nestLabel = props.Payload.Count == 1 && Indicator != TooltipIndicator.Dot;
     var label = TooltipLabel(props);
-    <div class="@Cn("grid min-w-32 items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl", Class)">
+    <div class="@Cn("cn-chart-tooltip grid min-w-32 items-start", Class)">
         @if (!nestLabel)
         {
             @label

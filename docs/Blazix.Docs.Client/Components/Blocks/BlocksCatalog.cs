@@ -32,7 +32,7 @@ internal static class BlocksCatalog
     private const string PartsDirectory = "Components";
     private const string PagesDirectory = "Components/Pages";
 
-    private const string RegistryNamespace = "Blazix.Registry.Components.";
+    private const string RegistryNamespace = "Blazix.Registry.Nova.Components.";
 
     public static BlockCategory? FindCategory(string slug) =>
         Categories.FirstOrDefault(c => string.Equals(c.Slug, slug, StringComparison.OrdinalIgnoreCase));
@@ -43,9 +43,9 @@ internal static class BlocksCatalog
     public static IEnumerable<string> InCategory(string slug) =>
         Sources.Blocks().Where(b => b.Block.Categories.Contains(slug)).Select(b => b.Block.Name);
 
-    /// <summary>The page component that /view/{name} renders: the registry's Blocks/Login01/Login.razor is Blazix.Registry.Components.Blocks.Login01.Login.</summary>
+    /// <summary>The page component that /view/{name} renders: the nova copy's Blocks/Login01/Login.razor is Blazix.Registry.Nova.Components.Blocks.Login01.Login.</summary>
     public static Type? PageType(RegistryBlock block) =>
-        typeof(Registry.ClassNames).Assembly.GetType(RegistryNamespace + Path.ChangeExtension(block.Page, null).Replace('/', '.'));
+        typeof(Registry.Nova.ClassNames).Assembly.GetType(RegistryNamespace + Path.ChangeExtension(block.Page, null).Replace('/', '.'));
 
     /// <summary>The block's files as an app gets them: the page first, then its parts.</summary>
     public static IReadOnlyList<BlockFile> Files(string name)

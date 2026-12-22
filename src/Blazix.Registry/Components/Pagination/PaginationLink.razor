@@ -1,6 +1,7 @@
 @namespace Blazix.Registry
+@using static Blazix.Registry.ClassNames
 
-<Button Variant="@(IsActive ? ButtonVariant.Outline : ButtonVariant.Ghost)" Size="@Size" Class="@Class" NativeButton="false">
+<Button Variant="@(IsActive ? ButtonVariant.Outline : ButtonVariant.Ghost)" Size="@Size" Class="@Cn("cn-pagination-link", Class)" NativeButton="false">
     <Render>
         <a aria-current="@(IsActive ? "page" : null)" data-slot="pagination-link" data-active="@(IsActive ? "true" : null)"
            @attributes="Merge(context.Attributes)">@ChildContent</a>

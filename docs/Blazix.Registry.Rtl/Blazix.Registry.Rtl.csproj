@@ -39,7 +39,7 @@
     -->
     <Target Name="_RtlSources">
         <ItemGroup>
-            <_RtlSource Include="$(_RtlRegistry)**\*.razor;$(_RtlRegistry)**\*.cs;..\..\src\Blazix.Cli\Rtl.cs;..\..\src\Blazix.Cli\Theme.cs;..\..\src\Blazix.Cli\Icons.cs;..\..\src\Blazix.Cli\Commands.cs;..\..\src\Blazix.Registry\Icons\RegistryIcons.g.cs"/>
+            <_RtlSource Include="$(_RtlRegistry)**\*.razor;$(_RtlRegistry)**\*.cs;..\..\src\Blazix.Registry\Setup\Styles\*;..\..\src\Blazix.Cli\*.cs;..\..\src\Blazix.Registry\Icons\RegistryIcons.g.cs"/>
         </ItemGroup>
     </Target>
 

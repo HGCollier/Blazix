@@ -10,9 +10,9 @@ internal static partial class Commands
         blazix — copy Blazix components into your Blazor project as source you own.
 
         Usage:
-          blazix init [--project <path>] [--dir Components/UI] [--rtl] [--icon-library <name>] [--skip-package] [--keep-bootstrap]
-                      [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>] [--font <name>]
-                      [--font-heading <name>] [--menu-accent subtle|bold] [--pointer]
+          blazix init [--project <path>] [--dir Components/UI] [--style <name>] [--rtl] [--icon-library <name>]
+                      [--skip-package] [--keep-bootstrap] [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>]
+                      [--font <name>] [--font-heading <name>] [--menu-accent subtle|bold] [--menu-color <name>] [--pointer]
           blazix add <item...> | --all [--project <path>] [--overwrite] [--skip-package]
           blazix diff [item...] [--project <path>]
           blazix list [--project <path>]
@@ -21,6 +21,13 @@ internal static partial class Commands
           blazix docs [item...] [--md | --json]
           blazix migrate rtl [path] [--project <path>] [--yes]
           blazix migrate icons [path] [--from <name>] [--to <name>] [--yes] [--project <path>]
+
+        --style sets "style" in blazix.json: the look add gives the components, one of shadcn's styles. nova (the default),
+        vega, maia, lyra, mira, luma, rhea, sera. Components you've already added keep theirs: add --overwrite restyles them.
+
+        --menu-color sets "menuColor" in blazix.json: how add draws the components' menus, as shadcn's create picks it.
+        default, inverted (dark menus, in a light app too), default-translucent or inverted-translucent
+        (blurred, see-through menus).
 
         --rtl sets "rtl": true in blazix.json: components are copied with logical classes
         (ms-2, start-0, text-start), so they lay out right to left under dir="rtl".
@@ -35,8 +42,9 @@ internal static partial class Commands
         pink, purple, red, rose, sky, teal, violet, yellow), the chart colors (the theme's, or one of those), the radius
         (default, none, small, medium, large), the body font and the titles' font (geist by default; see
         https://blazix-ui.com/docs/theming#fonts), whether highlighted menu items are subtle or bold (the primary color),
-        and a pointer cursor on buttons. init downloads the fonts from npm into wwwroot/fonts. It never overwrites an
-        existing theme.css: delete it, and Styles/Fonts, to pick again.
+        and a pointer cursor on buttons. As on shadcn's create page, Lyra and Sera are square (radius none), Rhea has no large
+        radius, and translucent menus take the subtle accent. init downloads the fonts from npm into wwwroot/fonts. It never
+        overwrites an existing theme.css: delete it, and Styles/Fonts, to pick again.
 
         fonts installs fonts for your own styles, such as a typeset (https://blazix-ui.com/typeset), as init installs the
         theme's: into wwwroot/fonts, with their @font-face rules in Styles/Fonts/<font>.css for Styles/app.css to import.
@@ -80,8 +88,13 @@ internal static partial class Commands
             Console.WriteLine($"  Tailwind runs in {styles.Name}, the host that serves {project.Name}'s pages");
         }
 
-        // 0. The theme, checked, and its fonts, downloaded, before init writes anything: theme.css is the app's, which init
-        //    writes once and never overwrites.
+        // 0. The style, the menus and the theme, checked, and the theme's fonts, downloaded, before init writes anything:
+        //    theme.css is the app's, which init writes once and never overwrites. Running init again keeps the style and the
+        //    menus unless options change them.
+        var configPath = Path.Combine(project.Directory, ConfigFile);
+        var existing = File.Exists(configPath) ? JsonNode.Parse(File.ReadAllText(configPath)) : null;
+        var style = Styles.Pick(options.Style ?? (string?)existing?["style"]);
+        var menuColor = Styles.PickMenuColor(options.MenuColor ?? (string?)existing?["menuColor"]);
         ThemeChoices? theme = null;
         var fonts = new List<(Font Font, Fonts.Files Files)>();
         if (styles.Exists("Styles/theme.css"))
@@ -94,7 +107,7 @@ internal static partial class Commands
         }
         else
         {
-            theme = Theme.Resolve(options);
+            theme = Theme.Resolve(options, style, menuColor);
             using var http = new HttpClient();
             foreach (var name in theme.FontHeading == "inherit" ? [theme.Font] : new[] { theme.Font, theme.FontHeading })
             {
@@ -155,7 +168,7 @@ internal static partial class Commands
                 Console.WriteLine($"  wrote wwwroot/fonts/{font.Name} ({files.Assets.Count} files)");
                 styles.WriteFile($"Styles/Fonts/{font.Name}.css", files.Css);
             }
-            styles.WriteFile("Styles/theme.css", Theme.Css(theme));
+            styles.WriteFile("Styles/theme.css", Theme.Css(theme, style));
         }
         var clientSources = "";
         if (styles != project)
@@ -205,16 +218,16 @@ internal static partial class Commands
         }
 
         // Running init again keeps the record of what's installed, and the icon library unless one is given.
-        var configPath = Path.Combine(project.Directory, ConfigFile);
-        var existing = File.Exists(configPath) ? JsonNode.Parse(File.ReadAllText(configPath)) : null;
         var installed = existing?["installed"]?.DeepClone();
         var iconLibrary = Icons.Library(options.IconLibrary ?? (string?)existing?["iconLibrary"]);
         var config = new JsonObject
         {
-            ["namespace"] = ns, ["componentsDir"] = dir, ["version"] = version, ["rtl"] = options.Rtl, ["iconLibrary"] = iconLibrary,
+            ["namespace"] = ns, ["componentsDir"] = dir, ["version"] = version, ["style"] = style, ["rtl"] = options.Rtl, ["iconLibrary"] = iconLibrary,
             // As shadcn's components.json keeps them: the base color and the menu accent of the theme init wrote.
             ["baseColor"] = theme?.BaseColor ?? (string?)existing?["baseColor"] ?? ThemeChoices.Default.BaseColor,
             ["menuAccent"] = theme?.MenuAccent ?? (string?)existing?["menuAccent"] ?? ThemeChoices.Default.MenuAccent,
+            // As shadcn's: how add draws the components' menus.
+            ["menuColor"] = menuColor,
             ["installed"] = installed ?? new JsonObject(),
         };
         WriteConfig(configPath, config);
@@ -231,6 +244,13 @@ internal static partial class Commands
         if (!options.SkipPackage)
         {
             project.EnsurePackage(package, version);
+        }
+
+        // A blazix.json without style is nova, the only style earlier versions copied.
+        var previousStyle = existing is null ? null : Styles.Pick((string?)existing["style"]);
+        if (previousStyle is not null && previousStyle != style && ComponentSources(project, dir).Count > 0)
+        {
+            Console.WriteLine($"  Components you've already added keep the {previousStyle} style. To restyle them: dnx Blazix.Cli add <item...> --overwrite");
         }
 
         // A blazix.json without iconLibrary is Lucide, which is what earlier versions drew with.
@@ -257,7 +277,7 @@ internal static partial class Commands
               dotnet watch
 
             {output} is now generated on build; you can add it to .gitignore.
-            The components draw their icons from {package} ({iconLibrary}).{install}
+            The components come in the {style} style{(menuColor == Styles.DefaultMenuColor ? "" : $" with {menuColor} menus")}, and draw their icons from {package} ({iconLibrary}).{install}
             """);
         if (styles != project)
         {
@@ -406,6 +426,8 @@ internal static partial class Commands
         var dir = (string)config["componentsDir"]!;
         var installed = config["installed"] as JsonObject ?? [];
         var rtl = (bool?)config["rtl"] ?? false;
+        var style = Styles.Pick((string?)config["style"]);
+        var menuColor = Styles.PickMenuColor((string?)config["menuColor"]);
         var iconLibrary = Icons.Library((string?)config["iconLibrary"]);
         if (options.IconLibrary is { } requested && Icons.Library(requested) != iconLibrary)
         {
@@ -424,7 +446,7 @@ internal static partial class Commands
         {
             foreach (var file in item.Files)
             {
-                var content = Render(file, ns, iconLibrary, rtl, headingFont, out var fileUsesIcons);
+                var content = Render(file, ns, style, menuColor, iconLibrary, rtl, headingFont, out var fileUsesIcons);
                 usesIcons |= fileUsesIcons;
                 var target = TargetPath(project, dir, item, file);
                 project.WriteFile(target, content, options.Overwrite);
@@ -684,8 +706,9 @@ internal static partial class Commands
             throw new CliException($"no {ConfigFile} found. Run 'blazix init' first.");
         }
         var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
-        var upstream = new Upstream(project, (string)config["componentsDir"]!, (string)config["namespace"]!,
-            Icons.Library((string?)config["iconLibrary"]), (bool?)config["rtl"] ?? false, Theme.HasHeadingFont(Layout(project).Styles), version);
+        var upstream = new Upstream(project, (string)config["componentsDir"]!, (string)config["namespace"]!, Styles.Pick((string?)config["style"]),
+            Styles.PickMenuColor((string?)config["menuColor"]), Icons.Library((string?)config["iconLibrary"]), (bool?)config["rtl"] ?? false,
+            Theme.HasHeadingFont(Layout(project).Styles), version);
 
         if (options.Items.Count > 0)
         {
@@ -984,14 +1007,18 @@ internal static partial class Commands
     /// <summary>
     /// Copies the registry's components as <c>add</c> would, with the default icon library (Lucide, as <c>&lt;Icon&gt;</c>
     /// elements of Blazix.Icons.Lucide) and, when <paramref name="rtl"/>, <c>"rtl": true</c>, in another namespace. The docs
-    /// build renders its RTL examples from the RTL copy, and its installation steps from the other: an IconPlaceholder
-    /// there would show a placeholder that only <c>add</c> replaces. Fails the docs build on a bad IconPlaceholder.
+    /// build renders its RTL examples from the RTL copy, the examples of the pages shadcn shows in rhea from a rhea copy,
+    /// and the rest from the nova copy, as its installation steps: an IconPlaceholder there would show a placeholder that
+    /// only <c>add</c> replaces. Fails the docs build on a bad IconPlaceholder. The classes are
+    /// <paramref name="style"/>'s, nova's by default.
     /// </summary>
-    public static int RegistryCopy(string from, string to, string ns, bool rtl)
+    public static int RegistryCopy(string from, string to, string ns, bool rtl, string style = Styles.Default)
     {
-        // Blocks are whole pages with no RTL examples in the docs, so the RTL copy leaves them out.
+        // Blocks are whole pages, which only the nova copy keeps, for the blocks pages: another copy's would have the same
+        // routes.
+        var blocks = !rtl && style == Styles.Default;
         var sources = Directory.EnumerateFiles(from, "*.*", SearchOption.AllDirectories)
-            .Where(f => IsComponentSource(f) && !(rtl && Path.GetRelativePath(from, f).Replace('\\', '/').StartsWith("Blocks/", StringComparison.Ordinal)))
+            .Where(f => IsComponentSource(f) && (blocks || !Path.GetRelativePath(from, f).Replace('\\', '/').StartsWith("Blocks/", StringComparison.Ordinal)))
             .ToList();
         var problems = sources.SelectMany(f => Icons.Check(Path.GetRelativePath(from, f), File.ReadAllText(f))).ToList();
         if (problems.Count > 0)
@@ -1002,7 +1029,7 @@ internal static partial class Commands
         {
             var relative = Path.GetRelativePath(from, file);
             // As add copies them into a project init sets up now, whose theme has a heading font.
-            var source = Theme.ResolveFontMarkers(File.ReadAllText(file), headingFont: true);
+            var source = Theme.ResolveFontMarkers(Styles.Inline(File.ReadAllText(file), style), headingFont: true);
             var content = Icons.Transform(relative, Registry.RewriteComponentNamespace(source, ns), Icons.Default, out _);
             if (rtl)
             {
@@ -1019,7 +1046,8 @@ internal static partial class Commands
     }
 
     /// <summary>What add writes into a project: where each registry file goes, and how it's rendered there.</summary>
-    private sealed record Upstream(Project Project, string Dir, string Namespace, string IconLibrary, bool Rtl, bool HeadingFont, string Version);
+    private sealed record Upstream(
+        Project Project, string Dir, string Namespace, string Style, string MenuColor, string IconLibrary, bool Rtl, bool HeadingFont, string Version);
 
     /// <summary>A registry item, and how each of its files compares with the project's copy.</summary>
     private sealed record ItemCheck(RegistryItem Item, List<FileCheck> Files)
@@ -1046,7 +1074,7 @@ internal static partial class Commands
         {
             return new FileCheck(relative, null);
         }
-        var content = Render(file, upstream.Namespace, upstream.IconLibrary, upstream.Rtl, upstream.HeadingFont, out _);
+        var content = Render(file, upstream.Namespace, upstream.Style, upstream.MenuColor, upstream.IconLibrary, upstream.Rtl, upstream.HeadingFont, out _);
         return new FileCheck(relative, LineDiff.Compare(upstream.Project.ReadText(relative), content,
             $"{relative} (yours)", $"{relative} (blazix {upstream.Version})"));
     }
@@ -1096,9 +1124,9 @@ internal static partial class Commands
     /// <paramref name="rtl"/>, its classes mapped, and its titles in the heading font when the theme has one (see
     /// <see cref="Theme.HasHeadingFont"/>). <paramref name="usesIcons"/> says whether it had any icons.
     /// </summary>
-    private static string Render(string file, string ns, string iconLibrary, bool rtl, bool headingFont, out bool usesIcons)
+    private static string Render(string file, string ns, string style, string menuColor, string iconLibrary, bool rtl, bool headingFont, out bool usesIcons)
     {
-        var source = Theme.ResolveFontMarkers(Registry.Read("Components/" + file), headingFont);
+        var source = Theme.ResolveFontMarkers(Styles.Inline(Registry.Read("Components/" + file), style, menuColor), headingFont);
         var content = Icons.Transform(file, Registry.RewriteComponentNamespace(source, ns), iconLibrary, out usesIcons);
         return rtl ? Rtl.Transform(file, content) : content;
     }

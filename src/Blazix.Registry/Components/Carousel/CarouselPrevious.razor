@@ -4,7 +4,7 @@
 
 <Button data-slot="carousel-previous" Type="@Type" Variant="@Variant" Size="@Size" Disabled="@(!Carousel.CanScrollPrev)"
         @onclick="Carousel.ScrollPrevAsync" @attributes="AdditionalAttributes"
-        Class="@Cn("absolute touch-manipulation rounded-full",
+        Class="@Cn("cn-carousel-previous absolute touch-manipulation",
                    Carousel.Orientation == Orientation.Horizontal ? "inset-y-0 -inset-s-12 my-auto" : "-top-12 left-1/2 -translate-x-1/2 rotate-90",
                    Class)">
     <IconPlaceholder Lucide="chevron-left" Tabler="chevron-left" Hugeicons="arrow-left-01" Phosphor="caret-left" Remixicon="arrow-left-s-line" FontAwesome="chevron-left"

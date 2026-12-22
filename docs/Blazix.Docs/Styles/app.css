@@ -9,7 +9,8 @@
 /* The primitives' examples, as the CSS styling method shows them. */
 @import "../../Blazix.Docs.Client/Primitives/Examples/Css/index.css";
 
-@source "../../../src/Blazix.Registry/Components";
+/* The components as `add` copies them in the nova style, which the docs render (generated on build). */
+@source "../../Blazix.Registry.Nova/Components";
 /* The same components as `add` copies them with "rtl": true, which the RTL examples use (generated on build). */
 @source "../../Blazix.Registry.Rtl/Generated";
 /* The pages, examples and site, in the WebAssembly client. */
@@ -19,8 +20,8 @@
 @source not "../../Blazix.Docs.Client/bin";
 @source not "../../Blazix.Docs.Client/obj";
 
-/* The components mark their titles cn-font-heading, which add writes as font-heading when the theme has a heading font.
-   The docs run the registry's own files, so the marker is the utility here. */
+/* The components mark their titles cn-font-heading, which add writes as font-heading. The home page's cards,
+   ported from shadcn's, keep the marker in their own markup, as shadcn's do, so here it's the utility. */
 @utility cn-font-heading {
     font-family: var(--font-heading), sans-serif;
 }

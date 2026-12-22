@@ -83,8 +83,10 @@ try
     };
     await WaitUntilUp(http, app);
 
+    // Not the registry's copies (Blazix.Registry.Nova): their pages are the blocks', which the docs show at /view/{name}.
     var seeds = Directory.EnumerateFiles(sourcesDir, "*.razor", SearchOption.AllDirectories)
-        .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+        .Where(f => !Path.GetRelativePath(sourcesDir, f).Split(Path.DirectorySeparatorChar)
+            .Any(part => part is "bin" or "obj" || part.StartsWith("Blazix.Registry.", StringComparison.Ordinal)))
         .SelectMany(f => Patterns.PageDirective().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value))
         .Where(route => !route.Contains('{') && !string.Equals(route, "/Error", StringComparison.OrdinalIgnoreCase))
         .Append("/")

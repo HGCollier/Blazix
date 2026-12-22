@@ -1,16 +1,16 @@
 @namespace Blazix.Registry
 @using static Blazix.Registry.ClassNames
 
-<div data-slot="command-input-wrapper" class="p-1 pb-0">
-    <InputGroup Class="h-8! rounded-lg! border-input/30 bg-input/30 shadow-none! *:data-[slot=input-group-addon]:ps-2!">
+<div data-slot="command-input-wrapper" class="cn-command-input-wrapper">
+    <InputGroup Class="cn-command-input-group">
         <input data-slot="command-input" @attributes="AdditionalAttributes" cmdk-input="" autocomplete="off" autocorrect="off"
                spellcheck="false" aria-autocomplete="list" role="combobox" aria-expanded="true" aria-controls="@Root.ListId"
                aria-labelledby="@Root.LabelId" aria-activedescendant="@Root.SelectedItemId" id="@Root.InputId" type="text"
                value="@(Value ?? Root.Search)" @oninput="OnInputAsync"
-               class="@Cn("w-full text-sm outline-hidden disabled:cursor-not-allowed disabled:opacity-50", Class)" />
+               class="@Cn("cn-command-input outline-hidden disabled:cursor-not-allowed disabled:opacity-50", Class)" />
         <InputGroupAddon>
             <IconPlaceholder Lucide="search" Tabler="search" Hugeicons="search-01" Phosphor="magnifying-glass" Remixicon="search-line" FontAwesome="magnifying-glass"
-                             aria-hidden="true" class="size-4 shrink-0 opacity-50" />
+                             aria-hidden="true" class="cn-command-input-icon" />
         </InputGroupAddon>
     </InputGroup>
 </div>

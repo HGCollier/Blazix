@@ -152,8 +152,11 @@ internal static partial class Commands
             ["version"] = (string?)config?["version"],
             ["rtl"] = (bool?)config?["rtl"] ?? false,
             ["iconLibrary"] = iconLibrary,
+            // A blazix.json from before styles is nova: the only style those versions copied.
+            ["style"] = Styles.Pick((string?)config?["style"]),
             ["baseColor"] = (string?)config?["baseColor"] ?? ThemeChoices.Default.BaseColor,
             ["menuAccent"] = (string?)config?["menuAccent"] ?? ThemeChoices.Default.MenuAccent,
+            ["menuColor"] = Styles.PickMenuColor((string?)config?["menuColor"]),
             ["icons"] = new JsonObject
             {
                 ["package"] = Icons.Package(iconLibrary),
@@ -217,6 +220,7 @@ internal static partial class Commands
         }
         Console.WriteLine($"  Namespace     {info["namespace"]}");
         Console.WriteLine($"  Components    {info["componentsDir"]}: {(installed.Count == 0 ? "none yet" : string.Join(", ", installed))}");
+        Console.WriteLine($"  Style         {info["style"]}, {info["menuColor"]} menus");
         Console.WriteLine($"  Icons         {info["iconLibrary"]} ({info["icons"]!["package"]}): <Icon Data=\"{info["icons"]!["className"]}.Name\" />");
         Console.WriteLine($"  RTL           {((bool)info["rtl"]! ? "yes" : "no")}");
         Console.WriteLine($"  Theme         {paths["themeCss"]} (base color {info["baseColor"]}, menu accent {info["menuAccent"]})");

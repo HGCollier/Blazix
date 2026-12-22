@@ -2,9 +2,9 @@
 @using static Blazix.Registry.ClassNames
 
 <Blazix.Primitives.ComboboxClear data-slot="combobox-clear" @attributes="AdditionalAttributes" data-size="icon-xs"
-                               class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.Default, Cn("flex items-center gap-2 text-sm shadow-none size-6 rounded-[calc(var(--radius)-3px)] p-0 has-[>svg]:p-0", Class))">
+                               class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.Default, Cn("cn-input-group-button flex items-center shadow-none cn-input-group-button-size-icon-xs cn-combobox-clear", Class))">
     <IconPlaceholder Lucide="x" Tabler="x" Hugeicons="cancel-01" Phosphor="x" Remixicon="close-line" FontAwesome="xmark"
-                     aria-hidden="true" class="pointer-events-none" />
+                     aria-hidden="true" class="cn-combobox-clear-icon pointer-events-none" />
 </Blazix.Primitives.ComboboxClear>
 
 @code {

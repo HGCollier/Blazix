@@ -17,7 +17,7 @@
         <input @ref="_input" autocomplete="one-time-code" inputmode="numeric" data-slot="input-otp" @attributes="AdditionalAttributes"
                data-input-otp data-input-otp-placeholder-shown="@(_value.Length == 0)"
                pattern="@Pattern" maxlength="@MaxLength" value="@_value" @oninput="OnInputAsync" spellcheck="false" disabled="@Disabled"
-               style="@InputStyle" class="@Cn("disabled:cursor-not-allowed", Class)" />
+               style="@InputStyle" class="@Cn("cn-input-otp-input disabled:cursor-not-allowed", Class)" />
     </div>
 </div>
 

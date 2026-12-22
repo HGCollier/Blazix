@@ -1,7 +1,8 @@
 @namespace Blazix.Registry
 @using Blazix.Primitives
+@using static Blazix.Registry.ClassNames
 @* A Button for the confirming action. It doesn't close the dialog by itself: close it from OnClick (bind Open). *@
-<Button data-slot="alert-dialog-action" Type="@Type" @attributes="AdditionalAttributes" Variant="@Variant" Size="@Size" Disabled="@Disabled" Class="@Class">
+<Button data-slot="alert-dialog-action" Type="@Type" @attributes="AdditionalAttributes" Variant="@Variant" Size="@Size" Disabled="@Disabled" Class="@Cn("cn-alert-dialog-action", Class)">
     @ChildContent
 </Button>
 

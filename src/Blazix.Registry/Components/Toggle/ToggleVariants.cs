@@ -20,27 +20,23 @@ public enum ToggleSize
 public static class ToggleVariants
 {
     private const string Base =
-        "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-sm font-medium whitespace-nowrap transition-all outline-none " +
-        "hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 " +
-        "disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 " +
-        "aria-pressed:bg-muted data-[state=on]:bg-muted dark:aria-invalid:ring-destructive/40 " +
-        "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+        "cn-toggle group/toggle inline-flex items-center justify-center whitespace-nowrap outline-none " +
+        "hover:bg-muted focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 " +
+        "[&_svg]:pointer-events-none [&_svg]:shrink-0";
 
     public static string Get(ToggleVariant variant = ToggleVariant.Default, ToggleSize size = ToggleSize.Default, string? @class = null) =>
         ClassNames.Cn(
             Base,
             variant switch
             {
-                ToggleVariant.Outline => "border border-input bg-transparent hover:bg-muted",
-                _ => "bg-transparent",
+                ToggleVariant.Outline => "cn-toggle-variant-outline",
+                _ => "cn-toggle-variant-default",
             },
             size switch
             {
-                ToggleSize.Sm =>
-                    "h-7 min-w-7 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 " +
-                    "[&_svg:not([class*='size-'])]:size-3.5",
-                ToggleSize.Lg => "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-                _ => "h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+                ToggleSize.Sm => "cn-toggle-size-sm",
+                ToggleSize.Lg => "cn-toggle-size-lg",
+                _ => "cn-toggle-size-default",
             },
             @class);
 

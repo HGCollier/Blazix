@@ -5,9 +5,9 @@
 @* accordion-down/accordion-up (Styles/vendor/variants.css) animate between 0 and --accordion-panel-height. *@
 <AccordionPanel data-slot="accordion-content" @attributes="AdditionalAttributes"
                 KeepMounted="@KeepMounted" HiddenUntilFound="@HiddenUntilFound"
-                class="overflow-hidden text-sm data-open:animate-accordion-down data-closed:animate-accordion-up">
+                class="cn-accordion-content overflow-hidden">
     <div class="@Cn(
-             "h-(--accordion-panel-height) pt-0 pb-2.5 data-ending-style:h-0 data-starting-style:h-0 " +
+             "cn-accordion-content-inner h-(--accordion-panel-height) data-ending-style:h-0 data-starting-style:h-0 " +
              "[&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
              Class)">
         @ChildContent

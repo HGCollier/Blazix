@@ -3,17 +3,20 @@
 
 <div data-slot="field" role="group" data-orientation="@OrientationName" @attributes="AdditionalAttributes"
      class="@Cn(
-         "group/field flex w-full gap-2 data-[invalid=true]:text-destructive",
+         "cn-field group/field flex w-full",
          Orientation switch
          {
              FieldOrientation.Horizontal =>
-                 "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto " +
+                 "cn-field-orientation-horizontal flex-row items-center has-[>[data-slot=field-content]]:items-start " +
+                 "*:data-[slot=field-label]:flex-auto " +
                  "has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
              FieldOrientation.Responsive =>
-                 "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto " +
-                 "@md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto " +
-                 "[&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-             _ => "flex-col *:w-full [&>.sr-only]:w-auto",
+                 "cn-field-orientation-responsive flex-col *:w-full @md/field-group:flex-row " +
+                 "@md/field-group:items-center @md/field-group:*:w-auto " +
+                 "@md/field-group:has-[>[data-slot=field-content]]:items-start " +
+                 "@md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto " +
+                 "@md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
+             _ => "cn-field-orientation-vertical flex-col *:w-full [&>.sr-only]:w-auto",
          },
          Class)">
     @* Not fixed: when a description or error comes or goes, the control re-renders with its aria-describedby. *@

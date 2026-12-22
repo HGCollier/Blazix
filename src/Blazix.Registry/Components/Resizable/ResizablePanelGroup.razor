@@ -7,7 +7,7 @@
 
 <CascadingValue Value="this">
     <div @ref="_element" data-slot="resizable-panel-group" @attributes="AdditionalAttributes" data-group id="@_id"
-         class="@Cn("flex h-full w-full aria-[orientation=vertical]:flex-col", Class)"
+         class="@Cn("cn-resizable-panel-group flex h-full w-full aria-[orientation=vertical]:flex-col", Class)"
          style="@($"height: 100%; width: 100%; overflow: hidden; {UserStyle}display: flex; flex-direction: {(Orientation == Orientation.Horizontal ? "row" : "column")}; flex-wrap: nowrap; touch-action: {(Orientation == Orientation.Horizontal ? "pan-y" : "pan-x")};")">
         @ChildContent
     </div>

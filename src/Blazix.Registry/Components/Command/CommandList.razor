@@ -3,7 +3,7 @@
 
 <div data-slot="command-list" @attributes="AdditionalAttributes" cmdk-list="" role="listbox" tabindex="-1"
      aria-activedescendant="@Root.SelectedItemId" aria-label="@Label" id="@Root.ListId"
-     class="@Cn("no-scrollbar max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none", Class)">
+     class="@Cn("cn-command-list overflow-x-hidden overflow-y-auto", Class)">
     @* Flex, so the items' CSS order can sort them by how well they match. *@
     <div cmdk-list-sizer="" style="display:flex;flex-direction:column">
         @ChildContent

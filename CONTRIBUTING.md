@@ -43,15 +43,17 @@ src/
   Blazix.Icons.Generator/    reads each set's npm tarball (no Node): the set packages' icons, RegistryIcons.g.cs
 docs/
   Blazix.Docs/               the docs site's host (run this): prerendering, Tailwind, static files
-  Blazix.Docs.Client/        the docs site on WebAssembly: pages, examples, uses Blazix.Registry/ from source
-  Blazix.Registry.Rtl/       the registry as `add` copies it with "rtl": true, generated on build for the RTL examples
+  Blazix.Docs.Client/        the docs site on WebAssembly: pages and examples
     Primitives/              the primitives' pages and examples (for Blazix.Primitives)
+  Blazix.Registry.Nova/      the registry as `add` copies it in the nova style, generated on build: what the docs render
+  Blazix.Registry.Rtl/       the registry as `add` copies it with "rtl": true, generated on build for the RTL examples
 ```
 
 It's laid out as a registry that is the source of truth, a docs app that renders it, and a CLI that copies it.
 
-- **Registry** (`src/Blazix.Registry`): `Components/` holds the styled components, `Setup/` what `init` copies, and `registry.json` the items. It's a Razor class library that is never packed. It compiles against `Blazix.Primitives`, `docs/` references it, and `Blazix.Cli` embeds these exact files at build time, so what you test is what ships.
-- **Docs** (`docs/`): a Blazor Web App that runs on WebAssembly. It's set up the way `init` sets up an app, but uses `src/Blazix.Registry` directly: `Blazix.Docs/Styles/app.css` imports `src/Blazix.Registry/Setup` and adds `@source` for `src/Blazix.Registry/Components` and the client. Edits to registry components hot reload through the project reference.
+- **Registry** (`src/Blazix.Registry`): `Components/` holds the styled components, `Setup/` what `init` copies, and `registry.json` the items. It's a Razor class library that is never packed. It compiles against `Blazix.Primitives`, and `Blazix.Cli` embeds these exact files at build time. The docs render what the CLI makes of them, so what you test is what ships.
+- **Docs** (`docs/`): a Blazor Web App that runs on WebAssembly. It's set up the way `init` sets up an app: `Blazix.Docs/Styles/app.css` imports `src/Blazix.Registry/Setup` and adds `@source` for the copies and the client.
+  - The registry's components mark each styled part with a `cn-*` class, which `add` swaps for the project's style's classes, so the docs render copies the CLI makes on every build, the way shadcn's docs render its generated `styles/base-nova/`. `docs/Blazix.Registry.Nova` is the nova copy, in `Blazix.Registry.Nova`, which the pages render and show in their installation steps, in the registry's namespace. Edit `src/Blazix.Registry`, not the copies: each build writes them again.
   - `docs/Blazix.Docs` is the host, the project you run: it prerenders each page, serves the files and runs Tailwind (`Program.cs`, `Components/App.razor`, `Styles/`, `wwwroot/`). `docs/Blazix.Docs.Client` has everything else, which runs in the browser. Running the client by itself shows nothing: it has no page of its own. The paths below are in the client.
   - `dotnet publish docs/Blazix.Docs` trims the client. The site isn't compiled ahead of time, since AOT more than doubles its first download, but apps that use Blazix can be, so CI also publishes the docs with `-p:DocsAot=true`, which compiles them ahead of time to WebAssembly. That needs `dotnet workload install wasm-tools`. Building doesn't.
   - `Components/Pages/Docs/` has the pages. `Components/Pages/Docs/Components/` has one per component.
