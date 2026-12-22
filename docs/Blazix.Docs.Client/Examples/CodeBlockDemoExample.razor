@@ -3,45 +3,32 @@
         <CodeBlockHeader>
             <CodeBlockTitle>
                 <Icon Data="LucideIcons.FileCode" />
-                app/api/chat/route.ts
+                Program.cs
             </CodeBlockTitle>
             <CodeBlockActions>
                 <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconXs" aria-label="Wrap lines" aria-pressed="@(_wrap ? "true" : "false")"
                         Class="aria-pressed:text-foreground" @onclick="ToggleWrap">
                     <Icon Data="LucideIcons.WrapText" />
                 </Button>
-                <a href="@DownloadUrl" download="route.ts" aria-label="Download" class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.IconXs)">
+                <a href="@DownloadUrl" download="Program.cs" aria-label="Download" class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.IconXs)">
                     <Icon Data="LucideIcons.Download" />
                 </a>
                 <CodeBlockCopyButton Value="@Code" />
             </CodeBlockActions>
         </CodeBlockHeader>
         <CodeBlockContent Wrap="_wrap" LineNumbers="true">
-            @foreach (var (line, index) in Code.Split('\n').Select((l, i) => (l, i)))
+            @foreach (var (line, index) in Lines.Select((l, i) => (l, i)))
             {
-                <CodeBlockLine Variant="@(index is >= 5 and <= 9 ? CodeBlockLineVariant.Highlighted : CodeBlockLineVariant.Default)">@line</CodeBlockLine>
+                <CodeBlockLine Variant="@(index is >= 4 and <= 8 ? CodeBlockLineVariant.Highlighted : CodeBlockLineVariant.Default)">@line</CodeBlockLine>
             }
         </CodeBlockContent>
     </CodeBlock>
 </div>
 
 @code {
-    private const string Code =
-        """
-        import { streamText } from "ai"
+    private const string Code = ChatSnippet.Route;
 
-        export async function POST(request: Request) {
-          const { messages } = await request.json()
-
-          const result = streamText({
-            model: "anthropic/claude-sonnet-4.5",
-            system: "You are a helpful assistant. Answer in one short paragraph.",
-            messages,
-          })
-
-          return result.toUIMessageStreamResponse()
-        }
-        """;
+    private static readonly IReadOnlyList<RenderFragment> Lines = CodeHighlighter.Highlight(Code, "csharp");
 
     private static readonly string DownloadUrl = "data:text/plain;charset=utf-8," + Uri.EscapeDataString(Code);
 

@@ -12,16 +12,16 @@
 @code {
     private const string Code =
         """
-        export default {
-          experimental: {
-            reactCompiler: true,
-            viewTransition: true,
-          },
-          images: {
-            remotePatterns: [{ hostname: "avatars.githubusercontent.com" }],
-          },
-        }
+        var builder = WebApplication.CreateBuilder(args);
+
+        builder.Services.AddRazorComponents()
+            .AddInteractiveServerComponents()
+            .AddInteractiveWebAssemblyComponents();
+
+        var app = builder.Build();
+        app.MapRazorComponents<App>();
+        app.Run();
         """;
 
-    private static readonly int[] Highlighted = [2, 3];
+    private static readonly int[] Highlighted = [3, 4];
 }

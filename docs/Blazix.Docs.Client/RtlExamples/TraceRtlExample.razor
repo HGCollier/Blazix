@@ -10,15 +10,15 @@
     </TraceCollapsible>
     <TraceLine>
         <TraceIcon><Icon Data="LucideIcons.Search" /></TraceIcon>
-        <TraceTitle>@T.Searched <code>minimumReleaseAge</code></TraceTitle>
+        <TraceTitle>@T.Searched <code>rollForward</code></TraceTitle>
     </TraceLine>
     <TraceLine>
         <TraceIcon><Icon Data="LucideIcons.FileText" /></TraceIcon>
-        <TraceTitle>@T.Read <code>pnpm-workspace.yaml</code></TraceTitle>
+        <TraceTitle>@T.Read <code>global.json</code></TraceTitle>
     </TraceLine>
     <TraceLine Status="TraceLineStatus.Error">
         <TraceIcon><Icon Data="LucideIcons.CircleAlert" /></TraceIcon>
-        <TraceTitle>@T.Failed <code>pnpm install</code></TraceTitle>
+        <TraceTitle>@T.Failed <code>dotnet build</code></TraceTitle>
     </TraceLine>
 </Trace>
 
@@ -28,11 +28,11 @@
     private Text T => Texts[Language];
 
     private static readonly Translations<Text> Texts = new(
-        En: new("Thought for 5s", "The lockfile was written by a newer pnpm than CI runs, so the install refuses to update it.",
+        En: new("Thought for 5s", "global.json asks for a newer .NET SDK than CI has installed, so the build refuses to start.",
             "Searched for", "Read", "Failed to run"),
-        Ar: new("فكّر لمدة ٥ ثوانٍ", "كُتب ملف القفل بإصدار أحدث من pnpm مما يشغّله CI، لذلك يرفض التثبيت تحديثه.",
+        Ar: new("فكّر لمدة ٥ ثوانٍ", "يطلب ملف global.json إصدارًا من .NET SDK أحدث مما هو مثبّت في CI، لذلك يرفض البناء أن يبدأ.",
             "بحث عن", "قرأ", "فشل تشغيل"),
-        He: new("חשב 5 שניות", "קובץ הנעילה נכתב בגרסה חדשה יותר של pnpm מזו שרצה ב-CI, ולכן ההתקנה מסרבת לעדכן אותו.",
+        He: new("חשב 5 שניות", "הקובץ global.json דורש גרסה חדשה יותר של .NET SDK מזו שמותקנת ב-CI, ולכן הבנייה מסרבת להתחיל.",
             "חיפש את", "קרא את", "נכשל בהרצת"));
 
     private sealed record Text(string Thought, string Reasoning, string Searched, string Read, string Failed);

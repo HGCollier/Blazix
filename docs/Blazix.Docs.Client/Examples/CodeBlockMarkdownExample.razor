@@ -27,26 +27,33 @@
 
 @code {
     private const string Response = """
-        Wrap the value in a `useDebounce` hook. It returns the latest value once it stops changing for `delay` milliseconds.
+        Run the search through a `Debouncer`. It waits until the input stops changing for `delay`, and cancels the runs it replaces.
 
-        ```tsx
-        export function useDebounce<T>(value: T, delay = 300) {
-          const [debounced, setDebounced] = React.useState(value)
+        ```csharp
+        public sealed class Debouncer(TimeSpan delay)
+        {
+            private CancellationTokenSource? _pending;
 
-          React.useEffect(() => {
-            const timeout = setTimeout(() => setDebounced(value), delay)
-            return () => clearTimeout(timeout)
-          }, [value, delay])
+            public async Task RunAsync(Func<CancellationToken, Task> action)
+            {
+                _pending?.Cancel();
+                _pending = new CancellationTokenSource();
+                var token = _pending.Token;
 
-          return debounced
+                await Task.Delay(delay, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (!token.IsCancellationRequested)
+                {
+                    await action(token);
+                }
+            }
         }
         ```
 
-        Pass the debounced value to your fetch instead of the raw input.
+        Call `RunAsync` from `@bind:after` instead of searching on every keystroke.
         """;
 
     private static readonly ScriptedChat Chat = new ScriptedChat()
-        .User("How do I debounce a search input in React?")
+        .User("How do I debounce a search input in Blazor?")
         .Assistant(Response);
 
     private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 30);

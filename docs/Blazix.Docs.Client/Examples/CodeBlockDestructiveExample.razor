@@ -11,8 +11,8 @@
 @code {
     private const string Error =
         """
-        TypeError: Cannot read properties of undefined (reading 'map')
-            at MessageList (components/message-list.tsx:18:22)
-            at renderWithHooks (react-dom.development.js:16305:18)
+        System.NullReferenceException: Object reference not set to an instance of an object.
+           at Chat.Components.MessageList.BuildRenderTree(RenderTreeBuilder __builder) in Components/MessageList.razor:line 18
+           at Microsoft.AspNetCore.Components.Rendering.ComponentState.RenderIntoBatch(RenderBatchBuilder batchBuilder, RenderFragment renderFragment, Exception& renderFragmentException)
         """;
 }

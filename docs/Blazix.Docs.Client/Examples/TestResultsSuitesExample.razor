@@ -57,24 +57,24 @@
 
     private static readonly TestSuite[] Suites =
     [
-        new("auth.test.ts",
+        new("AuthTests",
         [
-            new TestCase("logs in with valid credentials", TestStatus.Passed),
-            new TestCase("rejects an invalid password", TestStatus.Passed),
-            new TestCase("refreshes an expired token", TestStatus.Passed),
+            new TestCase("LogsInWithValidCredentials", TestStatus.Passed),
+            new TestCase("RejectsAnInvalidPassword", TestStatus.Passed),
+            new TestCase("RefreshesAnExpiredToken", TestStatus.Passed),
         ]),
-        new("user-api.test.ts",
+        new("UserApiTests",
         [
-            new TestCase("creates a user", TestStatus.Passed),
-            new TestCase("updates a user profile", TestStatus.Failed,
-                "Expected status 200, received 500\n  at Object.<anonymous> (src/user-api.test.ts:45:12)"),
-            new TestCase("deletes a user", TestStatus.Skipped),
+            new TestCase("CreatesAUser", TestStatus.Passed),
+            new TestCase("UpdatesAUserProfile", TestStatus.Failed,
+                "Assert.Equal() Failure: Values differ\nExpected: 200\nActual:   500\n  at Api.Tests.UserApiTests.UpdatesAUserProfile() in tests/Api.Tests/UserApiTests.cs:line 45"),
+            new TestCase("DeletesAUser", TestStatus.Skipped),
         ]),
-        new("db.test.ts",
+        new("DatabaseTests",
         [
-            new TestCase("connects to the database", TestStatus.Passed),
-            new TestCase("times out a slow query", TestStatus.Failed,
-                "Exceeded timeout of 5000 ms for a test.\n  at Object.<anonymous> (src/db.test.ts:22:3)"),
+            new TestCase("ConnectsToTheDatabase", TestStatus.Passed),
+            new TestCase("TimesOutASlowQuery", TestStatus.Failed,
+                "Test execution timed out after 5000 milliseconds"),
         ]),
     ];
 

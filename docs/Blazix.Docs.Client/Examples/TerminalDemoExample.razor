@@ -69,36 +69,28 @@
 
     private static readonly (string Id, string Command, string[] Output)[] Commands =
     [
-        ("lint", "pnpm lint", ["> acme-chat@0.1.0 lint", "> eslint ."]),
-        ("test", "pnpm test",
+        ("format", "dotnet format --verify-no-changes", ["  Determining projects to restore...", "  All projects are up-to-date for restore."]),
+        ("test", "dotnet test",
         [
-            "> acme-chat@0.1.0 test",
-            "> vitest run",
+            "Restore complete (0.4s)",
+            "  Chat.Tests net10.0 succeeded (2.3s) → tests/Chat.Tests/bin/Debug/net10.0/Chat.Tests.dll",
             "",
-            " ✓ lib/ai.test.ts (6 tests) 41ms",
-            " ✓ components/chat.test.tsx (9 tests) 212ms",
+            "Test run for Chat.Tests.dll (.NETCoreApp,Version=v10.0)",
             "",
-            " Test Files  2 passed (2)",
-            "      Tests  15 passed (15)",
+            "Passed!  - Failed: 0, Passed: 15, Skipped: 0, Total: 15, Duration: 253 ms - Chat.Tests.dll (net10.0)",
         ]),
-        ("build", "pnpm build",
+        ("publish", "dotnet publish -c Release",
         [
-            "> acme-chat@0.1.0 build",
-            "> next build",
+            "Restore complete (0.5s)",
+            "  Chat.Client net10.0 browser-wasm succeeded (6.8s) → Chat.Client/bin/Release/net10.0/publish/",
+            "  Chat net10.0 succeeded (2.1s) → Chat/bin/Release/net10.0/publish/",
             "",
-            "   ▲ Next.js 16.3.0",
-            "   Creating an optimized production build ...",
-            " ✓ Compiled successfully in 4.2s",
-            " ✓ Generating static pages (12/12)",
-            "",
-            "Route (app)                Size  First Load JS",
-            "┌ ○ /                     1.9 kB       112 kB",
-            "└ ƒ /api/chat              141 B       102 kB",
+            "Build succeeded in 9.6s",
         ]),
     ];
 
     private static readonly ScriptedChat Chat = new ScriptedChat()
-        .User("Run the checks, then build the app.")
+        .User("Run the checks, then publish the app.")
         .Assistant(writer =>
         {
             foreach (var (id, command, output) in Commands)
@@ -111,7 +103,7 @@
                 }
                 call.Output(new CommandResult(0, string.Join('\n', output)));
             }
-            writer.Text("Lint and tests pass, and the build compiled both routes.");
+            writer.Text("Formatting and tests pass, and both projects published.");
         });
 
     private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);

@@ -1,18 +1,18 @@
 <Trace Class="max-w-sm">
     <TraceLine>
         <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
-        <TraceTitle>Ran pnpm install</TraceTitle>
+        <TraceTitle>Ran dotnet restore</TraceTitle>
     </TraceLine>
     <TraceLine Status="TraceLineStatus.Error">
         <TraceIcon><Icon Data="LucideIcons.CircleAlert" /></TraceIcon>
-        <TraceTitle>Failed to run pnpm lint</TraceTitle>
+        <TraceTitle>Failed to run dotnet format</TraceTitle>
     </TraceLine>
     <TraceLine Status="TraceLineStatus.Running">
         <TraceIcon><Icon Data="LucideIcons.LoaderCircle" class="animate-spin" /></TraceIcon>
-        <TraceTitle>Running pnpm build</TraceTitle>
+        <TraceTitle>Running dotnet build</TraceTitle>
     </TraceLine>
     <TraceLine Status="TraceLineStatus.Pending">
         <TraceIcon><Icon Data="LucideIcons.Circle" /></TraceIcon>
-        <TraceTitle>Run pnpm test</TraceTitle>
+        <TraceTitle>Run dotnet test</TraceTitle>
     </TraceLine>
 </Trace>

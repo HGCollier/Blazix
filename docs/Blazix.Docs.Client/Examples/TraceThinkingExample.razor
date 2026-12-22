@@ -29,7 +29,7 @@
                 </Trace>
                 @if (_step >= 3)
                 {
-                    <p>Image optimization is the bottleneck. Key its cache on the lockfile and the image directory instead of the commit hash.</p>
+                    <p>Package restore is the bottleneck. Key the NuGet cache on packages.lock.json instead of the commit hash.</p>
                 }
             </MessageContent>
         </Message>
@@ -44,8 +44,8 @@
 
 @code {
     private const string Reasoning =
-        "The build log shows install and compile finish in under a minute. Image optimization takes almost four, " +
-        "and it reruns on every deploy because the cache key includes the commit hash.";
+        "The build log shows compile and tests finish in under a minute. Package restore takes almost four, " +
+        "and it downloads every package on every deploy because the cache key includes the commit hash.";
 
     private readonly CancellationTokenSource _cancel = new();
 

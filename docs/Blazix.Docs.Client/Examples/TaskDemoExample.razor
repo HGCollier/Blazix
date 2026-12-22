@@ -84,14 +84,14 @@
     [
         new("find", ("Finding the project files", "Found the project files"),
         [
-            ("Searching for generateMetadata", "Searched for generateMetadata"),
-            ("Reading app/layout.tsx", "Read app/layout.tsx"),
-            ("Reading app/page.tsx", "Read app/page.tsx"),
+            ("Searching for HeadContent", "Searched for HeadContent"),
+            ("Reading Components/App.razor", "Read Components/App.razor"),
+            ("Reading Components/Pages/Home.razor", "Read Components/Pages/Home.razor"),
         ]),
         new("update", ("Updating the page metadata", "Updated the page metadata"),
         [
-            ("Editing app/layout.tsx", "Edited app/layout.tsx"),
-            ("Editing app/page.tsx", "Edited app/page.tsx"),
+            ("Editing Components/App.razor", "Edited Components/App.razor"),
+            ("Editing Components/Pages/Home.razor", "Edited Components/Pages/Home.razor"),
         ]),
     ];
 
@@ -106,7 +106,7 @@
                     writer.Content(task.At(done)).Sleep(900);
                 }
             }
-            writer.Text("Added Open Graph defaults to app/layout.tsx and a title, description and image for the home page in app/page.tsx.");
+            writer.Text("Added Open Graph defaults to Components/App.razor and a title, description and image for the home page in Components/Pages/Home.razor.");
         });
 
     private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);

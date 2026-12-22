@@ -27,7 +27,7 @@
                                 var result = turn.Result(call.CallId);
                                 if (result?.Exception is { } exception)
                                 {
-                                    @* The command failed, and the function threw with its error output, a Node.js stack. *@
+                                    @* The command failed, and the function threw with its error output, a .NET stack trace. *@
                                     @StackTrace(call.CallId, exception.Message)
                                 }
                                 else if (result is not null)
@@ -74,51 +74,57 @@
     private sealed record CommandOutput(string Stdout);
 
     private const string Stack = """
-        TypeError: Cannot read properties of undefined (reading 'email')
-            at seedUsers (prisma/seed.ts:27:34)
-            at main (prisma/seed.ts:51:9)
-            at Module._compile (node:internal/modules/cjs/loader:1554:14)
-            at Object.transformer (node_modules/tsx/dist/register.cjs:3:1104)
-            at Module.load (node:internal/modules/cjs/loader:1289:32)
-            at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        System.NullReferenceException: Object reference not set to an instance of an object.
+           at Chat.Seed.UserSeeder.SeedAsync(ChatDbContext db, CancellationToken cancellationToken) in tools/Seed/UserSeeder.cs:line 27
+           at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.<>c__DisplayClass30_0`2.<<ExecuteAsync>b__0>d.MoveNext()
+           at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.ExecuteImplementationAsync[TState,TResult](Func`4 operation, Func`4 verifySucceeded, TState state, CancellationToken cancellationToken)
+           at Microsoft.EntityFrameworkCore.Storage.ExecutionStrategy.ExecuteAsync[TState,TResult](TState state, Func`4 operation, Func`4 verifySucceeded, CancellationToken cancellationToken)
+           at Chat.Seed.Program.Main(String[] args) in tools/Seed/Program.cs:line 51
+        """;
+
+    private const string Dropped = """
+        Dropping database 'chat' on server 'localhost'.
+        Successfully dropped database 'chat'.
         """;
 
     private const string Migrations = """
-        Database reset successful
-        The following migrations have been applied:
-        migrations/
-          └─ 20260912_init/
-          └─ 20260920_add_profiles/
+        Applying migration '20260912093000_Init'.
+        Applying migration '20260920141500_AddProfiles'.
+        Done.
         """;
 
     private static readonly ScriptedChat Chat = new ScriptedChat()
         .User("Reset the database and seed it.")
         .Assistant(writer =>
         {
-            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "pnpm prisma migrate reset --skip-seed" })
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "dotnet ef database drop --force" })
+                .Sleep(700)
+                .Output(new CommandOutput(Dropped));
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "dotnet ef database update" })
                 .Sleep(900)
                 .Output(new CommandOutput(Migrations));
-            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "pnpm prisma db seed" })
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "dotnet run --project tools/Seed" })
                 .Sleep(1200)
                 .Error(Stack);
-            writer.Text("The migrations ran, but the seed failed in seedUsers. One fixture has no profile, so profile.email is undefined.");
+            writer.Text("The migrations ran, but the seed failed in SeedAsync. One fixture has no profile, so reading Profile.Email throws.");
         });
 
     private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
 
     private sealed record Frame(string Line, string? Name, string? File, string? LineNumber, bool Internal);
 
-    private static readonly Regex FramePattern = new(@"^at (.+) \((.+):(\d+):(\d+)\)$", RegexOptions.None, TimeSpan.FromSeconds(1));
+    // A frame with a source file is your own code; the framework's frames have none.
+    private static readonly Regex FramePattern = new(@"^at (.+?)\(.*\) in (.+):line (\d+)$", RegexOptions.None, TimeSpan.FromSeconds(1));
 
     private static Frame ParseFrame(string line)
     {
         var match = FramePattern.Match(line);
         return new Frame(
             line,
-            match.Success ? match.Groups[1].Value : null,
+            match.Success ? string.Join('.', match.Groups[1].Value.Split('.')[^2..]) : null,
             match.Success ? match.Groups[2].Value : null,
             match.Success ? match.Groups[3].Value : null,
-            line.Contains("node_modules", StringComparison.Ordinal) || line.Contains("node:", StringComparison.Ordinal));
+            !match.Success);
     }
 
     /// <summary>A failed call: the error is its title, and it opens to the frames, your own first.</summary>

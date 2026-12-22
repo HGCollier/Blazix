@@ -80,26 +80,26 @@
 @code {
     private static readonly (string Command, string Stdout)[] Steps =
     [
-        ("grep -rn cacheKey scripts", "scripts/optimize-images.ts:14:  const cacheKey = process.env.COMMIT_SHA"),
-        ("sed -n 13,15p scripts/optimize-images.ts",
-            "const cacheDir = \".next/cache/images\"\nconst cacheKey = process.env.COMMIT_SHA\nconst cached = await restoreCache(cacheDir, cacheKey)"),
-        ("ls public/images | wc -l", "1240"),
+        ("grep -rn nuget- .github/workflows", ".github/workflows/deploy.yml:24:          key: nuget-${{ github.sha }}"),
+        ("sed -n 21,24p .github/workflows/deploy.yml",
+            "      - uses: actions/cache@v4\n        with:\n          path: ~/.nuget/packages\n          key: nuget-${{ github.sha }}"),
+        ("ls ~/.nuget/packages | wc -l", "312"),
     ];
 
     private static readonly ScriptedChat Chat = new ScriptedChat()
-        .User("Why does image optimization rerun on every deploy?")
+        .User("Why does package restore rerun on every deploy?")
         .Assistant(writer =>
         {
-            var agent = writer.Tool("researchAgent", new Dictionary<string, object?> { ["task"] = "Find out why image optimization reruns on every deploy." })
+            var agent = writer.Tool("researchAgent", new Dictionary<string, object?> { ["task"] = "Find out why package restore reruns on every deploy." })
                 .Sleep(600);
             // The subagent's own chat: the function reports its messages as they stream, and returns them all.
             for (var done = 0; done < Steps.Length; done++)
             {
                 agent.Progress(SubagentAt(done)).Sleep(1000);
             }
-            agent.Output(SubagentAt(Steps.Length, "The cache is keyed on the commit SHA, so every deploy misses it and optimizes all 1,240 images again."));
+            agent.Output(SubagentAt(Steps.Length, "The NuGet cache is keyed on the commit SHA, so every deploy misses it and downloads all 312 packages again."));
             writer.Sleep(400);
-            writer.Text("Image optimization reruns because its cache is keyed on the commit SHA, which changes on every deploy. Key the cache on a hash of public/images instead, and unchanged images will be skipped.");
+            writer.Text("Package restore reruns because the NuGet cache is keyed on the commit SHA, which changes on every deploy. Key it on a hash of packages.lock.json instead, and unchanged packages will come from the cache.");
         });
 
     private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);

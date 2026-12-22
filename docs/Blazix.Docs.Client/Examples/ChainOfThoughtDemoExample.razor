@@ -136,17 +136,17 @@
         {
             writer.Tool("readBuildLog", new Dictionary<string, object?> { ["deployment"] = "dpl_8Kx2" })
                 .Sleep(900)
-                .Output(new BuildLog("install    41s\ncompile    38s\nimages   3m 52s"));
-            writer.Tool("searchWeb", new Dictionary<string, object?> { ["query"] = "next.js image cache key" })
+                .Output(new BuildLog("restore  3m 52s\ncompile    38s\ntest       41s"));
+            writer.Tool("searchWeb", new Dictionary<string, object?> { ["query"] = "github actions nuget cache key" })
                 .Sleep(900)
                 .Output(new WebResults([
-                    new WebLink("Image component | nextjs.org", "https://nextjs.org/docs/app/api-reference/components/image"),
-                    new WebLink("Build cache | vercel.com", "https://vercel.com/docs/deployments/troubleshoot-a-build"),
+                    new WebLink("Caching NuGet packages | github.com", "https://github.com/actions/setup-dotnet#caching-nuget-packages"),
+                    new WebLink("Locking dependencies | learn.microsoft.com", "https://learn.microsoft.com/en-us/nuget/consume-packages/package-references-in-project-files#locking-dependencies"),
                 ]));
-            writer.Tool("searchCode", new Dictionary<string, object?> { ["query"] = "cacheKey" })
+            writer.Tool("searchCode", new Dictionary<string, object?> { ["query"] = "key: nuget-" })
                 .Sleep(900)
-                .Output(new CodeResults(["next.config.ts", "scripts/optimize-images.ts"]));
-            writer.Text("Image optimization takes almost four minutes because its cache key includes the commit hash. Key it on the image directory instead.");
+                .Output(new CodeResults([".github/workflows/deploy.yml", ".github/workflows/ci.yml"]));
+            writer.Text("Package restore takes almost four minutes because the NuGet cache key includes the commit hash. Key it on packages.lock.json instead.");
         });
 
     private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);

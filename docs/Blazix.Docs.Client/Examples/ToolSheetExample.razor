@@ -77,26 +77,26 @@
 @code {
     private sealed record FileOutput(string Path, string Content);
 
-    private const string PackageJson = """
-        {
-          "name": "acme-chat",
-          "private": true,
-          "dependencies": {
-            "@ai-sdk/react": "^4.0.0",
-            "ai": "^7.0.0",
-            "next": "^16.3.0"
-          }
-        }
+    private const string Project = """
+        <Project Sdk="Microsoft.NET.Sdk.Web">
+          <PropertyGroup>
+            <TargetFramework>net10.0</TargetFramework>
+          </PropertyGroup>
+          <ItemGroup>
+            <PackageReference Include="Microsoft.Extensions.AI" Version="10.11.1" />
+            <PackageReference Include="Blazix.Icons.Lucide" Version="0.10.1" />
+          </ItemGroup>
+        </Project>
         """;
 
     private static readonly ScriptedChat Chat = new ScriptedChat()
-        .User("Which AI SDK version does this app use?")
+        .User("Which version of Microsoft.Extensions.AI does this app use?")
         .Assistant(writer =>
         {
-            writer.Tool("readFile", new Dictionary<string, object?> { ["path"] = "package.json" })
+            writer.Tool("readFile", new Dictionary<string, object?> { ["path"] = "Chat.csproj" })
                 .Sleep(900)
-                .Output(new FileOutput("package.json", PackageJson));
-            writer.Text("It uses ai 7 with @ai-sdk/react 4.");
+                .Output(new FileOutput("Chat.csproj", Project));
+            writer.Text("It uses Microsoft.Extensions.AI 10.11.1, on .NET 10.");
         });
 
     private readonly ChatSession _chat = new(Chat, initialTurns: 0, delayMs: 20);

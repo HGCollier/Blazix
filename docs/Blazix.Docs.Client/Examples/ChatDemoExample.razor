@@ -128,22 +128,22 @@
         .Sleep(600)
         .Assistant(writer =>
         {
-            writer.Reasoning("I need to know how themes are set up before I add a toggle. If next-themes is already in the layout, the toggle only has to call setTheme.");
+            writer.Reasoning("I need to know how themes are set up before I add a toggle. If the app already has a ThemeService, the toggle only has to set its mode.");
             writer.Sleep(400);
-            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "rg -l ThemeProvider app" })
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "rg -l ThemeService --type cs" })
                 .Sleep(800)
-                .Output(new CommandOutput("app/layout.tsx"));
+                .Output(new CommandOutput("Services/ThemeService.cs"));
             writer.Sleep(500);
             writer.Text("""
-                next-themes is already set up in `app/layout.tsx`, so the toggle only has to call `setTheme`.
+                `ThemeService` already applies the theme, so the toggle only has to call `SetModeAsync`.
 
                 **Changes**
 
-                - Added `components/mode-toggle.tsx` with a Light and Dark option.
-                - Put `<ModeToggle />` next to the Appearance heading in `app/settings/page.tsx`.
+                - Added `Components/Layout/ModeToggle.razor` with a Light and Dark option.
+                - Put `<ModeToggle />` next to the Appearance heading in `Components/Pages/Settings.razor`.
 
-                ```tsx
-                const { setTheme } = useTheme()
+                ```csharp
+                await Theme.SetModeAsync(ThemeMode.Dark);
                 ```
                 """);
         })
@@ -151,17 +151,17 @@
         .Sleep(600)
         .Assistant(writer =>
         {
-            writer.Reasoning("The default theme lives on the ThemeProvider. I should check what it is set to now.");
+            writer.Reasoning("The default mode lives in ThemeService. I should check what it is set to now.");
             writer.Sleep(400);
-            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "rg -n defaultTheme app/layout.tsx" })
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "rg -n DefaultMode Services/ThemeService.cs" })
                 .Sleep(800)
-                .Output(new CommandOutput("12:  <ThemeProvider attribute=\"class\" defaultTheme=\"light\">"));
+                .Output(new CommandOutput("12:    public ThemeMode DefaultMode { get; set; } = ThemeMode.Light;"));
             writer.Sleep(500);
             writer.Text("""
-                It was set to `light`. I updated the `ThemeProvider` in `app/layout.tsx`:
+                It was set to `Light`. I updated the default in `Services/ThemeService.cs`:
 
-                ```tsx
-                <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+                ```csharp
+                public ThemeMode DefaultMode { get; set; } = ThemeMode.System;
                 ```
 
                 New visitors now get the theme from their OS. The toggle also has a **System** option, so anyone who picked Light or Dark can switch back.
@@ -171,16 +171,16 @@
         .Sleep(600)
         .Assistant(writer =>
         {
-            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "pnpm build" })
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "dotnet build -c Release" })
                 .Sleep(1600)
-                .Output(new CommandOutput("▲ Next.js 16.0.0\n\n✓ Compiled successfully in 4.2s\n✓ Linting and checking validity of types\n✓ Generating static pages (12/12)"));
+                .Output(new CommandOutput("Restore complete (0.5s)\n  Chat net10.0 succeeded (4.2s) → bin/Release/net10.0/Chat.dll\n\nBuild succeeded in 4.9s"));
             writer.Sleep(500);
             writer.Text("""
                 The build passes, so it is ready to ship.
 
                 - Compiled in **4.2s**.
-                - No lint or type errors.
-                - Generated all **12** static pages.
+                - No warnings or errors.
+                - Built for **net10.0**.
                 """);
         });
 

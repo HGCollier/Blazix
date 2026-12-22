@@ -43,18 +43,18 @@
 
 @code {
     private const string Stack = """
-        TypeError: Cannot read properties of undefined (reading 'total')
-            at formatInvoice (app/lib/billing.ts:42:31)
-            at InvoiceRow (app/components/invoice-row.tsx:18:12)
-            at renderWithHooks (node_modules/react-dom/cjs/react-dom.development.js:14985:18)
-            at beginWork (node_modules/react-dom/cjs/react-dom.development.js:19049:16)
-            at performUnitOfWork (node_modules/react-dom/cjs/react-dom.development.js:22776:12)
-            at workLoopSync (node_modules/react-dom/cjs/react-dom.development.js:22707:5)
+        System.InvalidOperationException: Nullable object must have a value.
+           at Billing.InvoiceFormatter.Format(Invoice invoice) in Billing/InvoiceFormatter.cs:line 42
+           at Billing.Components.InvoiceRow.BuildRenderTree(RenderTreeBuilder __builder) in Components/InvoiceRow.razor:line 18
+           at Microsoft.AspNetCore.Components.Rendering.ComponentState.RenderIntoBatch(RenderBatchBuilder batchBuilder, RenderFragment renderFragment, Exception& renderFragmentException)
+           at Microsoft.AspNetCore.Components.RenderTree.Renderer.RenderInExistingBatch(RenderQueueEntry renderQueueEntry)
+           at Microsoft.AspNetCore.Components.RenderTree.Renderer.ProcessRenderQueue()
         """;
 
     private sealed record Frame(string Line, string? Name, string? File, string? LineNumber, bool Internal);
 
-    private static readonly Regex FramePattern = new(@"^at (.+) \((.+):(\d+):(\d+)\)$", RegexOptions.None, TimeSpan.FromSeconds(1));
+    // A frame with a source file is your own code; the framework's frames have none.
+    private static readonly Regex FramePattern = new(@"^at (.+?)\(.*\) in (.+):line (\d+)$", RegexOptions.None, TimeSpan.FromSeconds(1));
 
     private static readonly string[] Lines = [.. Stack.Split('\n').Select(line => line.Trim())];
     private static readonly string Error = Lines[0];
@@ -66,9 +66,9 @@
         var match = FramePattern.Match(line);
         return new Frame(
             line,
-            match.Success ? match.Groups[1].Value : null,
+            match.Success ? string.Join('.', match.Groups[1].Value.Split('.')[^2..]) : null,
             match.Success ? match.Groups[2].Value : null,
             match.Success ? match.Groups[3].Value : null,
-            line.Contains("node_modules", StringComparison.Ordinal));
+            !match.Success);
     }
 }

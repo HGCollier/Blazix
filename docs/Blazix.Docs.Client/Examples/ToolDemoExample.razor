@@ -67,19 +67,19 @@
     private sealed record CommandOutput(string Stdout);
 
     private static readonly ScriptedChat Chat = new ScriptedChat()
-        .User("Which package managers are installed?")
+        .User("Which .NET SDKs and tools are installed?")
         .Assistant(writer =>
         {
-            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "node --version" })
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "dotnet --version" })
                 .Sleep(900)
-                .Output(new CommandOutput("v24.18.0"));
-            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "npm --version" })
+                .Output(new CommandOutput("10.0.101"));
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "dotnet --list-sdks" })
                 .Sleep(900)
-                .Output(new CommandOutput("11.6.2"));
-            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "pnpm --version" })
+                .Output(new CommandOutput("9.0.308 [/usr/share/dotnet/sdk]\n10.0.101 [/usr/share/dotnet/sdk]"));
+            writer.Tool("runCommand", new Dictionary<string, object?> { ["command"] = "dotnet ef --version" })
                 .Sleep(900)
-                .Error("command not found: pnpm");
-            writer.Text("Node 24 and npm 11 are installed. pnpm is not.");
+                .Error("Could not execute because the specified command or file was not found.");
+            writer.Text("The .NET 10 and 9 SDKs are installed. The dotnet-ef tool is not.");
         });
 
     private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);

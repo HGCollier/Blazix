@@ -1,7 +1,7 @@
 <div class="w-full max-w-md">
     <CodeBlock>
         <CodeBlockHeader>
-            <CodeBlockTitle>components/greeting.tsx</CodeBlockTitle>
+            <CodeBlockTitle>Services/Greeter.cs</CodeBlockTitle>
             <CodeBlockActions>
                 <CodeBlockCopyButton Value="@Patch" />
             </CodeBlockActions>
@@ -18,11 +18,12 @@
 @code {
     private const string Patch =
         """
-         export function Greeting({ name }: { name: string }) {
-        -  return <p>Hello, {name}</p>
-        +  return <p className="text-sm text-muted-foreground">
-        +    Hello, {name}!
-        +  </p>
+         public string Greet(string name)
+         {
+        -    return "Hello, " + name;
+        +    return string.IsNullOrWhiteSpace(name)
+        +        ? "Hello!"
+        +        : $"Hello, {name}!";
          }
         """;
 

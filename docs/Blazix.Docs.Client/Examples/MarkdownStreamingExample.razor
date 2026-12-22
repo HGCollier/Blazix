@@ -15,12 +15,12 @@
     private const string Reply = """
         The build passes, so it is **ready to ship**.
 
-        - Compiled in **4.2s**, with `pnpm build`.
-        - No lint or type errors in [the CI run](https://example.com/runs/1024).
-        - Generated all ~~11~~ **12** static pages.
+        - Compiled in **4.2s**, with `dotnet build`.
+        - No warnings or errors in [the CI run](https://example.com/runs/1024).
+        - All ~~14~~ **15** tests pass.
 
         ```bash
-        pnpm build && pnpm start
+        dotnet build -c Release && dotnet run -c Release --no-build
         ```
         """;
 

@@ -1,13 +1,17 @@
 <div class="w-full max-w-md">
     <CodeBlock>
         <CodeBlockHeader>
-            <CodeBlockTitle>components/chat.tsx</CodeBlockTitle>
+            <CodeBlockTitle>Components/Chat.razor</CodeBlockTitle>
             <CodeBlockActions>
                 <CodeBlockCopyButton Value="@ChatSnippet.Component" />
             </CodeBlockActions>
         </CodeBlockHeader>
-        <CodeBlockContent id="code-block-show-more-scroll" LineNumbers="true" Code="@ChatSnippet.Component"
-                          Class="@(_expanded ? "max-h-96 scroll-fade-y" : "max-h-64 scroll-fade-y overflow-y-hidden")" />
+        <CodeBlockContent id="code-block-show-more-scroll" LineNumbers="true" Class="@(_expanded ? "max-h-96 scroll-fade-y" : "max-h-64 scroll-fade-y overflow-y-hidden")">
+            @foreach (var line in CodeHighlighter.Highlight(ChatSnippet.Component, "razor"))
+            {
+                <CodeBlockLine>@line</CodeBlockLine>
+            }
+        </CodeBlockContent>
         <CodeBlockFooter Class="justify-center">
             <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.Xs" aria-expanded="@(_expanded ? "true" : "false")"
                     aria-controls="code-block-show-more-scroll" @onclick="Toggle">

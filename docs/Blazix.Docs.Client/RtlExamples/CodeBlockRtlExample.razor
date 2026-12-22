@@ -12,7 +12,7 @@
             </CodeBlockActions>
         </CodeBlockHeader>
         <CodeBlockContent LineNumbers="true">
-            @foreach (var line in Code.Split('\n'))
+            @foreach (var line in CodeHighlighter.Highlight(Code, "bash"))
             {
                 <CodeBlockLine>@line</CodeBlockLine>
             }

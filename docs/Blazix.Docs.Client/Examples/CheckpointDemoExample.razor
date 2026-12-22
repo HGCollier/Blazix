@@ -54,7 +54,7 @@
     private static readonly ScriptedChat Chat = new ScriptedChat()
         .User("Rename the button component to action.")
         .Assistant(writer => writer
-            .Text("Renamed Button to Action in components/ui/button.tsx.")
+            .Text("Renamed Button to Action in Components/UI/Button.razor.")
             .Content(new CheckpointContent("Button renamed")))
         .User("Update the docs to match.")
         .Assistant("Updated the Button page to say Action.");

@@ -45,7 +45,7 @@
                 </Trace>
                 @if (_step >= 5)
                 {
-                    <p>Node 24 and npm 11 are installed. pnpm is not.</p>
+                    <p>The .NET 10 and 9 SDKs are installed. The dotnet-ef tool is not.</p>
                 }
             </MessageContent>
         </Message>
@@ -63,9 +63,9 @@
 
     private static readonly Tool[] Tools =
     [
-        new("node --version", "v24.18.0", false),
-        new("npm --version", "11.6.2", false),
-        new("pnpm --version", "command not found: pnpm", true),
+        new("dotnet --version", "10.0.101", false),
+        new("dotnet --list-sdks", "9.0.308 [/usr/share/dotnet/sdk]\n10.0.101 [/usr/share/dotnet/sdk]", false),
+        new("dotnet ef --version", "Could not execute because the specified command or file was not found.", true),
     ];
 
     private readonly CancellationTokenSource _cancel = new();
