@@ -13,6 +13,7 @@
                         <div class="flex items-center justify-between md:items-start">
                             <h1 class="scroll-m-24 text-3xl outline-none font-semibold tracking-tight sm:text-3xl">@Title</h1>
                             <div class="docs-nav flex items-center gap-2">
+                                @Actions
                                 <div class="hidden sm:block">
                                     <DocsCopyPage />
                                 </div>
@@ -89,6 +90,9 @@
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string? Description { get; set; }
+    /// <summary>More buttons beside the title, before Copy Page.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private DocsLink? Previous => _neighbours.Previous;

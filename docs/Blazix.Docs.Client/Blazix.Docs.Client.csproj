@@ -41,6 +41,11 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- Each release's notes, for the changelog and its RSS feed. -->
+        <EmbeddedResource Include="Changelog\*.md" LogicalName="changelog/%(Filename)%(Extension)" WithCulture="false"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <!-- As `blazix init` sets it up: primitive types in C#, without clashing with the registry's tags. -->
         <Using Include="Blazix.Primitives"/>
     </ItemGroup>
@@ -141,6 +146,8 @@
         <PackageReference Include="FluentValidation"/>
         <!-- For the AI Elements examples, which render Microsoft.Extensions.AI messages. -->
         <PackageReference Include="Microsoft.Extensions.AI"/>
+        <!-- For the changelog, whose release notes are Markdown. -->
+        <PackageReference Include="Markdig"/>
     </ItemGroup>
 
     <ItemGroup>
