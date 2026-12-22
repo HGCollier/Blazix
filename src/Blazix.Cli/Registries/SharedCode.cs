@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Blazix.Cli;
+namespace Blazix.Cli.Registries;
 
 /// <summary>The C# and Razor of a registry's items, moved from the author's namespace to the app's.</summary>
 internal static partial class SharedCode

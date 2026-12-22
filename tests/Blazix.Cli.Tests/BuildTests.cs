@@ -1,3 +1,5 @@
+using Blazix.Cli.Registries;
+
 namespace Blazix.Cli.Tests;
 
 public sealed class BuildTests : CliTest

@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Blazix.Cli.Registries;
 
 namespace Blazix.Cli;
 
@@ -197,16 +198,16 @@ internal static partial class Commands
         {
             return;
         }
-        const string ThemeFile = "Styles/theme.css";
-        const string AppFile = "Styles/app.css";
-        var theme = styles.Exists(ThemeFile) ? styles.ReadText(ThemeFile) : "";
+        const string themeFile = "Styles/theme.css";
+        const string appFile = "Styles/app.css";
+        var theme = styles.Exists(themeFile) ? styles.ReadText(themeFile) : "";
         if (item.Type == "registry:theme")
         {
             // A theme is new values for the variables there are, so they go where apply and init put theirs.
             var themed = Theme.WithValues(theme, SharedCss.Variables(item.CssVars, "theme"), SharedCss.Variables(item.CssVars, "light"), SharedCss.Variables(item.CssVars, "dark"));
             if (themed != theme)
             {
-                styles.WriteFile(ThemeFile, themed);
+                styles.WriteFile(themeFile, themed);
             }
         }
         var sheet = SharedCss.Write(item.CssVars, item.Css, (name, selector) => Theme.Sets(theme, selector, name));
@@ -223,16 +224,16 @@ internal static partial class Commands
         {
             Console.WriteLine($"  kept {addition.Address}'s CSS in {SharedCss.File} (--overwrite to replace)");
         }
-        if (!styles.Exists(AppFile))
+        if (!styles.Exists(appFile))
         {
-            Console.WriteLine($"  ! import {SharedCss.File} in your Tailwind stylesheet yourself (couldn't find {AppFile})");
+            Console.WriteLine($"  ! import {SharedCss.File} in your Tailwind stylesheet yourself (couldn't find {appFile})");
             return;
         }
-        var app = styles.ReadText(AppFile);
+        var app = styles.ReadText(appFile);
         var imported = SharedCss.WithImports(app, sheet.Imports, sheet.Layers);
         if (imported != app)
         {
-            styles.WriteFile(AppFile, imported);
+            styles.WriteFile(appFile, imported);
         }
     }
 
@@ -249,11 +250,12 @@ internal static partial class Commands
             Console.WriteLine($"  ! add these to {file} yourself (it has comments, which blazix would lose): {Terminal.Clean(string.Join(", ", item.EnvVars.Keys))}");
             return;
         }
-        if (settings.Added.Count > 0)
+        if (settings.Added.Count == 0)
         {
-            server.WriteFile(file, settings.Json);
-            Console.WriteLine($"    with {Terminal.Clean(string.Join(", ", settings.Added))}");
+            return;
         }
+        server.WriteFile(file, settings.Json);
+        Console.WriteLine($"    with {Terminal.Clean(string.Join(", ", settings.Added))}");
     }
 
     private static void PrintDocs(List<SharedAddition> items)

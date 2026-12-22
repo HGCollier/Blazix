@@ -3,10 +3,10 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace Blazix.Cli;
+namespace Blazix.Cli.Registries;
 
 /// <summary>
-/// An item's cssVars and css, as Tailwind 4 CSS. They go into Styles/registry.css, a section for each item, which app.css
+/// An item's <c>cssVars</c> and <c>css</c>, as Tailwind 4 CSS. They go into Styles/registry.css, a section for each item, which app.css
 /// imports after theme.css: apply rewrites theme.css, so they'd be lost there. Only a theme's values for variables theme.css
 /// already has go into it, as a preset's do.
 /// </summary>
@@ -23,7 +23,7 @@ internal static partial class SharedCss
     /// <param name="Rules">Everything else.</param>
     public sealed record Sheet(List<string> Imports, List<string> Layers, string Rules);
 
-    /// <summary>Reports what in an item's cssVars and css can't be written as CSS.</summary>
+    /// <summary>Reports what in an item's <c>cssVars</c> and <c>css</c> can't be written as CSS.</summary>
     public static void Check(JsonObject? cssVars, JsonObject? css, Action<string, string?> fail)
     {
         foreach (var (mode, values) in cssVars ?? [])
@@ -54,7 +54,7 @@ internal static partial class SharedCss
     };
 
     /// <param name="cssVars">The item's cssVars.</param>
-    /// <param name="css">The item's css.</param>
+    /// <param name="css">The item's <c>css</c>.</param>
     /// <param name="skip">Whether the theme has the variable (its name, and :root, .dark or @theme) already, so it isn't written.</param>
     public static Sheet Write(JsonObject? cssVars, JsonObject? css, Func<string, string, bool> skip)
     {
@@ -97,7 +97,8 @@ internal static partial class SharedCss
             {
                 var keyframes = new StringBuilder();
                 Append(keyframes, selector, value, 0);
-                theme.AddRange(keyframes.ToString().TrimEnd().Split('\n'));
+                // One entry, since only whole entries are written once: its lines repeat each other's braces.
+                theme.Add(keyframes.ToString().TrimEnd().Replace("\n", "\n  ", StringComparison.Ordinal));
             }
             else
             {
@@ -164,9 +165,9 @@ internal static partial class SharedCss
         {
             return null;
         }
-        const string End = "/* blazix: end */";
-        var end = sheet.IndexOf(End, from, StringComparison.Ordinal);
-        var after = end < 0 ? "" : sheet[(end + End.Length)..].Trim();
+        const string endMark = "/* blazix: end */";
+        var end = sheet.IndexOf(endMark, from, StringComparison.Ordinal);
+        var after = end < 0 ? "" : sheet[(end + endMark.Length)..].Trim();
         return $"{sheet[..from].TrimEnd()}\n\n{section}{(after.Length == 0 ? "" : $"\n{after}\n")}";
     }
 
@@ -185,7 +186,7 @@ internal static partial class SharedCss
                 || (import.StartsWith("@plugin", StringComparison.Ordinal) && line.StartsWith("@plugin", StringComparison.Ordinal)));
             lines.Insert(after + 1, import);
         }
-        lines.InsertRange(0, layers.Where(line => !lines.Contains(line)).ToList());
+        lines.InsertRange(0, [.. layers.Where(line => !lines.Contains(line))]);
         return string.Join(newline, lines);
     }
 

@@ -2,7 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Blazix.Cli;
+namespace Blazix.Cli.Registries;
 
 /// <summary>
 /// An item's envVars, as .NET configuration: appsettings.Development.json, since .NET doesn't read .env. A key's sections are
@@ -41,10 +41,7 @@ internal static class SharedSettings
         {
             // Configuration's keys don't mind the case.
             var key = Find(section, name) ?? name;
-            if (section[key] is null)
-            {
-                section[key] = new JsonObject();
-            }
+            section[key] ??= new JsonObject();
             if (section[key] is not JsonObject inner)
             {
                 return false;

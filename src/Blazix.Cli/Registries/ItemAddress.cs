@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Blazix.Cli;
+namespace Blazix.Cli.Registries;
 
 /// <summary>
 /// What add and registryDependencies take: an item of Blazix's own by its name (<c>button</c>), or another registry's by its

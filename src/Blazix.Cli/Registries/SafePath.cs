@@ -1,4 +1,4 @@
-namespace Blazix.Cli;
+namespace Blazix.Cli.Registries;
 
 /// <summary>Where someone else's registry may write: files inside the project, and not Git's or the build's own folders.</summary>
 internal static class SafePath
@@ -28,7 +28,7 @@ internal static class SafePath
             return "has a character file names can't have";
         }
         var segments = path.Split('/');
-        // Windows drops trailing dots and spaces, so "..." and ".. " can mean "..".
+        // Windows drops trailing dots and spaces, so a name of dots and spaces can mean the folder above.
         if (Array.Exists(segments, s => s.Length == 0 || s.EndsWith('.') || s.EndsWith(' ')))
         {
             return "has an empty folder, or one that ends with a dot or a space";
@@ -63,14 +63,17 @@ internal static class SafePath
     /// <summary>The path with the links among its existing folders, and the file itself, followed.</summary>
     private static string Real(string path)
     {
-        var parent = Path.GetDirectoryName(path);
-        if (parent is null)
+        while (Path.GetDirectoryName(path) is { } parent)
         {
-            return path;
+            var here = Path.Combine(Real(parent), Path.GetFileName(path));
+            FileSystemInfo info = Directory.Exists(here) ? new DirectoryInfo(here) : new FileInfo(here);
+            // LinkTarget is set for a link to nothing too, which writing would create.
+            if (info.LinkTarget is null)
+            {
+                return here;
+            }
+            path = Path.GetFullPath(info.ResolveLinkTarget(returnFinalTarget: true)!.FullName);
         }
-        var here = Path.Combine(Real(parent), Path.GetFileName(path));
-        FileSystemInfo info = Directory.Exists(here) ? new DirectoryInfo(here) : new FileInfo(here);
-        // LinkTarget is set for a link to nothing too, which writing would create.
-        return info.LinkTarget is null ? here : Real(Path.GetFullPath(info.ResolveLinkTarget(returnFinalTarget: true)!.FullName));
+        return path;
     }
 }

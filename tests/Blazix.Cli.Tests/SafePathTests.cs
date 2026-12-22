@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Blazix.Cli.Registries;
 
 namespace Blazix.Cli.Tests;
 

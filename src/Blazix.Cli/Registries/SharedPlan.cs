@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Blazix.Cli;
+namespace Blazix.Cli.Registries;
 
 /// <param name="Address">What add was given for it, as blazix.json's installed records it.</param>
 /// <param name="Stamp">Which version it is: the repository's commit, or a hash of the item's JSON.</param>

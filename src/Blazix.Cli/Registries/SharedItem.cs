@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace Blazix.Cli;
+namespace Blazix.Cli.Registries;
 
 /// <summary>A problem in a registry: where it is, what's wrong, and how to fix it.</summary>
 /// <param name="File">The registry.json it's in.</param>
@@ -59,12 +59,6 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
             return null;
         }
         var broken = false;
-        void Fail(string message, string? fix = null)
-        {
-            broken = true;
-            report(message, fix);
-        }
-
         var name = Text(json, "name", Fail);
         if (name is null)
         {
@@ -121,6 +115,12 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
             files, cssVars, css, env, Text(json, "docs", Fail));
         CheckNamespaces(item, Fail);
         return broken ? null : item;
+
+        void Fail(string message, string? fix = null)
+        {
+            broken = true;
+            report(message, fix);
+        }
     }
 
     private static SharedFile[] ReadFiles(JsonObject json, string? item, Action<string, string?> fail)

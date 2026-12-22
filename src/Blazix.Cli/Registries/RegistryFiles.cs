@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 
-namespace Blazix.Cli;
+namespace Blazix.Cli.Registries;
 
 /// <summary>The files of a registry's source: a folder, or a GitHub repository. Paths are from its root, with forward slashes.</summary>
 internal abstract class RegistryFiles
@@ -11,9 +11,6 @@ internal abstract class RegistryFiles
 
     /// <summary>What messages call a file of it.</summary>
     public abstract string Name(string path);
-
-    /// <summary>The commit it's read at, for a repository.</summary>
-    public virtual string? Commit => null;
 
     protected abstract string? ReadFile(string path);
 
@@ -68,8 +65,8 @@ internal sealed class GitHubRegistryFiles : RegistryFiles
         _at = Commit ?? source.Ref ?? "HEAD";
     }
 
-    /// <summary>Null when GitHub's API wouldn't say: without signing in, it answers 60 requests an hour.</summary>
-    public override string? Commit { get; }
+    /// <summary>The commit it's read at. Null when GitHub's API wouldn't say: without signing in, it answers 60 requests an hour.</summary>
+    public string? Commit { get; }
 
     public override string Name(string path) => $"{_source}: {path}";
 
@@ -119,6 +116,8 @@ internal sealed class RegistrySource
     /// <param name="Json">The item's JSON, its paths from the registry's root, as build writes it.</param>
     public sealed record Entry(string Name, SharedItem? Item, JsonObject Json);
 
+    private static readonly string[] RootKeys = ["name", "homepage"];
+
     private readonly RegistryFiles _files;
     private readonly bool _authoring;
     private readonly Dictionary<string, string> _includedFrom = [];
@@ -146,8 +145,6 @@ internal sealed class RegistrySource
     private void LoadFile(string path, List<string> chain, string? inherited, string? only)
     {
         var name = _files.Name(path);
-        void Report(string message, string? fix = null) => Problems.Add(new Problem(name, null, message, fix));
-
         var includer = chain.Count == 0 ? name : chain[^1];
         if (chain.Contains(name))
         {
@@ -179,7 +176,7 @@ internal sealed class RegistrySource
         if (chain.Count == 0)
         {
             Root = json;
-            foreach (var key in new[] { "name", "homepage" }.Where(key => json[key] is not JsonValue v || !v.TryGetValue<string>(out var t) || t.Length == 0))
+            foreach (var key in RootKeys.Where(key => json[key] is not JsonValue v || !v.TryGetValue<string>(out var t) || t.Length == 0))
             {
                 Report($"\"{key}\" is missing", $"The root registry.json needs one: \"{key}\": \"...\".");
             }
@@ -202,6 +199,9 @@ internal sealed class RegistrySource
         {
             Report("\"items\" isn't a list");
         }
+        return;
+
+        void Report(string message, string? fix = null) => Problems.Add(new Problem(name, null, message, fix));
     }
 
     private static JsonObject? ParseObject(string text, Action<string, string?> report)
@@ -270,7 +270,6 @@ internal sealed class RegistrySource
             return;
         }
         var count = Problems.Count;
-        void Report(string message, string? fix) => Problems.Add(new Problem(file, name, message, fix));
 
         // The files' contents first: whether their namespaces are the item's is one of the checks.
         if (json?["files"] is JsonArray files)
@@ -278,18 +277,22 @@ internal sealed class RegistrySource
             LoadContents(registryFile, [.. files.OfType<JsonObject>()], Report);
         }
         var item = SharedItem.Read(json, ns, _authoring, Report);
-        if (json is not null)
+        if (json is null)
         {
-            foreach (var entry in (json["files"] as JsonArray ?? []).OfType<JsonObject>().Where(entry => entry["path"] is JsonValue v && v.TryGetValue<string>(out _)))
-            {
-                entry["path"] = Under(registryFile, (string)entry["path"]!);
-            }
-            if (ns is not null && json["namespace"] is null)
-            {
-                json["namespace"] = ns;
-            }
-            Items.Add(new Entry(name, Problems.Count == count ? item : null, json));
+            return;
         }
+        foreach (var entry in (json["files"] as JsonArray ?? []).OfType<JsonObject>().Where(entry => entry["path"] is JsonValue v && v.TryGetValue<string>(out _)))
+        {
+            entry["path"] = Under(registryFile, (string)entry["path"]!);
+        }
+        if (ns is not null && json["namespace"] is null)
+        {
+            json["namespace"] = ns;
+        }
+        Items.Add(new Entry(name, Problems.Count == count ? item : null, json));
+        return;
+
+        void Report(string message, string? fix) => Problems.Add(new Problem(file, name, message, fix));
     }
 
     private void LoadContents(string registryFile, List<JsonObject> files, Action<string, string?> report)

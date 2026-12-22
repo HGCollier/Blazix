@@ -1,4 +1,5 @@
 using System.Net;
+using Blazix.Cli.Registries;
 
 namespace Blazix.Cli.Tests;
 
@@ -163,7 +164,7 @@ public sealed class AddTests : CliTest
               "@plugin @tailwindcss/typography": {},
               "@layer acme": {},
               "@utility odd": { "color": "red", "@apply flex": {}, "&:hover": { "color": "blue" } },
-              "@keyframes wiggle": { "0%, 100%": { "rotate": "3deg" } }
+              "@keyframes wiggle": { "0%, 100%": { "rotate": "3deg" }, "50%": { "rotate": "-3deg" } }
             }
             """));
         Assert.Equal(0, Add("a.json"));
@@ -178,6 +179,9 @@ public sealed class AddTests : CliTest
               @keyframes wiggle {
                 0%, 100% {
                   rotate: 3deg;
+                }
+                50% {
+                  rotate: -3deg;
                 }
               }
             }
@@ -244,11 +248,11 @@ public sealed class AddTests : CliTest
     [Fact]
     public void Leaves_settings_with_comments_alone()
     {
-        const string Settings = "{\n  // mine\n}\n";
-        Write("appsettings.Development.json", Settings);
+        const string settings = "{\n  // mine\n}\n";
+        Write("appsettings.Development.json", settings);
         Write("a.json", Item("a", """ "type": "registry:ui", "envVars": { "Key": "value" } """));
         Assert.Equal(0, Add("a.json"));
-        Assert.Equal(Settings, Read("appsettings.Development.json"));
+        Assert.Equal(settings, Read("appsettings.Development.json"));
         Assert.Contains("yourself (it has comments", Output);
     }
 

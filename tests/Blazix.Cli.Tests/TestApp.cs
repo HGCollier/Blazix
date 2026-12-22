@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Blazix.Cli.Registries;
 
 // The commands write to the console and work in the current folder, which every test shares.
 [assembly: Xunit.v3.Parallelization(Mode = Xunit.Sdk.ParallelMode.None)]
@@ -77,6 +78,8 @@ public abstract class CliTest : IDisposable
         GC.SuppressFinalize(this);
     }
 
+    // Sonar wants the whole dispose pattern on a class others inherit.
+    // ReSharper disable once VirtualMemberNeverOverridden.Global
     protected virtual void Dispose(bool disposing)
     {
         if (!disposing)

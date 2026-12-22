@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Blazix.Cli;
+namespace Blazix.Cli.Registries;
 
 /// <summary>What the CLI fetches from other registries, over https and within limits.</summary>
 internal static class RegistryHttp
@@ -64,14 +64,16 @@ internal static class RegistryHttp
         return copy.ToArray();
     }
 
+    // The fields shadcn's CLI reads what a registry says from.
+    private static readonly string[] MessageKeys = ["detail", "message", "error"];
+
     private static string Explain(HttpStatusCode status, string shown, string body)
     {
         var said = "";
         try
         {
-            // What the registry says about it, in the fields shadcn's CLI reads.
             var json = JsonNode.Parse(body) as JsonObject;
-            var message = new[] { "detail", "message", "error" }.Select(key => json?[key]).FirstOrDefault(node => node?.GetValueKind() == JsonValueKind.String);
+            var message = MessageKeys.Select(key => json?[key]).FirstOrDefault(node => node?.GetValueKind() == JsonValueKind.String);
             said = message is null ? "" : $" It says: {Terminal.Clean(message.GetValue<string>())}";
         }
         catch (JsonException)

@@ -1,4 +1,4 @@
-namespace Blazix.Cli;
+namespace Blazix.Cli.Registries;
 
 /// <summary>Where an app keeps what other registries' items bring, and what its code becomes there.</summary>
 /// <param name="Project">The project the components are in.</param>
