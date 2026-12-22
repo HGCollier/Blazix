@@ -1,4 +1,4 @@
-namespace Blazix.Docs.Examples;
+namespace Blazix.Docs.RheaExamples;
 
 /// <summary>The code the code-block examples show.</summary>
 internal static class ChatSnippet

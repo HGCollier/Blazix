@@ -49,6 +49,9 @@
     /// <summary>A registry file, e.g. "Button.razor".</summary>
     [Parameter] public string? File { get; set; }
 
+    /// <summary>The style <see cref="File"/> is shown in, as add copies it in that style.</summary>
+    [Parameter] public RegistryStyle Style { get; set; }
+
     /// <summary>An example, by its name ("button-demo").</summary>
     [Parameter] public string? Example { get; set; }
 
@@ -95,7 +98,7 @@
         }
         if (File is not null)
         {
-            return Sources.RegistryFile(File);
+            return Sources.RegistryFile(File, Style);
         }
         if (Setup is not null)
         {

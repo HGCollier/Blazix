@@ -48,7 +48,7 @@
                 <Step>Copy and paste the following code into your project.</Step>
                 @foreach (var file in item.Files)
                 {
-                    <ComponentSource File="@file" Class="mt-6" />
+                    <ComponentSource File="@file" Style="@Style" Class="mt-6" />
                 }
                 <Step>Update the namespace to match your project setup.</Step>
                 @Setup
@@ -76,6 +76,9 @@
     /// item, and the manual steps add them with the CLI before you copy the item's files.
     /// </summary>
     [Parameter] public string? With { get; set; }
+
+    /// <summary>The style the manual steps show the item's files in: the page's, as shadcn's pages pick theirs.</summary>
+    [Parameter] public RegistryStyle Style { get; set; }
 
     private string[] Others => With?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
 

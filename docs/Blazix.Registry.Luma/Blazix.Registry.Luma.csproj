@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <!--
+      The registry's Button as `blazix add` copies it in the luma style, in the namespace Blazix.Registry.Luma: the home
+      page's Get Started and View Components buttons, which shadcn's home page imports from styles/radix-luma/. Only the
+      button and the utils it needs, since nothing else on the site is luma. Generated into Generated/ (ignored by git)
+      on every build by the CLI's copy, from src/Blazix.Registry/Components, so edit those, not these.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>Blazix.Registry.Luma</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <!-- The items come from the generating target: a glob would see last build's files before it runs. -->
+        <EnableDefaultItems>false</EnableDefaultItems>
+        <_LumaRegistry>$(MSBuildThisFileDirectory)..\..\src\Blazix.Registry\Components\</_LumaRegistry>
+        <_LumaGenerated>$(MSBuildThisFileDirectory)Generated\</_LumaGenerated>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <SupportedPlatform Include="browser"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Components.Web"/>
+        <ProjectReference Include="..\..\src\Blazix.Primitives\Blazix.Primitives.csproj"/>
+        <!-- Built first, for its copy command; nothing references its assembly. -->
+        <ProjectReference Include="..\..\src\Blazix.Cli\Blazix.Cli.csproj" ReferenceOutputAssembly="false" Private="false"/>
+        <Using Include="Blazix.Primitives"/>
+    </ItemGroup>
+
+    <!-- Defined in a target, so that IDEs don't take the registry's files for this project's (see Blazix.Registry.Nova). -->
+    <Target Name="_LumaSources">
+        <ItemGroup>
+            <_LumaSource Include="$(_LumaRegistry)Button\*;$(_LumaRegistry)Utils\*;..\..\src\Blazix.Registry\Setup\Styles\*;..\..\src\Blazix.Cli\*.cs"/>
+        </ItemGroup>
+    </Target>
+
+    <Target Name="GenerateLumaRegistry" BeforeTargets="PrepareForBuild" DependsOnTargets="ResolveProjectReferences;_LumaSources"
+            Inputs="@(_LumaSource)" Outputs="$(_LumaGenerated).stamp">
+        <MSBuild Projects="..\..\src\Blazix.Cli\Blazix.Cli.csproj" Targets="GetTargetPath">
+            <Output TaskParameter="TargetOutputs" PropertyName="_LumaCliPath"/>
+        </MSBuild>
+        <!-- An IDE's design-time build (Rider, Visual Studio) doesn't build references, and its properties skip the
+             compiler: build the CLI for real when it's missing (a normal build has built it as a reference already). -->
+        <MSBuild Projects="..\..\src\Blazix.Cli\Blazix.Cli.csproj" Targets="Build" Condition="!Exists('$(_LumaCliPath)')"
+                 Properties="DesignTimeBuild=false;SkipCompilerExecution=false;ProvideCommandLineArgs=false;BuildProjectReferences=true"/>
+        <RemoveDir Directories="$(_LumaGenerated)"/>
+        <Exec Command="dotnet &quot;$(_LumaCliPath)&quot; copy &quot;$(_LumaRegistry)Button&quot; &quot;$(_LumaGenerated)Button&quot; Blazix.Registry.Luma luma"/>
+        <Exec Command="dotnet &quot;$(_LumaCliPath)&quot; copy &quot;$(_LumaRegistry)Utils&quot; &quot;$(_LumaGenerated)Utils&quot; Blazix.Registry.Luma luma"/>
+        <Touch Files="$(_LumaGenerated).stamp" AlwaysCreate="true"/>
+    </Target>
+
+    <!-- Added after generating, every build (also when generating was up to date), so Razor and C# compile them. -->
+    <Target Name="IncludeLumaRegistry" AfterTargets="GenerateLumaRegistry" BeforeTargets="PrepareForBuild">
+        <ItemGroup>
+            <Content Include="$(_LumaGenerated)**\*.razor"/>
+            <Compile Include="$(_LumaGenerated)**\*.cs"/>
+        </ItemGroup>
+    </Target>
+
+</Project>

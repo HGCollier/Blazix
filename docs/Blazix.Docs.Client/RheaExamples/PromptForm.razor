@@ -19,7 +19,7 @@
     {
         if (firstRender)
         {
-            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./" + Assets["Examples/PromptForm.razor.js"]);
+            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./" + Assets["RheaExamples/PromptForm.razor.js"]);
             await _module.InvokeVoidAsync("submitOnEnter", _form);
         }
     }

@@ -3,8 +3,8 @@
     <!--
       The docs' pages, examples and site, interactive in the browser on WebAssembly. The host,
       ../Blazix.Docs (the project to run), prerenders them, serves the files and runs Tailwind. It's set up the way `blazix init` sets
-      up an app, except that its components are the copies of src/Blazix.Registry/ that the build makes in
-      the nova style.
+      up an app, except that its components are the copies of src/Blazix.Registry/ that the build makes in each style
+      it shows.
     -->
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
@@ -53,6 +53,7 @@
             <_DocsExample Include="Examples\*.razor" Exclude="Examples\_Imports.razor"/>
             <_DocsPrimitiveExample Include="Primitives\Examples\*.razor"/>
             <_DocsRtlExample Include="RtlExamples\*.razor" Exclude="RtlExamples\_Imports.razor"/>
+            <_DocsRheaExample Include="RheaExamples\*.razor" Exclude="RheaExamples\_Imports.razor"/>
             <!-- The primitives' plain CSS versions: each .razor with its .css (index.css only imports them into the site's). -->
             <_DocsPrimitiveCssExample Include="Primitives\Examples\Css\*.razor;Primitives\Examples\Css\*.css" Exclude="Primitives\Examples\Css\index.css"/>
             <!-- The copies Blazix.Registry.Nova made, as `add` writes them: their icons are Icon elements, as in an app's. -->
@@ -61,13 +62,20 @@
             <_DocsRegistryFile>
                 <ResourcePath>$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)</ResourcePath>
             </_DocsRegistryFile>
+            <!-- The rhea copy's, which Blazix.Registry.Rhea made, for the pages shadcn shows in rhea: registry-rhea/Button/Button.razor. -->
+            <_DocsRheaRegistryFile Include="$(_RheaRegistryCopy)**\*.razor;$(_RheaRegistryCopy)**\*.cs" Exclude="$(_RheaRegistryCopy)_Imports.razor"/>
+            <_DocsRheaRegistryFile>
+                <ResourcePath>$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)</ResourcePath>
+            </_DocsRheaRegistryFile>
             <_DocsPage Include="Components\Pages\Docs\**\*.razor"/>
             <_DocsPrimitivePage Include="Primitives\Pages\*.razor" Exclude="Primitives\Pages\_Imports.razor"/>
             <EmbeddedResource Include="@(_DocsExample)" LogicalName="examples/%(_DocsExample.Filename)%(_DocsExample.Extension)" WithCulture="false"/>
             <EmbeddedResource Include="@(_DocsPrimitiveExample)" LogicalName="primitive-examples/%(_DocsPrimitiveExample.Filename)%(_DocsPrimitiveExample.Extension)" WithCulture="false"/>
             <EmbeddedResource Include="@(_DocsRtlExample)" LogicalName="rtl-examples/%(_DocsRtlExample.Filename)%(_DocsRtlExample.Extension)" WithCulture="false"/>
+            <EmbeddedResource Include="@(_DocsRheaExample)" LogicalName="rhea-examples/%(_DocsRheaExample.Filename)%(_DocsRheaExample.Extension)" WithCulture="false"/>
             <EmbeddedResource Include="@(_DocsPrimitiveCssExample)" LogicalName="primitive-examples/css/%(_DocsPrimitiveCssExample.Filename)%(_DocsPrimitiveCssExample.Extension)" WithCulture="false"/>
             <EmbeddedResource Include="@(_DocsRegistryFile)" LogicalName="registry/%(_DocsRegistryFile.ResourcePath)" WithCulture="false"/>
+            <EmbeddedResource Include="@(_DocsRheaRegistryFile)" LogicalName="registry-rhea/%(_DocsRheaRegistryFile.ResourcePath)" WithCulture="false"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\registry.json" LogicalName="registry.json"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\Vendor\typeset.css" LogicalName="setup/typeset.css"/>
             <!-- The fonts the typeset builder offers, as blazix fonts installs them. -->
@@ -81,12 +89,13 @@
 
     <!--
       The registry's files as `blazix add` copies them, for the installation steps (Manual): the ones
-      Blazix.Registry.Nova generates and compiles. A registry file
+      Blazix.Registry.Nova generates and compiles, and Blazix.Registry.Rhea's for the pages in rhea. A registry file
       names its icons as IconPlaceholders, which only the CLI replaces with an Icon from the reader's icon package, so the
       steps show the Icon of the default library instead.
     -->
     <PropertyGroup>
         <_RegistryCopy>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'Blazix.Registry.Nova', 'Components'))</_RegistryCopy>
+        <_RheaRegistryCopy>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'Blazix.Registry.Rhea', 'Generated'))</_RheaRegistryCopy>
     </PropertyGroup>
 
     <!--
@@ -130,7 +139,7 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\Blazix.Primitives\Blazix.Primitives.csproj"/>
         <ProjectReference Include="..\..\src\Blazix.Charts\Blazix.Charts.csproj"/>
-        <!-- The registry as `add` copies it in the nova style, which the pages and examples render. -->
+        <!-- The registry as `add` copies it in the nova style, which most pages and examples render. -->
         <ProjectReference Include="..\Blazix.Registry.Nova\Blazix.Registry.Nova.csproj"/>
         <!-- The icons in the examples and the site, as an app writes them: <Icon Data="LucideIcons.ChevronRight" />. -->
         <ProjectReference Include="..\..\src\Blazix.Icons.Lucide\Blazix.Icons.Lucide.csproj"/>
@@ -138,6 +147,10 @@
         <ProjectReference Include="..\..\src\Blazix.Icons.Hugeicons\Blazix.Icons.Hugeicons.csproj"/>
         <!-- The registry as copied with "rtl": true, for the RTL examples (RtlExamples/). -->
         <ProjectReference Include="..\Blazix.Registry.Rtl\Blazix.Registry.Rtl.csproj"/>
+        <!-- The registry as `add` copies it in the rhea style, for the pages shadcn shows in rhea (RheaExamples/). -->
+        <ProjectReference Include="..\Blazix.Registry.Rhea\Blazix.Registry.Rhea.csproj"/>
+        <!-- The registry's Button in the luma style, for the home page's buttons, as shadcn's are. -->
+        <ProjectReference Include="..\Blazix.Registry.Luma\Blazix.Registry.Luma.csproj"/>
         <!-- The registry itself, which the API Reference sections and the code highlighter read the components from. -->
         <ProjectReference Include="..\..\src\Blazix.Registry\Blazix.Registry.csproj"/>
     </ItemGroup>

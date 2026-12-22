@@ -1,4 +1,4 @@
-@using Blazix.Docs.Components.Home.Skeletons
+@using Blazix.Docs.Home.Skeletons
 
 <div data-slot="demo"
      class="@NeutralTheme relative flex w-full max-w-none flex-col gap-(--gap) overflow-hidden bg-muted p-12 pb-0! [--gap:--spacing(8)] min-[1900px]:p-12 min-[1900px]:[--gap:--spacing(10)]! lg:p-6 lg:[--gap:--spacing(6)] dark:bg-background">
@@ -57,7 +57,9 @@
         </div>
         <div class="hidden flex-col gap-(--gap) md:flex">
             <QrConnect />
-            <NewChat />
+            <div class="**:[.text-center.text-xs]:hidden">
+                <MessageScrollerDemoExample />
+            </div>
             <Payments />
         </div>
         <div class="hidden flex-col gap-(--gap) min-[1900px]:flex">

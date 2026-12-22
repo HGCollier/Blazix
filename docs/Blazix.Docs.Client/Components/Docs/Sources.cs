@@ -93,19 +93,42 @@ internal static class Sources
             return ($"Blazix.Docs.Primitives.Examples.{primitive}Example", $"primitive-examples/{primitive}Example.razor");
         }
         var example = Pascal(name);
-        return name.EndsWith(RtlSuffix, StringComparison.Ordinal)
-            ? ($"Blazix.Docs.RtlExamples.{example}Example", $"rtl-examples/{example}Example.razor")
+        if (name.EndsWith(RtlSuffix, StringComparison.Ordinal))
+        {
+            return ($"Blazix.Docs.RtlExamples.{example}Example", $"rtl-examples/{example}Example.razor");
+        }
+        // Its folder says which copy of the registry it renders, as an example's imports do in shadcn's docs.
+        var rhea = $"Blazix.Docs.RheaExamples.{example}Example";
+        return Assembly.GetType(rhea) is not null
+            ? (rhea, $"rhea-examples/{example}Example.razor")
             : ($"Blazix.Docs.Examples.{example}Example", $"examples/{example}Example.razor");
     }
 
-    /// <summary>A registry file's source, as the CLI copies it: the nova copy's, whose namespace shows as the registry's.</summary>
-    public static string? RegistryFile(string file) =>
-        Cache.GetOrAdd("registry:" + file, static key => Read("registry/" + key["registry:".Length..])?
-            .Replace("Blazix.Registry.Nova", "Blazix.Registry", StringComparison.Ordinal).Replace("\r\n", "\n").TrimEnd('\n'));
+    /// <summary>
+    /// A registry file's source, as the CLI copies it in <paramref name="style"/>. The copy's namespace shows as the
+    /// registry's, as shadcn's docs show an example's styles/base-rhea/ imports as components/.
+    /// </summary>
+    public static string? RegistryFile(string file, RegistryStyle style = RegistryStyle.Nova) =>
+        Cache.GetOrAdd($"registry-{style}:{file}", static (_, source) => RegistrySource(source.File, source.Style), (File: file, Style: style));
 
-    /// <summary>A helper component in Examples/ that a page shows in full, e.g. "FluentValidationValidator.razor".</summary>
+    private static string? RegistrySource(string file, RegistryStyle style)
+    {
+        var source = style == RegistryStyle.Rhea
+            ? Read("registry-rhea/" + file)?.Replace("Blazix.Registry.Rhea", "Blazix.Registry", StringComparison.Ordinal)
+            : Read("registry/" + file)?.Replace("Blazix.Registry.Nova", "Blazix.Registry", StringComparison.Ordinal);
+        return source?.Replace("\r\n", "\n").TrimEnd('\n');
+    }
+
+    /// <summary>
+    /// A helper component in Examples/ or RheaExamples/ that a page shows in full, e.g.
+    /// "FluentValidationValidator.razor".
+    /// </summary>
     public static string? ExampleFile(string name) =>
-        Cache.GetOrAdd("example-file:" + name, static key => Read("examples/" + key["example-file:".Length..])?.Replace("\r\n", "\n").Trim('\n'));
+        Cache.GetOrAdd("example-file:" + name, static key =>
+        {
+            var file = key["example-file:".Length..];
+            return (Read("examples/" + file) ?? Read("rhea-examples/" + file))?.Replace("\r\n", "\n").Trim('\n');
+        });
 
     /// <summary>A file from src/Blazix.Registry/Setup that a page shows (typeset.css), by its name.</summary>
     public static string? SetupFile(string name) =>

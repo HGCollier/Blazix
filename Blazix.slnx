@@ -2,7 +2,9 @@
   <Folder Name="/docs/">
     <Project Path="docs/Blazix.Docs/Blazix.Docs.csproj" />
     <Project Path="docs/Blazix.Docs.Client/Blazix.Docs.Client.csproj" />
+    <Project Path="docs/Blazix.Registry.Luma/Blazix.Registry.Luma.csproj" />
     <Project Path="docs/Blazix.Registry.Nova/Blazix.Registry.Nova.csproj" />
+    <Project Path="docs/Blazix.Registry.Rhea/Blazix.Registry.Rhea.csproj" />
     <Project Path="docs/Blazix.Registry.Rtl/Blazix.Registry.Rtl.csproj" />
   </Folder>
   <Folder Name="/src/">
