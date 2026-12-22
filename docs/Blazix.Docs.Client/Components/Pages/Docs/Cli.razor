@@ -55,6 +55,8 @@
     <p><strong>Options</strong></p>
     <CodeFigure Code="@AddOptionsCode" Language="text" />
     <p>A file you already have is kept, unless you pass <code>--overwrite</code>. Run <code>diff</code> first to see what it would change. A copy from an earlier version draws its icons inline, as SVG: <code>add --overwrite</code> replaces it with one that uses <code>&lt;Icon&gt;</code>s from your <code>iconLibrary</code>. To add every component, pass <code>--all</code>, as shadcn&apos;s <code>add --all</code> does.</p>
+    <p><code>add</code> also takes items from other people&apos;s registries, by GitHub repository, URL or file. See <a href="/docs/registry#adding-from-a-registry">Registry</a>.</p>
+    <CliCommand Args="add acme/ui/date-field" />
 
     <DocsHeading Title="diff" />
     <p>Use the <code>diff</code> command to see what <code>add --overwrite</code> would change before you run it. With no components, it says whether each one you&apos;ve added still matches this version&apos;s. With components, it shows the changes to their files as a diff, where <code>-</code> lines are yours and <code>+</code> lines are the version&apos;s.</p>
@@ -62,6 +64,18 @@
     <p><strong>Options</strong></p>
     <CodeFigure Code="@DiffOptionsCode" Language="text" />
     <p>It keeps no record of what was copied, so a line you edited shows as a change, just as an upstream change does. Read the diff before you overwrite.</p>
+
+    <DocsHeading Title="build" />
+    <p>Use the <code>build</code> command to make a registry of your own. It reads a <code>registry.json</code> and writes a JSON file for each item, which any static host can serve. See <a href="/docs/registry/getting-started">Getting Started</a>.</p>
+    <CliCommand Args="build" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@BuildOptionsCode" Language="text" />
+
+    <DocsHeading Title="registry validate" />
+    <p>Use <code>registry validate</code> to check a registry. It lists every problem at once, and exits with 1 if there are any.</p>
+    <CliCommand Args="registry validate" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@ValidateOptionsCode" Language="text" />
 
     <DocsHeading Title="migrate rtl" />
     <p>Use <code>migrate rtl</code> to make components you&apos;ve already added right-to-left ready, and set <code>"rtl": true</code> so later adds come that way. See <a href="/docs/rtl">RTL</a>.</p>
@@ -180,6 +194,25 @@
           -p, --project <path>   the project, when the folder has more than one
         """;
 
+    private const string BuildOptionsCode = """
+        Usage: blazix build [registry] [options]
+
+        Arguments:
+          registry               the registry.json, or its folder (default: the
+                                 current one)
+
+        Options:
+          -o, --output <path>    where to write the files (default: wwwroot/r)
+        """;
+
+    private const string ValidateOptionsCode = """
+        Usage: blazix registry validate [registry]
+
+        Arguments:
+          registry               the registry.json, its folder, or a GitHub
+                                 repository: owner/repo, or owner/repo#v1.0.0
+        """;
+
     private const string MigrateOptionsCode = """
         Usage: blazix migrate rtl [path] [options]
 
@@ -206,6 +239,11 @@
 
     private const string AddOptionsCode = """
         Usage: blazix add <component...> | --all [options]
+
+        Arguments:
+          component              a component's or block's name, or the address of
+                                 another registry's item: owner/repo/item, a URL
+                                 or a .json file
 
         Options:
           -p, --project <path>   the project to add to, when the folder has more than one

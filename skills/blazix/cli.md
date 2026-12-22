@@ -10,6 +10,7 @@ Every command takes `-p, --project <path>` for a folder with several projects. F
 - apply
 - preset
 - add
+- build, registry validate
 - diff
 - list
 - fonts
@@ -112,6 +113,30 @@ Prints each service a component injects that a Program.cs doesn't register yet.
 
 An existing file is kept unless `--overwrite` is passed, which replaces the user's copy: only with their approval, after `diff`.
 
+### From other registries
+
+```bash
+dnx -y Blazix.Cli add acme/ui/date-field#v1.0.0            # a GitHub repository with a registry.json, at a tag, branch or commit
+dnx -y Blazix.Cli add https://acme.com/r/date-field.json   # a URL
+dnx -y Blazix.Cli add ./date-field.json                    # a file
+```
+
+It's someone else's code, and `add` doesn't ask before it writes: only add from a registry the user named, and tell them
+what it wrote. `diff` takes the same addresses. shadcn's own and other React registries are refused. Their CSS goes into
+`Styles/registry.css`.
+
+---
+
+## build, registry validate
+
+```bash
+dnx -y Blazix.Cli registry validate [registry.json | owner/repo]   # every problem at once; exits 1 if there are any
+dnx -y Blazix.Cli build [registry.json] [--output wwwroot/r]       # a JSON file per item, for a static host
+```
+
+For a registry of the user's own. Read `docs registry/registry-item-json --md` for the fields before writing a `registry.json`:
+they're shadcn's, but `dependencies` are NuGet packages, and `namespace` has to be the components' own (`blazix.json`'s).
+
 ---
 
 ## diff
@@ -194,7 +219,8 @@ dnx -y Blazix.Cli docs field --json
 ```
 
 Accepts component names and guides: `installation`, `cli`, `blazix-json`, `theming`, `dark-mode`, `icons`, `rtl`,
-`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `changelog`, the chart gallery's
+`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `changelog`, `registry` (and `registry/getting-started`, `registry/github`, `registry/examples`,
+`registry/registry-json`, `registry/registry-item-json`), the chart gallery's
 `charts/area`, `charts/bar`, `charts/line`, `charts/pie`, `charts/radar`, `charts/radial` and `charts/tooltip`, the
 composed pages `data-table`, `date-picker`, `typography`, and the AI Elements: `ai-elements`, which lists them, and each
 pattern by `ai-elements/` and its name (`ai-elements/chat`, `ai-elements/message`, `ai-elements/tool`...).

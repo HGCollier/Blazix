@@ -57,6 +57,17 @@ internal static class DocsNav
         new("Changelog", "/docs/changelog"),
     ];
 
+    /// <summary>Running a registry of your own, and adding from other people's.</summary>
+    private static readonly IReadOnlyList<DocsLink> RegistryPages =
+    [
+        new("Introduction", "/docs/registry"),
+        new("Getting Started", "/docs/registry/getting-started"),
+        new("GitHub", "/docs/registry/github"),
+        new("Examples", "/docs/registry/examples"),
+        new("registry.json", "/docs/registry/registry-json"),
+        new("registry-item.json", "/docs/registry/registry-item-json"),
+    ];
+
     public static readonly IReadOnlyList<DocsLink> Components =
     [
         new("Accordion", "/docs/components/accordion"),
@@ -250,8 +261,9 @@ internal static class DocsNav
             new DocsGroup("AI Elements", AiElements),
             new DocsGroup("Forms", Forms),
             new DocsGroup("Utilities", Utilities),
+            new DocsGroup("Registry", RegistryPages),
         ],
-        [.. GuidePages, .. Components, .. AiElements, new DocsLink("Forms", "/docs/forms"), .. Forms, .. Utilities]);
+        [.. GuidePages, .. Components, .. AiElements, new DocsLink("Forms", "/docs/forms"), .. Forms, .. Utilities, .. RegistryPages]);
 
     /// <summary>The primitives: the headless <c>Blazix.Primitives</c> package.</summary>
     public static readonly DocsSet PrimitivesSet = new(
