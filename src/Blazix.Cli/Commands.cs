@@ -24,6 +24,8 @@ internal static partial class Commands
           blazix fonts [font...] [--project <path>]
           blazix info [--json] [--project <path>]
           blazix docs [item...] [--md | --json]
+          blazix build [registry.json] [--output wwwroot/r]
+          blazix registry validate [registry.json | owner/repo]
           blazix migrate rtl [path] [--project <path>] [--yes]
           blazix migrate icons [path] [--from <name>] [--to <name>] [--yes] [--project <path>]
 
@@ -71,6 +73,15 @@ internal static partial class Commands
         (Bootstrap's !important utilities override Tailwind's) and the template's app.css rules for Bootstrap's classes.
 
         --all adds every component, with the dependencies they need.
+
+        add takes other people's items too, by address: a URL (https://acme.com/r/date-field.json), a file
+        (./date-field.json), or a GitHub repository with a registry.json (acme/ui/date-field, or acme/ui/date-field#v1.0.0 for
+        a branch, tag or commit). It writes their files without asking, as it does Blazix's own, and keeps yours unless you
+        give --overwrite. Their code runs in your app, so add only what you trust.
+
+        build makes a registry of your own: it reads a registry.json and writes a JSON file for each item, for any static
+        host. registry validate lists every problem in one, or in a GitHub repository's. See
+        https://blazix-ui.com/docs/registry
 
         migrate icons moves the components' icons to another library, as shadcn's does. It asks for the libraries you don't
         give, and confirms before it writes (--yes skips that). It lists the icons with no equivalent in the new library and
@@ -417,6 +428,12 @@ internal static partial class Commands
             throw new CliException("say what to add, e.g. 'blazix add dropdown-menu' (see 'blazix list'), or every component: 'blazix add --all'");
         }
 
+        // Other registries' items are fetched and checked before anything is written.
+        var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory());
+        if (shared.IsUniversal && !HasConfig(options))
+        {
+            return AddUniversal(shared, options);
+        }
         var project = ComponentsProject(options);
         var configPath = Path.Combine(project.Directory, ConfigFile);
         if (!File.Exists(configPath))
@@ -441,8 +458,10 @@ internal static partial class Commands
         // As shadcn's add --all: every component, by name, with the dependencies they need resolved in. Not the blocks,
         // which are pages: shadcn's --all adds its ui items only.
         var headingFont = Theme.HasHeadingFont(Layout(project).Styles);
-        var names = options.All ? [.. Registry.All().Where(item => !item.IsBlock).Select(item => item.Name).Order()] : options.Items;
+        var names = options.All ? [.. Registry.All().Where(item => !item.IsBlock).Select(item => item.Name).Order()] : shared.BuiltIns;
         var plan = Registry.Resolve(names);
+        var target = new SharedTarget(project, Layout(project).Styles, dir, ns, PartsDirectory(dir), PartsNamespace(project, dir), PagesDirectory(project, dir), rtl);
+        var sharedFiles = shared.Items.ToDictionary(item => item, target.Files);
         var usesIcons = false;
         var pages = new List<string>();
         foreach (var item in plan)
@@ -451,11 +470,11 @@ internal static partial class Commands
             {
                 var content = Render(file, ns, style, menuColor, iconLibrary, rtl, headingFont, out var fileUsesIcons);
                 usesIcons |= fileUsesIcons;
-                var target = TargetPath(project, dir, item, file);
-                project.WriteFile(target, content, options.Overwrite);
+                var path = TargetPath(project, dir, item, file);
+                project.WriteFile(path, content, options.Overwrite);
                 if (file == item.Page)
                 {
-                    pages.Add(target);
+                    pages.Add(path);
                 }
             }
             installed[item.Name] = version;
@@ -464,7 +483,19 @@ internal static partial class Commands
         // The first component gives the namespace types, so its @using goes in now (see Init). A block's page reaches its
         // parts the same way: they're in the folder above componentsDir (Components/), a namespace of their own.
         var (_, styles) = Layout(project);
-        AddComponentUsings(project, styles, plan.Any(i => i.IsBlock) ? [ns, PartsNamespace(project, dir)] : [ns]);
+        if (plan.Count > 0)
+        {
+            AddComponentUsings(project, styles, plan.Any(i => i.IsBlock) ? [ns, PartsNamespace(project, dir)] : [ns]);
+        }
+        foreach (var item in shared.Items)
+        {
+            pages.AddRange(WriteShared(target, item, sharedFiles[item], options, version));
+            foreach (var earlier in installed.Select(entry => entry.Key).Where(item.IsSameItem).ToList())
+            {
+                installed.Remove(earlier);
+            }
+            installed[item.Address] = item.Stamp;
+        }
         AddIconUsings(project, styles, dir, iconLibrary, usesIcons);
         foreach (var page in pages)
         {
@@ -489,11 +520,11 @@ internal static partial class Commands
 
         config["installed"] = installed;
         WriteConfig(configPath, config);
-        Console.WriteLine($"\nAdded {string.Join(", ", plan.Select(i => i.Name))}.");
+        Console.WriteLine($"\nAdded {string.Join(", ", plan.Select(i => i.Name).Concat(shared.Items.Select(i => i.Address)))}.");
 
         // Services the components inject. A .Client's pages also run on its host, so both register them.
         var programs = ServiceProjects(project);
-        foreach (var service in plan.SelectMany(i => i.Services).Distinct())
+        foreach (var service in plan.SelectMany(i => i.Services).Concat(shared.Items.SelectMany(i => i.Item.Services)).Distinct())
         {
             var missing = programs.Where(p => !p.ProgramMentions(service)).Select(p => $"{p.Name}/Program.cs").ToList();
             if (missing.Count > 0)
@@ -502,6 +533,7 @@ internal static partial class Commands
             }
         }
         SuggestRenderMode(project, styles, pages);
+        PrintDocs(shared.Items);
         return 0;
     }
 
@@ -715,7 +747,7 @@ internal static partial class Commands
 
         if (options.Items.Count > 0)
         {
-            DiffItems(upstream, options.Items);
+            DiffItems(upstream, options);
         }
         else
         {
@@ -725,10 +757,20 @@ internal static partial class Commands
     }
 
     /// <summary>The changes to the named items' files, and their dependencies', as add --overwrite would write them.</summary>
-    private static void DiffItems(Upstream upstream, List<string> names)
+    private static void DiffItems(Upstream upstream, Options options)
     {
+        var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory());
+        if (shared.Items.Count > 0)
+        {
+            DiffShared(upstream, shared);
+        }
+        var names = shared.BuiltIns;
+        if (names.Count == 0)
+        {
+            return;
+        }
         var checks = Registry.Resolve(names).Select(item => CheckItem(upstream, item)).ToList();
-        PrintDiffs(checks);
+        PrintDiffs([.. checks.SelectMany(check => check.Files)]);
         if (checks.Any(check => check.Differs))
         {
             Console.WriteLine($"\n- lines are yours and + lines are blazix {upstream.Version}'s. To replace yours with blazix's, run:\n"
@@ -756,7 +798,10 @@ internal static partial class Commands
         PrintSummary(added);
         foreach (var name in unknown)
         {
-            Console.WriteLine($"  {name,-16} not in blazix {upstream.Version}, so it can't be compared");
+            // An address (acme/ui/date-field) is another registry's, which comparing would mean fetching.
+            Console.WriteLine(name.Contains('/') || name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                ? $"  {name}: from another registry. Compare it with: dnx Blazix.Cli diff {name}"
+                : $"  {name,-16} not in blazix {upstream.Version}, so it can't be compared");
         }
         if (added.Any(check => !check.Matches))
         {
@@ -1111,9 +1156,9 @@ internal static partial class Commands
         }
     }
 
-    private static void PrintDiffs(List<ItemCheck> checks)
+    private static void PrintDiffs(List<FileCheck> files)
     {
-        foreach (var file in checks.SelectMany(check => check.Files))
+        foreach (var file in files)
         {
             if (file.Changes is null)
             {

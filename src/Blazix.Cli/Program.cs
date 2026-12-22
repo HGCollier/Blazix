@@ -5,12 +5,15 @@ using Blazix.Cli;
 //   init                 set up Tailwind (no Node), theme tokens, Blazix.Primitives, the icon package and usings
 //   apply <preset>       restyle the project with a preset from https://blazix-ui.com/create
 //   preset <command>     what a preset code picks, the project's own code, and the create page's URL for one
-//   add <item...>|--all  copy components (and their dependencies) into your project, with their icon package
+//   add <item...>|--all  copy components (and their dependencies) into your project, with their icon package: Blazix's
+//                        by name, others' by URL, file or owner/repo/item
 //   diff [item...]       preview what add --overwrite would change in your components
 //   list                 show what's available
 //   fonts [font...]      self-host fonts for your own styles (a typeset), or list them
 //   info [--json]        the project as the CLI sees it: config, installed components, icons, paths
 //   docs [item...]       the docs pages of components and guides
+//   build [registry]     turn a registry.json into the JSON files add reads, for any static host
+//   registry validate    check a registry.json, or a GitHub repository's
 //   migrate rtl [path]   make components you already copied right-to-left ready
 //   migrate icons [path] move the icons of components you already copied to another library's, asking and confirming first
 
@@ -33,6 +36,9 @@ try
         ["fonts", .. var rest] => Commands.InstallFonts(Options.Parse(rest)),
         ["info", .. var rest] => Commands.Info(Options.Parse(rest), version),
         ["docs", .. var rest] => Commands.Docs(Options.Parse(rest)),
+        ["build", .. var rest] => Commands.Build(Options.Parse(rest)),
+        ["registry", "build", .. var rest] => Commands.Build(Options.Parse(rest)),
+        ["registry", "validate", .. var rest] => Commands.ValidateRegistry(Options.Parse(rest)),
         ["migrate", "rtl", .. var rest] => Commands.MigrateRtl(Options.Parse(rest)),
         ["migrate", "icons", .. var rest] => Commands.MigrateIcons(Options.Parse(rest), version),
         // Not for apps: the docs build renders its RTL examples and its installation steps from copies made by these.

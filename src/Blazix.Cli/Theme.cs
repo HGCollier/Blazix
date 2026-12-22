@@ -230,6 +230,25 @@ internal static partial class Theme
             && (string?)colors["dark"]?[token] == dark.GetValueOrDefault(token));
     }
 
+    /// <summary>Whether the stylesheet's rule for <paramref name="selector"/> (:root, .dark or @theme) sets the variable, named without its dashes.</summary>
+    public static bool Sets(string css, string selector, string name) => Declarations(css, selector).ContainsKey(name);
+
+    /// <summary>
+    /// The stylesheet with these values for the variables it sets already, each in its own rule. Variables it doesn't set are
+    /// left out: they're new, so they go into Styles/registry.css.
+    /// </summary>
+    public static string WithValues(string css, IEnumerable<(string Name, string Value)> theme, IEnumerable<(string Name, string Value)> light, IEnumerable<(string Name, string Value)> dark)
+    {
+        foreach (var (selector, values) in new[] { ("@theme", theme), (":root", light), (".dark", dark) })
+        {
+            var byName = values.GroupBy(v => v.Name).ToDictionary(v => v.Key, v => v.Last().Value);
+            css = Regex.Replace(css, $@"^{Regex.Escape(selector)}(?: inline)?\s*\{{(?<body>[^}}]*)\}}", block => Declaration.Replace(block.Value, declaration =>
+                byName.TryGetValue(declaration.Groups["name"].Value, out var value) ? $"{declaration.Groups["lead"].Value}{value};" : declaration.Value),
+                RegexOptions.Multiline, TimeSpan.FromSeconds(1));
+        }
+        return css;
+    }
+
     /// <summary>The custom properties a theme.css sets in every block of <paramref name="selector"/>, by name without the dashes.</summary>
     private static Dictionary<string, string> Declarations(string css, string selector)
     {

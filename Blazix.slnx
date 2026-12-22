@@ -21,4 +21,7 @@
     <Project Path="src/Blazix.Icons.Remixicon/Blazix.Icons.Remixicon.csproj" />
     <Project Path="src/Blazix.Icons.FontAwesome/Blazix.Icons.FontAwesome.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Blazix.Cli.Tests/Blazix.Cli.Tests.csproj" />
+  </Folder>
 </Solution>
