@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <!--
+      The registry's components as `blazix add` copies them in the rhea style (and Lucide icons), in the namespace
+      Blazix.Registry.Rhea, without the blocks: the examples of the pages shadcn's docs show in rhea, the chat components
+      and AI Elements (Blazix.Docs.Client/RheaExamples), render with these, like shadcn's examples that import
+      styles/base-rhea/. The other pages render Blazix.Registry.Nova's nova copy. Generated into Generated/ (ignored by
+      git) on every build by the CLI's copy, from src/Blazix.Registry/Components, so edit those, not these.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>Blazix.Registry.Rhea</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <!-- The items come from the generating target: a glob would see last build's files before it runs. -->
+        <EnableDefaultItems>false</EnableDefaultItems>
+        <_RheaRegistry>$(MSBuildThisFileDirectory)..\..\src\Blazix.Registry\Components\</_RheaRegistry>
+        <_RheaGenerated>$(MSBuildThisFileDirectory)Generated\</_RheaGenerated>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <SupportedPlatform Include="browser"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Components.Web"/>
+        <ProjectReference Include="..\..\src\Blazix.Primitives\Blazix.Primitives.csproj"/>
+        <ProjectReference Include="..\..\src\Blazix.Charts\Blazix.Charts.csproj"/>
+        <PackageReference Include="Markdig"/>
+        <!-- The copies draw their icons with the Icon component and the Lucide icons, as `add` writes them by default. -->
+        <ProjectReference Include="..\..\src\Blazix.Icons.Lucide\Blazix.Icons.Lucide.csproj"/>
+        <!-- Built first, for its copy command; nothing references its assembly. -->
+        <ProjectReference Include="..\..\src\Blazix.Cli\Blazix.Cli.csproj" ReferenceOutputAssembly="false" Private="false"/>
+        <Using Include="Blazix.Primitives"/>
+    </ItemGroup>
+
+    <!-- Defined in a target, so that IDEs don't take the registry's files for this project's (see Blazix.Registry.Nova). -->
+    <Target Name="_RheaSources">
+        <ItemGroup>
+            <_RheaSource Include="$(_RheaRegistry)**\*.razor;$(_RheaRegistry)**\*.cs;..\..\src\Blazix.Registry\Setup\Styles\*;..\..\src\Blazix.Cli\*.cs;..\..\src\Blazix.Registry\Icons\RegistryIcons.g.cs"/>
+        </ItemGroup>
+    </Target>
+
+    <Target Name="GenerateRheaRegistry" BeforeTargets="PrepareForBuild" DependsOnTargets="ResolveProjectReferences;_RheaSources"
+            Inputs="@(_RheaSource)" Outputs="$(_RheaGenerated).stamp">
+        <MSBuild Projects="..\..\src\Blazix.Cli\Blazix.Cli.csproj" Targets="GetTargetPath">
+            <Output TaskParameter="TargetOutputs" PropertyName="_RheaCliPath"/>
+        </MSBuild>
+        <!-- An IDE's design-time build (Rider, Visual Studio) doesn't build references, and its properties skip the
+             compiler: build the CLI for real when it's missing (a normal build has built it as a reference already). -->
+        <MSBuild Projects="..\..\src\Blazix.Cli\Blazix.Cli.csproj" Targets="Build" Condition="!Exists('$(_RheaCliPath)')"
+                 Properties="DesignTimeBuild=false;SkipCompilerExecution=false;ProvideCommandLineArgs=false;BuildProjectReferences=true"/>
+        <RemoveDir Directories="$(_RheaGenerated)"/>
+        <Exec Command="dotnet &quot;$(_RheaCliPath)&quot; copy &quot;$(_RheaRegistry.TrimEnd('\'))&quot; &quot;$(_RheaGenerated.TrimEnd('\'))&quot; Blazix.Registry.Rhea rhea"/>
+        <Touch Files="$(_RheaGenerated).stamp" AlwaysCreate="true"/>
+    </Target>
+
+    <!-- Added after generating, every build (also when generating was up to date), so Razor and C# compile them. -->
+    <Target Name="IncludeRheaRegistry" AfterTargets="GenerateRheaRegistry" BeforeTargets="PrepareForBuild">
+        <ItemGroup>
+            <Content Include="$(_RheaGenerated)**\*.razor"/>
+            <Compile Include="$(_RheaGenerated)**\*.cs"/>
+        </ItemGroup>
+    </Target>
+
+</Project>

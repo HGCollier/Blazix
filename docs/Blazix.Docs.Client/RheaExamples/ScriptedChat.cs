@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 
-namespace Blazix.Docs.Examples;
+namespace Blazix.Docs.RheaExamples;
 
 /// <summary>
 /// A scripted conversation for the chat examples, like <c>createChat</c> from @shadcn/helpers: chain the turns, read

@@ -11,6 +11,10 @@
 
 /* The components as `add` copies them in the nova style, which the docs render (generated on build). */
 @source "../../Blazix.Registry.Nova/Components";
+/* The same components in the rhea style, which the pages shadcn shows in rhea render (generated on build). */
+@source "../../Blazix.Registry.Rhea/Generated";
+/* The Button in the luma style, which the home page's buttons are (generated on build). */
+@source "../../Blazix.Registry.Luma/Generated";
 /* The same components as `add` copies them with "rtl": true, which the RTL examples use (generated on build). */
 @source "../../Blazix.Registry.Rtl/Generated";
 /* The pages, examples and site, in the WebAssembly client. */

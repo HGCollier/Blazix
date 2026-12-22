@@ -1,6 +1,6 @@
 using Microsoft.Extensions.AI;
 
-namespace Blazix.Docs.Examples;
+namespace Blazix.Docs.RheaExamples;
 
 /// <summary>Where a chat is, like <c>useChat</c>'s status.</summary>
 public enum ChatStatus
