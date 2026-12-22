@@ -58,10 +58,10 @@
         <table>
             <thead><tr><th>Status</th><th>Use for</th></tr></thead>
             <tbody>
-                <tr><td><code>TraceLineStatus.None</code></td><td>Work that is done: "Ran pnpm install".</td></tr>
-                <tr><td><code>Error</code></td><td>Work that failed. Say so in the title: "Failed to run pnpm lint".</td></tr>
-                <tr><td><code>Running</code></td><td>Work in progress. Write the title in the present tense: "Running pnpm build".</td></tr>
-                <tr><td><code>Pending</code></td><td>Work that has not started, such as a plan step: "Run pnpm test".</td></tr>
+                <tr><td><code>TraceLineStatus.None</code></td><td>Work that is done: "Ran dotnet restore".</td></tr>
+                <tr><td><code>Error</code></td><td>Work that failed. Say so in the title: "Failed to run dotnet format".</td></tr>
+                <tr><td><code>Running</code></td><td>Work in progress. Write the title in the present tense: "Running dotnet build".</td></tr>
+                <tr><td><code>Pending</code></td><td>Work that has not started, such as a plan step: "Run dotnet test".</td></tr>
             </tbody>
         </table>
     </DocsTable>
@@ -117,9 +117,9 @@
     <ul>
         <li>A <code>TraceLine</code> on its own is a <code>span</code>. It is read as text and is not a tab stop.</li>
         <li>Wrap it in a <code>TraceCollapsibleTrigger</code> and it becomes a button with <code>aria-expanded</code>. Wrap it in a link, or in the trigger for a dialog or sheet, and it takes the keyboard and focus behavior of that element.</li>
-        <li><code>TraceIcon</code> is hidden from assistive tech, so <code>TraceTitle</code> is the accessible name. Write it as a sentence that says what happened, like "Edited trace.tsx", not just "trace.tsx".</li>
+        <li><code>TraceIcon</code> is hidden from assistive tech, so <code>TraceTitle</code> is the accessible name. Write it as a sentence that says what happened, like "Edited Trace.razor", not just "Trace.razor".</li>
         <li>When a link opens a new tab, add "(opens in a new tab)" to the title with <code>sr-only</code>.</li>
-        <li>Status is shown with color and motion, so put it in the title too. Write "Running pnpm build" while it runs and "Failed to run pnpm build" when it errors.</li>
+        <li>Status is shown with color and motion, so put it in the title too. Write "Running dotnet build" while it runs and "Failed to run dotnet build" when it errors.</li>
         <li>The shimmer on a running title stops when the reader prefers reduced motion. The title still says what is happening.</li>
         <li><code>TraceCollapsibleContent</code> mutes its text. If you put a block with a muted background inside it, give the block <code>text-foreground</code> so it keeps its contrast. <code>CodeBlock</code> sets its own text color.</li>
     </ul>
@@ -146,10 +146,10 @@
                 <TraceCollapsibleTrigger>
                     <TraceLine>
                         <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
-                        <TraceTitle>Ran node --version</TraceTitle>
+                        <TraceTitle>Ran dotnet --version</TraceTitle>
                     </TraceLine>
                 </TraceCollapsibleTrigger>
-                <TraceCollapsibleContent>v24.18.0</TraceCollapsibleContent>
+                <TraceCollapsibleContent>10.0.101</TraceCollapsibleContent>
             </TraceCollapsible>
         </Trace>
         """;
@@ -185,10 +185,10 @@
         """;
 
     private const string LinkCode = """
-        <a href="https://docs.astro.build" target="_blank" rel="noreferrer">
+        <a href="https://learn.microsoft.com/aspnet/core/blazor" target="_blank" rel="noreferrer">
             <TraceLine>
                 <TraceTitle>
-                    Install Astro
+                    ASP.NET Core Blazor
                     <span class="sr-only">(opens in a new tab)</span>
                 </TraceTitle>
                 <TraceIcon><Icon Data="LucideIcons.ArrowUpRight" /></TraceIcon>

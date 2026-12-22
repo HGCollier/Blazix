@@ -110,21 +110,21 @@
         .User("Run the checkout tests.")
         .Assistant(writer =>
         {
-            writer.Tool("runTests", new Dictionary<string, object?> { ["command"] = "pnpm test checkout" })
+            writer.Tool("runTests", new Dictionary<string, object?> { ["command"] = "dotnet test --filter Checkout" })
                 .Sleep(1500)
                 .Output(new TestRun(
                 [
-                    new TestSuite("cart.test.ts",
+                    new TestSuite("CartTests",
                     [
-                        new TestCase("adds an item", TestStatus.Passed),
-                        new TestCase("removes an item", TestStatus.Passed),
-                        new TestCase("applies a discount code", TestStatus.Passed),
+                        new TestCase("AddsAnItem", TestStatus.Passed),
+                        new TestCase("RemovesAnItem", TestStatus.Passed),
+                        new TestCase("AppliesADiscountCode", TestStatus.Passed),
                     ]),
-                    new TestSuite("payment.test.ts",
+                    new TestSuite("PaymentTests",
                     [
-                        new TestCase("charges the saved card", TestStatus.Passed),
-                        new TestCase("retries a declined card", TestStatus.Failed,
-                            "Expected 2 charge attempts, received 1\n\n  at Object.<anonymous> (src/payment.test.ts:58:22)"),
+                        new TestCase("ChargesTheSavedCard", TestStatus.Passed),
+                        new TestCase("RetriesADeclinedCard", TestStatus.Failed,
+                            "Assert.Equal() Failure: Values differ\nExpected: 2\nActual:   1\n\n  at Checkout.Tests.PaymentTests.RetriesADeclinedCard() in tests/Checkout.Tests/PaymentTests.cs:line 58"),
                     ]),
                 ]));
             writer.Text("One test failed. The payment client does not retry a declined card, so the second charge attempt never happens.");

@@ -16,7 +16,7 @@
                         </TraceLine>
                     </TraceCollapsibleTrigger>
                     <TraceCollapsibleContent Class="whitespace-pre-wrap">
-                        I should check which package managers are installed before I scaffold anything.
+                        I should check which .NET SDK and tools are installed before I scaffold anything.
                     </TraceCollapsibleContent>
                 </TraceCollapsible>
                 <TraceCollapsible Open="true">
@@ -30,18 +30,18 @@
                         <Trace>
                             <TraceLine>
                                 <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
-                                <TraceTitle>Ran node --version</TraceTitle>
+                                <TraceTitle>Ran dotnet --version</TraceTitle>
                             </TraceLine>
                             <TraceCollapsible>
                                 <TraceCollapsibleTrigger>
                                     <TraceLine Status="TraceLineStatus.Error">
                                         <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
-                                        <TraceTitle>Failed to run pnpm --version</TraceTitle>
+                                        <TraceTitle>Failed to run dotnet ef --version</TraceTitle>
                                     </TraceLine>
                                 </TraceCollapsibleTrigger>
                                 <TraceCollapsibleContent>
                                     <CodeBlock Size="CodeBlockSize.Sm" Variant="CodeBlockVariant.Destructive">
-                                        <CodeBlockContent Wrap="true" Class="max-h-64">command not found: pnpm</CodeBlockContent>
+                                        <CodeBlockContent Wrap="true" Class="max-h-64">Could not execute because the specified command or file was not found.</CodeBlockContent>
                                     </CodeBlock>
                                 </TraceCollapsibleContent>
                             </TraceCollapsible>
@@ -49,12 +49,12 @@
                     </TraceCollapsibleContent>
                 </TraceCollapsible>
             </Trace>
-            <p>Node is installed and pnpm is not. Reading the docs config.</p>
+            <p>The .NET SDK is installed and dotnet-ef is not. Reading the docs config.</p>
             <Trace>
                 <a href="#turn">
                     <TraceLine>
                         <TraceIcon><Icon Data="LucideIcons.FileText" /></TraceIcon>
-                        <TraceTitle>Read apps/v4/lib/docs.ts</TraceTitle>
+                        <TraceTitle>Read Docs/DocsNav.cs</TraceTitle>
                         <TraceIcon><Icon Data="LucideIcons.ChevronRight" /></TraceIcon>
                     </TraceLine>
                 </a>

@@ -1,16 +1,16 @@
 <div class="mx-auto flex max-w-sm flex-col gap-3 py-6 text-sm leading-relaxed">
     <p>
-        Next.js streams a route in chunks, so the page shows up before every request finishes. @Citation(Streaming)
+        Blazor streams a page in chunks, so the layout shows up before every request finishes. @Citation(Streaming)
     </p>
     <p>
-        Wrap a slow part of the page in a Suspense boundary and React sends the fallback first. When the data resolves,
-        the finished HTML streams into the same response and replaces the fallback, with no extra request from the
-        browser. @Citation(Suspense) Server Components help here, because their code never ships to the browser.
-        @Citation(ServerComponents)
+        Mark a slow component with the StreamRendering attribute and Blazor sends its placeholder first. When the data
+        loads, the finished HTML streams into the same response and replaces the placeholder, with no extra request from
+        the browser. @Citation(StreamRendering) Static server rendering helps here, because the component&apos;s code never
+        ships to the browser. @Citation(RenderModes)
     </p>
     <p>
-        A loading.tsx file does the same for a whole route segment. @Citation(Loading) It all runs over chunked transfer
-        encoding, so there is nothing extra to set up. @Citation(Chunked)
+        Prerendering does the same for interactive components before they start. @Citation(Prerendering) It all runs over
+        chunked transfer encoding, so there is nothing extra to set up. @Citation(Chunked)
     </p>
 </div>
 
@@ -18,24 +18,24 @@
     private sealed record CitedSource(string Url, string Title, string Description);
 
     private static readonly CitedSource Streaming = new(
-        "https://nextjs.org/docs/app/getting-started/linking-and-navigating#streaming",
-        "Linking and Navigating",
-        "How the App Router streams a route to the browser.");
+        "https://learn.microsoft.com/en-us/aspnet/core/blazor/components/rendering#streaming-rendering",
+        "ASP.NET Core Razor component rendering",
+        "How Blazor streams content updates over the response.");
 
-    private static readonly CitedSource Suspense = new(
-        "https://react.dev/reference/react/Suspense",
-        "<Suspense>",
-        "Display a fallback until its children have finished loading.");
+    private static readonly CitedSource StreamRendering = new(
+        "https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.components.streamrenderingattribute",
+        "StreamRenderingAttribute",
+        "Render a placeholder until the component's async work finishes.");
 
-    private static readonly CitedSource ServerComponents = new(
-        "https://react.dev/reference/rsc/server-components",
-        "Server Components",
-        "Components that render ahead of time, on the server.");
+    private static readonly CitedSource RenderModes = new(
+        "https://learn.microsoft.com/en-us/aspnet/core/blazor/components/render-modes",
+        "ASP.NET Core Blazor render modes",
+        "Where each component renders, and whether it is interactive.");
 
-    private static readonly CitedSource Loading = new(
-        "https://nextjs.org/docs/app/api-reference/file-conventions/loading",
-        "loading.js",
-        "Show an instant loading state for a route segment.");
+    private static readonly CitedSource Prerendering = new(
+        "https://learn.microsoft.com/en-us/aspnet/core/blazor/components/prerender",
+        "Prerender ASP.NET Core Razor components",
+        "Render interactive components on the server before they start.");
 
     private static readonly CitedSource Chunked = new(
         "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Transfer-Encoding",

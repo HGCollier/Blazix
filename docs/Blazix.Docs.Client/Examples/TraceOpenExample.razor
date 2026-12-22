@@ -3,12 +3,12 @@
         <TraceCollapsibleTrigger>
             <TraceLine>
                 <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
-                <TraceTitle>Ran node --version</TraceTitle>
+                <TraceTitle>Ran dotnet --version</TraceTitle>
             </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
             <CodeBlock Size="CodeBlockSize.Sm">
-                <CodeBlockContent Wrap="true" Class="max-h-64" Code="@("$ node --version\nv24.18.0")" />
+                <CodeBlockContent Wrap="true" Class="max-h-64" Code="@("$ dotnet --version\n10.0.101")" />
             </CodeBlock>
         </TraceCollapsibleContent>
     </TraceCollapsible>
@@ -16,17 +16,17 @@
         <TraceCollapsibleTrigger>
             <TraceLine>
                 <TraceIcon><Icon Data="LucideIcons.Terminal" /></TraceIcon>
-                <TraceTitle>Ran pnpm --version</TraceTitle>
+                <TraceTitle>Ran dotnet --list-sdks</TraceTitle>
             </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
             <CodeBlock Size="CodeBlockSize.Sm">
-                <CodeBlockContent Wrap="true" Class="max-h-64" Code="@("$ pnpm --version\n10.33.4")" />
+                <CodeBlockContent Wrap="true" Class="max-h-64" Code="@("$ dotnet --list-sdks\n9.0.308 [/usr/share/dotnet/sdk]\n10.0.101 [/usr/share/dotnet/sdk]")" />
             </CodeBlock>
         </TraceCollapsibleContent>
     </TraceCollapsible>
     <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="Toggle">
-        @(_open ? "Hide" : "Show") the pnpm output
+        @(_open ? "Hide" : "Show") the SDK list
     </Button>
 </div>
 

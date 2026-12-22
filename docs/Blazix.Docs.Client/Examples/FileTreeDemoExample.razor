@@ -11,19 +11,16 @@
 
     private static readonly FileNode[] Files =
     [
-        new("app", "app",
+        new("Components", "Components",
         [
-            new FileNode("layout.tsx", "app/layout.tsx"),
-            new FileNode("page.tsx", "app/page.tsx"),
+            new FileNode("Layout", "Components/Layout", [new FileNode("MainLayout.razor", "Components/Layout/MainLayout.razor")]),
+            new FileNode("UI", "Components/UI", [new FileNode("Button.razor", "Components/UI/Button.razor")]),
+            new FileNode("App.razor", "Components/App.razor"),
         ]),
-        new("components", "components",
-        [
-            new FileNode("ui", "components/ui", [new FileNode("button.tsx", "components/ui/button.tsx")]),
-            new FileNode("login-form.tsx", "components/login-form.tsx"),
-        ]),
+        new("Program.cs", "Program.cs"),
     ];
 
-    private string _selected = "components/ui/button.tsx";
+    private string _selected = "Components/UI/Button.razor";
 
     private RenderFragment Node(FileNode node)
     {

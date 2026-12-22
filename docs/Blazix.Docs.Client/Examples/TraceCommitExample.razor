@@ -52,28 +52,28 @@
 
     private static readonly ChangedFile[] Files =
     [
-        new("app/login/page.tsx", false, 2, 2,
+        new("Components/Pages/Login.razor.cs", false, 2, 2,
             """
-            @@ -14,7 +14,7 @@ export default async function LoginPage({
-               searchParams,
-             }) {
-               const { next } = await searchParams
-            -  const redirectTo =
-            -    next && next.startsWith("/") ? next : "/"
-            +  const redirectTo = safeRedirect(next)
+            @@ -14,7 +14,7 @@ public partial class Login
+                 [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+                 private void OnLoggedIn()
+                 {
+            -        var redirectTo =
+            -            ReturnUrl is { } url && url.StartsWith('/') ? url : "/";
+            +        var redirectTo = SafeRedirect.From(ReturnUrl);
             +
-               return <LoginForm redirectTo={redirectTo} />
-             }
+                     Navigation.NavigateTo(redirectTo);
+                 }
             """),
-        new("lib/auth/redirect.ts", true, 7, 0,
+        new("Services/SafeRedirect.cs", true, 7, 0,
             """
             @@ -0,0 +1,7 @@
-            +export function safeRedirect(next: string | undefined) {
-            +  if (!next || !next.startsWith("/") || next.startsWith("//")) {
-            +    return "/"
-            +  }
-            +
-            +  return next
+            +public static class SafeRedirect
+            +{
+            +    public static string From(string? url) =>
+            +        string.IsNullOrEmpty(url) || !url.StartsWith('/') || url.StartsWith("//")
+            +            ? "/"
+            +            : url;
             +}
             """),
     ];

@@ -12,18 +12,18 @@
                 <Badge Variant="BadgeVariant.Secondary">anthropic/claude-sonnet-4.5</Badge>
                 <Badge Variant="BadgeVariant.Outline" Class="font-mono">runCommand</Badge>
             </div>
-            <p>Find out why image optimization reruns on every deploy.</p>
+            <p>Find out why package restore reruns on every deploy.</p>
             <Trace>
                 <TraceLine>
                     <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
-                    <TraceTitle>Ran grep -rn cacheKey scripts</TraceTitle>
+                    <TraceTitle>Ran grep -rn nuget- .github/workflows</TraceTitle>
                 </TraceLine>
                 <TraceLine>
                     <TraceIcon><Icon Data="LucideIcons.CircleCheck" /></TraceIcon>
-                    <TraceTitle>Ran sed -n 13,15p scripts/optimize-images.ts</TraceTitle>
+                    <TraceTitle>Ran sed -n 21,24p .github/workflows/deploy.yml</TraceTitle>
                 </TraceLine>
             </Trace>
-            <p>The cache is keyed on the commit SHA.</p>
+            <p>The NuGet cache is keyed on the commit SHA.</p>
         </TraceCollapsibleContent>
     </TraceCollapsible>
 </Trace>

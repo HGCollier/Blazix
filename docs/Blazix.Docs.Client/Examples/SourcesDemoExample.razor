@@ -66,13 +66,13 @@
 
 @code {
     private static readonly ScriptedChat Chat = new ScriptedChat()
-        .User("How do I start an Astro project with pnpm?")
+        .User("How do I start a Blazor project with the .NET CLI?")
         .Assistant(writer => writer
-            .Text("Run pnpm create astro@latest and follow the prompts. It scaffolds the project and installs the dependencies.")
-            .Source("https://docs.astro.build/en/install-and-setup/", "Install Astro | docs.astro.build")
-            .Source("https://www.npmjs.com/package/create-astro", "create-astro | npmjs.com")
-            .Source("https://docs.astro.build/en/install-and-setup/", "Install Astro | docs.astro.build")
-            .Source("https://pnpm.io/cli/create", "pnpm create | pnpm.io"));
+            .Text("Run dotnet new blazor -o MyApp, then dotnet run in the new folder. It scaffolds the project and restores its packages.")
+            .Source("https://learn.microsoft.com/en-us/aspnet/core/blazor/tooling", "Tooling for ASP.NET Core Blazor | learn.microsoft.com")
+            .Source("https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-new", "dotnet new | learn.microsoft.com")
+            .Source("https://learn.microsoft.com/en-us/aspnet/core/blazor/tooling", "Tooling for ASP.NET Core Blazor | learn.microsoft.com")
+            .Source("https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run", "dotnet run | learn.microsoft.com"));
 
     private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
 

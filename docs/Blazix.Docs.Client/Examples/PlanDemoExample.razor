@@ -77,14 +77,14 @@
 
     private static readonly string[] StepTitles =
     [
-        "Install @base-ui/react",
-        "Replace the Radix imports",
-        "Rename asChild to render",
-        "Run the type checker",
+        "Run dnx Blazix.Cli add dialog alert-dialog",
+        "Replace the old dialog markup",
+        "Move OnClose handlers to OpenChanged",
+        "Run dotnet build",
     ];
 
     private static readonly ScriptedChat Chat = new ScriptedChat()
-        .User("Migrate the dialog components to Base UI.")
+        .User("Migrate the dialog components to Blazix.")
         .Assistant(writer =>
         {
             for (var index = 0; index < StepTitles.Length; index++)
@@ -92,14 +92,14 @@
                 writer.Content(PlanAt(index)).Sleep(1200);
             }
             writer.Content(PlanAt(StepTitles.Length));
-            writer.Text("Migrated Dialog and AlertDialog. The type checker passes.");
+            writer.Text("Migrated Dialog and AlertDialog. The build passes.");
         });
 
     private readonly ChatSession _chat = new(Chat, initialTurns: 2, delayMs: 20);
 
     /// <summary>The plan with the steps before <paramref name="current"/> done.</summary>
     private static PlanContent PlanAt(int current) => new(
-        "Plan: migrate to Base UI",
+        "Plan: migrate to Blazix",
         [.. StepTitles.Select((title, index) => new PlanStep(title, index.CompareTo(current) switch
         {
             < 0 => PlanStepStatus.Done,
