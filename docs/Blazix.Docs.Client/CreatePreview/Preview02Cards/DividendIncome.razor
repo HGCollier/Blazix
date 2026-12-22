@@ -1,0 +1,61 @@
+@using Blazix.Charts
+
+<Card>
+    <CardHeader>
+        <CardTitle>Q2 Dividend Income</CardTitle>
+        <CardDescription>Quarterly dividend payouts across your portfolio holdings.</CardDescription>
+        <CardAction>
+            <Button Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSm" Class="bg-muted">
+                <PreviewIcon Lucide="@LucideIcons.X" Tabler="@TablerIcons.X" Hugeicons="@HugeiconsIcons.Cancel01" Phosphor="@PhosphorIcons.X" Remixicon="@RemixIcons.CloseLine" FontAwesome="@FontAwesomeIcons.Solid.Xmark" />
+            </Button>
+        </CardAction>
+    </CardHeader>
+    <CardContent>
+        <ItemGroup>
+            @foreach (var holding in Holdings)
+            {
+                <Item @key="holding.Name" Variant="ItemVariant.Muted">
+                    <ItemContent>
+                        <ItemTitle>@holding.Name</ItemTitle>
+                        <ItemDescription>@holding.Shares</ItemDescription>
+                    </ItemContent>
+                    <ChartContainer Config="MiniChartConfig" Class="hidden h-8 w-24 md:block">
+                        <BarChart Data="holding.Data" Margin="new Margin(0, 0, 0, 0)">
+                            <ChartTooltip Cursor="false">
+                                <Content>
+                                    <ChartTooltipContent Props="context" HideLabel="true" />
+                                </Content>
+                            </ChartTooltip>
+                            <Bar DataKey="value" Fill="var(--color-value)" Radius="@(IsRounded ? new double[] { 3, 3, 0, 0 } : 0)" />
+                        </BarChart>
+                    </ChartContainer>
+                    <span class="hidden text-sm font-semibold tabular-nums md:block">@holding.Amount</span>
+                </Item>
+            }
+        </ItemGroup>
+    </CardContent>
+</Card>
+
+@code {
+    private sealed record Quarter(string Q, int Value);
+
+    private sealed record Holding(string Name, string Shares, string Amount, Quarter[] Data);
+
+    private static readonly Holding[] Holdings =
+    [
+        new("Vanguard VIG", "450 Shares", "$1,842.10", [new Quarter("Q1", 380), new Quarter("Q2", 420), new Quarter("Q3", 390), new Quarter("Q4", 652)]),
+        new("S&P 500 VOO", "112 Shares", "$928.40", [new Quarter("Q1", 180), new Quarter("Q2", 210), new Quarter("Q3", 320), new Quarter("Q4", 218)]),
+        new("Apple AAPL", "85 Shares", "$340.00", [new Quarter("Q1", 60), new Quarter("Q2", 70), new Quarter("Q3", 120), new Quarter("Q4", 90)]),
+        new("Realty Income", "320 Shares", "$1,139.50", [new Quarter("Q1", 240), new Quarter("Q2", 260), new Quarter("Q3", 280), new Quarter("Q4", 360)]),
+    ];
+
+    private static readonly ChartConfig MiniChartConfig = new()
+    {
+        ["value"] = new ChartConfigItem { Label = "Dividend", Color = "var(--chart-2)" },
+    };
+
+    // The style picked (CreatePreviewPage), whose change renders the card again.
+    [CascadingParameter(Name = "Style")] private string? Style { get; set; }
+
+    private bool IsRounded => Style is not ("lyra" or "sera");
+}

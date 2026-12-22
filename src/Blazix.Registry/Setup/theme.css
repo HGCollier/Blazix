@@ -3,9 +3,9 @@
 
   This file is yours: edit it freely. Components only use the semantic names (bg-popover, text-muted-foreground,
   ring-foreground/10, ...), so re-theming means changing values here, not touching components. Variables from any
-  theme that uses these names can be pasted into :root and .dark as they are. init's --base-color, --theme,
-  --chart-color, --radius, --font, --font-heading, --menu-accent and --pointer pick them for you, as shadcn's create
-  does.
+  theme that uses these names can be pasted into :root and .dark as they are. A preset from
+  https://blazix-ui.com/create picks them for you (init --preset, or apply --preset, which rewrites this file), as do
+  init's --base-color, --theme, --chart-color, --radius, --font, --font-heading, --menu-accent and --pointer.
 
   Fonts: init copies the font's files into wwwroot/fonts and its @font-face rules into Styles/Fonts, which the
   @import above loads. --font-heading is the font of the components' titles (font-heading), the body font's unless

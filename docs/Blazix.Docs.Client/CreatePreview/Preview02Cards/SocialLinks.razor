@@ -1,0 +1,57 @@
+<Card>
+    <CardHeader>
+        <CardTitle>Social Links</CardTitle>
+    </CardHeader>
+    <CardContent>
+        <FieldGroup>
+            <Field>
+                <FieldLabel for="spotify-url">Spotify Artist URL</FieldLabel>
+                <InputGroup>
+                    <InputGroupAddon>
+                        <PreviewIcon Lucide="@LucideIcons.CirclePlus" Tabler="@TablerIcons.CirclePlus" Hugeicons="@HugeiconsIcons.PlusSignCircle" Phosphor="@PhosphorIcons.PlusCircle" Remixicon="@RemixIcons.AddCircleLine" FontAwesome="@FontAwesomeIcons.Solid.CirclePlus" />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                        id="spotify-url"
+                        Value="spotify.com/artist/3j...2k" />
+                </InputGroup>
+            </Field>
+            <Field>
+                <FieldLabel for="instagram-handle">Instagram Handle</FieldLabel>
+                <InputGroup>
+                    <InputGroupAddon>
+                        <PreviewIcon Lucide="@LucideIcons.Camera" Tabler="@TablerIcons.Camera" Hugeicons="@HugeiconsIcons.Camera01" Phosphor="@PhosphorIcons.Camera" Remixicon="@RemixIcons.CameraLine" FontAwesome="@FontAwesomeIcons.Solid.Camera" />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                        id="instagram-handle"
+                        Value="@@julianduryea_music" />
+                </InputGroup>
+            </Field>
+            <Field>
+                <FieldLabel for="soundcloud-url">SoundCloud URL</FieldLabel>
+                <InputGroup>
+                    <InputGroupAddon>
+                        <PreviewIcon Lucide="@LucideIcons.Cloud" Tabler="@TablerIcons.Cloud" Hugeicons="@HugeiconsIcons.CloudUpload" Phosphor="@PhosphorIcons.Cloud" Remixicon="@RemixIcons.CloudLine" FontAwesome="@FontAwesomeIcons.Solid.Cloud" />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                        id="soundcloud-url"
+                        placeholder="soundcloud.com/username" />
+                </InputGroup>
+            </Field>
+            <Field>
+                <FieldLabel for="website-url">Website</FieldLabel>
+                <InputGroup>
+                    <InputGroupAddon>
+                        <PreviewIcon Lucide="@LucideIcons.Globe" Tabler="@TablerIcons.World" Hugeicons="@HugeiconsIcons.Globe02" Phosphor="@PhosphorIcons.Globe" Remixicon="@RemixIcons.GlobalLine" FontAwesome="@FontAwesomeIcons.Solid.Globe" />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                        id="website-url"
+                        placeholder="https://yoursite.com" />
+                </InputGroup>
+            </Field>
+        </FieldGroup>
+    </CardContent>
+    <CardFooter Class="justify-end gap-2 style-sera:justify-center">
+        <Button Variant="ButtonVariant.Secondary" Class="style-sera:flex-1">Discard</Button>
+        <Button Class="style-sera:flex-1">Save Changes</Button>
+    </CardFooter>
+</Card>

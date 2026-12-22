@@ -2,7 +2,7 @@ namespace Blazix.Cli;
 
 internal sealed record Options(List<string> Items, string? Project, string? Dir, bool Overwrite, bool SkipPackage, bool Rtl, bool Yes, string? IconLibrary = null, string? From = null, string? To = null, bool All = false, bool Json = false, bool KeepBootstrap = false, bool Markdown = false,
     string? BaseColor = null, string? Theme = null, string? ChartColor = null, string? Radius = null, string? Font = null, string? FontHeading = null,
-    string? MenuAccent = null, bool Pointer = false, string? Style = null, string? MenuColor = null)
+    string? MenuAccent = null, bool Pointer = false, string? Style = null, string? Preset = null, string? MenuColor = null, string? Only = null)
 {
     public static Options Parse(string[] args)
     {
@@ -10,7 +10,7 @@ internal sealed record Options(List<string> Items, string? Project, string? Dir,
         string? project = null, dir = null;
         string? iconLibrary = null, from = null, to = null;
         string? style = null, baseColor = null, theme = null, chartColor = null, radius = null, font = null, fontHeading = null, menuAccent = null;
-        string? menuColor = null;
+        string? preset = null, menuColor = null, only = null;
         bool overwrite = false, skipPackage = false, rtl = false, yes = false, all = false, json = false, keepBootstrap = false, markdown = false, pointer = false;
         for (var i = 0; i < args.Length; i++)
         {
@@ -38,13 +38,15 @@ internal sealed record Options(List<string> Items, string? Project, string? Dir,
                 case "--font-heading": fontHeading = Next(args, ref i); break;
                 case "--menu-accent": menuAccent = Next(args, ref i); break;
                 case "--pointer": pointer = true; break;
+                case "--preset": preset = Next(args, ref i); break;
                 case "--menu-color": menuColor = Next(args, ref i); break;
+                case "--only": only = Next(args, ref i); break;
                 case var a when a.StartsWith('-'): throw new CliException($"unknown option '{a}'");
                 default: items.Add(args[i]); break;
             }
         }
         return new Options(items, project, dir, overwrite, skipPackage, rtl, yes, iconLibrary, from, to, all, json, keepBootstrap, markdown,
-            baseColor, theme, chartColor, radius, font, fontHeading, menuAccent, pointer, style, menuColor);
+            baseColor, theme, chartColor, radius, font, fontHeading, menuAccent, pointer, style, preset, menuColor, only);
     }
 
     private static string Next(string[] args, ref int i) =>

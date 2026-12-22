@@ -1,0 +1,53 @@
+@using Blazix.Charts
+
+<Card>
+    <CardContent>
+        <ChartContainer Config="ChartConfig" Class="mx-auto aspect-square max-h-[220px]">
+            <PieChart>
+                <ChartTooltip Cursor="false">
+                    <Content>
+                        <ChartTooltipContent Props="context" HideLabel="true" />
+                    </Content>
+                </ChartTooltip>
+                <Pie Data="ChartData" DataKey="value" NameKey="name" InnerRadius="70" OuterRadius="95" StrokeWidth="0" StartAngle="90" EndAngle="-270">
+                    <Blazix.Charts.Label>
+                        <Content Context="label">
+                            <text x="@label.ViewBox.Cx" y="@label.ViewBox.Cy" text-anchor="middle" dominant-baseline="middle">
+                                <tspan x="@label.ViewBox.Cx" y="@(label.ViewBox.Cy - 12)" class="fill-foreground text-2xl font-bold">$24,000</tspan>
+                                <tspan x="@label.ViewBox.Cx" y="@(label.ViewBox.Cy + 12)" class="fill-muted-foreground text-xs">80% of $30,000</tspan>
+                            </text>
+                        </Content>
+                    </Blazix.Charts.Label>
+                </Pie>
+            </PieChart>
+        </ChartContainer>
+    </CardContent>
+    <CardFooter Class="flex-col gap-0">
+        <div class="flex w-full items-center justify-between py-3">
+            <span class="text-sm text-muted-foreground">Projected Finish</span>
+            <span class="text-sm font-semibold">October 2024</span>
+        </div>
+        <Separator />
+        <div class="flex w-full items-center justify-between py-3">
+            <span class="text-sm text-muted-foreground">Monthly Average</span>
+            <span class="text-sm font-semibold tabular-nums">$1,250</span>
+        </div>
+        <Separator />
+        <div class="flex w-full items-center justify-between py-3">
+            <span class="text-sm text-muted-foreground">Top Contributor</span>
+            <span class="text-sm font-semibold">Auto-Transfer</span>
+        </div>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record Part(string Name, int Value, string Fill);
+
+    private static readonly Part[] ChartData = [new("saved", 24000, "var(--color-saved)"), new("remaining", 6000, "var(--color-remaining)")];
+
+    private static readonly ChartConfig ChartConfig = new()
+    {
+        ["saved"] = new ChartConfigItem { Label = "Saved", Color = "var(--chart-2)" },
+        ["remaining"] = new ChartConfigItem { Label = "Remaining", Color = "var(--chart-1)" },
+    };
+}

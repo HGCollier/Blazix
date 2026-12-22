@@ -90,6 +90,10 @@ resharper_not_accessed_positional_property_global_highlighting = none
 # folders.
 resharper_check_namespace_highlighting = none
 
+[docs/Blazix.Docs.Client/CreatePreview/Preview02Cards/{CardOverview,ContributionHistory,DividendIncome,PowerUsage,SavingsProgress,StockPerformance}.razor]
+# The chart data records are read by property name (DataKey="value"), through reflection.
+resharper_not_accessed_positional_property_local_highlighting = none
+
 [src/Blazix.Registry/Components/Blocks/Dashboard01/{ChartAreaInteractive,TableCellViewer}.razor]
 # The chart data records are read by property name (DataKey="desktop"), through reflection.
 resharper_not_accessed_positional_property_local_highlighting = none

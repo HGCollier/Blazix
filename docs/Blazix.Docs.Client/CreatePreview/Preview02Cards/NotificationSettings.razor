@@ -1,0 +1,55 @@
+<Card>
+    <CardHeader>
+        <CardTitle>Notifications</CardTitle>
+        <CardDescription>Choose what you want to be notified about.</CardDescription>
+    </CardHeader>
+    <CardContent>
+        <FieldGroup>
+            <Field Orientation="FieldOrientation.Horizontal">
+                <Checkbox id="notify-all" Checked="AllChecked" Indeterminate="SomeChecked" CheckedChanged="SelectAll" />
+                <FieldContent>
+                    <FieldLabel for="notify-all">Select all</FieldLabel>
+                </FieldContent>
+            </Field>
+            @foreach (var n in Notifications)
+            {
+                <Field @key="n.Id" Orientation="FieldOrientation.Horizontal">
+                    <Checkbox id="@($"notify-{n.Id}")" Checked="_checked[n.Id]" CheckedChanged="@(value => _checked[n.Id] = value)" />
+                    <FieldContent>
+                        <FieldLabel for="@($"notify-{n.Id}")">@n.Label</FieldLabel>
+                        <FieldDescription>@n.Description</FieldDescription>
+                    </FieldContent>
+                </Field>
+            }
+        </FieldGroup>
+    </CardContent>
+    <CardFooter>
+        <Button Class="w-full">Save Preferences</Button>
+    </CardFooter>
+</Card>
+
+@code {
+    private sealed record Notification(string Id, string Label, string Description, bool DefaultChecked);
+
+    private static readonly Notification[] Notifications =
+    [
+        new("transactions", "Transaction alerts", "Deposits, withdrawals, and transfers.", true),
+        new("security", "Security alerts", "Login attempts and account changes.", true),
+        new("goals", "Goal milestones", "Updates at 25%, 50%, 75%, and 100%.", false),
+        new("market", "Market updates", "Daily portfolio summary and price alerts.", false),
+    ];
+
+    private readonly Dictionary<string, bool> _checked = Notifications.ToDictionary(n => n.Id, n => n.DefaultChecked);
+
+    private bool AllChecked => Notifications.All(n => _checked[n.Id]);
+
+    private bool SomeChecked => Notifications.Any(n => _checked[n.Id]) && !AllChecked;
+
+    private void SelectAll(bool value)
+    {
+        foreach (var n in Notifications)
+        {
+            _checked[n.Id] = value;
+        }
+    }
+}

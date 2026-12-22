@@ -18,6 +18,14 @@
     <DocsHeading Title="version" />
     <p>The CLI version that set up the project. The components it copies are written against the <code>Blazix.Primitives</code> package of the same version.</p>
 
+    <DocsHeading Title="style" />
+    <p>The look <code>add</code> gives the components, one of shadcn&apos;s styles: <code>nova</code>, <code>vega</code>, <code>maia</code>, <code>lyra</code>, <code>mira</code>, <code>luma</code>, <code>rhea</code> or <code>sera</code>. Each styled part of a component has a style&apos;s classes for its spacing, size, radius and borders, and <code>add</code> copies the ones of this style. Set it with <code>init --style</code> or <code>apply</code>. Defaults to <code>nova</code>, the style the docs show. Components you&apos;ve already added keep theirs: <code>add &lt;name&gt; --overwrite</code> restyles them, and <code>apply</code> restyles them all.</p>
+    <CodeFigure Code="@StyleCode" Language="json" Title="blazix.json" />
+
+    <DocsHeading Title="menuColor" />
+    <p>How <code>add</code> draws the components&apos; menus (dropdown menus, selects, popovers and the rest), as shadcn&apos;s create picks it: <code>default</code>, <code>inverted</code> (dark menus, in a light app too), <code>default-translucent</code> or <code>inverted-translucent</code> (blurred, see-through menus). Set it with <code>init --menu-color</code> or <code>apply</code>. Defaults to <code>default</code>. Like <code>style</code>, it applies to the components you add from then on.</p>
+    <CodeFigure Code="@MenuColorCode" Language="json" Title="blazix.json" />
+
     <DocsHeading Title="rtl" />
     <p>Copy components right-to-left ready: <code>add</code> turns physical classes into logical ones (<code>ml-2</code> into <code>ms-2</code>, <code>left-0</code> into <code>start-0</code>) and flips directional icons under <code>rtl:</code>. Set it with <code>init --rtl</code> or <code>migrate rtl</code>. Defaults to <code>false</code>. See <a href="/docs/rtl">RTL</a>.</p>
     <CodeFigure Code="@RtlCode" Language="json" Title="blazix.json" />
@@ -27,11 +35,11 @@
     <CodeFigure Code="@IconLibraryCode" Language="json" Title="blazix.json" />
 
     <DocsHeading Title="baseColor" />
-    <p>The base color <code>init</code> gave <code>Styles/theme.css</code>: <code>neutral</code>, <code>stone</code>, <code>zinc</code>, <code>mauve</code>, <code>olive</code>, <code>mist</code> or <code>taupe</code>. Set it with <code>init --base-color</code>. Defaults to <code>neutral</code>. It records what <code>init</code> wrote, as shadcn&apos;s <code>tailwind.baseColor</code> does: changing it doesn&apos;t change <code>theme.css</code>. See <a href="/docs/theming#base-colors">Theming</a>.</p>
+    <p>The base color <code>init</code> gave <code>Styles/theme.css</code>: <code>neutral</code>, <code>stone</code>, <code>zinc</code>, <code>mauve</code>, <code>olive</code>, <code>mist</code> or <code>taupe</code>. Set it with <code>init --base-color</code> or <code>apply</code>. Defaults to <code>neutral</code>. It records what <code>init</code> wrote, as shadcn&apos;s <code>tailwind.baseColor</code> does: changing it doesn&apos;t change <code>theme.css</code>. See <a href="/docs/theming#base-colors">Theming</a>.</p>
     <CodeFigure Code="@BaseColorCode" Language="json" Title="blazix.json" />
 
     <DocsHeading Title="menuAccent" />
-    <p>How <code>init</code> made the highlighted items of menus and lists: <code>subtle</code>, in the muted accent color, or <code>bold</code>, in the primary color. Set it with <code>init --menu-accent</code>. Defaults to <code>subtle</code>. Like <code>baseColor</code>, it records what <code>init</code> wrote.</p>
+    <p>How <code>init</code> made the highlighted items of menus and lists: <code>subtle</code>, in the muted accent color, or <code>bold</code>, in the primary color. Set it with <code>init --menu-accent</code> or <code>apply</code>. Defaults to <code>subtle</code>. Like <code>baseColor</code>, it records what <code>init</code> wrote.</p>
     <CodeFigure Code="@MenuAccentCode" Language="json" Title="blazix.json" />
 
     <DocsHeading Title="installed" />
@@ -45,10 +53,12 @@
           "namespace": "MyApp.Components.UI",
           "componentsDir": "Components/UI",
           "version": "0.1.0",
+          "style": "nova",
           "rtl": false,
           "iconLibrary": "lucide",
           "baseColor": "neutral",
           "menuAccent": "subtle",
+          "menuColor": "default",
           "installed": {
             "utils": "0.1.0",
             "button": "0.1.0"
@@ -65,6 +75,18 @@
     private const string DirCode = """
         {
           "componentsDir": "Components/UI"
+        }
+        """;
+
+    private const string StyleCode = """
+        {
+          "style": "vega"
+        }
+        """;
+
+    private const string MenuColorCode = """
+        {
+          "menuColor": "inverted"
         }
         """;
 

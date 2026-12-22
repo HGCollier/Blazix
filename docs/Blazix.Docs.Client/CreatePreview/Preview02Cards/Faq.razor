@@ -1,0 +1,59 @@
+<Card>
+    <CardContent>
+        <Tabs Value="general">
+            <TabsList Class="w-full">
+                <TabsTrigger Value="general" Class="flex-1">General</TabsTrigger>
+                <TabsTrigger Value="billing" Class="flex-1">Billing</TabsTrigger>
+                <TabsTrigger Value="goals" Class="flex-1">Goals</TabsTrigger>
+            </TabsList>
+            <TabsContent Value="general">@QuestionList(GeneralQuestions)</TabsContent>
+            <TabsContent Value="billing">@QuestionList(BillingQuestions)</TabsContent>
+            <TabsContent Value="goals">@QuestionList(GoalsQuestions)</TabsContent>
+        </Tabs>
+    </CardContent>
+    <CardFooter>
+        <Button Variant="ButtonVariant.Outline" Class="w-full">Contact Support</Button>
+        <Button Variant="ButtonVariant.Link" Class="w-full">Learn More</Button>
+    </CardFooter>
+</Card>
+
+@code {
+    private static readonly (string Q, string A)[] GeneralQuestions =
+    [
+        ("How secure is my financial data with Ledger?",
+            "We use bank-level AES-256 encryption, SOC 2 Type II certified infrastructure, and never store your credentials. All connections use read-only access tokens. We are a SEC registered investment advisor."),
+        ("How do I connect my bank or investment accounts?",
+            "Go to Settings > Linked Accounts and search for your institution. We support over 12,000 banks and brokerages via Plaid and MX."),
+        ("Can I export my data for tax purposes?",
+            "Yes. Navigate to Reports > Tax Export to download a CSV or PDF summary of your transactions, dividends, and capital gains for any tax year."),
+    ];
+
+    private static readonly (string Q, string A)[] BillingQuestions =
+    [
+        ("What is the difference between Basic and Pro pricing tiers?",
+            "Basic includes budgeting, goal tracking, and up to 3 linked accounts. Pro adds unlimited accounts, dividend tracking, portfolio analysis, and priority support."),
+        ("How do I cancel my subscription?",
+            "Go to Settings > Billing > Manage Plan and click Cancel. Your access continues until the end of your current billing period."),
+        ("Do you offer a free trial?", "Yes. All new accounts start with a 14-day Pro trial. No credit card required."),
+    ];
+
+    private static readonly (string Q, string A)[] GoalsQuestions =
+    [
+        ("How do I set up a custom financial goal?",
+            "Click New Goal from the Savings Targets card. Choose a category, set a target amount and date, and we'll calculate the monthly contribution needed."),
+        ("Can I track multiple goals at once?", "Yes. Pro accounts can track unlimited goals. Basic accounts support up to 3 active goals."),
+        ("How are monthly contributions calculated?",
+            "We divide the remaining amount by the number of months until your target date, adjusted for your current savings rate and any auto-transfer schedules."),
+    ];
+
+    private static RenderFragment QuestionList((string Q, string A)[] questions) =>
+        @<Accordion Value="@(["0"])">
+            @foreach (var (question, index) in questions.Select((question, index) => (question, index)))
+            {
+                <AccordionItem Value="@index.ToString()">
+                    <AccordionTrigger>@question.Q</AccordionTrigger>
+                    <AccordionContent>@question.A</AccordionContent>
+                </AccordionItem>
+            }
+        </Accordion>;
+}

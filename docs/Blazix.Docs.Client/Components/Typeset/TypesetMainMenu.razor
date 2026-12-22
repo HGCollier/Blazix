@@ -1,7 +1,8 @@
 @using Blazix.Icons.Hugeicons
 @using Blazix.Primitives
-@* The customizer's menu (shadcn's typeset main-menu.tsx). shadcn's also binds R (Shuffle), Shift+R (Reset) and D
-   (Light/Dark); the site has no single-key shortcuts (WCAG 2.1.4, see site.js), so those are only menu items here.
+@* The customizer's menu (shadcn's typeset main-menu.tsx, and the create page's, which adds Open Preset). shadcn's also binds O
+   (Open Preset), R (Shuffle), Shift+R (Reset) and D (Light/Dark); the site has no single-key shortcuts (WCAG 2.1.4, see
+   site.js), so those are only menu items here.
    Undo and Redo keep theirs, which typeset.js binds. *@
 
 <TypesetPicker Lockable="false" AlignOffset="-8" Class="w-full"
@@ -12,6 +13,10 @@
     </TriggerContent>
     <ChildContent>
         <MenuGroup>
+            @if (OnOpenPreset.HasDelegate)
+            {
+                <MenuItem class="@TypesetPicker.ItemClasses" OnClick="@OnOpenPreset">Open Preset...</MenuItem>
+            }
             <MenuItem class="@TypesetPicker.ItemClasses" OnClick="@OnShuffle">Shuffle</MenuItem>
             <MenuItem class="@TypesetPicker.ItemClasses" OnClick="@OnToggleTheme">Light/Dark</MenuItem>
         </MenuGroup>
@@ -36,6 +41,9 @@
 
     /// <summary>Whether the shortcuts read with ⌘.</summary>
     [Parameter] public bool IsMac { get; set; }
+
+    /// <summary>Opens a preset: the create page's menu has the item, the typeset builder's doesn't.</summary>
+    [Parameter] public EventCallback OnOpenPreset { get; set; }
 
     [Parameter] public EventCallback OnShuffle { get; set; }
 

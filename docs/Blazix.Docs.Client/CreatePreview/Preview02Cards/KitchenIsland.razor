@@ -1,0 +1,90 @@
+<Card>
+    <CardHeader>
+        <CardTitle>Kitchen Island</CardTitle>
+        <CardDescription>Hue Color Ambient</CardDescription>
+        <CardAction>
+            <Switch @bind-Checked="_enabled" />
+        </CardAction>
+    </CardHeader>
+    <CardContent Class="flex flex-col gap-4">
+        <div class="flex flex-col gap-2">
+            <span class="sr-only">Scenes</span>
+            <ToggleGroup Value="@([_scene])" ValueChanged="@(value => SetScene(value is [var first, ..] ? first : "cooking"))"
+                         Variant="ToggleVariant.Outline" Spacing="1" Class="flex-wrap">
+                <ToggleGroupItem Value="cooking" Disabled="@(!_enabled)">Cooking</ToggleGroupItem>
+                <ToggleGroupItem Value="dining" Disabled="@(!_enabled)">Dining</ToggleGroupItem>
+                <ToggleGroupItem Value="nightlight" Disabled="@(!_enabled)">Nightlight</ToggleGroupItem>
+                <ToggleGroupItem Value="focus" Disabled="@(!_enabled)">Focus</ToggleGroupItem>
+            </ToggleGroup>
+        </div>
+        <ItemGroup>
+            <Item Size="ItemSize.Sm" Variant="ItemVariant.Outline">
+                <ItemMedia Variant="ItemMediaVariant.Icon">
+                    <PreviewIcon Lucide="@LucideIcons.Sun" Tabler="@TablerIcons.Sun" Hugeicons="@HugeiconsIcons.Sun03" Phosphor="@PhosphorIcons.Sun" Remixicon="@RemixIcons.SunLine" FontAwesome="@FontAwesomeIcons.Solid.Sun" />
+                </ItemMedia>
+                <ItemContent Class="flex-row items-center gap-3">
+                    <ItemTitle Class="shrink-0">Brightness</ItemTitle>
+                </ItemContent>
+                <ItemActions Class="flex-1">
+                    <Slider @bind-Value="_brightness" Max="100" Disabled="@(!_enabled)" Class="w-full" />
+                </ItemActions>
+            </Item>
+            <Item Size="ItemSize.Sm" Variant="ItemVariant.Outline">
+                <ItemMedia Variant="ItemMediaVariant.Icon">
+                    <PreviewIcon Lucide="@LucideIcons.Thermometer" Tabler="@TablerIcons.Thermometer" Hugeicons="@HugeiconsIcons.ThermometerWarm" Phosphor="@PhosphorIcons.Thermometer" Remixicon="@RemixIcons.ThermometerLine" FontAwesome="@FontAwesomeIcons.Solid.TemperatureHalf" />
+                </ItemMedia>
+                <ItemContent Class="flex-row items-center gap-3">
+                    <ItemTitle Class="shrink-0">Color Temp</ItemTitle>
+                </ItemContent>
+                <ItemActions Class="flex-1">
+                    <Slider @bind-Value="_colorTemp" Max="100" Disabled="@(!_enabled)" />
+                </ItemActions>
+            </Item>
+            <Item Size="ItemSize.Sm" Variant="ItemVariant.Outline">
+                <ItemMedia Variant="ItemMediaVariant.Icon">
+                    <PreviewIcon Lucide="@LucideIcons.Volume2" Tabler="@TablerIcons.Volume" Hugeicons="@HugeiconsIcons.VolumeHigh" Phosphor="@PhosphorIcons.SpeakerHigh" Remixicon="@RemixIcons.VolumeUpLine" FontAwesome="@FontAwesomeIcons.Solid.VolumeHigh" />
+                </ItemMedia>
+                <ItemContent Class="flex-row items-center gap-3">
+                    <ItemTitle Class="shrink-0">Volume</ItemTitle>
+                </ItemContent>
+                <ItemActions Class="flex-1">
+                    <Slider @bind-Value="_volume" Max="100" Disabled="@(!_enabled)" />
+                </ItemActions>
+            </Item>
+            <Item Size="ItemSize.Sm" Variant="ItemVariant.Outline">
+                <ItemMedia Variant="ItemMediaVariant.Icon">
+                    <PreviewIcon Lucide="@LucideIcons.Timer" Tabler="@TablerIcons.Clock" Hugeicons="@HugeiconsIcons.Clock03" Phosphor="@PhosphorIcons.Timer" Remixicon="@RemixIcons.TimerLine" FontAwesome="@FontAwesomeIcons.Solid.Stopwatch" />
+                </ItemMedia>
+                <ItemContent Class="flex-row items-center gap-3">
+                    <ItemTitle Class="shrink-0">Fade</ItemTitle>
+                </ItemContent>
+                <ItemActions Class="flex-1">
+                    <Slider @bind-Value="_fade" Max="100" Disabled="@(!_enabled)" />
+                </ItemActions>
+            </Item>
+        </ItemGroup>
+    </CardContent>
+</Card>
+
+@code {
+    private static readonly Dictionary<string, (double Brightness, double ColorTemp, double Volume, double Fade)> Scenes = new()
+    {
+        ["cooking"] = (90, 70, 30, 0),
+        ["dining"] = (50, 40, 20, 60),
+        ["nightlight"] = (15, 20, 0, 80),
+        ["focus"] = (100, 85, 0, 0),
+    };
+
+    private bool _enabled = true;
+    private string _scene = "cooking";
+    private double _brightness = 90;
+    private double _colorTemp = 70;
+    private double _volume = 30;
+    private double _fade;
+
+    private void SetScene(string value)
+    {
+        _scene = value;
+        (_brightness, _colorTemp, _volume, _fade) = Scenes[value];
+    }
+}

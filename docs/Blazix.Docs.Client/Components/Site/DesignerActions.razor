@@ -1,0 +1,30 @@
+@using Blazix.Docs.Components.Create
+@using Blazix.Icons.Hugeicons
+@implements IDisposable
+@inject CreateSession Session
+@* The header's end, as shadcn's site-header.tsx and designer-actions.tsx: Get Code on the create page, which opens its
+   dialog (shadcn's also has Open in v0, which has no Blazor counterpart), and elsewhere New, a link to the create page,
+   which the typeset builder hides too (pages that fill the window, data-slot="designer"). The button shows in the
+   prerender, disabled until the page runs. *@
+
+<div class="hidden items-center gap-2 group-has-[[data-create]]/layout:flex">
+    <Separator Orientation="Orientation.Vertical" />
+    <Button Disabled="@(!Session.IsReady)" @onclick="Session.RequestGetCode">Get Code</Button>
+</div>
+<div class="flex items-center gap-2 group-has-data-[slot=designer]/layout:hidden">
+    <Separator Orientation="Orientation.Vertical" />
+    <a href="/create" data-slot="button" class="@NewClasses">
+        <Icon Data="HugeiconsIcons.PlusSign" aria-hidden="true" />
+        New
+    </a>
+</div>
+
+@code {
+    private static readonly string NewClasses = ButtonVariants.Get(ButtonVariant.Default, ButtonSize.Sm, "h-[31px] rounded-lg");
+
+    protected override void OnInitialized() => Session.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

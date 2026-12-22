@@ -1,0 +1,24 @@
+<Card>
+    <CardContent Class="flex flex-col gap-3">
+        <Label for="cover-art" Class="text-center text-xs font-normal tracking-wider text-muted-foreground uppercase">Cover Art</Label>
+        <Item Class="aspect-square" Variant="ItemVariant.Outline">
+            <label for="cover-art" class="flex size-full cursor-pointer items-center justify-center">
+                <PreviewIcon Lucide="@LucideIcons.Image" Tabler="@TablerIcons.Photo" Hugeicons="@HugeiconsIcons.Image01" Phosphor="@PhosphorIcons.Image" Remixicon="@RemixIcons.ImageLine" FontAwesome="@FontAwesomeIcons.Solid.Image"
+                             class="size-10 text-muted-foreground/50" />
+            </label>
+        </Item>
+        <input id="cover-art" type="file" accept="image/jpeg,image/png" class="sr-only" />
+    </CardContent>
+    <CardFooter Class="flex-col gap-2">
+        <Button Variant="ButtonVariant.Secondary" Class="w-full cursor-pointer" NativeButton="false">
+            <Render>
+                <label @attributes="context.Attributes" for="cover-art">Upload Artwork</label>
+            </Render>
+        </Button>
+        <CardDescription Class="text-center text-xs">
+            Minimum 3000 × 3000px
+            <br />
+            JPEG or PNG only
+        </CardDescription>
+    </CardFooter>
+</Card>

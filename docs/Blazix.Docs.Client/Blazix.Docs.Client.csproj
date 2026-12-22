@@ -4,7 +4,7 @@
       The docs' pages, examples and site, interactive in the browser on WebAssembly. The host,
       ../Blazix.Docs (the project to run), prerenders them, serves the files and runs Tailwind. It's set up the way `blazix init` sets
       up an app, except that its components are the copies of src/Blazix.Registry/ that the build makes in each style
-      it shows.
+      it shows, and the registry itself for the create page's preview.
     -->
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
@@ -33,6 +33,11 @@
     <ItemGroup>
         <!-- The host lists the charts gallery's tabs (ChartsCatalog) in llms.txt. -->
         <InternalsVisibleTo Include="Blazix.Docs"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- The create page's preset codes, as init and apply read them. -->
+        <Compile Include="..\..\src\Blazix.Cli\PresetCode.cs" Link="Components\Create\PresetCode.cs"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -80,6 +85,8 @@
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\Vendor\typeset.css" LogicalName="setup/typeset.css"/>
             <!-- The fonts the typeset builder offers, as blazix fonts installs them. -->
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\fonts.json" LogicalName="setup/fonts.json"/>
+            <!-- The colors and radii the create page offers, as init writes them into the theme. -->
+            <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\themes.json" LogicalName="setup/themes.json"/>
             <!-- With their folder: AiElements/MessagePage.razor is another page than Components/MessagePage.razor. -->
             <EmbeddedResource Include="@(_DocsPage)" LogicalName="pages/%(_DocsPage.RecursiveDir)%(_DocsPage.Filename)%(_DocsPage.Extension)" WithCulture="false"/>
             <!-- Their own folder: Primitives/Pages/AccordionPage.razor is another page than Components/AccordionPage.razor. -->
@@ -151,8 +158,14 @@
         <ProjectReference Include="..\Blazix.Registry.Rhea\Blazix.Registry.Rhea.csproj"/>
         <!-- The registry's Button in the luma style, for the home page's buttons, as shadcn's are. -->
         <ProjectReference Include="..\Blazix.Registry.Luma\Blazix.Registry.Luma.csproj"/>
-        <!-- The registry itself, which the API Reference sections and the code highlighter read the components from. -->
+        <!-- The registry itself, with its cn-* markers, which the create page's preview renders in the style picked there
+             (CreatePreview/), as shadcn's renders its base registry; and the other icon libraries it offers. The API
+             Reference sections and the code highlighter read the components from it too. -->
         <ProjectReference Include="..\..\src\Blazix.Registry\Blazix.Registry.csproj"/>
+        <ProjectReference Include="..\..\src\Blazix.Icons.Tabler\Blazix.Icons.Tabler.csproj"/>
+        <ProjectReference Include="..\..\src\Blazix.Icons.Phosphor\Blazix.Icons.Phosphor.csproj"/>
+        <ProjectReference Include="..\..\src\Blazix.Icons.Remixicon\Blazix.Icons.Remixicon.csproj"/>
+        <ProjectReference Include="..\..\src\Blazix.Icons.FontAwesome\Blazix.Icons.FontAwesome.csproj"/>
     </ItemGroup>
 
 </Project>

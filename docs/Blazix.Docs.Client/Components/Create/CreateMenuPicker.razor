@@ -1,0 +1,55 @@
+@using Blazix.Docs.Components.Typeset
+@using Blazix.Icons.Hugeicons
+@using Blazix.Primitives
+@* The create page's control for the menus' color (shadcn's menu-picker.tsx): the page's colors or the other theme's, solid or
+   translucent. Each item is the menu color it makes with the other choice, which it previews. *@
+
+<TypesetPicker IsMobile="IsMobile" Locked="Locked" OnToggleLock="@OnToggleLock" OnClosed="@OnClosed">
+    <TriggerContent>
+        <div class="flex flex-col justify-start text-left">
+            <div class="text-xs text-muted-foreground">Menu</div>
+            <div class="line-clamp-1 max-w-[80%] truncate text-sm font-medium text-foreground">@CreateModel.MenuColors.First(o => o.Value == Value).Label</div>
+        </div>
+        <div class="pointer-events-none absolute top-1/2 right-4 flex size-4 -translate-y-1/2 items-center justify-center text-base text-foreground select-none md:right-2.5">
+            <Icon Data="HugeiconsIcons.Menu02" class="size-4" />
+        </div>
+    </TriggerContent>
+    <ChildContent>
+        <MenuGroup>
+            <MenuGroupLabel class="@TypesetPicker.LabelClasses">Color</MenuGroupLabel>
+            <MenuRadioGroup Value="@Value" ValueChanged="@OnChange">
+                <TypesetPickerItem Param="menuColor" Value="@MenuColor(inverted: false, Translucent)">Default</TypesetPickerItem>
+                <TypesetPickerItem Param="menuColor" Value="@MenuColor(inverted: true, Translucent)">Inverted</TypesetPickerItem>
+            </MenuRadioGroup>
+        </MenuGroup>
+        <MenuSeparator class="@TypesetPicker.SeparatorClasses" />
+        <MenuGroup>
+            <MenuGroupLabel class="@TypesetPicker.LabelClasses">Appearance</MenuGroupLabel>
+            <MenuRadioGroup Value="@Value" ValueChanged="@OnChange">
+                <TypesetPickerItem Param="menuColor" Value="@MenuColor(Inverted, translucent: false)">Solid</TypesetPickerItem>
+                <TypesetPickerItem Param="menuColor" Value="@MenuColor(Inverted, translucent: true)">Translucent</TypesetPickerItem>
+            </MenuRadioGroup>
+        </MenuGroup>
+    </ChildContent>
+</TypesetPicker>
+
+@code {
+    /// <summary>The menu color: default, inverted, default-translucent or inverted-translucent.</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    [Parameter] public EventCallback<string?> OnChange { get; set; }
+
+    [Parameter] public bool IsMobile { get; set; }
+
+    [Parameter] public bool Locked { get; set; }
+
+    [Parameter] public EventCallback OnToggleLock { get; set; }
+
+    [Parameter] public EventCallback OnClosed { get; set; }
+
+    private bool Inverted => Value.StartsWith("inverted", StringComparison.Ordinal);
+
+    private bool Translucent => CreateParams.IsTranslucent(Value);
+
+    private static string MenuColor(bool inverted, bool translucent) => (inverted ? "inverted" : "default") + (translucent ? "-translucent" : "");
+}

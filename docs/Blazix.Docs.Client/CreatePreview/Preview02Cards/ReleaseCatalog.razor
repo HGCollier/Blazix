@@ -1,0 +1,52 @@
+<Card>
+    <CardHeader>
+        <div class="flex items-center justify-between gap-3">
+            <InputGroup Class="max-w-sm">
+                <InputGroupAddon>
+                    <PreviewIcon Lucide="@LucideIcons.Search" Tabler="@TablerIcons.Search" Hugeicons="@HugeiconsIcons.Search01" Phosphor="@PhosphorIcons.MagnifyingGlass" Remixicon="@RemixIcons.SearchLine" FontAwesome="@FontAwesomeIcons.Solid.MagnifyingGlass" />
+                </InputGroupAddon>
+                <InputGroupInput placeholder="Search holdings or tickers..." />
+            </InputGroup>
+            <ToggleGroup Value="@(["etfs"])" Variant="ToggleVariant.Outline" Spacing="1">
+                <ToggleGroupItem Value="stocks">Stocks</ToggleGroupItem>
+                <ToggleGroupItem Value="etfs">ETFs</ToggleGroupItem>
+                <ToggleGroupItem Value="reits">REITs</ToggleGroupItem>
+            </ToggleGroup>
+        </div>
+    </CardHeader>
+    <CardContent>
+        <ItemGroup>
+            @foreach (var holding in Holdings)
+            {
+                <Item @key="holding.Ticker" Variant="ItemVariant.Muted">
+                    <ItemMedia>
+                        <div class="flex size-12 items-center justify-center rounded-lg border text-sm font-semibold">@holding.Ticker</div>
+                    </ItemMedia>
+                    <ItemContent>
+                        <ItemTitle>@holding.Name</ItemTitle>
+                        <ItemDescription Class="text-xs tracking-wider uppercase">@holding.Shares Shares · @holding.Added</ItemDescription>
+                    </ItemContent>
+                    <div class="flex shrink-0 items-center gap-6">
+                        <Badge Variant="BadgeVariant.Outline">@holding.Type</Badge>
+                        <div class="flex flex-col items-end gap-0.5">
+                            <span class="text-xs tracking-wider text-muted-foreground uppercase">Value</span>
+                            <span class="font-medium tabular-nums">@holding.Value</span>
+                        </div>
+                    </div>
+                </Item>
+            }
+        </ItemGroup>
+    </CardContent>
+</Card>
+
+@code {
+    private sealed record Holding(string Ticker, string Name, string Type, string Added, string Shares, string Value);
+
+    private static readonly Holding[] Holdings =
+    [
+        new("VOO", "Vanguard S&P 500 ETF", "ETF", "Jan 2021", "112", "$48,230.40"),
+        new("VIG", "Vanguard Dividend Appreciation", "ETF", "Mar 2022", "450", "$26,033.79"),
+        new("AAPL", "Apple Inc.", "Stock", "Nov 2020", "85", "$18,488.90"),
+        new("O", "Realty Income Corp", "REIT", "Jun 2023", "320", "$15,136.59"),
+    ];
+}

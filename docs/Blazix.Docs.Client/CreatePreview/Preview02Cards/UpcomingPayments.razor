@@ -1,0 +1,39 @@
+<Card>
+    <CardHeader>
+        <CardTitle>Upcoming Payments</CardTitle>
+        <CardDescription>Select a date to view scheduled payments.</CardDescription>
+    </CardHeader>
+    <CardContent Class="flex flex-col gap-4">
+        <Item Variant="ItemVariant.Outline" Class="justify-center">
+            <Calendar Mode="CalendarMode.Single" @bind-Selected="_date"
+                      Class="w-full [--cell-size:--spacing(8)] md:[--cell-size:--spacing(10)] style-sera:md:[--cell-size:--spacing(9)]" />
+        </Item>
+        <ItemGroup Class="w-full">
+            <Item Variant="ItemVariant.Muted">
+                <ItemContent>
+                    <ItemTitle>Netflix Subscription</ItemTitle>
+                    <ItemDescription>Apr 15, 2024</ItemDescription>
+                </ItemContent>
+                <Badge Variant="BadgeVariant.Secondary">$19.99</Badge>
+            </Item>
+            <Item Variant="ItemVariant.Muted">
+                <ItemContent>
+                    <ItemTitle>Rent Payment</ItemTitle>
+                    <ItemDescription>Apr 1, 2024</ItemDescription>
+                </ItemContent>
+                <Badge Variant="BadgeVariant.Secondary">$2,400.00</Badge>
+            </Item>
+            <Item Variant="ItemVariant.Muted">
+                <ItemContent>
+                    <ItemTitle>Auto Insurance</ItemTitle>
+                    <ItemDescription>Apr 22, 2024</ItemDescription>
+                </ItemContent>
+                <Badge Variant="BadgeVariant.Secondary">$186.00</Badge>
+            </Item>
+        </ItemGroup>
+    </CardContent>
+</Card>
+
+@code {
+    private DateOnly? _date = DateOnly.FromDateTime(DateTime.Today);
+}

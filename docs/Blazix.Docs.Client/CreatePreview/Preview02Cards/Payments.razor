@@ -1,0 +1,99 @@
+<Card>
+    <CardHeader Class="flex flex-col gap-3">
+        <Breadcrumb>
+            <BreadcrumbList>
+                <BreadcrumbItem>
+                    <BreadcrumbLink href="#">Home</BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger>
+                            <Render>
+                                <Button @attributes="context.Attributes" Size="ButtonSize.IconSm" Variant="ButtonVariant.Ghost">
+                                    <PreviewIcon Lucide="@LucideIcons.Ellipsis" Tabler="@TablerIcons.Dots" Hugeicons="@HugeiconsIcons.MoreHorizontalCircle01" Phosphor="@PhosphorIcons.DotsThree" Remixicon="@RemixIcons.MoreLine" FontAwesome="@FontAwesomeIcons.Solid.Ellipsis" />
+                                    <span class="sr-only">Account options</span>
+                                </Button>
+                            </Render>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent Align="Align.Start">
+                            <DropdownMenuGroup>
+                                <DropdownMenuItem>Profile</DropdownMenuItem>
+                                <DropdownMenuItem>Statements</DropdownMenuItem>
+                                <DropdownMenuItem>Documents</DropdownMenuItem>
+                            </DropdownMenuGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                    <BreadcrumbPage>Payments</BreadcrumbPage>
+                </BreadcrumbItem>
+            </BreadcrumbList>
+        </Breadcrumb>
+    </CardHeader>
+    <CardContent>
+        <ItemGroup>
+            <Item Variant="ItemVariant.Muted">
+                <Render>
+                    <a @attributes="context.Attributes" href="#">
+                        <ItemMedia Variant="ItemMediaVariant.Icon">
+                            <PreviewIcon Lucide="@LucideIcons.Gauge" Tabler="@TablerIcons.Gauge" Hugeicons="@HugeiconsIcons.Settings01" Phosphor="@PhosphorIcons.Gauge" Remixicon="@RemixIcons.DashboardLine" FontAwesome="@FontAwesomeIcons.Solid.Gauge" />
+                        </ItemMedia>
+                        <ItemContent>
+                            <ItemTitle>Change transfer limit</ItemTitle>
+                            <ItemDescription>Adjust how much you can send from your balance.</ItemDescription>
+                        </ItemContent>
+                        <PreviewIcon Lucide="@LucideIcons.ChevronRight" Tabler="@TablerIcons.ChevronRight" Hugeicons="@HugeiconsIcons.ArrowRight01" Phosphor="@PhosphorIcons.CaretRight" Remixicon="@RemixIcons.ArrowRightSLine" FontAwesome="@FontAwesomeIcons.Solid.ChevronRight"
+                                     class="size-4 shrink-0 text-muted-foreground" />
+                    </a>
+                </Render>
+            </Item>
+            <Item Variant="ItemVariant.Muted">
+                <Render>
+                    <a @attributes="context.Attributes" href="#">
+                        <ItemMedia Variant="ItemMediaVariant.Icon">
+                            <PreviewIcon Lucide="@LucideIcons.Calendar" Tabler="@TablerIcons.Calendar" Hugeicons="@HugeiconsIcons.Calendar03" Phosphor="@PhosphorIcons.Calendar" Remixicon="@RemixIcons.CalendarLine" FontAwesome="@FontAwesomeIcons.Solid.Calendar" />
+                        </ItemMedia>
+                        <ItemContent>
+                            <ItemTitle>Scheduled transfers</ItemTitle>
+                            <ItemDescription>Set up a transfer to send at a later date.</ItemDescription>
+                        </ItemContent>
+                        <PreviewIcon Lucide="@LucideIcons.ChevronRight" Tabler="@TablerIcons.ChevronRight" Hugeicons="@HugeiconsIcons.ArrowRight01" Phosphor="@PhosphorIcons.CaretRight" Remixicon="@RemixIcons.ArrowRightSLine" FontAwesome="@FontAwesomeIcons.Solid.ChevronRight"
+                                     class="size-4 shrink-0 text-muted-foreground" />
+                    </a>
+                </Render>
+            </Item>
+            <Item Variant="ItemVariant.Muted">
+                <Render>
+                    <a @attributes="context.Attributes" href="#">
+                        <ItemMedia Variant="ItemMediaVariant.Icon">
+                            <PreviewIcon Lucide="@LucideIcons.Repeat" Tabler="@TablerIcons.Repeat" Hugeicons="@HugeiconsIcons.Repeat" Phosphor="@PhosphorIcons.Repeat" Remixicon="@RemixIcons.RepeatLine" FontAwesome="@FontAwesomeIcons.Solid.Repeat" />
+                        </ItemMedia>
+                        <ItemContent>
+                            <ItemTitle>Direct Debits</ItemTitle>
+                            <ItemDescription>Set up and manage regular payments.</ItemDescription>
+                        </ItemContent>
+                        <PreviewIcon Lucide="@LucideIcons.ChevronRight" Tabler="@TablerIcons.ChevronRight" Hugeicons="@HugeiconsIcons.ArrowRight01" Phosphor="@PhosphorIcons.CaretRight" Remixicon="@RemixIcons.ArrowRightSLine" FontAwesome="@FontAwesomeIcons.Solid.ChevronRight"
+                                     class="size-4 shrink-0 text-muted-foreground" />
+                    </a>
+                </Render>
+            </Item>
+            <Item Variant="ItemVariant.Muted">
+                <Render>
+                    <a @attributes="context.Attributes" href="#">
+                        <ItemMedia Variant="ItemMediaVariant.Icon">
+                            <PreviewIcon Lucide="@LucideIcons.RefreshCw" Tabler="@TablerIcons.Refresh" Hugeicons="@HugeiconsIcons.Repeat" Phosphor="@PhosphorIcons.ArrowsClockwise" Remixicon="@RemixIcons.RefreshLine" FontAwesome="@FontAwesomeIcons.Solid.ArrowsRotate" />
+                        </ItemMedia>
+                        <ItemContent>
+                            <ItemTitle>Recurring card payments</ItemTitle>
+                            <ItemDescription>Manage your repeated card transactions.</ItemDescription>
+                        </ItemContent>
+                        <PreviewIcon Lucide="@LucideIcons.ChevronRight" Tabler="@TablerIcons.ChevronRight" Hugeicons="@HugeiconsIcons.ArrowRight01" Phosphor="@PhosphorIcons.CaretRight" Remixicon="@RemixIcons.ArrowRightSLine" FontAwesome="@FontAwesomeIcons.Solid.ChevronRight"
+                                     class="size-4 shrink-0 text-muted-foreground" />
+                    </a>
+                </Render>
+            </Item>
+        </ItemGroup>
+    </CardContent>
+</Card>

@@ -93,8 +93,11 @@ public static class TypesetModel
     // Display faces that read poorly as body text stay out of the typeset, as shadcn's.
     private static readonly string[] Excluded = ["instrument-serif", "eb-garamond", "playfair-display"];
 
-    /// <summary>fonts.json's fonts in its order, which is shadcn's FONT_DEFINITIONS', without the display faces.</summary>
-    public static readonly IReadOnlyList<TypesetFont> Fonts = LoadFonts();
+    /// <summary>fonts.json's fonts in its order, which is shadcn's FONT_DEFINITIONS': the ones create offers.</summary>
+    public static readonly IReadOnlyList<TypesetFont> AllFonts = LoadFonts();
+
+    /// <summary>The fonts without the display faces: the ones the typeset builder offers.</summary>
+    public static readonly IReadOnlyList<TypesetFont> Fonts = [.. AllFonts.Where(font => !Excluded.Contains(font.Id))];
 
     public static TypesetFont? FindFont(string? id) => Fonts.FirstOrDefault(font => font.Id == id);
 
@@ -117,7 +120,7 @@ public static class TypesetModel
         var fonts = JsonNode.Parse(Sources.SetupFile("fonts.json") ?? throw new InvalidOperationException("fonts.json isn't embedded"))!["fonts"]!.AsObject();
         return
         [
-            .. fonts.Where(kv => !Excluded.Contains(kv.Key)).Select(kv =>
+            .. fonts.Select(kv =>
             {
                 var font = kv.Value!;
                 var package = (string)font["package"]!;

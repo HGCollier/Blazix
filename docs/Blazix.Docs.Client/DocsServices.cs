@@ -1,3 +1,4 @@
+using Blazix.Docs.Components.Create;
 using Blazix.Docs.Components.Docs;
 
 namespace Blazix.Docs;
@@ -11,6 +12,7 @@ public static class DocsServices
         services.AddScoped<ToastManager>();
         services.AddScoped<SiteScript>();
         services.AddScoped<DocsConfig>();
+        services.AddScoped<CreateSession>();
         return services;
     }
 }

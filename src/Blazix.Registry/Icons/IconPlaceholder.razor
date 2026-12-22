@@ -5,7 +5,8 @@
     An icon of the components, named in every set Blazix supports, like shadcn/ui's IconPlaceholder. Never copied:
     `blazix add` replaces each one with an Icon of the set in blazix.json's "iconLibrary", from that set's package
     (Blazix.Cli's Icons.cs), keeping the other attributes. Here it draws the Lucide icon from RegistryIcons.g.cs through
-    the same Icon component, so the docs show what a copy renders.
+    the same Icon component, so the docs show what a copy renders; or, under a cascading "IconLibrary" (the docs' create
+    page, as shadcn's), that library's.
 
     Name an icon in all six sets, as each names its files (lucide.dev, tabler.io/icons, hugeicons.com,
     phosphoricons.com, remixicon.com, fontawesome.com: solid unless "regular/…"), then regenerate
@@ -36,13 +37,28 @@
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
+    /// <summary>
+    /// The library to draw: <c>lucide</c>, <c>tabler</c>, <c>hugeicons</c>, <c>phosphor</c>, <c>remixicon</c> or
+    /// <c>fontawesome</c>. Lucide when unset.
+    /// </summary>
+    [CascadingParameter(Name = "IconLibrary")] private string? Library { get; set; }
+
     private IconData Drawing
     {
         get
         {
-            var icon = RegistryIcons.Sets["lucide"].Icons.TryGetValue(Lucide, out var found)
+            var (library, name) = Library switch
+            {
+                "tabler" => ("tabler", Tabler),
+                "hugeicons" => ("hugeicons", Hugeicons),
+                "phosphor" => ("phosphor", Phosphor),
+                "remixicon" => ("remixicon", Remixicon),
+                "fontawesome" => ("fontawesome", FontAwesome),
+                _ => ("lucide", Lucide),
+            };
+            var icon = RegistryIcons.Sets[library].Icons.TryGetValue(name, out var found)
                 ? found
-                : throw new InvalidOperationException($"No Lucide icon '{Lucide}' in RegistryIcons.g.cs: regenerate it.");
+                : throw new InvalidOperationException($"No {library} icon '{name}' in RegistryIcons.g.cs: regenerate it.");
             return new IconData(icon.ViewBox, icon.Body, icon.Fill ? IconStyle.Fill : IconStyle.Stroke);
         }
     }

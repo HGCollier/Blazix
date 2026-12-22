@@ -168,6 +168,7 @@ The injected project context contains these fields:
 - **`interactivity`** → `server` / `webAssembly`: the render modes Program.cs enables. `global`: the mode `App.razor` gives every page, or `null` when pages set their own. See [blazor.md](./rules/blazor.md#render-modes).
 - **`installed`** → components already added. Only use these; add the rest with the CLI.
 - **`iconLibrary`** and **`icons`** → `icons.className` (e.g. `LucideIcons`, `TablerIcons`) is what `Data=` names; `icons.namespace` is its `@using`; `icons.package` is its NuGet package.
+- **`style`** → the style the components were copied in. Components of your own should match the added ones' spacing, radius and sizes.
 - **`rtl`** → when `true`, write logical classes (`ms-2`, `ps-4`, `start-0`, `text-start`) and add `rtl:rotate-180` to directional icons.
 - **`resolvedPaths`** → `components` (where copies live: read them for exact parameters), `themeCss` (design tokens: edit this, never create a new CSS file), `appCss` (the Tailwind entry), `programs` (where services are registered).
 - **`framework`** → `blazor-web-app` or `blazor-webassembly` (standalone: no server, everything runs in the browser).
@@ -196,7 +197,7 @@ the CLI is older and answers `unknown option '--md'`.
 ## Workflow
 
 1. **Get project context**: injected above. Rerun `dnx -y Blazix.Cli info --json` after `init` or `add`.
-2. **Not initialized** (`initialized: false`): run `dnx -y Blazix.Cli init` from the app folder (see [cli.md](./cli.md#init)). Ask before choosing a non-default `--icon-library` or `--rtl`.
+2. **Not initialized** (`initialized: false`): run `dnx -y Blazix.Cli init` from the app folder (see [cli.md](./cli.md#init)). Ask before choosing a non-default `--style`, `--icon-library` or `--rtl`.
 3. **Check installed components first**: use `installed` from the context. Don't use a component that isn't added; don't re-add one that is.
 4. **Find components**: `dnx -y Blazix.Cli list`, and the Component Selection table above.
 5. **Get docs and examples**: `dnx -y Blazix.Cli docs <component...> --md`.
