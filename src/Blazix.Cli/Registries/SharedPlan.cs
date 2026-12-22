@@ -1,0 +1,153 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Blazix.Cli.Registries;
+
+/// <param name="Address">What add was given for it, as blazix.json's installed records it.</param>
+/// <param name="Stamp">Which version it is: the repository's commit, or a hash of the item's JSON.</param>
+internal sealed record SharedAddition(string Address, string Stamp, SharedItem Item)
+{
+    /// <summary>Whether a name in blazix.json's installed is this item, at any branch, tag or commit.</summary>
+    public bool IsSameItem(string installed) => installed.Split('#')[0] == Address.Split('#')[0];
+}
+
+/// <summary>
+/// What add was asked for, with everything it depends on, from every registry: Blazix's own items by name, for
+/// <see cref="Registry.Resolve"/>, and the others fetched, dependencies first.
+/// </summary>
+internal sealed class SharedPlan
+{
+    // Far more than a real item needs; it stops a registry that makes up dependencies without end.
+    private const int MaxItems = 200;
+
+    private readonly Dictionary<GitHubSource, GitHubRegistryFiles> _repositories = [];
+    private readonly HashSet<string> _seen = [];
+
+    public List<string> BuiltIns { get; } = [];
+    public List<SharedAddition> Items { get; } = [];
+
+    /// <summary>Whether it's all files with a target of their own, which any folder can take.</summary>
+    public bool IsUniversal => BuiltIns.Count == 0 && Items.Count > 0 && Items.TrueForAll(item => item.Item.IsUniversal);
+
+    /// <param name="names">What add was given.</param>
+    /// <param name="directory">The folder a file's path is from.</param>
+    public static SharedPlan Load(IEnumerable<string> names, string directory)
+    {
+        var plan = new SharedPlan();
+        foreach (var name in names)
+        {
+            plan.Visit(ItemAddress.Parse(name), directory, null);
+        }
+        return plan;
+    }
+
+    private void Visit(ItemAddress address, string directory, ItemAddress? dependent)
+    {
+        if (address is ItemAddress.BuiltIn { Name: var name })
+        {
+            if (_seen.Add(name))
+            {
+                BuiltIns.Add(name);
+            }
+            return;
+        }
+        var file = address is ItemAddress.LocalFile { Path: var path } ? Path.GetFullPath(Path.Combine(directory, path)) : null;
+        // A URL's query can choose the item, so it counts here.
+        if (!_seen.Add(file ?? (address is ItemAddress.Url url ? url.Address.AbsoluteUri : address.ToString())))
+        {
+            return;
+        }
+        if (_seen.Count > MaxItems)
+        {
+            throw new CliException($"{dependent} depends on over {MaxItems} items, so blazix stopped");
+        }
+        if (file is not null && dependent is not (null or ItemAddress.LocalFile))
+        {
+            throw new CliException($"{dependent} depends on the file {Terminal.Clean(address.ToString())}, which is only on its author's machine. It needs a URL or owner/repo/item");
+        }
+
+        var (item, stamp) = address switch
+        {
+            ItemAddress.GitHub github => FromGitHub(github),
+            ItemAddress.Url { Address: var at } => FromJson(address, RegistryHttp.Get(at, "application/json")),
+            _ => FromJson(address, File.Exists(file) ? File.ReadAllText(file) : throw new CliException($"there's no file {address}")),
+        };
+        foreach (var dependency in item.RegistryDependencies)
+        {
+            Visit(ItemAddress.Parse(dependency), file is null ? directory : Path.GetDirectoryName(file)!, address);
+        }
+        Items.Add(new SharedAddition(address.ToString(), stamp, item));
+    }
+
+    private (SharedItem Item, string Stamp) FromGitHub(ItemAddress.GitHub address)
+    {
+        if (!_repositories.TryGetValue(address.Source, out var files))
+        {
+            files = _repositories[address.Source] = new GitHubRegistryFiles(address.Source);
+        }
+        if (files.Read("registry.json") is null)
+        {
+            throw new CliException($"{address.Source} has no registry.json at its root, so it isn't a registry");
+        }
+        var source = RegistrySource.Load(files, address.Item);
+        var entry = source.Items.Find(e => e.Name == address.Item);
+        // Another item's problem doesn't stop this one.
+        var problems = source.Problems.Where(p => p.Item is null || p.Item == address.Item).ToList();
+        if (entry is null && problems.Count == 0)
+        {
+            throw new CliException($"{address.Source} has no item '{Terminal.Clean(address.Item)}'");
+        }
+        RefuseReact(address, entry?.Json);
+        return problems.Count == 0 && entry?.Item is { } item ? (item, files.Commit ?? address.Source.Ref ?? "HEAD") : throw Broken(address, problems);
+    }
+
+    private static (SharedItem Item, string Stamp) FromJson(ItemAddress address, string text)
+    {
+        JsonObject? json;
+        try
+        {
+            json = JsonNode.Parse(text) as JsonObject;
+            // A key given twice throws only once the object is read.
+            _ = json?.Count;
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        {
+            throw new CliException($"{address} isn't a registry item: it isn't JSON");
+        }
+        if (json is null || (json["name"] is null && json["type"] is null))
+        {
+            throw new CliException($"{address} isn't a registry item");
+        }
+        if (json["items"] is JsonArray || json["include"] is JsonArray)
+        {
+            throw new CliException($"{address} is a whole registry. Add one of its items, whose files 'blazix build' writes beside it: {Suggest(address)}");
+        }
+        RefuseReact(address, json);
+        var problems = new List<Problem>();
+        var item = SharedItem.Read(json, null, authoring: false, (message, fix) => problems.Add(new Problem(address.ToString(), null, message, fix)));
+        if (item?.Files.FirstOrDefault(file => file.Content is null) is { } empty)
+        {
+            throw new CliException($"{address} has no content for {Terminal.Clean(empty.Path)}: it's an item's source. 'blazix build' makes the file to add");
+        }
+        var stamp = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
+        return item is not null && problems.Count == 0 ? (item, stamp) : throw Broken(address, problems);
+    }
+
+    private static string Suggest(ItemAddress address) => address.ToString().Replace("registry.json", "<item>.json", StringComparison.Ordinal);
+
+    /// <summary>An item of a React registry, shadcn's own and most others: said plainly, since the format is the same.</summary>
+    private static void RefuseReact(ItemAddress address, JsonObject? json)
+    {
+        var paths = (json?["files"] as JsonArray ?? []).OfType<JsonObject>().Select(file => file["path"]).Where(p => p?.GetValueKind() == JsonValueKind.String).Select(p => (string)p!);
+        var npm = json?["dependencies"] is JsonArray { Count: > 0 } && json["$schema"]?.ToString().Contains("ui.shadcn.com", StringComparison.Ordinal) == true;
+        if (npm || paths.Any(p => Path.GetExtension(p) is ".tsx" or ".jsx" or ".vue" or ".svelte"))
+        {
+            throw new CliException($"{address} is for React or another JavaScript framework, not Blazor");
+        }
+    }
+
+    private static CliException Broken(ItemAddress address, List<Problem> problems) =>
+        new($"{address} can't be added:\n{string.Join('\n', problems.Select(p => $"  - {Terminal.Clean(p.Message)}"))}");
+}

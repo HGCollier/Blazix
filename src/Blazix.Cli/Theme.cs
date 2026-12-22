@@ -21,6 +21,9 @@ internal static partial class Theme
     private static JsonObject Themes => Catalog.Value["themes"]!.AsObject();
     private static JsonObject Radii => Catalog.Value["radii"]!.AsObject();
 
+    // The radius the base colors set, which the default choice keeps.
+    private const string DefaultRadius = "0.625rem";
+
     private static readonly string[] MenuAccents = ["subtle", "bold"];
 
     /// <summary>Whether any of init's theme options was given.</summary>
@@ -194,6 +197,72 @@ internal static partial class Theme
         static string? FontNamed(string title) => Fonts.Names.FirstOrDefault(name => Fonts.Get(name).Title == title.Trim());
     }
 
+    /// <summary>What <see cref="Detect"/> found in a theme.css: null for a value that's none of init's.</summary>
+    public sealed record Detected(string? Theme, string? ChartColor, string? Radius, string? Font, string? FontHeading);
+
+    /// <summary>
+    /// The choices a theme.css has now, from its values rather than its header, so an edited color or font counts. The theme is
+    /// the one with its primary color, and the chart color the one with its chart-1, in light and dark mode both.
+    /// </summary>
+    public static Detected Detect(string css, string baseColor)
+    {
+        var light = Declarations(css, ":root");
+        var dark = Declarations(css, ".dark");
+        var tokens = Declarations(css, "@theme");
+        var radius = light.GetValueOrDefault("radius");
+        var body = Fonts.Names.Select(Fonts.Get).FirstOrDefault(font => tokens.GetValueOrDefault(font.Variable[2..]) == font.Family);
+        // Without the token, as before 0.11.0, the components' titles are in the body font.
+        var heading = tokens.GetValueOrDefault("font-heading");
+        var bodyToken = heading is "var(--font-sans)" or "var(--font-serif)" or "var(--font-mono)" ? heading["var(--".Length..^1] : null;
+        var headingFamily = bodyToken is null ? heading : tokens.GetValueOrDefault(bodyToken);
+        var headingFont = Fonts.Names.FirstOrDefault(name => Fonts.Get(name).Family == headingFamily);
+        var inherits = heading is null || (headingFont is null ? bodyToken is not null : headingFont == body?.Name);
+        return new Detected(
+            Matching("primary"),
+            Matching("chart-1"),
+            radius is "0rem" ? "none" : Radii.Select(kv => kv.Key).FirstOrDefault(name => radius == ((string?)Radii[name] ?? DefaultRadius)),
+            body?.Name,
+            inherits ? "inherit" : headingFont);
+
+        string? Matching(string token) => ThemesFor(baseColor).FirstOrDefault(theme =>
+            (theme == baseColor ? BaseColors[theme] : Themes[theme]) is { } colors
+            && (string?)colors["light"]?[token] == light.GetValueOrDefault(token)
+            && (string?)colors["dark"]?[token] == dark.GetValueOrDefault(token));
+    }
+
+    /// <summary>Whether the stylesheet's rule for <paramref name="selector"/> (:root, .dark or @theme) sets the variable, named without its dashes.</summary>
+    public static bool Sets(string css, string selector, string name) => Declarations(css, selector).ContainsKey(name);
+
+    /// <summary>
+    /// The stylesheet with these values for the variables it sets already, each in its own rule. Variables it doesn't set are
+    /// left out: they're new, so they go into Styles/registry.css.
+    /// </summary>
+    public static string WithValues(string css, IEnumerable<(string Name, string Value)> theme, IEnumerable<(string Name, string Value)> light, IEnumerable<(string Name, string Value)> dark)
+    {
+        foreach (var (selector, values) in new[] { ("@theme", theme), (":root", light), (".dark", dark) })
+        {
+            var byName = values.GroupBy(v => v.Name).ToDictionary(v => v.Key, v => v.Last().Value);
+            css = Regex.Replace(css, $@"^{Regex.Escape(selector)}(?: inline)?\s*\{{(?<body>[^}}]*)\}}", block => Declaration.Replace(block.Value, declaration =>
+                byName.TryGetValue(declaration.Groups["name"].Value, out var value) ? $"{declaration.Groups["lead"].Value}{value};" : declaration.Value),
+                RegexOptions.Multiline, TimeSpan.FromSeconds(1));
+        }
+        return css;
+    }
+
+    /// <summary>The custom properties a theme.css sets in every block of <paramref name="selector"/>, by name without the dashes.</summary>
+    private static Dictionary<string, string> Declarations(string css, string selector)
+    {
+        var values = new Dictionary<string, string>();
+        foreach (Match block in Regex.Matches(css, $@"^{Regex.Escape(selector)}(?: inline)?\s*\{{(?<body>[^}}]*)\}}", RegexOptions.Multiline, TimeSpan.FromSeconds(1)))
+        {
+            foreach (var declaration in Declaration.Matches(block.Groups["body"].Value).Select(match => match.Groups))
+            {
+                values[declaration["name"].Value] = Whitespace.Replace(declaration["value"].Value, " ").Trim();
+            }
+        }
+        return values;
+    }
+
     [GeneratedRegex(@"\s+", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Whitespace { get; }
 
@@ -262,7 +331,7 @@ internal static partial class Theme
             : css[..index] + replacement + css[(index + find.Length)..];
     }
 
-    [GeneratedRegex(@"(?<lead>^\s*--(?<name>[a-z0-9-]+):\s*)[^;]+;", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"(?<lead>^\s*--(?<name>[a-z0-9-]+):\s*)(?<value>[^;]+);", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Declaration { get; }
 
     /// <summary>

@@ -1,0 +1,289 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Blazix.Cli.Registries;
+
+namespace Blazix.Cli;
+
+/// <summary>Other people's registries: build and registry validate make one, and add and diff take items from one.</summary>
+internal static partial class Commands
+{
+    // The components' markup and C# as they are, rather than with < and " escaped: people read these files too.
+    private static readonly JsonSerializerOptions RegistryJson = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>
+    /// shadcn's build: a JSON file for each item of a registry.json, with its files' contents, which add reads from any static
+    /// host. Nothing is written when the registry has a problem.
+    /// </summary>
+    public static int Build(Options options)
+    {
+        var (source, _) = LoadLocalRegistry(options);
+        if (source.Problems.Count > 0)
+        {
+            PrintProblems(source);
+            return 1;
+        }
+        var output = Path.GetFullPath(options.Output ?? "wwwroot/r");
+        var catalog = new JsonArray();
+        foreach (var entry in source.Items)
+        {
+            var item = new JsonObject { ["$schema"] = SharedItem.ItemSchema };
+            foreach (var (key, value) in entry.Json.Where(field => field.Key != "$schema"))
+            {
+                item[key] = value?.DeepClone();
+            }
+            WriteJson(SafePath.Resolve(output, entry.Name + ".json"), item);
+
+            // The registry's own list has everything but the contents.
+            var listed = entry.Json.DeepClone().AsObject();
+            foreach (var file in (listed["files"] as JsonArray ?? []).OfType<JsonObject>())
+            {
+                file.Remove("content");
+            }
+            catalog.Add(listed);
+        }
+        var registry = source.Root.DeepClone().AsObject();
+        registry.Remove("include");
+        registry["items"] = catalog;
+        WriteJson(Path.Combine(output, "registry.json"), registry);
+        Console.WriteLine($"Built {Count(source.Items.Count, "item")} into {Path.GetRelativePath(Directory.GetCurrentDirectory(), output).Replace('\\', '/')}.");
+        return 0;
+    }
+
+    /// <summary>shadcn's registry validate: every problem of a registry.json and the ones it includes, or of a GitHub repository's.</summary>
+    public static int ValidateRegistry(Options options)
+    {
+        var github = options.Items is [var name] && !File.Exists(name) && !name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && !name.StartsWith('.')
+            ? GitHubSource.Parse(name)
+            : null;
+        var source = github is null ? LoadLocalRegistry(options).Source : RegistrySource.Load(new GitHubRegistryFiles(github), authoring: true);
+        if (source.Problems.Count > 0)
+        {
+            PrintProblems(source);
+            return 1;
+        }
+        Console.WriteLine($"The registry is valid: {Count(source.Items.Count, "item")} in {Count(source.RegistryFiles.Count, "file")}.");
+        foreach (var file in source.RegistryFiles)
+        {
+            Console.WriteLine($"  {file}");
+        }
+        return 0;
+    }
+
+    private static (RegistrySource Source, string Directory) LoadLocalRegistry(Options options)
+    {
+        if (options.Items.Count > 1)
+        {
+            throw new CliException("give one registry.json");
+        }
+        var path = Path.GetFullPath(options.Items is [var given] ? given : "registry.json");
+        if (Directory.Exists(path))
+        {
+            path = Path.Combine(path, "registry.json");
+        }
+        if (!File.Exists(path))
+        {
+            throw new CliException($"there's no {Path.GetRelativePath(Directory.GetCurrentDirectory(), path).Replace('\\', '/')}. A registry's items are listed in a registry.json: see {DocsSite}/docs/registry");
+        }
+        if (Path.GetFileName(path) != "registry.json")
+        {
+            throw new CliException($"{Path.GetFileName(path)} has to be called registry.json");
+        }
+        var directory = Path.GetDirectoryName(path)!;
+        return (RegistrySource.Load(new LocalRegistryFiles(directory), authoring: true), directory);
+    }
+
+    private static void PrintProblems(RegistrySource source)
+    {
+        Console.WriteLine($"The registry has {Count(source.Problems.Count, "problem")}:");
+        foreach (var file in source.Problems.GroupBy(problem => problem.File))
+        {
+            Console.WriteLine($"\n{file.Key}");
+            foreach (var problem in file)
+            {
+                Console.WriteLine(Terminal.Clean($"  - {(problem.Item is null ? "" : problem.Item + ": ")}{problem.Message}"));
+                if (problem.Fix is not null)
+                {
+                    Console.WriteLine($"    {Terminal.Clean(problem.Fix)}");
+                }
+            }
+        }
+    }
+
+    private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
+
+    private static void WriteJson(string path, JsonObject json)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, json.ToJsonString(RegistryJson) + "\n");
+    }
+
+    private static bool HasConfig(Options options)
+    {
+        try
+        {
+            return File.Exists(Path.Combine(ComponentsProject(options).Directory, ConfigFile));
+        }
+        catch (CliException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Items that are only files with a target (an .editorconfig, AGENTS.md) into a folder init hasn't set up, or one without a project.</summary>
+    private static int AddUniversal(SharedPlan shared, Options options)
+    {
+        var root = Path.GetFullPath(options.Project ?? ".");
+        if (File.Exists(root))
+        {
+            root = Path.GetDirectoryName(root)!;
+        }
+        var files = shared.Items.SelectMany(item => item.Item.Files)
+            .Select(file => file with { Target = file.Target!.StartsWith("~/", StringComparison.Ordinal) ? file.Target[2..] : file.Target })
+            .Select(file => (file.Target, Full: SafePath.Resolve(root, file.Target!), file.Content))
+            .ToList();
+        foreach (var (target, full, content) in files)
+        {
+            if (File.Exists(full) && !options.Overwrite)
+            {
+                Console.WriteLine($"  kept {target} (already exists; --overwrite to replace)");
+                continue;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllText(full, content);
+            Console.WriteLine($"  wrote {target}");
+        }
+        Console.WriteLine($"\nAdded {string.Join(", ", shared.Items.Select(item => item.Address))}.");
+        PrintDocs(shared.Items);
+        return 0;
+    }
+
+    /// <summary>Writes one item of another registry, with its CSS, settings and packages. Returns its pages.</summary>
+    private static List<string> WriteShared(SharedTarget target, SharedAddition addition, List<SharedTarget.Placed> files, Options options, string version)
+    {
+        var item = addition.Item;
+        foreach (var file in files)
+        {
+            target.Project.WriteFile(file.Relative, file.Content, options.Overwrite);
+        }
+        if (target.Usings(files).ToArray() is { Length: > 0 } usings)
+        {
+            AddComponentUsings(target.Project, target.Styles, usings);
+        }
+        WriteSharedCss(target.Styles, addition, options.Overwrite);
+        WriteSettings(target.Styles, item);
+        foreach (var (id, packageVersion) in item.Dependencies.Select(SharedPackage))
+        {
+            if (!options.SkipPackage)
+            {
+                // Blazix's packages are released together, so one without a version is the CLI's.
+                target.Project.EnsurePackage(id, packageVersion ?? (id.StartsWith("Blazix.", StringComparison.OrdinalIgnoreCase) ? version : null));
+            }
+            // The author's icons, whichever set the app's own components use.
+            if (Icons.Libraries.FirstOrDefault(library => string.Equals(Icons.Package(library), id, StringComparison.OrdinalIgnoreCase)) is { } icons)
+            {
+                AddComponentUsings(target.Project, target.Styles, "Blazix.Icons", Icons.Namespace(icons));
+            }
+        }
+        return [.. files.Where(file => file.IsPage).Select(file => file.Relative)];
+    }
+
+    private static (string Id, string? Version) SharedPackage(string package) =>
+        package.Split('@') is [var id, var version] ? (id, version) : (package, null);
+
+    private static void WriteSharedCss(Project styles, SharedAddition addition, bool overwrite)
+    {
+        var item = addition.Item;
+        if (item.CssVars is null && item.Css is null)
+        {
+            return;
+        }
+        const string themeFile = "Styles/theme.css";
+        const string appFile = "Styles/app.css";
+        var theme = styles.Exists(themeFile) ? styles.ReadText(themeFile) : "";
+        if (item.Type == "registry:theme")
+        {
+            // A theme is new values for the variables there are, so they go where apply and init put theirs.
+            var themed = Theme.WithValues(theme, SharedCss.Variables(item.CssVars, "theme"), SharedCss.Variables(item.CssVars, "light"), SharedCss.Variables(item.CssVars, "dark"));
+            if (themed != theme)
+            {
+                styles.WriteFile(themeFile, themed);
+            }
+        }
+        var sheet = SharedCss.Write(item.CssVars, item.Css, (name, selector) => Theme.Sets(theme, selector, name));
+        if (sheet.Rules.Length == 0 && sheet.Imports.Count == 0 && sheet.Layers.Count == 0)
+        {
+            return;
+        }
+        var current = styles.Exists(SharedCss.File) ? styles.ReadText(SharedCss.File) : null;
+        if (SharedCss.WithSection(current, addition.Address.Split('#')[0], sheet.Rules, overwrite) is { } updated)
+        {
+            styles.WriteFile(SharedCss.File, updated);
+        }
+        else
+        {
+            Console.WriteLine($"  kept {addition.Address}'s CSS in {SharedCss.File} (--overwrite to replace)");
+        }
+        if (!styles.Exists(appFile))
+        {
+            Console.WriteLine($"  ! import {SharedCss.File} in your Tailwind stylesheet yourself (couldn't find {appFile})");
+            return;
+        }
+        var app = styles.ReadText(appFile);
+        var imported = SharedCss.WithImports(app, sheet.Imports, sheet.Layers);
+        if (imported != app)
+        {
+            styles.WriteFile(appFile, imported);
+        }
+    }
+
+    private static void WriteSettings(Project server, SharedItem item)
+    {
+        if (item.EnvVars.Count == 0)
+        {
+            return;
+        }
+        // A standalone WebAssembly app reads its settings from wwwroot.
+        var file = server.IsWebAssembly ? "wwwroot/appsettings.Development.json" : "appsettings.Development.json";
+        if (SharedSettings.Add(server.Exists(file) ? server.ReadText(file) : null, item.EnvVars) is not { } settings)
+        {
+            Console.WriteLine($"  ! add these to {file} yourself (it has comments, which blazix would lose): {Terminal.Clean(string.Join(", ", item.EnvVars.Keys))}");
+            return;
+        }
+        if (settings.Added.Count == 0)
+        {
+            return;
+        }
+        server.WriteFile(file, settings.Json);
+        Console.WriteLine($"    with {Terminal.Clean(string.Join(", ", settings.Added))}");
+    }
+
+    private static void PrintDocs(List<SharedAddition> items)
+    {
+        foreach (var item in items.Where(item => !string.IsNullOrWhiteSpace(item.Item.Docs)))
+        {
+            Console.WriteLine($"\n{item.Address} says:\n{Terminal.Clean(item.Item.Docs!.ReplaceLineEndings("\n"))}");
+        }
+    }
+
+    private static void DiffShared(Upstream upstream, SharedPlan shared)
+    {
+        var target = new SharedTarget(upstream.Project, Layout(upstream.Project).Styles, upstream.Dir, upstream.Namespace, PartsDirectory(upstream.Dir),
+            PartsNamespace(upstream.Project, upstream.Dir), PagesDirectory(upstream.Project, upstream.Dir), upstream.Rtl);
+        foreach (var item in shared.Items)
+        {
+            var files = target.Files(item).Select(file => new FileCheck(file.Relative, upstream.Project.Exists(file.Relative)
+                ? LineDiff.Compare(upstream.Project.ReadText(file.Relative), file.Content, $"{file.Relative} (yours)", $"{file.Relative} ({item.Address})")
+                : null)).ToList();
+            PrintDiffs(files);
+            if (files.TrueForAll(file => file.Matches))
+            {
+                Console.WriteLine($"Your copy of {item.Address} matches the registry's: nothing to overwrite.");
+            }
+            else if (files.Exists(file => file.Differs))
+            {
+                Console.WriteLine($"\n- lines are yours and + lines are the registry's. To replace yours, run:\n  dnx Blazix.Cli add {item.Address} --overwrite");
+            }
+        }
+    }
+}

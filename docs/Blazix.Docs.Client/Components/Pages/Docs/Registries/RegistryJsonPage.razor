@@ -1,0 +1,84 @@
+@page "/docs/registry/registry-json"
+
+<DocsPage Title="registry.json" Description="The file that lists a registry's items.">
+    <p>The <code>registry.json</code> file is a registry&apos;s source. <code>build</code> reads it, and so does <code>add</code> for a GitHub repository.</p>
+    <CodeFigure Code="@ExampleCode" Language="json" Title="registry.json" LineNumbers="true" />
+
+    <DocsHeading Title="$schema" />
+    <p>The <a href="/schema/registry.json" download>JSON Schema</a>, for your editor to check the file and complete it.</p>
+
+    <DocsHeading Title="name" />
+    <p>The registry&apos;s name. The root <code>registry.json</code> needs one.</p>
+
+    <DocsHeading Title="homepage" />
+    <p>The registry&apos;s website. The root <code>registry.json</code> needs one.</p>
+
+    <DocsHeading Title="namespace" />
+    <p>The namespace your components are in: the one in your <code>blazix.json</code>. <code>add</code> changes it to the project&apos;s own, with the namespaces under it. shadcn&apos;s format doesn&apos;t have this field, since JavaScript has no namespaces.</p>
+    <p>All the items&apos; code has to be in it, C# classes too, or <code>registry validate</code> says so. An item can have a <code>namespace</code> of its own instead.</p>
+
+    <DocsHeading Title="items" />
+    <p>The items. See <a href="/docs/registry/registry-item-json">registry-item.json</a> for their fields. Names have to be unique in the whole registry.</p>
+
+    <DocsHeading Title="include" />
+    <p>Other <code>registry.json</code> files, to keep each part of a large registry beside its code. A registry needs <code>items</code>, <code>include</code> or both.</p>
+    <CodeFigure Code="@IncludeCode" Language="json" Title="registry.json" />
+    <p>An included file doesn&apos;t need a <code>name</code> or a <code>homepage</code>, and has the <code>namespace</code> of the file that includes it unless it sets one. Its items&apos; paths are from its own folder.</p>
+    <CodeFigure Code="@IncludedCode" Language="json" Title="Components/UI/registry.json" />
+    <p>Each path is to a <code>registry.json</code> in a folder below, and each file can be included once. <code>build</code> writes one list, without <code>include</code>.</p>
+</DocsPage>
+
+@code {
+    private const string ExampleCode = """
+        {
+          "$schema": "https://blazix-ui.com/schema/registry.json",
+          "name": "acme",
+          "homepage": "https://acme.com",
+          "namespace": "Acme.Components.UI",
+          "items": [
+            {
+              "name": "date-field",
+              "type": "registry:ui",
+              "title": "Date Field",
+              "description": "A field for a date.",
+              "dependencies": ["NodaTime@3.2.0"],
+              "registryDependencies": ["button", "acme/ui/calendar#v1.0.0"],
+              "files": [
+                {
+                  "path": "Components/UI/DateField/DateField.razor",
+                  "type": "registry:ui"
+                }
+              ]
+            }
+          ]
+        }
+        """;
+
+    private const string IncludeCode = """
+        {
+          "$schema": "https://blazix-ui.com/schema/registry.json",
+          "name": "acme",
+          "homepage": "https://acme.com",
+          "namespace": "Acme.Components.UI",
+          "include": ["Components/UI/registry.json", "Themes/registry.json"]
+        }
+        """;
+
+    private const string IncludedCode = """
+        {
+          "$schema": "https://blazix-ui.com/schema/registry.json",
+          "items": [
+            {
+              "name": "date-field",
+              "type": "registry:ui",
+              "files": [
+                {
+                  "path": "DateField/DateField.razor",
+                  "type": "registry:ui"
+                }
+              ]
+            }
+          ]
+        }
+        """;
+}

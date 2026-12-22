@@ -92,6 +92,6 @@ internal static partial class Registry
     public static string RewriteRootNamespace(string source, string rootNamespace) =>
         RootNamespaceLine.Replace(source, $"$1 {rootNamespace}$2");
 
-    [GeneratedRegex(@"^(using|namespace) Blazix\.UI\.Registry(;?)\r?$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^(using|namespace) Blazix\.Registry(;?)\r?$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RootNamespaceLine { get; }
 }

@@ -1,0 +1,35 @@
+@page "/docs/registry"
+
+<DocsPage Title="Registry" Description="Run your own code registry.">
+    <p>You can use the CLI to run your own code registry: a list of components, pages, C# classes, themes and other files that people add to their projects with <code>blazix add</code>, as they add Blazix&apos;s own.</p>
+    <CliCommand Args="add acme/ui/date-field" />
+    <p>What people add is the source, which becomes theirs. The CLI puts each file where their project keeps such files, changes your namespace to theirs, and adds the NuGet packages and the other components it needs.</p>
+    <p>The format is <a href="https://ui.shadcn.com/docs/registry">shadcn&apos;s</a>, with the changes .NET needs. A registry for React has the same shape but different code, so the CLI says so and adds nothing.</p>
+
+    <DocsHeading Title="Next steps" />
+    <ul>
+        <li><a href="/docs/registry/getting-started">Getting Started</a>: set up and build your own registry.</li>
+        <li><a href="/docs/registry/github">GitHub</a>: turn a GitHub repository into a registry, with nothing to host.</li>
+        <li><a href="/docs/registry/examples">Examples</a>: items to start from.</li>
+        <li><a href="/docs/registry/registry-json">registry.json</a> and <a href="/docs/registry/registry-item-json">registry-item.json</a>: every field.</li>
+    </ul>
+
+    <DocsHeading Title="Adding from a registry" />
+    <p><code>add</code> takes an item&apos;s address, in place of a component&apos;s name or along with some:</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Address</th><th>What it is</th></tr></thead>
+            <tbody>
+                <tr><td><code>acme/ui/date-field</code></td><td>An item of a GitHub repository</td></tr>
+                <tr><td><code>acme/ui/date-field#v1.0.0</code></td><td>The same, at a branch, a tag or a commit</td></tr>
+                <tr><td><code>https://acme.com/r/date-field.json</code></td><td>A URL. Without HTTPS, only localhost works</td></tr>
+                <tr><td><code>./r/date-field.json</code></td><td>A file</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <p>As with Blazix&apos;s own components, a file you already have is kept unless you pass <code>--overwrite</code>, and <code>diff</code> with the same address shows what that would change. <code>blazix.json</code> lists what you&apos;ve added under <code>installed</code>, by address.</p>
+
+    <DocsHeading Title="Is it safe?" />
+    <p>What you add runs in your app, so add from people you trust, and read it first. For a GitHub repository, put a tag or a commit in the address to get the version you&apos;ve read.</p>
+    <p>The CLI checks an item before it writes anything. An item can only write inside your project, never in <code>.git</code>, <code>bin</code> or <code>obj</code>, and if one file would break that, nothing is written.</p>
+</DocsPage>
