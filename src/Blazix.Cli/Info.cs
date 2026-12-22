@@ -42,6 +42,7 @@ internal static partial class Commands
         ("scroll-fade", "/docs/utils/scroll-fade", "The scroll-fade utility"),
         ("shimmer", "/docs/utils/shimmer", "The shimmer utility"),
         ("skills", "/docs/skills", "The Blazix skill for AI coding agents"),
+        ("changelog", "/docs/changelog", "What each release changed, and how to upgrade"),
         ("charts", "/charts", "The chart gallery: area, bar, line, pie, radar and radial charts and tooltips, with their code"),
         ("charts/area", "/charts/area", "Area charts, with their code"),
         ("charts/bar", "/charts/bar", "Bar charts, with their code"),
@@ -157,6 +158,8 @@ internal static partial class Commands
             ["baseColor"] = (string?)config?["baseColor"] ?? ThemeChoices.Default.BaseColor,
             ["menuAccent"] = (string?)config?["menuAccent"] ?? ThemeChoices.Default.MenuAccent,
             ["menuColor"] = Styles.PickMenuColor((string?)config?["menuColor"]),
+            // As shadcn's info: the preset for the look the project has now.
+            ["preset"] = config is null ? null : ProjectPreset(config, styles).ToJson(),
             ["icons"] = new JsonObject
             {
                 ["package"] = Icons.Package(iconLibrary),
@@ -224,6 +227,7 @@ internal static partial class Commands
         Console.WriteLine($"  Icons         {info["iconLibrary"]} ({info["icons"]!["package"]}): <Icon Data=\"{info["icons"]!["className"]}.Name\" />");
         Console.WriteLine($"  RTL           {((bool)info["rtl"]! ? "yes" : "no")}");
         Console.WriteLine($"  Theme         {paths["themeCss"]} (base color {info["baseColor"]}, menu accent {info["menuAccent"]})");
+        Console.WriteLine($"  Preset        {info["preset"]!["code"]} (dnx Blazix.Cli preset resolve lists what it picks)");
         Console.WriteLine("\n  For an agent, or a script: dnx Blazix.Cli info --json");
     }
 

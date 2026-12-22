@@ -25,6 +25,30 @@
     <CodeFigure Code="@ApplyOptionsCode" Language="text" />
     <p>It asks you to confirm first, and lists the components it will overwrite. Commit or stash your changes before, so you can go back. <code>--only theme</code> changes only the colors, radius and menu accent in <code>Styles/theme.css</code>, and <code>--only font</code> only its fonts. Either way it leaves the components as they are. The fonts the theme no longer uses stay in <code>wwwroot/fonts</code>, since your own styles may use them: <code>apply</code> names them, so you can delete them.</p>
 
+    <DocsHeading Title="preset" />
+    <p>Use the <code>preset</code> command to see what a preset code picks, and to get the code for a project you already have.</p>
+
+    <DocsHeading Title="preset decode" Level="3" />
+    <p>Use <code>preset decode</code> to list the choices in a preset code. It takes a code from the <a href="/create">create</a> page or from <a href="https://ui.shadcn.com/create">shadcn/create</a>, the page&apos;s URL, or a style&apos;s name.</p>
+    <CliCommand Args="preset decode b2fA" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@PresetDecodeOptionsCode" Language="text" />
+
+    <DocsHeading Title="preset resolve" Level="3" />
+    <p>Use <code>preset resolve</code> to get the preset code for the look your project has now, to share it or open it on the create page. <code>preset info</code> does the same.</p>
+    <CliCommand Args="preset resolve" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@PresetResolveOptionsCode" Language="text" />
+    <p>It reads the style, icons and menus from <code>blazix.json</code>, and the colors, radius and fonts from <code>Styles/theme.css</code>. A code can only hold the create page&apos;s options, so a value of your own, such as a custom primary color, is marked with <code>*</code> and shows the style&apos;s default.</p>
+
+    <DocsHeading Title="preset url" Level="3" />
+    <p>Use <code>preset url</code> to print the create page&apos;s URL for a preset code.</p>
+    <CliCommand Args="preset url b2fA" />
+
+    <DocsHeading Title="preset open" Level="3" />
+    <p>Use <code>preset open</code> to open a preset code on the create page, in your browser.</p>
+    <CliCommand Args="preset open b2fA" />
+
     <DocsHeading Title="add" />
     <p>Use the <code>add</code> command to add components to your project. It also adds the components they depend on, and the packages they use: <code>Blazix.Primitives</code>, and the icon package for your <code>iconLibrary</code>.</p>
     <CliCommand Args="add [component...]" />
@@ -135,6 +159,24 @@
           --only <parts>         theme, font, or theme,font: change only those parts of Styles/theme.css
           -y, --yes              apply without the confirmation
           --skip-package         don't add the new icon package
+          -p, --project <path>   the project, when the folder has more than one
+        """;
+
+    private const string PresetDecodeOptionsCode = """
+        Usage: blazix preset decode <code> [options]
+
+        Arguments:
+          code                   the preset code to decode
+
+        Options:
+          --json                 output as JSON
+        """;
+
+    private const string PresetResolveOptionsCode = """
+        Usage: blazix preset resolve|info [options]
+
+        Options:
+          --json                 output as JSON
           -p, --project <path>   the project, when the folder has more than one
         """;
 

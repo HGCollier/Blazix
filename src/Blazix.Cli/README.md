@@ -4,6 +4,7 @@ Copies Blazix's styled Blazor components into your project as source you own. No
 
 ```bash
 dnx Blazix.Cli init                # once: Tailwind (standalone binary), theme tokens, usings, Blazix.Primitives
+dnx Blazix.Cli preset resolve      # the preset code for the project's look (preset decode <code> lists what a code picks)
 dnx Blazix.Cli add dropdown-menu   # copies the component and its dependencies
 dnx Blazix.Cli diff dropdown-menu  # what add --overwrite would change in your copy
 dnx Blazix.Cli list                # what's available / installed

@@ -8,6 +8,7 @@ Every command takes `-p, --project <path>` for a folder with several projects. F
 
 - init
 - apply
+- preset
 - add
 - diff
 - list
@@ -80,6 +81,21 @@ dnx -y Blazix.Cli apply <preset> [--only theme,font] [--yes] [--skip-package]
   components.
 - It confirms first. Local edits to the components are overwritten: ask the user before running it, and have them commit
   first. Pass `--yes` only once they've agreed.
+
+---
+
+## preset
+
+```bash
+dnx -y Blazix.Cli preset decode <code> [--json]   # what a code picks: style, colors, fonts, radius, icons, menus
+dnx -y Blazix.Cli preset resolve [--json]         # the code for the look the project has now
+dnx -y Blazix.Cli preset url <code>               # the create page's URL for a code
+dnx -y Blazix.Cli preset open <code>              # opens it in the browser
+```
+
+`<code>` is what `init --preset` takes: a code, the create page's URL, or a style's name. `resolve` reads `blazix.json` and
+`theme.css`. A value that isn't one of the create page's options, such as a custom primary color, is in `fallbacks` (marked
+`*` without `--json`) and the code has the style's default for it, so applying that code would lose it.
 
 ---
 
@@ -159,6 +175,7 @@ With `--json` it always prints JSON and exits 0; a problem finding the project i
 | `baseColor` | The grays `init` gave `theme.css` (`neutral`, `stone`, ...). |
 | `menuAccent` | `subtle`, or `bold`: `init` made `accent` the primary color. |
 | `menuColor` | How the components' menus were copied: `default`, `inverted`, `default-translucent`, `inverted-translucent`. |
+| `preset` | The preset for the project's look: `code`, `values`, and `fallbacks` (the values that are the style's default, as the project's own isn't an option). |
 | `icons` | `package` (NuGet), `namespace` (for `@using`), `className` (what `Data=` names, e.g. `LucideIcons`). |
 | `installed` | Added components, each with the version it came from. |
 | `resolvedPaths` | Absolute paths: `blazixJson`, `components`, `imports` (`_Imports.razor`), `appCss`, `themeCss`, `programs` (each Program.cs that registers services). |
@@ -177,7 +194,7 @@ dnx -y Blazix.Cli docs field --json
 ```
 
 Accepts component names and guides: `installation`, `cli`, `blazix-json`, `theming`, `dark-mode`, `icons`, `rtl`,
-`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, the chart gallery's
+`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `changelog`, the chart gallery's
 `charts/area`, `charts/bar`, `charts/line`, `charts/pie`, `charts/radar`, `charts/radial` and `charts/tooltip`, the
 composed pages `data-table`, `date-picker`, `typography`, and the AI Elements: `ai-elements`, which lists them, and each
 pattern by `ai-elements/` and its name (`ai-elements/chat`, `ai-elements/message`, `ai-elements/tool`...).

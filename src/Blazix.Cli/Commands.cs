@@ -14,6 +14,10 @@ internal static partial class Commands
                       [--skip-package] [--keep-bootstrap] [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>]
                       [--font <name>] [--font-heading <name>] [--menu-accent subtle|bold] [--menu-color <name>] [--pointer]
           blazix apply <preset> [--only theme,font] [--yes] [--project <path>] [--skip-package]
+          blazix preset decode <code> [--json]
+          blazix preset resolve [--json] [--project <path>]
+          blazix preset url <code>
+          blazix preset open <code>
           blazix add <item...> | --all [--project <path>] [--overwrite] [--skip-package]
           blazix diff [item...] [--project <path>]
           blazix list [--project <path>]
@@ -31,6 +35,9 @@ internal static partial class Commands
         overwriting them, in the preset's style, icons and menus. It confirms first (--yes skips that): commit or stash your
         changes before, so you can go back. --only theme rewrites theme.css's colors, radius and menu accent, and --only font
         its fonts, and leave the rest, the components too.
+
+        preset decode lists what a code picks, preset resolve (or preset info) gives the code for the look your project has,
+        preset url prints the create page's URL for a code, and preset open opens it in the browser.
 
         --style sets "style" in blazix.json: the look add gives the components, one of shadcn's styles. nova (the default),
         vega, maia, lyra, mira, luma, rhea, sera. Components you've already added keep theirs: add --overwrite restyles them.
