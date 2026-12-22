@@ -12,7 +12,7 @@
     <ul>
         <li>GitHub Flavored Markdown: tables, strikethrough, bare URLs and task lists</li>
         <li>Unfinished emphasis, code, links, images and math healed while the text streams</li>
-        <li>Fenced code in a <code>CodeBlock</code>, with its language and a copy button</li>
+        <li>Fenced code in a <code>CodeBlock</code>, highlighted in its language, with a copy button</li>
         <li>Raw HTML shown as text, and only http, https and mailto links</li>
         <li>Customizable styling through the <code>Class</code> parameter</li>
     </ul>
@@ -22,7 +22,7 @@
     <CodeFigure Code="@StreamingCode" LineNumbers="true" />
     <p>Healing runs on every render, and text that's complete comes back as it is. As with remend, a marker with nothing after it yet, like a trailing <code>**</code>, shows until the next text arrives. <code>Streaming</code> only marks a code block whose closing fence hasn't arrived, so its copy button waits for the whole block. Set <code>ParseIncompleteMarkdown="false"</code> to render the text exactly as it is.</p>
     <DocsHeading Title="Code Blocks" />
-    <p>Fenced code renders in a <code>CodeBlock</code>, with the fence's language as its title and a copy button. <code>CodeBlock</code> doesn't highlight code, so <code>Markdown</code> doesn't either. See <a href="/docs/components/code-block#syntax-highlighting">Syntax Highlighting</a>.</p>
+    <p>Fenced code renders in a <code>CodeBlock</code>, with the fence's language as its title and a copy button. It's highlighted with <code>CodeHighlighter</code> when the language is one it knows, and plain otherwise. See <a href="/docs/components/code-block#syntax-highlighting">Syntax Highlighting</a>.</p>
     <DocsHeading Title="Remend" />
     <p>To heal text yourself, call <code>Remend.Heal</code>. <code>RemendOptions</code> turns each completion on or off, and <code>Markdown</code> takes it as <code>RemendOptions</code>.</p>
     <CodeFigure Code="@RemendCode" Language="csharp" LineNumbers="true" />
@@ -60,7 +60,8 @@
     <DocsHeading Title="Differences from Streamdown" />
     <p><code>Markdown</code> renders what shadcn/ui's AI Elements show with Streamdown. It doesn't port the rest of Streamdown:</p>
     <ul>
-        <li>No syntax highlighting, math or Mermaid diagrams. <code>$$</code> math still heals, and shows as text.</li>
+        <li>No math or Mermaid diagrams. <code>$$</code> math still heals, and shows as text.</li>
+        <li>Code is highlighted with <code>CodeHighlighter</code>, in C#, rather than with Shiki, and only in the languages it lists.</li>
         <li>No table, code or image controls. shadcn/ui turns them off too.</li>
         <li>Raw HTML shows as text, where Streamdown renders it through a sanitizer.</li>
         <li>No footnotes, and strikethrough takes <code>~~</code> only, where GitHub also takes a single <code>~</code>.</li>

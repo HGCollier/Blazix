@@ -6,7 +6,7 @@
                 <CodeBlockTitle>@sample.Title</CodeBlockTitle>
             </CodeBlockHeader>
             <CodeBlockContent>
-                @foreach (var line in sample.Code.Split('\n'))
+                @foreach (var line in CodeHighlighter.Highlight(sample.Code, sample.Language))
                 {
                     <CodeBlockLine>@line</CodeBlockLine>
                 }
@@ -20,8 +20,41 @@
 
     private static readonly Sample[] Samples =
     [
-        new("css", "app/globals.css", "@import \"tailwindcss\";\n\n:root {\n  --radius: 0.625rem;\n}"),
-        new("python", "main.py", "def greet(name: str) -> str:\n    return f\"Hello, {name}!\""),
+        new("csharp", "Services/Greeter.cs",
+            """
+            public sealed class Greeter(ILogger<Greeter> logger)
+            {
+                public string Greet(string name)
+                {
+                    logger.LogDebug("Greeting {Name}", name);
+                    return $"Hello, {name}!";
+                }
+            }
+            """),
+        new("razor", "Components/Greeting.razor",
+            """
+            <p class="text-sm">Hello, @Name!</p>
+
+            @code {
+                [Parameter] public string Name { get; set; } = "";
+            }
+            """),
+        new("xml", "Chat.csproj",
+            """
+            <Project Sdk="Microsoft.NET.Sdk.Web">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+              </PropertyGroup>
+            </Project>
+            """),
+        new("css", "Styles/app.css",
+            """
+            @import "tailwindcss";
+
+            :root {
+              --radius: 0.625rem;
+            }
+            """),
         new("text", "notes.txt", "A language that is not in the list renders as plain text."),
     ];
 }

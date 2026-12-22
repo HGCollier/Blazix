@@ -31,6 +31,9 @@
 
     private MarkdownDocument _document = [];
 
+    // One per code block, by the line it starts on, so streaming code is only read from its first changed line.
+    private readonly Dictionary<int, HighlightedCode> _highlighters = [];
+
     /// <summary>The Markdown to render.</summary>
     [Parameter] public string? Text { get; set; }
 
@@ -73,8 +76,8 @@
         QuoteBlock quote =>
             @<blockquote class="my-4 border-s-4 border-muted-foreground/30 ps-4 text-muted-foreground italic">@RenderBlocks(quote)</blockquote>,
         ThematicBreakBlock => @<hr class="my-6 border-border" />,
-        FencedCodeBlock fenced => RenderCode(fenced.Lines.ToString(), fenced.Info, Streaming && fenced.ClosingFencedCharCount == 0),
-        MarkdigCodeBlock indented => RenderCode(indented.Lines.ToString(), null, false),
+        FencedCodeBlock fenced => RenderCode(fenced.Line, fenced.Lines.ToString(), fenced.Info, Streaming && fenced.ClosingFencedCharCount == 0),
+        MarkdigCodeBlock indented => RenderCode(indented.Line, indented.Lines.ToString(), null, false),
         MarkdigTable table => RenderTable(table),
         // Link reference definitions render nothing of their own
         _ => _ => { },
@@ -114,16 +117,27 @@
     private RenderFragment RenderItemContent(ContainerBlock item) =>
         item is [ParagraphBlock paragraph] ? RenderInlines(paragraph.Inline) : RenderBlocks(item);
 
-    private static RenderFragment RenderCode(string source, string? language, bool incomplete) =>
-        @<CodeBlock>
+    private RenderFragment RenderCode(int line, string source, string? language, bool incomplete)
+    {
+        if (!_highlighters.TryGetValue(line, out var highlighter))
+        {
+            _highlighters[line] = highlighter = new HighlightedCode();
+        }
+        return @<CodeBlock>
             <CodeBlockHeader>
                 <CodeBlockTitle>@(string.IsNullOrEmpty(language) ? "text" : language)</CodeBlockTitle>
                 <CodeBlockActions>
                     <CodeBlockCopyButton Value="@source" disabled="@incomplete" />
                 </CodeBlockActions>
             </CodeBlockHeader>
-            <CodeBlockContent Code="@source" LineNumbers="true" />
+            <CodeBlockContent LineNumbers="true">
+                @foreach (var row in highlighter.Highlight(source, language))
+                {
+                    <CodeBlockLine>@row</CodeBlockLine>
+                }
+            </CodeBlockContent>
         </CodeBlock>;
+    }
 
     private RenderFragment RenderTable(MarkdigTable table) =>
         @<div class="my-4 flex flex-col gap-2 rounded-lg border border-border bg-sidebar p-2">

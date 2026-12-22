@@ -249,11 +249,18 @@
       "usesPrimitives": true
     },
     "code-block": {
-      "description": "Displays code, with a header, actions and line numbers.",
+      "description": "Displays code, with a header, actions, line numbers and syntax highlighting.",
       "files": [
         "CodeBlock/CodeBlockLineVariant.cs",
         "CodeBlock/CodeBlockSize.cs",
         "CodeBlock/CodeBlockVariant.cs",
+        "CodeBlock/CodeHighlighter.cs",
+        "CodeBlock/HighlightLexer.cs",
+        "CodeBlock/HighlightGrammars.cs",
+        "CodeBlock/HighlightGrammars.Script.cs",
+        "CodeBlock/HighlightGrammars.Markup.cs",
+        "CodeBlock/HighlightGrammars.DotNet.cs",
+        "CodeBlock/HighlightGrammars.Data.cs",
         "CodeBlock/CodeBlock.razor",
         "CodeBlock/CodeBlockActions.razor",
         "CodeBlock/CodeBlockContent.razor",

@@ -6,12 +6,13 @@
     private const string Code =
         """
         {
-          "name": "chat",
-          "private": true,
-          "scripts": {
-            "dev": "next dev",
-            "build": "next build"
-          }
+          "Logging": {
+            "LogLevel": {
+              "Default": "Information",
+              "Microsoft.AspNetCore": "Warning"
+            }
+          },
+          "AllowedHosts": "*"
         }
         """;
 }

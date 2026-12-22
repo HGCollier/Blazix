@@ -6,18 +6,13 @@
                 Terminal
             </CodeBlockTitle>
             <CodeBlockActions>
-                <CodeBlockCopyButton Value="@Ansi().Replace(Output, string.Empty)" />
+                <CodeBlockCopyButton Value="@Copied" />
             </CodeBlockActions>
         </CodeBlockHeader>
         <CodeBlockContent Wrap="true">
-            @foreach (var line in Output.Split('\n'))
+            @foreach (var line in CodeHighlighter.Highlight(Output, "ansi"))
             {
-                <CodeBlockLine>
-                    @foreach (var (text, classes) in Spans(line))
-                    {
-                        <span class="@classes">@text</span>
-                    }
-                </CodeBlockLine>
+                <CodeBlockLine>@line</CodeBlockLine>
             }
         </CodeBlockContent>
     </CodeBlock>
@@ -25,41 +20,16 @@
 
 @code {
     private const string Output =
-        "$ pnpm test\n\n" +
-        "\u001b[32m✓\u001b[39m src/format.test.ts \u001b[2m(4 tests)\u001b[22m\n" +
-        "\u001b[32m✓\u001b[39m src/parse.test.ts \u001b[2m(7 tests)\u001b[22m\n" +
-        "\u001b[31m✗\u001b[39m src/stream.test.ts \u001b[2m(3 tests | 1 failed)\u001b[22m\n\n" +
-        "\u001b[31mAssertionError: expected 'hello' to be 'hello world'\u001b[39m\n\n" +
-        "Tests  \u001b[31m1 failed\u001b[39m | \u001b[32m13 passed\u001b[39m (14)";
+        "$ dotnet test\n" +
+        "\e[32m✓\e[39m FormatterTests \e[2m(4 tests)\e[22m\n" +
+        "\e[32m✓\e[39m ParserTests \e[2m(7 tests)\e[22m\n" +
+        "\e[31m✗\e[39m StreamTests \e[2m(3 tests | 1 failed)\e[22m\n\n" +
+        "\e[31mAssert.Equal() Failure: Strings differ\e[39m\n" +
+        "\e[31mExpected: \"hello world\"\e[39m\n" +
+        "\e[31mActual:   \"hello\"\e[39m\n\n" +
+        "Test summary: total: 14, \e[31mfailed: 1\e[39m, \e[32msucceeded: 13\e[39m, skipped: 0";
 
-    private static IEnumerable<(string Text, string? Classes)> Spans(string line)
-    {
-        string? color = null;
-        var dim = false;
-        var last = 0;
-        foreach (System.Text.RegularExpressions.Match code in Ansi().Matches(line))
-        {
-            if (code.Index > last)
-            {
-                yield return (line[last..code.Index], Cn(color, dim ? "opacity-60" : null));
-            }
-            switch (code.Groups[1].Value)
-            {
-                case "31": color = "text-red-600 dark:text-red-400"; break;
-                case "32": color = "text-green-600 dark:text-green-400"; break;
-                case "39": color = null; break;
-                case "2": dim = true; break;
-                case "22": dim = false; break;
-            }
-            last = code.Index + code.Length;
-        }
-        if (last < line.Length)
-        {
-            yield return (line[last..], Cn(color, dim ? "opacity-60" : null));
-        }
-    }
-
-    private static readonly System.Text.RegularExpressions.Regex AnsiCode = new(@"\u001b\[([\d;]*)m", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
-
-    private static System.Text.RegularExpressions.Regex Ansi() => AnsiCode;
+    // The output without its escape codes, for the copy button.
+    private static readonly string Copied = System.Text.RegularExpressions.Regex.Replace(
+        Output, @"\e\[[\d;]*m", string.Empty, System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
 }

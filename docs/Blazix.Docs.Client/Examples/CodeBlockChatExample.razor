@@ -8,17 +8,22 @@
     </Message>
     <Message>
         <MessageContent Class="gap-3">
-            <p>Create a route handler that returns the stream:</p>
+            <p>Map an endpoint that returns the stream:</p>
             <CodeBlock>
                 <CodeBlockHeader>
-                    <CodeBlockTitle>app/api/chat/route.ts</CodeBlockTitle>
+                    <CodeBlockTitle>Program.cs</CodeBlockTitle>
                     <CodeBlockActions>
                         <CodeBlockCopyButton Value="@ChatSnippet.Route" />
                     </CodeBlockActions>
                 </CodeBlockHeader>
-                <CodeBlockContent Code="@ChatSnippet.Route" />
+                <CodeBlockContent>
+                    @foreach (var line in CodeHighlighter.Highlight(ChatSnippet.Route, "csharp"))
+                    {
+                        <CodeBlockLine>@line</CodeBlockLine>
+                    }
+                </CodeBlockContent>
             </CodeBlock>
-            <p>The client reads it with useChat.</p>
+            <p>Minimal APIs write each update to the response as soon as the model sends it.</p>
         </MessageContent>
     </Message>
 </div>

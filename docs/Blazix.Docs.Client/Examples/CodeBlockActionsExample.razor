@@ -10,7 +10,7 @@
                         Class="aria-pressed:text-foreground" @onclick="ToggleWrap">
                     <Icon Data="LucideIcons.WrapText" />
                 </Button>
-                <a href="@DownloadUrl" download="lint.log" aria-label="Download" class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.IconXs)">
+                <a href="@DownloadUrl" download="build.log" aria-label="Download" class="@ButtonVariants.Get(ButtonVariant.Ghost, ButtonSize.IconXs)">
                     <Icon Data="LucideIcons.Download" />
                 </a>
                 <CodeBlockCopyButton Value="@Output" />
@@ -23,13 +23,12 @@
 @code {
     private const string Output =
         """
-        $ pnpm lint
+        $ dotnet build
 
-        apps/web/components/message-list.tsx
-          18:22  error  'messages' is possibly 'undefined'. Add a guard before calling map  @typescript-eslint/no-unsafe-call
-          42:7   warning  React Hook React.useEffect has a missing dependency: 'scrollToBottom'  react-hooks/exhaustive-deps
+        Components/MessageList.razor(18,22): error CS0103: The name 'messages' does not exist in the current context [Chat.csproj]
+        Services/ChatService.cs(42,15): warning CA2016: Forward the 'cancellationToken' parameter to the 'GetResponseAsync' method [Chat.csproj]
 
-        ✖ 2 problems (1 error, 1 warning)
+        Build failed with 1 error(s) and 1 warning(s) in 3.1s
         """;
 
     private static readonly string DownloadUrl = "data:text/plain;charset=utf-8," + Uri.EscapeDataString(Output);

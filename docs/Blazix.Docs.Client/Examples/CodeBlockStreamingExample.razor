@@ -5,20 +5,21 @@
     {
         var code = block.Code[..Math.Min(block.Code.Length, _length - Offsets[index])];
         var rows = code.Split('\n');
+        var source = Source(block, rows);
         <CodeBlock @key="block.Code">
             @if (block.Title is not null)
             {
                 <CodeBlockHeader>
                     <CodeBlockTitle>@block.Title</CodeBlockTitle>
                     <CodeBlockActions>
-                        <CodeBlockCopyButton Value="@Source(block, rows)" disabled="@(code.Length < block.Code.Length)" />
+                        <CodeBlockCopyButton Value="@source" disabled="@(code.Length < block.Code.Length)" />
                     </CodeBlockActions>
                 </CodeBlockHeader>
             }
             <CodeBlockContent LineNumbers="block.LineNumbers">
-                @foreach (var (row, line) in rows.Select((r, i) => (r, i)))
+                @foreach (var (line, row) in _highlighters[index].Highlight(source, block.Language).Select((l, i) => (l, i)))
                 {
-                    <CodeBlockLine Variant="@VariantOf(block, row, line)">@(block.Diff ? row[Math.Min(1, row.Length)..] : row)</CodeBlockLine>
+                    <CodeBlockLine Variant="@VariantOf(block, rows[row], row)">@line</CodeBlockLine>
                 }
             </CodeBlockContent>
         </CodeBlock>
@@ -30,40 +31,50 @@
 </div>
 
 @code {
-    private sealed record Block(string? Title, string Code, bool LineNumbers = false, int[]? Highlight = null, bool Diff = false);
+    private sealed record Block(string? Title, string Language, string Code, bool LineNumbers = false, int[]? Highlight = null, bool Diff = false);
 
     private static readonly Block[] Blocks =
     [
-        new("hooks/use-debounce.ts",
+        new("Services/Debouncer.cs", "csharp",
             """
-            export function useDebounce<T>(value: T, delay = 300) {
-              const [debounced, setDebounced] = React.useState(value)
+            public sealed class Debouncer(TimeSpan delay)
+            {
+                private CancellationTokenSource? _pending;
 
-              React.useEffect(() => {
-                const timeout = setTimeout(() => setDebounced(value), delay)
-                return () => clearTimeout(timeout)
-              }, [value, delay])
+                public async Task RunAsync(Func<CancellationToken, Task> action)
+                {
+                    _pending?.Cancel();
+                    _pending = new CancellationTokenSource();
+                    var token = _pending.Token;
 
-              return debounced
+                    await Task.Delay(delay, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                    if (!token.IsCancellationRequested)
+                    {
+                        await action(token);
+                    }
+                }
             }
             """, LineNumbers: true),
-        new(null, "dnx Blazix.Cli add code-block"),
-        new("components/search.tsx",
+        new(null, "bash", "dnx Blazix.Cli add code-block"),
+        new("Components/Search.razor", "razor",
             """
-             export function Search() {
-               const [query, setQuery] = React.useState("")
-            -  const results = useSearch(query)
-            +  const debounced = useDebounce(query, 300)
-            +  const results = useSearch(debounced)
-               return <SearchResults results={results} />
+             <input @bind="_query" @bind:event="oninput" @bind:after="SearchAsync" />
+             @code {
+                 private async Task SearchAsync() =>
+            -        _results = await Search.FindAsync(_query);
+            +        await _debouncer.RunAsync(async token =>
+            +            _results = await Search.FindAsync(_query, token));
              }
             """, LineNumbers: true, Diff: true),
-        new("app/api/chat/route.ts", ChatSnippet.Route, LineNumbers: true, Highlight: [5, 6, 7, 8]),
-        new(".env.local", "AI_GATEWAY_API_KEY=your-api-key"),
+        new("Program.cs", "csharp", ChatSnippet.Route, LineNumbers: true, Highlight: [4, 5, 6, 7, 8]),
+        new(null, "bash", "dotnet user-secrets set \"Anthropic:ApiKey\" \"your-api-key\""),
     ];
 
     private static readonly int[] Offsets = [.. Blocks.Select((_, i) => Blocks.Take(i).Sum(b => b.Code.Length))];
     private static readonly int Total = Blocks.Sum(b => b.Code.Length);
+
+    // One per block, so each one reads only its new lines as the code streams in.
+    private readonly HighlightedCode[] _highlighters = [.. Blocks.Select(_ => new HighlightedCode())];
 
     private CancellationTokenSource _cancel = new();
     private int _length = Total;
@@ -71,18 +82,13 @@
     private static string Source(Block block, string[] rows) =>
         block.Diff ? string.Join('\n', rows.Select(r => r[Math.Min(1, r.Length)..])) : string.Join('\n', rows);
 
-    private static CodeBlockLineVariant VariantOf(Block block, string row, int line)
+    private static CodeBlockLineVariant VariantOf(Block block, string row, int line) => block.Diff switch
     {
-        if (block.Diff && row.StartsWith('+'))
-        {
-            return CodeBlockLineVariant.Added;
-        }
-        if (block.Diff && row.StartsWith('-'))
-        {
-            return CodeBlockLineVariant.Removed;
-        }
-        return !block.Diff && block.Highlight?.Contains(line) == true ? CodeBlockLineVariant.Highlighted : CodeBlockLineVariant.Default;
-    }
+        true when row.StartsWith('+') => CodeBlockLineVariant.Added,
+        true when row.StartsWith('-') => CodeBlockLineVariant.Removed,
+        false when block.Highlight?.Contains(line) == true => CodeBlockLineVariant.Highlighted,
+        _ => CodeBlockLineVariant.Default,
+    };
 
     private async Task ReplayAsync()
     {

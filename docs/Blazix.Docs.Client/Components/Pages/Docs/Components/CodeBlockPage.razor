@@ -3,9 +3,10 @@
 <DocsPage Title="Code Block" Description="Displays code, terminal output and diffs with an optional header, line numbers and a copy button.">
     <ComponentPreview Name="code-block-demo" PreviewClass="min-h-0" />
     <p><code>CodeBlock</code> displays code, terminal output, logs and diffs. It has a header with a title and actions, line numbers, wrapping, diff and highlighted lines, and a small size for tool output in a <a href="/docs/components/trace">Trace</a>.</p>
-    <p>It doesn&apos;t highlight code itself. Lines take any markup, so a highlighter of your choice can color them.</p>
+    <p>Syntax highlighting is optional and lives in <code>CodeHighlighter</code>, so a block that only shows plain output doesn&apos;t use it.</p>
     <DocsHeading Title="Installation" />
     <InstallationTabs Name="code-block" />
+    <p><code>code-block</code> also installs <code>CodeHighlighter</code> for <a href="#syntax-highlighting">syntax highlighting</a>.</p>
     <DocsHeading Title="Usage" />
     <CodeFigure Code="@UsageCode" LineNumbers="true" />
     <DocsHeading Title="Composition" />
@@ -16,7 +17,8 @@
         <li><strong>It streams cheaply.</strong> A string renders as one text node, and Blazor only patches the lines that changed as code arrives.</li>
         <li><strong>It copies cleanly.</strong> Line numbers and diff markers are left out of a selection, and blank lines survive the copy.</li>
         <li><strong>It reads left to right.</strong> The content is always <code>dir="ltr"</code>. The header follows the page direction.</li>
-        <li><strong>It fits where code shows up.</strong> Use it in a message, a Trace line, Tabs, a Dialog or a block of prose.</li>
+        <li><strong>It highlights without JavaScript.</strong> <code>CodeHighlighter</code> runs in C#, so code renders highlighted when prerendering, on the server and in WebAssembly, and it colors terminal output with ANSI colors.</li>
+        <li><strong>It fits where code shows up.</strong> Use it in a message, a Markdown fence, a Trace line, Tabs, a Dialog or a block of prose.</li>
         <li><strong>It scrolls by keyboard.</strong> The content is focusable, and floating actions show on focus as well as on hover.</li>
     </ul>
     <DocsHeading Title="Basic" />
@@ -78,20 +80,27 @@
     <DocsHeading Title="Typeset" />
     <p>A <code>CodeBlock</code> sits in running text and keeps its own styles.</p>
     <ComponentPreview Name="code-block-typeset" PreviewClass="min-h-0" />
-    <DocsHeading Title="Syntax Highlighting" />
-    <p><code>CodeBlock</code> leaves highlighting to you: give each <code>CodeBlockLine</code> your highlighter&apos;s markup for that line. Without one, lines show as plain text, as below.</p>
+    <DocsHeading Title="Syntax Highlighting" Id="syntax-highlighting" />
+    <p><code>CodeHighlighter.Highlight</code> colors code the way <a href="https://shiki.style">Shiki</a> does with its GitHub light and dark themes, and returns one fragment per line for <code>CodeBlockLine</code>.</p>
     <ComponentPreview Name="code-block-highlighting" PreviewClass="min-h-0" />
     <CodeFigure Code="@SyntaxHighlightingCode" LineNumbers="true" />
-    <p>Highlight on the server, so no highlighter has to load in the browser, and cache the result for code that doesn&apos;t change.</p>
+    <p>It&apos;s plain C#, with no JavaScript or WebAssembly to load, and its grammars follow Shiki&apos;s closely but not exactly.</p>
+    <DocsHeading Level="3" Title="Languages" />
+    <p>Pass a language or an alias. A language that is not in the list renders as plain text.</p>
+    <ComponentPreview Name="code-block-languages" PreviewClass="min-h-0" />
+    <p>The list is <code>ansi</code>, <code>bash</code>, <code>csharp</code>, <code>css</code>, <code>diff</code>, <code>html</code>, <code>javascript</code>, <code>json</code>, <code>jsx</code>, <code>markdown</code>, <code>powershell</code>, <code>python</code>, <code>razor</code>, <code>sql</code>, <code>tsx</code>, <code>typescript</code>, <code>xml</code> and <code>yaml</code>, plus aliases such as <code>ts</code>, <code>js</code>, <code>cs</code>, <code>cshtml</code>, <code>sh</code>, <code>ps1</code>, <code>csproj</code> and <code>yml</code>. <code>CodeHighlighter.IsSupported</code> tells you whether a language is in it.</p>
     <DocsHeading Level="3" Title="Terminal Output" />
-    <p>For terminal output, turn ANSI escape codes into colored spans. This example handles the few its output uses.</p>
+    <p>Pass <code>"ansi"</code> as the language to render the colors in terminal output. Without it, escape codes show as text.</p>
     <ComponentPreview Name="code-block-ansi" PreviewClass="min-h-0" />
     <p>ANSI colors do not carry from one line to the next.</p>
+    <DocsHeading Level="3" Title="Server Rendering" />
+    <p><code>CodeHighlighter</code> renders the same during prerendering and static server rendering as it does in an interactive component, so code shows highlighted on the first paint.</p>
     <DocsHeading Level="3" Title="Streaming" />
-    <p>As the code streams in, render the lines you have. Lines that did not change render the same markup, so Blazor leaves them alone.</p>
+    <p>For code that streams in, keep a <code>HighlightedCode</code> per block. Each call reads only the lines from the first one that changed, starting where the line before it left off. Lines that did not change render the same markup, so Blazor leaves them alone.</p>
     <ComponentPreview Name="code-block-streaming" PreviewClass="min-h-0" />
+    <CodeFigure Code="@StreamingCode" LineNumbers="true" />
     <DocsHeading Level="3" Title="Markdown" />
-    <p>Render the message with <a href="/docs/components/markdown">Markdown</a>, which puts fenced code in a <code>CodeBlock</code>. Inline code stays in the text.</p>
+    <p>Render the message with <a href="/docs/components/markdown">Markdown</a>, which puts fenced code in a <code>CodeBlock</code> and highlights it in the fence&apos;s language. Inline code stays in the text.</p>
     <ComponentPreview Name="code-block-markdown" PreviewClass="min-h-0" />
     <p>A fence's copy button stays disabled until its closing fence arrives. That only works when <code>Markdown</code> knows the message is streaming, so pass <code>Streaming</code> while it does.</p>
     <CodeFigure Code="@MarkdownCode" LineNumbers="true" />
@@ -140,7 +149,7 @@
 
     private const string HeaderCode = """
         <CodeBlockHeader>
-            <a href="/files/route.ts"><CodeBlockTitle>app/api/chat/route.ts</CodeBlockTitle></a>
+            <a href="/files/Program.cs"><CodeBlockTitle>Program.cs</CodeBlockTitle></a>
         </CodeBlockHeader>
         """;
 
@@ -178,11 +187,24 @@
     private const string SyntaxHighlightingCode = """
         <CodeBlock>
             <CodeBlockContent>
-                @foreach (var line in highlightedLines)
+                @foreach (var line in CodeHighlighter.Highlight(code, "json"))
                 {
-                    <CodeBlockLine>@((MarkupString)line)</CodeBlockLine>
+                    <CodeBlockLine>@line</CodeBlockLine>
                 }
             </CodeBlockContent>
         </CodeBlock>
+        """;
+
+    private const string StreamingCode = """
+        <CodeBlockContent>
+            @foreach (var line in _highlighted.Highlight(code, "csharp"))
+            {
+                <CodeBlockLine>@line</CodeBlockLine>
+            }
+        </CodeBlockContent>
+
+        @code {
+            private readonly HighlightedCode _highlighted = new();
+        }
         """;
 }

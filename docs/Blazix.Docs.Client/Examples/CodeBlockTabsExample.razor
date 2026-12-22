@@ -1,4 +1,4 @@
-<Tabs Value="route" Class="w-full max-w-md">
+<Tabs Value="program" Class="w-full max-w-md">
     <TabsList>
         @foreach (var file in Files)
         {
@@ -15,27 +15,40 @@
                         <CodeBlockCopyButton Value="@file.Code" />
                     </CodeBlockActions>
                 </CodeBlockHeader>
-                <CodeBlockContent LineNumbers="true" Code="@file.Code" />
+                <CodeBlockContent LineNumbers="true">
+                    @foreach (var line in CodeHighlighter.Highlight(file.Code, file.Language))
+                    {
+                        <CodeBlockLine>@line</CodeBlockLine>
+                    }
+                </CodeBlockContent>
             </CodeBlock>
         </TabsContent>
     }
 </Tabs>
 
 @code {
-    private sealed record FileTab(string Id, string Title, string Code);
+    private sealed record FileTab(string Id, string Title, string Language, string Code);
 
     private static readonly FileTab[] Files =
     [
-        new("route", "app/api/chat/route.ts", ChatSnippet.ShortRoute),
-        new("chat", "components/chat.tsx",
+        new("program", "Program.cs", "csharp", ChatSnippet.ShortRoute),
+        new("chat", "Components/Chat.razor", "razor",
             """
-            "use client"
+            @inject IChatClient ChatClient
 
-            export function Chat() {
-              const { messages } = useChat()
-              return <MessageList messages={messages} />
+            <MessageList Messages="_messages" />
+
+            @code {
+                private readonly List<ChatMessage> _messages = [];
             }
             """),
-        new("env", ".env.local", "AI_GATEWAY_API_KEY=your-api-key"),
+        new("settings", "appsettings.json", "json",
+            """
+            {
+              "Anthropic": {
+                "Model": "claude-sonnet-4-5"
+              }
+            }
+            """),
     ];
 }

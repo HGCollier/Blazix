@@ -5,15 +5,11 @@
 @code {
     private const string Output =
         """
-        $ pnpm build
-        > next build
+        $ dotnet publish -c Release
+        Restore complete (0.6s)
+          Chat.Client net10.0 browser-wasm succeeded (6.8s) → Chat.Client/bin/Release/net10.0/publish/
+          Chat net10.0 succeeded (2.1s) → Chat/bin/Release/net10.0/publish/
 
-         ✓ Compiled successfully in 4.2s
-         ✓ Generating static pages (12/12)
-
-        Route (app)                Size  First Load JS
-        ┌ ○ /                    1.9 kB         112 kB
-        ├ ○ /_not-found           993 B         103 kB
-        └ ƒ /api/chat             141 B         102 kB
+        Build succeeded in 9.4s
         """;
 }

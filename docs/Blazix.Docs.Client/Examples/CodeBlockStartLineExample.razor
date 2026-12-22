@@ -1,25 +1,31 @@
 <div class="w-full max-w-md">
     <CodeBlock>
         <CodeBlockHeader>
-            <CodeBlockTitle>app/dashboard/page.tsx</CodeBlockTitle>
+            <CodeBlockTitle>Endpoints/ProjectEndpoints.cs</CodeBlockTitle>
         </CodeBlockHeader>
-        <CodeBlockContent LineNumbers="true" StartLine="995" Code="@Code" />
+        <CodeBlockContent LineNumbers="true" StartLine="995">
+            @foreach (var line in CodeHighlighter.Highlight(Code, "csharp"))
+            {
+                <CodeBlockLine>@line</CodeBlockLine>
+            }
+        </CodeBlockContent>
     </CodeBlock>
 </div>
 
 @code {
     private const string Code =
         """
-          if (!session) {
-            redirect("/login")
-          }
+                if (user is null)
+                {
+                    return Results.Unauthorized();
+                }
 
-          const projects = await db.project.findMany({
-            where: { ownerId: session.user.id },
-            orderBy: { updatedAt: "desc" },
-          })
+                var projects = await db.Projects
+                    .Where(project => project.OwnerId == user.Id)
+                    .OrderByDescending(project => project.UpdatedAt)
+                    .ToListAsync(cancellationToken);
 
-          return <ProjectList projects={projects} />
-        }
+                return Results.Ok(projects);
+            }
         """;
 }
