@@ -10,6 +10,7 @@ namespace Blazix.Cli;
 internal sealed class Preview(string root)
 {
     private readonly Dictionary<string, Entry> _files = [];
+    private readonly Dictionary<string, List<bool>> _assets = [];
     private readonly Dictionary<string, string> _packages = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="Before">The file on disk; null when there is none.</param>
@@ -57,6 +58,17 @@ internal sealed class Preview(string root)
         return entry.Kept ? entry.Before : entry.After;
     }
 
+    /// <summary>A file that isn't text (a font's), which is listed with the rest of its folder.</summary>
+    public void AddAsset(string full)
+    {
+        var folder = Path.GetRelativePath(root, Path.GetDirectoryName(full)!).Replace('\\', '/');
+        if (!_assets.TryGetValue(folder, out var files))
+        {
+            _assets[folder] = files = [];
+        }
+        files.Add(File.Exists(full));
+    }
+
     public void AddPackage(string id, string? version) => _packages.TryAdd(id, version ?? "(latest)");
 
     private static string? ReadDisk(string full) => File.Exists(full) ? File.ReadAllText(full) : null;
@@ -64,10 +76,14 @@ internal sealed class Preview(string root)
     /// <summary>shadcn's add --dry-run: each file, and what would happen to it, and the packages.</summary>
     public void PrintSummary()
     {
-        Console.WriteLine($"\nFiles ({_files.Count})");
+        Console.WriteLine($"\nFiles ({_files.Count + _assets.Values.Sum(files => files.Count)})");
         foreach (var file in _files.Values)
         {
             Console.WriteLine($"  {file.Action,-10} {Clean(file.Name)}");
+        }
+        foreach (var (folder, files) in _assets)
+        {
+            Console.WriteLine($"  {(files.Contains(false) ? "create" : "unchanged"),-10} {Clean(folder)}/ ({files.Count} files)");
         }
         if (_packages.Count > 0)
         {

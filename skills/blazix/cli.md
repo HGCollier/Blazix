@@ -141,7 +141,7 @@ A private GitHub repository uses `gh auth login`'s sign-in, or `GH_TOKEN`. A pri
 
 It's someone else's code, and `add` doesn't ask before it writes: only add from a registry the user named, and tell them
 what it wrote. `diff` takes the same addresses. shadcn's own and other React registries are refused. Their CSS goes into
-`Styles/registry.css`.
+`Styles/registry.css`, and a theme's or font's into `Styles/theme.css`.
 
 ---
 
@@ -155,6 +155,8 @@ dnx -y Blazix.Cli build [registry.json] [--output wwwroot/r]       # a JSON file
 
 For a registry of the user's own. Read `docs registry/registry-item-json --md` for the fields before writing a `registry.json`:
 they're shadcn's, but `dependencies` are NuGet packages, and `namespace` has to be the components' own (`blazix.json`'s).
+
+`init --font` only has shadcn's 26 fonts. For any other Fontsource font, write a `registry:font` item to a file and `add` it.
 
 ---
 

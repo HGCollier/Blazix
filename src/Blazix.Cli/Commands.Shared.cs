@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Blazix.Cli.Registries;
 
 namespace Blazix.Cli;
@@ -243,7 +244,7 @@ internal static partial class Commands
     }
 
     /// <summary>Writes one item of another registry, with its CSS, settings and packages. Returns its pages.</summary>
-    private static List<string> WriteShared(SharedTarget target, SharedAddition addition, List<SharedTarget.Placed> files, Options options, string version)
+    private static List<string> WriteShared(SharedTarget target, SharedAddition addition, List<SharedTarget.Placed> files, SharedFontFiles? font, Options options, string version)
     {
         var item = addition.Item;
         foreach (var file in files)
@@ -253,6 +254,10 @@ internal static partial class Commands
         if (target.Usings(files).ToArray() is { Length: > 0 } usings)
         {
             AddComponentUsings(target.Project, target.Styles, usings);
+        }
+        if (font is not null)
+        {
+            addition = addition with { Item = WriteSharedFont(target.Styles, item, item.Font!, font) };
         }
         WriteSharedCss(target.Styles, addition, options.Overwrite);
         WriteSettings(target.Styles, item);
@@ -270,6 +275,87 @@ internal static partial class Commands
             }
         }
         return [.. files.Where(file => file.IsPage).Select(file => file.Relative)];
+    }
+
+    private sealed record SharedFontFiles(Font Font, Fonts.Files Files);
+
+    /// <summary>The fonts of the registry:font items, downloaded: a failed download leaves the project as it was.</summary>
+    private static Dictionary<SharedAddition, SharedFontFiles> DownloadSharedFonts(SharedPlan shared, Options options)
+    {
+        var fonts = new Dictionary<SharedAddition, SharedFontFiles>();
+        using var http = new HttpClient();
+        foreach (var addition in shared.Items)
+        {
+            if (addition.Item.Font is not { } wanted)
+            {
+                continue;
+            }
+            var title = HeaderText.Replace(addition.Item.Title ?? addition.Item.Name, " ").Trim();
+            var font = wanted.Resolve(title);
+            if (!options.IsPreview)
+            {
+                Console.WriteLine($"  downloading {title} ({font.Package} {font.Version})");
+            }
+            fonts[addition] = new SharedFontFiles(font, Fonts.Download(font, http, "your stylesheets import it", wanted.Weights));
+        }
+        return fonts;
+    }
+
+    // What the summary in theme.css's header is split by.
+    [GeneratedRegex(@"[^\p{L}\p{Nd}_-]+", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HeaderText { get; }
+
+    /// <summary>
+    /// Writes a font's files, and gives it to the theme when it's the body's or the titles' (--font-heading), as init --font does.
+    /// Returns the item with what's left for Styles/registry.css, as its cssVars and css: another token, and what its selector uses.
+    /// </summary>
+    private static SharedItem WriteSharedFont(Project styles, SharedItem item, SharedFont wanted, SharedFontFiles font)
+    {
+        const string themeFile = "Styles/theme.css";
+        WriteFontFiles(styles, font.Font, font.Files);
+        var theme = styles.Exists(themeFile) ? styles.ReadText(themeFile) : "";
+        var import = $"@import \"./Fonts/{font.Font.Name}.css\";";
+        var body = wanted.IsBody ? Theme.WithBodyFont(theme, wanted.Variable, wanted.Family, font.Font.Title) : null;
+        string? themed = null;
+        if (body is not null)
+        {
+            themed = body;
+        }
+        else if (wanted.Variable == "font-heading" && Theme.Sets(theme, "@theme", wanted.Variable))
+        {
+            themed = Theme.WithHeadingFont(theme, wanted.Family, font.Font.Title);
+        }
+        else if (Theme.Sets(theme, "@theme", wanted.Variable))
+        {
+            themed = Theme.WithValues(theme, [(wanted.Variable, wanted.Family)], [], []);
+        }
+
+        var css = item.Css?.DeepClone().AsObject() ?? [];
+        var cssVars = item.CssVars?.DeepClone().AsObject() ?? [];
+        if (themed is not null)
+        {
+            themed = Theme.WithImport(themed, import);
+            if (themed != theme)
+            {
+                styles.UpdateFile(themeFile, themed);
+            }
+        }
+        else
+        {
+            css[import.TrimEnd(';')] = new JsonObject();
+            var tokens = cssVars["theme"] as JsonObject ?? [];
+            cssVars["theme"] = tokens;
+            tokens[wanted.Variable] = wanted.Family;
+        }
+        if (body is null && wanted.Selector is { } selector)
+        {
+            var layer = css["@layer base"] as JsonObject ?? [];
+            css["@layer base"] = layer;
+            var rule = layer[selector] as JsonObject ?? [];
+            layer[selector] = rule;
+            rule[$"@apply {wanted.Variable}"] = new JsonObject();
+        }
+        return item with { Css = css.Count == 0 ? null : css, CssVars = cssVars.Count == 0 ? null : cssVars };
     }
 
     private static (string Id, string? Version) SharedPackage(string package) =>
@@ -362,6 +448,11 @@ internal static partial class Commands
             var files = target.Files(item).Select(file => new FileCheck(file.Relative, upstream.Project.Exists(file.Relative)
                 ? LineDiff.Compare(upstream.Project.ReadText(file.Relative), file.Content, $"{file.Relative} (yours)", $"{file.Relative} ({item.Address})")
                 : null)).ToList();
+            if (files.Count == 0)
+            {
+                Console.WriteLine($"{item.Address} has no files to compare. To see what adding it again would change:\n  {Dnx.Command($"add {item.Address} --diff")}");
+                continue;
+            }
             PrintDiffs(files);
             if (files.TrueForAll(file => file.Matches))
             {

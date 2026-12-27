@@ -514,6 +514,7 @@ internal static partial class Commands
             config["paths"] = new JsonObject(target.Paths.Select(entry => KeyValuePair.Create(entry.Key, (JsonNode?)entry.Value)));
         }
         var sharedFiles = shared.Items.ToDictionary(item => item, target.Files);
+        var sharedFonts = DownloadSharedFonts(shared, options);
         var usesIcons = false;
         var pages = new List<string>();
         foreach (var item in plan)
@@ -541,7 +542,7 @@ internal static partial class Commands
         }
         foreach (var item in shared.Items)
         {
-            pages.AddRange(WriteShared(target, item, sharedFiles[item], options, version));
+            pages.AddRange(WriteShared(target, item, sharedFiles[item], sharedFonts.GetValueOrDefault(item), options, version));
             foreach (var earlier in installed.Select(entry => entry.Key).Where(item.IsSameItem).ToList())
             {
                 installed.Remove(earlier);
@@ -850,12 +851,7 @@ internal static partial class Commands
         }
         foreach (var (font, files) in fonts)
         {
-            foreach (var (path, bytes) in files.Assets)
-            {
-                styles.WriteBytes(path, bytes);
-            }
-            Console.WriteLine($"  wrote wwwroot/fonts/{font.Name} ({files.Assets.Count} files)");
-            styles.WriteFile($"Styles/Fonts/{font.Name}.css", files.Css);
+            WriteFontFiles(styles, font, files);
         }
 
         var imports = string.Join("\n", fonts.Select(f => $"  @import \"./Fonts/{f.Font.Name}.css\";"));

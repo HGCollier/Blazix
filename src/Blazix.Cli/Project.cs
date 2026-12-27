@@ -182,6 +182,11 @@ internal sealed partial class Project
     public void WriteBytes(string relative, byte[] content)
     {
         var full = Full(relative);
+        if (Preview is not null)
+        {
+            Preview.AddAsset(full);
+            return;
+        }
         System.IO.Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllBytes(full, content);
     }

@@ -3,7 +3,7 @@
 <DocsPage Title="registry-item.json" Description="An item of a registry, and its fields.">
     <p>These are the fields of an item in a <a href="/docs/registry/registry-json"><code>registry.json</code></a>. The JSON file <code>build</code> writes for each item has the same ones, with the files&apos; text in <code>content</code>.</p>
     <CodeFigure Code="@ExampleCode" Language="json" Title="registry-item.json" LineNumbers="true" />
-    <p>The names and types are <a href="https://ui.shadcn.com/docs/registry/registry-item-json">shadcn&apos;s</a>. These are the differences: <code>dependencies</code> are NuGet packages, <code>namespace</code> and <code>services</code> are new, <code>envVars</code> go into <code>appsettings.Development.json</code>, a page needs no <code>target</code>, and <code>registry:hook</code>, <code>registry:style</code>, <code>registry:base</code> and <code>registry:font</code> aren&apos;t supported.</p>
+    <p>The names and types are <a href="https://ui.shadcn.com/docs/registry/registry-item-json">shadcn&apos;s</a>. These are the differences: <code>dependencies</code> are NuGet packages, <code>namespace</code> and <code>services</code> are new, <code>envVars</code> go into <code>appsettings.Development.json</code>, a page needs no <code>target</code>, and <code>registry:hook</code>, <code>registry:style</code> and <code>registry:base</code> aren&apos;t supported.</p>
 
     <DocsHeading Title="$schema" />
     <p>The <a href="/schema/registry-item.json" download>JSON Schema</a>, for your editor to check the file and complete it.</p>
@@ -29,6 +29,7 @@
                 <tr><td><code>registry:page</code></td><td>A page</td></tr>
                 <tr><td><code>registry:lib</code></td><td>C# classes</td></tr>
                 <tr><td><code>registry:theme</code></td><td>A theme: new values for the project&apos;s CSS variables</td></tr>
+                <tr><td><code>registry:font</code></td><td>A font for the app&apos;s text or titles</td></tr>
                 <tr><td><code>registry:file</code></td><td>Any other file</td></tr>
                 <tr><td><code>registry:item</code></td><td>Any mix of files</td></tr>
             </tbody>
@@ -87,6 +88,23 @@
     <p>CSS variables: <code>theme</code> for Tailwind&apos;s own (<code>@@theme</code>), and <code>light</code> and <code>dark</code> values. A color is a Tailwind color too, so this one gives you <code>bg-brand</code>:</p>
     <CodeFigure Code="@CssVarsCode" Language="json" Title="registry-item.json" />
     <p>They go into <code>Styles/registry.css</code>, which <code>Styles/app.css</code> imports. A variable the project&apos;s theme has already keeps the theme&apos;s value, unless the item is a <code>registry:theme</code>: its values replace the ones in <code>Styles/theme.css</code>.</p>
+
+    <DocsHeading Title="font" />
+    <p>The font of a <code>registry:font</code>. <code>add</code> copies its files from its <a href="https://fontsource.org">Fontsource</a> package on npm into <code>wwwroot/fonts</code>, so the app doesn&apos;t load anything from another site.</p>
+    <CodeFigure Code="@FontCode" Language="json" Title="registry-item.json" />
+    <DocsTable>
+        <table>
+            <thead><tr><th>Field</th><th>What it is</th></tr></thead>
+            <tbody>
+                <tr><td><code>family</code></td><td>The font, as CSS names it. A variable font&apos;s name ends in <code>Variable</code></td></tr>
+                <tr><td><code>variable</code></td><td>The Tailwind font it sets: <code>--font-sans</code>, <code>--font-serif</code> or <code>--font-mono</code> for the app&apos;s text, <code>--font-heading</code> for the components&apos; titles, or a <code>--font-</code> name of your own</td></tr>
+                <tr><td><code>dependency</code></td><td>The Fontsource package, with <code>@@</code> and a version to pin one. The default is <code>@@fontsource-variable/</code> and the item&apos;s name without <code>font-</code></td></tr>
+                <tr><td><code>selector</code></td><td>The elements that get the font, such as <code>h1, h2</code>. The default is <code>html</code> for <code>--font-sans</code>, <code>--font-serif</code> and <code>--font-mono</code>, and none for others</td></tr>
+                <tr><td><code>weight</code></td><td>The weights to copy, for a font that isn&apos;t variable. The default is 400</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <p>shadcn&apos;s <code>provider</code>, <code>import</code> and <code>subsets</code> are for Next.js, so the CLI ignores them. Every subset is copied, and browsers load only the ones a page needs.</p>
 
     <DocsHeading Title="css" />
     <p>CSS rules, by selector or at-rule. An empty object is an at-rule without a body.</p>
@@ -178,6 +196,18 @@
             "theme": { "font-display": "Poppins, sans-serif" },
             "light": { "brand": "oklch(0.6 0.2 250)" },
             "dark": { "brand": "oklch(0.8 0.1 250)" }
+          }
+        }
+        """;
+
+    private const string FontCode = """
+        {
+          "type": "registry:font",
+          "font": {
+            "family": "'Poppins', sans-serif",
+            "variable": "--font-heading",
+            "dependency": "@fontsource/poppins",
+            "weight": ["500", "600"]
           }
         }
         """;

@@ -302,6 +302,68 @@ internal static partial class Theme
     /// <summary>A name <see cref="BaseColorNames"/> has, or an error that lists them.</summary>
     public static string PickBaseColor(string name) => Pick(name, BaseColorNames, "base color");
 
+    /// <summary>
+    /// The stylesheet with another body font, in the places init writes one: its token takes the old one's place, html uses it,
+    /// and the headings do if they followed the body. Null when the stylesheet isn't laid out as init's.
+    /// </summary>
+    public static string? WithBodyFont(string css, string variable, string family, string title)
+    {
+        var html = HtmlFont.Match(css);
+        var old = html.Groups["font"].Value;
+        if (!html.Success || !Sets(css, "@theme", old))
+        {
+            return null;
+        }
+        css = HtmlFont.Replace(css, m => $"{m.Groups["lead"].Value}{variable};", 1);
+        if (!Sets(css, "@theme", variable))
+        {
+            css = Regex.Replace(css, $@"(?<=^\s*--){Regex.Escape(old)}(?=:)", variable, RegexOptions.Multiline, TimeSpan.FromSeconds(1));
+        }
+        var values = new List<(string Name, string Value)> { (variable, family) };
+        if (Declarations(css, "@theme").GetValueOrDefault("font-heading") == $"var(--{old})")
+        {
+            values.Add(("font-heading", $"var(--{variable})"));
+        }
+        return WithHeader(WithValues(css, values, [], []), BodyFontPart, $"font {title}");
+    }
+
+    /// <summary>The stylesheet with another font for the components' titles. Its theme has to set --font-heading.</summary>
+    public static string WithHeadingFont(string css, string family, string title)
+    {
+        css = WithValues(css, [("font-heading", family)], [], []);
+        return HeaderSummary.Match(css) is { Success: true } summary && HeadingFontPart.IsMatch(summary.Value)
+            ? WithHeader(css, HeadingFontPart, $"heading font {title}")
+            : WithHeader(css, BodyFontPart, $"$0, heading font {title}");
+    }
+
+    private static string WithHeader(string css, Regex part, string replacement) =>
+        HeaderSummary.Replace(css, summary => part.Replace(summary.Value, replacement, 1), 1);
+
+    /// <summary>The stylesheet with an @import, after the ones it has, or else after its header comment.</summary>
+    public static string WithImport(string css, string import)
+    {
+        if (css.Contains(import, StringComparison.Ordinal))
+        {
+            return css;
+        }
+        var newline = css.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = css.ReplaceLineEndings("\n").Split('\n').ToList();
+        var last = lines.FindLastIndex(line => line.StartsWith("@import", StringComparison.Ordinal));
+        if (last >= 0)
+        {
+            lines.Insert(last + 1, import);
+        }
+        else
+        {
+            var header = css.StartsWith("/*", StringComparison.Ordinal) ? lines.FindIndex(line => line.Contains("*/", StringComparison.Ordinal)) + 1 : 0;
+            lines.InsertRange(header, header == 0 ? [import, ""] : ["", import]);
+        }
+        return string.Join(newline, lines);
+    }
+
+    /// <summary>Whether init or apply gave buttons a pointer cursor.</summary>
+    public static bool HasPointer(string css) => css.ReplaceLineEndings("\n").Contains(PointerRule, StringComparison.Ordinal);
+
     /// <summary>The custom properties a theme.css sets in every block of <paramref name="selector"/>, by name without the dashes.</summary>
     private static Dictionary<string, string> Declarations(string css, string selector)
     {
@@ -327,6 +389,15 @@ internal static partial class Theme
 
     [GeneratedRegex(@"Design tokens for Blazix components:[^.]*\.\r?\n", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HeaderSummary { get; }
+
+    [GeneratedRegex(@"(?<!heading )\bfont [^,.]+", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex BodyFontPart { get; }
+
+    [GeneratedRegex(@"\bheading font [^,.]+", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HeadingFontPart { get; }
+
+    [GeneratedRegex(@"(?<lead>^\s*html\s*\{\s*@apply )(?<font>font-(?:sans|serif|mono));", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HtmlFont { get; }
 
     private const string DefaultSummary = "  Design tokens for Blazix components: style \"nova\", base color \"neutral\", theme \"neutral\", font Geist.\n";
     private const string HeaderEnd = "*/\n\n";

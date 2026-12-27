@@ -19,6 +19,10 @@
     <p>New values for the variables in <code>Styles/theme.css</code>. The ones you leave out stay as they are.</p>
     <CodeFigure Code="@ThemeCode" Language="json" Title="registry.json" LineNumbers="true" />
 
+    <DocsHeading Title="Font" />
+    <p>A font for the app&apos;s text. <code>add</code> copies its files into the project, and changes <code>Styles/theme.css</code> to use it. The package is <code>@@fontsource-variable/lora</code>, from the item&apos;s name.</p>
+    <CodeFigure Code="@FontCode" Language="json" Title="registry-item.json" />
+
     <DocsHeading Title="Utility and animation" />
     <p>CSS alone, with no files. This adds <code>content-auto</code> and <code>animate-wiggle</code>.</p>
     <CodeFigure Code="@CssCode" Language="json" Title="registry.json" LineNumbers="true" />
@@ -106,6 +110,18 @@
               "primary": "oklch(0.72 0.12 230)",
               "primary-foreground": "oklch(0.2 0.03 230)"
             }
+          }
+        }
+        """;
+
+    private const string FontCode = """
+        {
+          "name": "font-lora",
+          "type": "registry:font",
+          "title": "Lora",
+          "font": {
+            "family": "'Lora Variable', serif",
+            "variable": "--font-serif"
           }
         }
         """;
