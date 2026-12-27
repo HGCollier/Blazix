@@ -77,10 +77,9 @@ export function handleTab(event, popup, mode, trigger) {
     return 'left-before';
   }
   if (!event.shiftKey && atEnd) {
-    const next = nextTabbable(trigger, popup);
-    if (!next) return null;
     event.preventDefault();
-    next.focus();
+    // Nothing follows the trigger: focus it, rather than let the browser look for more inside the popup.
+    focus(nextTabbable(trigger, popup) ?? trigger);
     return 'left-after';
   }
   return null;
