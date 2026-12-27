@@ -3,6 +3,7 @@
 <DocsPage Title="Namespaces" Description="Give registries names, and use several of them.">
     <p>Give a registry a name, and you can add its items by that instead of their whole URLs. A name starts with <code>@@</code>, then has letters, digits, dashes and underscores.</p>
     <CliCommand Args="@AddCode" />
+    <p>With <code>dnx</code>, put <code>--</code> before a command that has a name in it. Without it, <code>dnx</code> takes the <code>@@</code> to mean a file of arguments. In PowerShell, put quotes around the name as well: <code>&apos;@@acme/date-field&apos;</code>.</p>
 
     <DocsHeading Title="Add a registry" />
     <p>Use <code>registry add</code>, with the URL of the registry&apos;s items and <code>{name}</code> where an item&apos;s name goes:</p>
