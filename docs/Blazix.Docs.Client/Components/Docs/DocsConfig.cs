@@ -48,7 +48,17 @@ internal sealed class DocsConfig
         Changed?.Invoke();
     }
 
-    /// <summary>A CLI command ("add button") as the chosen runner writes it.</summary>
-    public static string Command(string runner, string args) =>
-        runner == "dotnet" ? $"dotnet blazix {args}" : $"dnx Blazix.Cli {(args.Contains(" @", StringComparison.Ordinal) ? "-- " : "")}{args}";
+    /// <summary>
+    /// A CLI command ("add button") as the chosen runner writes it. dnx takes an argument that starts with an @ for a file of
+    /// arguments, unless the command comes after --.
+    /// </summary>
+    public static string Command(string runner, string args)
+    {
+        if (runner == "dotnet")
+        {
+            return $"dotnet blazix {args}";
+        }
+        var separator = args.Contains(" @", StringComparison.Ordinal) ? "-- " : "";
+        return $"dnx Blazix.Cli {separator}{args}";
+    }
 }
