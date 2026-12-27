@@ -1,0 +1,7 @@
+{ "$schema": "https://blazix-ui.com/schema/registry.json", "name": "acme", "homepage": "https://acme.com", "namespace": "MyRegistry.Components.UI",
+  "items": [
+    { "name": "counter", "type": "registry:ui", "title": "Counter", "description": "A button that counts its clicks.", "registryDependencies": ["button"],
+      "files": [{ "path": "Components/UI/Counter/Counter.razor", "type": "registry:ui" }] },
+    { "name": "counter-pair", "type": "registry:ui", "title": "Counter Pair", "description": "Two counters.", "registryDependencies": ["@acme/counter"],
+      "files": [{ "path": "Components/UI/Counter/Pair.razor", "type": "registry:ui" }] },
+    { "name": "needs-other", "type": "registry:ui", "registryDependencies": ["@other/x"] } ] }

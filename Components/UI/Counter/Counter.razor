@@ -1,0 +1,8 @@
+@namespace MyRegistry.Components.UI
+@using Microsoft.AspNetCore.Components.Web
+
+<Button Variant="ButtonVariant.Outline" @onclick="() => _count++">Clicked @_count times</Button>
+
+@code {
+    private int _count;
+}
