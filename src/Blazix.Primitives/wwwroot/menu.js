@@ -68,12 +68,14 @@ export function createMenu(dotnet, triggerId, initial) {
   /** @type {HTMLElement | null} */
   let virtual = null;
 
-  /** This menu's enabled items in DOM order: not a submenu's. */
-  function items() {
+  /** This menu's items in DOM order, disabled ones too: not a submenu's. */
+  function allItems() {
     const el = popupEl();
     if (!el) return [];
-    return /** @type {HTMLElement[]} */ ([...el.querySelectorAll(ITEM)]).filter((item) => own(item) && !isDisabled(item) && !item.hidden);
+    return /** @type {HTMLElement[]} */ ([...el.querySelectorAll(ITEM)]).filter((item) => own(item) && !item.hidden);
   }
+
+  const items = () => allItems().filter((item) => !isDisabled(item));
 
   /** @param {Event} event */
   const ownEvent = (event) => {
@@ -378,7 +380,8 @@ export function createMenu(dotnet, triggerId, initial) {
       onInputKeyDown(event);
       return;
     }
-    const list = items();
+    // Disabled items take the highlight, so that screen readers can find them, but can't be chosen.
+    const list = allItems();
     const active = /** @type {HTMLElement} */ (document.activeElement);
     const current = list.indexOf(active);
     const loop = options.loopFocus !== false;
@@ -419,12 +422,12 @@ export function createMenu(dotnet, triggerId, initial) {
           return;
         }
         event.preventDefault();
-        if (current >= 0) list[current].click();
+        if (current >= 0 && !isDisabled(active)) list[current].click();
         return;
       case 'Enter':
         event.preventDefault();
         // Fires Blazor's onclick, so pointer and keyboard share one activation path.
-        if (current >= 0) list[current].click();
+        if (current >= 0 && !isDisabled(active)) list[current].click();
         return;
       default:
         break;
@@ -495,7 +498,7 @@ export function createMenu(dotnet, triggerId, initial) {
     if (!ownEvent(event)) return;
     const item = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest(ITEM));
     focusedItem = item && own(item) ? item : null;
-    focusedIndex = focusedItem ? items().indexOf(focusedItem) : -1;
+    focusedIndex = focusedItem ? allItems().indexOf(focusedItem) : -1;
     // A filterable menu's highlight is virtual: focus in its input doesn't move it.
     if (!filterInput()) syncHighlight();
   }
@@ -521,7 +524,7 @@ export function createMenu(dotnet, triggerId, initial) {
     const active = document.activeElement;
     if (focusedItem && !focusedItem.isConnected && (!active || active === document.body)) {
       // Blazor removed the focused item: move to the item now in its place (or the new last one).
-      const list = items();
+      const list = allItems();
       const next = list[Math.min(focusedIndex, list.length - 1)];
       (next ?? el).focus({ preventScroll: true });
       if (!next) {

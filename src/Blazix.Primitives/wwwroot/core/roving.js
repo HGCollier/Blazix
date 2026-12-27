@@ -1,13 +1,13 @@
 // @ts-check
 //
 // Arrow keys between the items of a group with one tab stop (after UI SDK's focus/roving-focus):
-// Tabs, Radio Group, Toggle Group, Toolbar, Accordion and Menubar run on it.
+// Tabs, Radio Group, Toggle Group, Toolbar and Menubar run on it.
 //
 // Declarative: Blazor renders the group and its items with marker attributes, and one delegated
 // document listener does the rest, so nothing is cached and Blazor can add, remove, disable or
 // swap items (Render) at any time.
 //   group:  data-blazix-roving="horizontal|vertical|both", data-blazix-loop, data-blazix-activate (click on move)
-//   items:  data-blazix-roving-item; data-focusable keeps a disabled item reachable (toolbars)
+//   items:  data-blazix-roving-item; data-focusable keeps a disabled item reachable (toolbars, tabs)
 // Blazor owns the tab stop: each item renders tabindex 0 or -1 from C# state, which follows the
 // items' focus events. This only moves real focus, because it has to preventDefault inside the event.
 

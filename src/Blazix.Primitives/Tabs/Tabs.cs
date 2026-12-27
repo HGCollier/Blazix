@@ -37,7 +37,7 @@ public sealed class TabsContext
 
     internal string? TabIdFor(string value) => Tabs.Find(tab => tab.TabValue == value)?.ButtonIdValue;
 
-    internal string? PanelIdFor(string value) => Panels.Find(panel => panel.PanelValue == value)?.PanelId;
+    internal string? PanelIdFor(string value) => Panels.Find(panel => panel.PanelValue == value && panel.IsRendered)?.PanelId;
 
     internal Task SelectAsync(TabsTab tab) => _root.SelectAsync(tab);
 }
@@ -205,14 +205,14 @@ public class TabsTab : ButtonPart<TabsTabRenderProps>
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
-        _item ??= new RovingItem(ButtonId, () => Disabled, () => Active);
+        _item ??= new RovingItem(ButtonId, () => Disabled, () => Active, () => true);
         _item.Id = ButtonId;
         Tabs.Roving?.Register(_item);
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
-        AddButtonAttributes(attributes, Disabled);
+        AddButtonAttributes(attributes, Disabled, focusableWhenDisabled: true);
         attributes
             .Set("role", "tab")
             .Set("aria-selected", Active ? "true" : "false")
@@ -221,7 +221,7 @@ public class TabsTab : ButtonPart<TabsTabRenderProps>
             .Set("data-orientation", Js.Orientation(Tabs.Orientation))
             .Set("data-activation-direction", Tabs.ActivationDirection)
             .Set("onclick", _onClick);
-        Tabs.Roving?.AddItemAttributes(attributes, _item!, _onFocus);
+        Tabs.Roving?.AddItemAttributes(attributes, _item!, _onFocus, focusableWhenDisabled: true);
     }
 
     protected override TabsTabRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
@@ -298,6 +298,7 @@ public class TabsIndicator : PrimitivePart<TabsRenderProps>, IAsyncDisposable
 public class TabsPanel : PrimitivePart<TabsPanelRenderProps>
 {
     private string _id = "";
+    private string? _renderedLabelledBy;
 
     [CascadingParameter] private TabsContext Tabs { get; set; } = null!;
 
@@ -317,21 +318,36 @@ public class TabsPanel : PrimitivePart<TabsPanelRenderProps>
 
     protected override bool IsPresent => !Hidden || KeepMounted;
 
+    internal bool IsRendered => IsPresent;
+
     protected override void OnInitialized() => Tabs.Panels.Add(this);
 
     protected override void OnParametersSet() =>
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("tabs-panel"));
 
-    protected override void BuildAttributes(AttributeBuilder attributes) => attributes
-        .Set("id", _id)
-        .Set("role", "tabpanel")
-        .Set("tabindex", Hidden ? "-1" : "0")
-        .Set("hidden", Hidden)
-        .Set("aria-labelledby", Tabs.TabIdFor(PanelValue))
-        .Set("data-index", Index)
-        .Flag("data-hidden", Hidden)
-        .Set("data-orientation", Js.Orientation(Tabs.Orientation))
-        .Set("data-activation-direction", Tabs.ActivationDirection);
+    protected override void BuildAttributes(AttributeBuilder attributes)
+    {
+        _renderedLabelledBy = Tabs.TabIdFor(PanelValue);
+        attributes
+            .Set("id", _id)
+            .Set("role", "tabpanel")
+            .Set("tabindex", Hidden ? "-1" : "0")
+            .Set("hidden", Hidden)
+            .Set("aria-labelledby", _renderedLabelledBy)
+            .Set("data-index", Index)
+            .Flag("data-hidden", Hidden)
+            .Set("data-orientation", Js.Orientation(Tabs.Orientation))
+            .Set("data-activation-direction", Tabs.ActivationDirection);
+    }
+
+    // The panel can render before the tab that names it.
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (IsPresent && _renderedLabelledBy != Tabs.TabIdFor(PanelValue))
+        {
+            StateHasChanged();
+        }
+    }
 
     protected override TabsPanelRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Hidden, Index, Tabs.Orientation);
