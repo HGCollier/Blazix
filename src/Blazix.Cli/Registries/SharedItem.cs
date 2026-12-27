@@ -64,7 +64,7 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
         {
             Fail("\"name\" is missing", "Give the item a name: people add it by that.");
         }
-        else if (!ItemName.IsMatch(name))
+        else if (!IsName(name))
         {
             Fail($"\"{name}\" can't be a name", "Use letters, digits, dots, dashes and underscores, with / between folders.");
         }
@@ -228,6 +228,9 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
         "registry:base" or "registry:style" or "registry:font" => "Blazix doesn't have design systems, styles and fonts from registries yet.",
         _ => $"Use one of {string.Join(", ", allowed)}.",
     };
+
+    /// <summary>Whether an item can have this name.</summary>
+    public static bool IsName(string text) => ItemName.IsMatch(text);
 
     public static string FileName(string path) => path[(path.LastIndexOf('/') + 1)..];
 

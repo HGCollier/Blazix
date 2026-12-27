@@ -26,7 +26,7 @@ public sealed class AddressTests
     [Theory]
     [InlineData("http://acme.com/r/x.json")]
     [InlineData("file:///etc/passwd")]
-    [InlineData("@acme/date-field")]
+    [InlineData("@acme")]
     [InlineData("acme/ui/x#")]
     [InlineData("acme/ui/x#-delete")]
     [InlineData("acme/ui/x#a..b")]

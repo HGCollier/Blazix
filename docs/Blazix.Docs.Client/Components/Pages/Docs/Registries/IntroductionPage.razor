@@ -10,6 +10,7 @@
     <ul>
         <li><a href="/docs/registry/getting-started">Getting Started</a>: set up and build your own registry.</li>
         <li><a href="/docs/registry/github">GitHub</a>: turn a GitHub repository into a registry, with nothing to host.</li>
+        <li><a href="/docs/registry/namespaces">Namespaces</a>: give a registry a name, such as <code>@@acme</code>.</li>
         <li><a href="/docs/registry/examples">Examples</a>: items to start from.</li>
         <li><a href="/docs/registry/registry-json">registry.json</a> and <a href="/docs/registry/registry-item-json">registry-item.json</a>: every field.</li>
     </ul>
@@ -20,6 +21,7 @@
         <table>
             <thead><tr><th>Address</th><th>What it is</th></tr></thead>
             <tbody>
+                <tr><td><code>@@acme/date-field</code></td><td>An item of a registry <a href="/docs/registry/namespaces">named</a> in your <code>blazix.json</code></td></tr>
                 <tr><td><code>acme/ui/date-field</code></td><td>An item of a GitHub repository</td></tr>
                 <tr><td><code>acme/ui/date-field#v1.0.0</code></td><td>The same, at a branch, a tag or a commit</td></tr>
                 <tr><td><code>https://acme.com/r/date-field.json</code></td><td>A URL. Without HTTPS, only localhost works</td></tr>

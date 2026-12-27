@@ -118,16 +118,77 @@ internal static partial class Commands
         File.WriteAllText(path, json.ToJsonString(RegistryJson) + "\n");
     }
 
-    private static bool HasConfig(Options options)
+    private static bool HasConfig(Options options) => FindConfig(options) is not null;
+
+    /// <summary>The project's blazix.json, or null when there's no project or init hasn't set it up.</summary>
+    private static string? FindConfig(Options options)
     {
         try
         {
-            return File.Exists(Path.Combine(ComponentsProject(options).Directory, ConfigFile));
+            var path = Path.Combine(ComponentsProject(options).Directory, ConfigFile);
+            return File.Exists(path) ? path : null;
         }
         catch (CliException)
         {
-            return false;
+            return null;
         }
+    }
+
+    /// <summary>The registries the project's blazix.json names. None without one: a URL or a repository needs no project.</summary>
+    private static RegistryNames NamedRegistries(Options options) =>
+        FindConfig(options) is { } path ? RegistryNames.Read(JsonNode.Parse(File.ReadAllText(path))!.AsObject()) : RegistryNames.None;
+
+    /// <summary>shadcn's registry add: names registries in blazix.json, so add takes their items as @acme/button.</summary>
+    public static int AddRegistries(Options options)
+    {
+        if (options.Items.Count == 0)
+        {
+            throw new CliException("say which, with an item's URL: 'blazix registry add @acme=https://acme.com/r/{name}.json'");
+        }
+        var added = options.Items.Select(ReadRegistry).ToList();
+        var path = FindConfig(options) ?? throw new CliException($"no {ConfigFile} found. Run 'blazix init' first.");
+        var config = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        // What's there is checked first, so an edit by hand that went wrong is said now.
+        _ = RegistryNames.Read(config);
+        var registries = config["registries"] as JsonObject ?? [];
+        var changed = false;
+        foreach (var registry in added)
+        {
+            if (registries.ContainsKey(registry.Name))
+            {
+                Console.WriteLine($"  kept {registry.Name} (already in {ConfigFile}; edit it there to change it)");
+                continue;
+            }
+            registries[registry.Name] = registry.Url;
+            changed = true;
+            Console.WriteLine($"  added {registry.Name} to {ConfigFile}. Add its items with: dnx Blazix.Cli add {registry.Name}/<item>");
+        }
+        if (changed)
+        {
+            config["registries"] = registries;
+            WriteConfig(path, config);
+        }
+        return 0;
+    }
+
+    private static NamedRegistry ReadRegistry(string text)
+    {
+        var equals = text.IndexOf('=');
+        var name = equals < 0 ? text : text[..equals];
+        if (!NamedRegistry.IsName(name))
+        {
+            throw new CliException($"'{Terminal.Clean(name)}' can't be a registry's name. Use one such as @acme: @, then letters, digits, dashes and underscores");
+        }
+        if (name == NamedRegistry.BuiltIn)
+        {
+            throw new CliException($"{name} is Blazix's own registry, which needs no setup");
+        }
+        if (equals < 0)
+        {
+            throw new CliException($"{name} needs a URL: 'blazix registry add {name}=https://acme.com/r/{{name}}.json'");
+        }
+        var url = text[(equals + 1)..];
+        return NamedRegistry.Problem(url) is { } problem ? throw new CliException($"{name}'s URL {problem}") : new NamedRegistry(name, url);
     }
 
     /// <summary>Items that are only files with a target (an .editorconfig, AGENTS.md) into a folder init hasn't set up, or one without a project.</summary>

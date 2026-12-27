@@ -44,6 +44,7 @@ internal static partial class Commands
         ("skills", "/docs/skills", "The Blazix skill for AI coding agents"),
         ("registry", "/docs/registry", "Registries: adding from other people's, and running your own"),
         ("registry/getting-started", "/docs/registry/getting-started", "Building a registry of your own"),
+        ("registry/namespaces", "/docs/registry/namespaces", "Names for registries: @acme/button"),
         ("registry/github", "/docs/registry/github", "A GitHub repository as a registry"),
         ("registry/examples", "/docs/registry/examples", "Registry items to start from"),
         ("registry/registry-json", "/docs/registry/registry-json", "registry.json's fields"),
@@ -172,6 +173,8 @@ internal static partial class Commands
                 ["namespace"] = iconSet.Namespace,
                 ["className"] = iconSet.ClassName,
             },
+            // As they are in blazix.json, right or wrong: add says what's wrong with one.
+            ["registries"] = config?["registries"]?.DeepClone() ?? new JsonObject(),
             ["installed"] = config?["installed"]?.DeepClone() ?? new JsonObject(),
             ["resolvedPaths"] = new JsonObject
             {
@@ -232,6 +235,10 @@ internal static partial class Commands
         Console.WriteLine($"  Style         {info["style"]}, {info["menuColor"]} menus");
         Console.WriteLine($"  Icons         {info["iconLibrary"]} ({info["icons"]!["package"]}): <Icon Data=\"{info["icons"]!["className"]}.Name\" />");
         Console.WriteLine($"  RTL           {((bool)info["rtl"]! ? "yes" : "no")}");
+        if (info["registries"] is JsonObject { Count: > 0 } registries)
+        {
+            Console.WriteLine($"  Registries    {string.Join(", ", registries.Select(entry => entry.Key))}");
+        }
         Console.WriteLine($"  Theme         {paths["themeCss"]} (base color {info["baseColor"]}, menu accent {info["menuAccent"]})");
         Console.WriteLine($"  Preset        {info["preset"]!["code"]} (dnx Blazix.Cli preset resolve lists what it picks)");
         Console.WriteLine("\n  For an agent, or a script: dnx Blazix.Cli info --json");

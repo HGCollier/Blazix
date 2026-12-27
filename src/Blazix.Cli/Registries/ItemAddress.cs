@@ -4,13 +4,21 @@ namespace Blazix.Cli.Registries;
 
 /// <summary>
 /// What add and registryDependencies take: an item of Blazix's own by its name (<c>button</c>), or another registry's by its
-/// URL, a JSON file, or a GitHub repository (<c>owner/repo/item#ref</c>). The rules are shadcn's.
+/// name in blazix.json (<c>@acme/button</c>), a URL, a JSON file, or a GitHub repository (<c>owner/repo/item#ref</c>). The
+/// rules are shadcn's.
 /// </summary>
 internal abstract partial record ItemAddress
 {
     public sealed record BuiltIn(string Name) : ItemAddress
     {
         public override string ToString() => Name;
+    }
+
+    /// <param name="Registry">The registry's name in blazix.json, with its @.</param>
+    /// <param name="Item">The item's name.</param>
+    public sealed record Named(string Registry, string Item) : ItemAddress
+    {
+        public override string ToString() => $"{Registry}/{Item}";
     }
 
     public sealed record Url(Uri Address) : ItemAddress
@@ -37,19 +45,31 @@ internal abstract partial record ItemAddress
                 ? new Url(url)
                 : throw new CliException($"'{Terminal.Clean(text)}' isn't an https:// URL. Plain http:// works for localhost only: anyone on the network could change what it returns");
         }
+        if (text.StartsWith('@'))
+        {
+            return ParseNamed(text);
+        }
         if (text.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
         {
             return new LocalFile(text);
-        }
-        if (text.StartsWith('@'))
-        {
-            throw new CliException($"'{Terminal.Clean(text)}' is a namespaced item, which blazix can't add yet. Use the item's URL, or owner/repo/item for a GitHub repository");
         }
         var (path, reference) = SplitRef(text);
         var parts = path.Split('/', 3);
         return parts is [var owner, var repo, { Length: > 0 } item] && GitHubSource.IsRepository(owner, repo)
             ? new GitHub(new GitHubSource(owner, repo, reference), item)
             : new BuiltIn(text);
+    }
+
+    private static ItemAddress ParseNamed(string text)
+    {
+        var slash = text.IndexOf('/');
+        var (registry, item) = slash < 0 ? (text, "") : (text[..slash], text[(slash + 1)..]);
+        // The item's name goes into a URL, so nothing that would change the rest of it.
+        if (!NamedRegistry.IsName(registry) || !SharedItem.IsName(item))
+        {
+            throw new CliException($"'{Terminal.Clean(text)}' isn't an item of a named registry, such as @acme/date-field");
+        }
+        return registry == NamedRegistry.BuiltIn ? new BuiltIn(item) : new Named(registry, item);
     }
 
     /// <summary>The part before the <c>#</c>, and the branch, tag or commit after it.</summary>

@@ -42,6 +42,10 @@
     <p>How <code>init</code> made the highlighted items of menus and lists: <code>subtle</code>, in the muted accent color, or <code>bold</code>, in the primary color. Set it with <code>init --menu-accent</code> or <code>apply</code>. Defaults to <code>subtle</code>. Like <code>baseColor</code>, it records what <code>init</code> wrote.</p>
     <CodeFigure Code="@MenuAccentCode" Language="json" Title="blazix.json" />
 
+    <DocsHeading Title="registries" />
+    <p>Names for other people&apos;s registries, so <code>add</code> takes their items as <code>@@acme/date-field</code>. Each is an item&apos;s URL, with <code>{name}</code> where the item&apos;s name goes. Set it with <code>registry add</code>. See <a href="/docs/registry/namespaces">Namespaces</a>.</p>
+    <CodeFigure Code="@RegistriesCode" Language="json" Title="blazix.json" />
+
     <DocsHeading Title="installed" />
     <p>What you&apos;ve added, with the version each came from. <code>list</code> marks these. To pick up a newer version of a component, run <code>add &lt;name&gt; --overwrite</code> and review the diff. An item from <a href="/docs/registry">another registry</a> is listed by its address, with the commit it came from or a hash of its file.</p>
     <CodeFigure Code="@InstalledCode" Language="json" Title="blazix.json" />
@@ -111,6 +115,14 @@
     private const string MenuAccentCode = """
         {
           "menuAccent": "bold"
+        }
+        """;
+
+    private const string RegistriesCode = """
+        {
+          "registries": {
+            "@acme": "https://acme.com/r/{name}.json"
+          }
         }
         """;
 

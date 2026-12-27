@@ -7,6 +7,7 @@ dnx Blazix.Cli init                # once: Tailwind (standalone binary), theme t
 dnx Blazix.Cli preset resolve      # the preset code for the project's look (preset decode <code> lists what a code picks)
 dnx Blazix.Cli add dropdown-menu   # copies the component and its dependencies
 dnx Blazix.Cli add acme/ui/date-field   # from someone else's registry: a GitHub repository, a URL or a file
+dnx Blazix.Cli registry add @acme=https://acme.com/r/{name}.json   # name a registry, then add @acme/date-field
 dnx Blazix.Cli build               # turns a registry.json into a registry of your own
 dnx Blazix.Cli diff dropdown-menu  # what add --overwrite would change in your copy
 dnx Blazix.Cli list                # what's available / installed
