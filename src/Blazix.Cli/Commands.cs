@@ -415,9 +415,9 @@ internal static partial class Commands
     }
 
     /// <summary>The project with blazix.json: the one given, or the .Client of the host given.</summary>
-    private static Project ComponentsProject(Options options)
+    private static Project ComponentsProject(Options options, bool quiet = false)
     {
-        var project = Project.Find(options.Project);
+        var project = Project.Find(options.Project, quiet);
         if (!File.Exists(Path.Combine(project.Directory, ConfigFile))
             && project.WebAssemblyClient() is { } client
             && File.Exists(Path.Combine(client.Directory, ConfigFile)))

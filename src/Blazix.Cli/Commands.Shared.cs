@@ -120,12 +120,12 @@ internal static partial class Commands
 
     private static bool HasConfig(Options options) => FindConfig(options) is not null;
 
-    /// <summary>The project's blazix.json, or null when there's no project or init hasn't set it up.</summary>
+    /// <summary>The project's blazix.json, or null when there's no project or init hasn't set it up. It prints nothing: the command says which project it uses.</summary>
     private static string? FindConfig(Options options)
     {
         try
         {
-            var path = Path.Combine(ComponentsProject(options).Directory, ConfigFile);
+            var path = Path.Combine(ComponentsProject(options, quiet: true).Directory, ConfigFile);
             return File.Exists(path) ? path : null;
         }
         catch (CliException)
