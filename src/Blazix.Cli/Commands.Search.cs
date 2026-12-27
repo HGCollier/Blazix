@@ -45,7 +45,7 @@ internal static partial class Commands
         {
             Console.WriteLine($"\nThat's {results.Offset + 1}-{results.Offset + results.Items.Count}. For the next: --offset {results.Offset + results.Items.Count}");
         }
-        Console.WriteLine("\nRead one with: dnx Blazix.Cli view <item>");
+        Console.WriteLine($"\nRead one before you add it: {Dnx.Command($"view {Terminal.Clean(results.Items[0].Address)}")}");
         return 0;
     }
 

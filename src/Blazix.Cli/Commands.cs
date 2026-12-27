@@ -88,6 +88,7 @@ internal static partial class Commands
         {style} in the URL is the project's style. @blazix is Blazix's own. For a private registry, give it headers or params in
         blazix.json, with keys from environment variables: "Authorization": "Bearer ${ACME_TOKEN}". A private GitHub repository
         takes what 'gh auth login' stored, or GH_TOKEN. See https://blazix-ui.com/docs/registry/authentication
+        With dnx, put -- before a command with an @: dnx Blazix.Cli -- add @acme/date-field
 
         search finds items by their names, titles and descriptions, in Blazix's own registry and the ones blazix.json names, or
         in the ones given: @acme, acme/ui for a GitHub repository, or the URL of a registry.json. What it lists is what add
@@ -825,7 +826,7 @@ internal static partial class Commands
         {
             // An address (acme/ui/date-field) is another registry's, which comparing would mean fetching.
             Console.WriteLine(name.Contains('/') || name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
-                ? $"  {name}: from another registry. Compare it with: dnx Blazix.Cli diff {name}"
+                ? $"  {name}: from another registry. Compare it with: {Dnx.Command($"diff {name}")}"
                 : $"  {name,-16} not in blazix {upstream.Version}, so it can't be compared");
         }
         if (added.Any(check => !check.Matches))

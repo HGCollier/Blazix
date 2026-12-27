@@ -161,7 +161,7 @@ internal static partial class Commands
             }
             registries[registry.Name] = registry.Url;
             changed = true;
-            Console.WriteLine($"  added {registry.Name} to {ConfigFile}. Add its items with: dnx Blazix.Cli add {registry.Name}/<item>");
+            Console.WriteLine($"  added {registry.Name} to {ConfigFile}. Add its items with: {Dnx.Command($"add {registry.Name}/<item>")}");
         }
         if (changed)
         {
@@ -343,7 +343,7 @@ internal static partial class Commands
             }
             else if (files.Exists(file => file.Differs))
             {
-                Console.WriteLine($"\n- lines are yours and + lines are the registry's. To replace yours, run:\n  dnx Blazix.Cli add {item.Address} --overwrite");
+                Console.WriteLine($"\n- lines are yours and + lines are the registry's. To replace yours, run:\n  {Dnx.Command($"add {item.Address} --overwrite")}");
             }
         }
     }

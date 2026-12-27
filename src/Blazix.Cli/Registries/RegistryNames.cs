@@ -146,6 +146,6 @@ internal sealed class RegistryNames
             return registry;
         }
         var why = dependent is null ? "" : $"{dependent} depends on an item of {name}. ";
-        throw new CliException($"{why}blazix.json has no registry {name}. Add it with its URL: dnx Blazix.Cli registry add {name}=https://.../{{name}}.json");
+        throw new CliException($"{why}blazix.json has no registry {name}. Add it with its URL: {Dnx.Command($"registry add {name}=https://.../{{name}}.json")}");
     }
 }
