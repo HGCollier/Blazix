@@ -31,6 +31,8 @@ dotnet blazix add dropdown-menu
 Options: `--project <path>` (when a folder has several projects), `--dir <folder>` (`init`, default `Components/UI`),
 `--rtl` (`init`, copy components right-to-left ready), `--icon-library <name>` (`init`, the components' icon set),
 `--all` (`add`, every component), `--overwrite` (`add`, replace files you already have),
+`--dry-run`, `--diff [file]` and `--view [file]` (`add`, show what it would write, and write nothing),
+`--path <folder>` (`add`, put the items you name in another folder),
 `--skip-package` (don't touch package references).
 
 `init` picks the theme it writes into `Styles/theme.css` as [shadcn/create](https://ui.shadcn.com/create) does:

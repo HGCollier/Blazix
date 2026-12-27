@@ -19,7 +19,8 @@ internal static partial class Commands
           blazix preset resolve [--json] [--project <path>]
           blazix preset url <code>
           blazix preset open <code>
-          blazix add <item...> | --all [--project <path>] [--overwrite] [--skip-package]
+          blazix add <item...> | --all [--project <path>] [--overwrite] [--skip-package] [--path <folder>]
+                     [--dry-run] [--diff [file]] [--view [file]]
           blazix diff [item...] [--project <path>]
           blazix list [--project <path>]
           blazix search [registry...] [--query <text>] [--type ui,block] [--limit 100] [--offset 0] [--json] [--project <path>]
@@ -79,6 +80,10 @@ internal static partial class Commands
         (Bootstrap's !important utilities override Tailwind's) and the template's app.css rules for Bootstrap's classes.
 
         --all adds every component, with the dependencies they need.
+
+        --dry-run lists what add would write, and writes nothing. --diff shows the changes, and --view the files; both take part
+        of a file's path to show only that one, so put them after the items. --path puts the items you name, not the ones they
+        depend on, in another folder of the project, which blazix.json's "paths" records.
 
         add takes other people's items too, by address: a URL (https://acme.com/r/date-field.json), a file
         (./date-field.json), or a GitHub repository with a registry.json (acme/ui/date-field, or acme/ui/date-field#v1.0.0 for
@@ -272,6 +277,10 @@ internal static partial class Commands
         {
             config["registries"] = registries.DeepClone();
         }
+        if (existing?["paths"] is { } paths)
+        {
+            config["paths"] = paths.DeepClone();
+        }
         WriteConfig(configPath, config);
         Console.WriteLine($"  wrote {ConfigFile}");
         if (ComponentSources(project, dir).Count > 0)
@@ -456,6 +465,11 @@ internal static partial class Commands
             throw new CliException("say what to add, e.g. 'blazix add dropdown-menu' (see 'blazix list'), or every component: 'blazix add --all'");
         }
 
+        if (options is { All: true, Path: not null })
+        {
+            throw new CliException("--path is for the items you name, so it doesn't go with --all");
+        }
+
         // Other registries' items are fetched and checked before anything is written.
         var names = NamedRegistries(options);
         var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory(), names);
@@ -468,6 +482,10 @@ internal static partial class Commands
         if (!File.Exists(configPath))
         {
             throw new CliException($"no {ConfigFile} found. Run 'blazix init' first.");
+        }
+        if (options.IsPreview)
+        {
+            project.Preview = new Preview(project.Directory);
         }
 
         var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
@@ -489,7 +507,12 @@ internal static partial class Commands
         var headingFont = Theme.HasHeadingFont(Layout(project).Styles);
         var builtIns = options.All ? [.. Registry.All().Where(item => !item.IsBlock).Select(item => item.Name).Order()] : shared.BuiltIns;
         var plan = Registry.Resolve(builtIns);
-        var target = new SharedTarget(project, Layout(project).Styles, dir, ns, PartsDirectory(dir), PartsNamespace(project, dir), PagesDirectory(project, dir), rtl);
+        var target = new SharedTarget(project, Layout(project).Styles, dir, ns, PartsDirectory(dir), PartsNamespace(project, dir), PagesDirectory(project, dir), rtl, ItemPaths(config));
+        if (options.Path is not null)
+        {
+            target = target with { Paths = MoveItems(target, options, shared) };
+            config["paths"] = new JsonObject(target.Paths.Select(entry => KeyValuePair.Create(entry.Key, (JsonNode?)entry.Value)));
+        }
         var sharedFiles = shared.Items.ToDictionary(item => item, target.Files);
         var usesIcons = false;
         var pages = new List<string>();
@@ -499,8 +522,8 @@ internal static partial class Commands
             {
                 var content = Render(file, ns, style, menuColor, iconLibrary, rtl, headingFont, out var fileUsesIcons);
                 usesIcons |= fileUsesIcons;
-                var path = TargetPath(project, dir, item, file);
-                project.WriteFile(path, content, options.Overwrite);
+                var path = TargetPath(project, dir, target.Paths, item, file);
+                project.WriteFile(path, InNamespace(content, project, dir, target.Paths, item, file), options.Overwrite);
                 if (file == item.Page)
                 {
                     pages.Add(path);
@@ -553,10 +576,24 @@ internal static partial class Commands
         {
             config["registries"] ??= new JsonObject();
             config["registries"]![registry.Name] = registry.Url;
-            Console.WriteLine($"  added {registry.Name} to {ConfigFile}, from the public list: {registry.Url}");
+            if (project.Preview is null)
+            {
+                Console.WriteLine($"  added {registry.Name} to {ConfigFile}, from the public list: {registry.Url}");
+            }
         }
-        WriteConfig(configPath, config);
-        Console.WriteLine($"\nAdded {string.Join(", ", plan.Select(i => i.Name).Concat(shared.Items.Select(i => i.Address)))}.");
+        if (project.Preview is { } preview)
+        {
+            preview.Write(configPath, ConfigText(config), overwrite: true, merged: true);
+            if (!PrintPreview(preview, options))
+            {
+                return 0;
+            }
+        }
+        else
+        {
+            WriteConfig(configPath, config);
+            Console.WriteLine($"\nAdded {string.Join(", ", plan.Select(i => i.Name).Concat(shared.Items.Select(i => i.Address)))}.");
+        }
 
         // Services the components inject. A .Client's pages also run on its host, so both register them.
         var programs = ServiceProjects(project);
@@ -570,8 +607,97 @@ internal static partial class Commands
         }
         SuggestRenderMode(project, styles, pages);
         PrintDocs(shared.Items);
+        if (options.IsPreview)
+        {
+            Preview.PrintNextSteps();
+        }
         return 0;
     }
+
+    /// <summary>Shows what add would write, as the options ask. Whether it was the summary, which the steps left to do go with.</summary>
+    private static bool PrintPreview(Preview preview, Options options)
+    {
+        if (options.Diff is { } diff)
+        {
+            preview.PrintDiff(diff);
+        }
+        if (options.View is { } view)
+        {
+            preview.PrintFiles(view);
+        }
+        if (options.Diff is not null || options.View is not null)
+        {
+            return false;
+        }
+        preview.PrintSummary();
+        return true;
+    }
+
+    /// <summary>blazix.json's paths: the folders add --path put items in, by the items' names.</summary>
+    private static Dictionary<string, string> ItemPaths(JsonObject config) =>
+        (config["paths"] as JsonObject ?? []).Where(entry => entry.Value is not null).ToDictionary(entry => entry.Key, entry => (string)entry.Value!);
+
+    /// <summary>
+    /// The items' folders with the ones named put in --path's. Not what they depend on: a second copy of a component the app has
+    /// wouldn't build, and one it doesn't have belongs where the next item looks for it.
+    /// </summary>
+    private static Dictionary<string, string> MoveItems(SharedTarget target, Options options, SharedPlan shared)
+    {
+        var project = target.Project;
+        var full = Path.GetFullPath(options.Path!.Replace('\\', '/'), project.Directory);
+        var path = project.RelativePathTo(full);
+        if (path.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(path))
+        {
+            throw new CliException($"--path {options.Path} isn't in {project.Name}: give a folder of the project");
+        }
+        path = path == "." ? "" : path;
+        if (path.Length > 0)
+        {
+            SafePath.Resolve(project.Directory, path);
+        }
+        if (Path.GetExtension(path) is ".razor" or ".cs" || File.Exists(full))
+        {
+            throw new CliException($"--path {options.Path} is a file: give a folder, which the item's files go into");
+        }
+        // Razor applies an _Imports.razor to its own folder and the ones under it, and the components' usings are in this one.
+        var imports = project.RelativePathTo(project.ImportsFile);
+        var reach = Path.GetDirectoryName(imports)!.Replace('\\', '/');
+        if (reach.Length > 0 && path != reach && !path.StartsWith(reach + "/", StringComparison.Ordinal))
+        {
+            throw new CliException($"--path {options.Path} is outside {reach}, where {imports} gives components their usings. Give a folder in {reach}, or move _Imports.razor to the project's folder first, so it reaches every folder");
+        }
+
+        var paths = target.Paths.ToDictionary();
+        var named = options.Items.Select(name => ItemAddress.Parse(name).ToString()).ToHashSet();
+        foreach (var item in Registry.Resolve(shared.BuiltIns).Where(item => named.Contains(item.Name)))
+        {
+            Move(item.Name, item.Files.Select(file => TargetPath(project, target.Dir, target.Paths, item, file)), item.Files);
+        }
+        foreach (var item in shared.Items.Where(item => named.Contains(item.Address)))
+        {
+            // A file with a target has a place of its own.
+            var movable = item.Item.Files.Where(file => file.Target is null).ToArray();
+            if (movable.Length == 0)
+            {
+                throw NothingToMove(item.Address);
+            }
+            Move(item.Key, target.Files(item with { Item = item.Item with { Files = movable } }).Select(file => file.Relative), movable.Select(file => file.Path));
+        }
+        return paths;
+
+        void Move(string key, IEnumerable<string> now, IEnumerable<string> files)
+        {
+            var moved = files.Select(file => Join(path, SharedItem.FileName(file))).ToList();
+            var there = now.Where(file => project.Exists(file) && !moved.Contains(file)).ToList();
+            if (there.Count > 0)
+            {
+                throw new CliException($"{key} is in the project already ({string.Join(", ", there)}), and two copies wouldn't build. Delete it first, then add it with --path");
+            }
+            paths[key] = path;
+        }
+    }
+
+    private static CliException NothingToMove(string address) => new($"--path doesn't go with {address}: it has no files, or they say where they go");
 
     /// <summary>
     /// Says when a block's page will render statically: in an app whose pages choose their own render mode, a page without
@@ -610,8 +736,12 @@ internal static partial class Commands
     /// Where a registry file ("Button/Button.razor") goes: its component's folder in componentsDir. A file that
     /// an earlier version copied straight into componentsDir stays there, so it isn't duplicated in a folder.
     /// </summary>
-    private static string TargetPath(Project project, string dir, RegistryItem item, string file)
+    private static string TargetPath(Project project, string dir, IReadOnlyDictionary<string, string> paths, RegistryItem item, string file)
     {
+        if (paths.TryGetValue(item.Name, out var path))
+        {
+            return Join(path, Path.GetFileName(file));
+        }
         if (item.IsBlock)
         {
             return file == item.Page
@@ -621,6 +751,15 @@ internal static partial class Commands
         var flat = $"{dir}/{Path.GetFileName(file)}";
         return !project.Exists($"{dir}/{file}") && project.Exists(flat) ? flat : $"{dir}/{file}";
     }
+
+    /// <summary>
+    /// The file as it is where add --path put it: a block's parts take their folder's namespace, so in another folder they say
+    /// the one pages look in.
+    /// </summary>
+    private static string InNamespace(string content, Project project, string dir, IReadOnlyDictionary<string, string> paths, RegistryItem item, string file) =>
+        item.IsBlock && file != item.Page && paths.TryGetValue(item.Name, out var path) && path != PartsDirectory(dir)
+            ? SharedCode.Move(file, content, null, "", PartsNamespace(project, dir))
+            : content;
 
     /// <summary>
     /// Where a block's parts (LoginForm.razor) go: the folder componentsDir is in, as shadcn puts them in components/ beside
@@ -784,7 +923,7 @@ internal static partial class Commands
         var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
         var upstream = new Upstream(project, (string)config["componentsDir"]!, (string)config["namespace"]!, Styles.Pick((string?)config["style"]),
             Styles.PickMenuColor((string?)config["menuColor"]), Icons.Library((string?)config["iconLibrary"]), (bool?)config["rtl"] ?? false,
-            Theme.HasHeadingFont(Layout(project).Styles), version);
+            Theme.HasHeadingFont(Layout(project).Styles), ItemPaths(config), version);
 
         if (options.Items.Count > 0)
         {
@@ -1113,8 +1252,8 @@ internal static partial class Commands
     }
 
     /// <summary>
-    /// The copies of the blocks added (blazix.json's installed) that are still where add put them, outside componentsDir: the
-    /// migrations cover them too, unless they were given a path.
+    /// The copies of the blocks added (blazix.json's installed), and of components add --path put elsewhere, that are still
+    /// where add put them, outside componentsDir: the migrations cover them too, unless they were given a path.
     /// </summary>
     private static IEnumerable<string> BlockCopies(Project project, JsonObject config, Options options)
     {
@@ -1124,9 +1263,10 @@ internal static partial class Commands
         }
         var dir = (string)config["componentsDir"]!;
         var installed = config["installed"] as JsonObject ?? [];
+        var paths = ItemPaths(config);
         return Registry.All()
-            .Where(item => item.IsBlock && installed.ContainsKey(item.Name))
-            .SelectMany(item => item.Files.Select(file => TargetPath(project, dir, item, file)))
+            .Where(item => (item.IsBlock || paths.ContainsKey(item.Name)) && installed.ContainsKey(item.Name))
+            .SelectMany(item => item.Files.Select(file => TargetPath(project, dir, paths, item, file)))
             .Where(project.Exists)
             .Select(project.FullPath)
             .Distinct(StringComparer.OrdinalIgnoreCase);
@@ -1240,7 +1380,8 @@ internal static partial class Commands
 
     /// <summary>What add writes into a project: where each registry file goes, and how it's rendered there.</summary>
     private sealed record Upstream(
-        Project Project, string Dir, string Namespace, string Style, string MenuColor, string IconLibrary, bool Rtl, bool HeadingFont, string Version);
+        Project Project, string Dir, string Namespace, string Style, string MenuColor, string IconLibrary, bool Rtl, bool HeadingFont,
+        IReadOnlyDictionary<string, string> Paths, string Version);
 
     /// <summary>A registry item, and how each of its files compares with the project's copy.</summary>
     private sealed record ItemCheck(RegistryItem Item, List<FileCheck> Files)
@@ -1262,12 +1403,13 @@ internal static partial class Commands
 
     private static FileCheck CheckFile(Upstream upstream, RegistryItem item, string file)
     {
-        var relative = TargetPath(upstream.Project, upstream.Dir, item, file);
+        var relative = TargetPath(upstream.Project, upstream.Dir, upstream.Paths, item, file);
         if (!upstream.Project.Exists(relative))
         {
             return new FileCheck(relative, null);
         }
         var content = Render(file, upstream.Namespace, upstream.Style, upstream.MenuColor, upstream.IconLibrary, upstream.Rtl, upstream.HeadingFont, out _);
+        content = InNamespace(content, upstream.Project, upstream.Dir, upstream.Paths, item, file);
         return new FileCheck(relative, LineDiff.Compare(upstream.Project.ReadText(relative), content,
             $"{relative} (yours)", $"{relative} (blazix {upstream.Version})"));
     }
@@ -1328,5 +1470,7 @@ internal static partial class Commands
         Path.GetExtension(file) is ".razor" or ".cs" && !file.Replace(Path.DirectorySeparatorChar, '/').Split('/').Any(p => p is "bin" or "obj");
 
     private static void WriteConfig(string path, JsonObject config) =>
-        File.WriteAllText(path, config.ToJsonString(ConfigJson) + "\n");
+        File.WriteAllText(path, ConfigText(config));
+
+    private static string ConfigText(JsonObject config) => config.ToJsonString(ConfigJson) + "\n";
 }

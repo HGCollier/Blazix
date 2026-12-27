@@ -22,13 +22,16 @@ internal sealed partial class Project
     public string RootNamespace { get; }
     public string FilePath { get; }
 
+    /// <summary>Where writes go instead of the disk, when add only shows them. Shared with the host or client found from this project.</summary>
+    public Preview? Preview { get; set; }
+
     /// <summary>A Blazor WebAssembly project: a standalone app, or the .Client of a Blazor Web App (Auto/WebAssembly).</summary>
     public bool IsWebAssembly => WebAssemblySdk.IsMatch(File.ReadAllText(FilePath));
 
     /// <summary>The Blazor WebAssembly project this host references, if exactly one (a Blazor Web App's .Client).</summary>
     public Project? WebAssemblyClient()
     {
-        var clients = ProjectReferences().Where(File.Exists).Select(p => new Project(p)).Where(p => p.IsWebAssembly).ToList();
+        var clients = ProjectReferences().Where(File.Exists).Select(p => new Project(p) { Preview = Preview }).Where(p => p.IsWebAssembly).ToList();
         return clients is [var single] ? single : null;
     }
 
@@ -43,7 +46,7 @@ internal sealed partial class Project
         var candidates = System.IO.Directory.GetFiles(parent, "*.csproj")
             .Concat(System.IO.Directory.GetDirectories(parent).SelectMany(d => System.IO.Directory.GetFiles(d, "*.csproj")))
             .Where(p => !SamePath(p, FilePath))
-            .Select(p => new Project(Path.GetFullPath(p)))
+            .Select(p => new Project(Path.GetFullPath(p)) { Preview = Preview })
             .Where(p => p.ProjectReferences().Any(r => SamePath(r, FilePath)))
             .ToList();
         return candidates is [var single] ? single : null;
@@ -142,13 +145,29 @@ internal sealed partial class Project
         return char.IsDigit(cleaned[0]) ? "_" + cleaned : cleaned;
     }
 
-    public bool Exists(string relative) => File.Exists(Full(relative));
+    public bool Exists(string relative) => Preview?.Read(Full(relative)) is not null || File.Exists(Full(relative));
 
-    public string ReadText(string relative) => File.ReadAllText(Full(relative));
+    public string ReadText(string relative) => Preview?.Read(Full(relative)) ?? File.ReadAllText(Full(relative));
+
+    /// <summary>Writes a file that has the project's own content too: a stylesheet or settings with something added.</summary>
+    public void UpdateFile(string relative, string content)
+    {
+        if (Preview is null)
+        {
+            WriteFile(relative, content);
+            return;
+        }
+        Preview.Write(Full(relative), content, overwrite: true, merged: true);
+    }
 
     public void WriteFile(string relative, string content, bool overwrite = true)
     {
         var full = Full(relative);
+        if (Preview is not null)
+        {
+            Preview.Write(full, content, overwrite, merged: false);
+            return;
+        }
         if (File.Exists(full) && !overwrite)
         {
             Console.WriteLine($"  kept {relative} (already exists{(relative.EndsWith(".css") ? "" : "; --overwrite to replace, or dnx Blazix.Cli diff to compare")})");
@@ -265,7 +284,7 @@ internal sealed partial class Project
     public void AddRazorUsings(params string[] namespaces)
     {
         var imports = ImportsFile;
-        var text = File.Exists(imports) ? File.ReadAllText(imports) : "";
+        var text = Exists(imports) ? ReadText(imports) : "";
         var lines = text.Split('\n').Select(line => line.TrimEnd()).ToHashSet(StringComparer.Ordinal);
         var missing = namespaces.Where(n => !lines.Contains($"@using {n}")).ToList();
         if (missing.Count == 0)
@@ -273,7 +292,13 @@ internal sealed partial class Project
             return;
         }
         var prefix = text.Length == 0 || text.EndsWith('\n') ? "" : "\n";
-        File.AppendAllText(imports, prefix + string.Concat(missing.Select(n => $"@using {n}\n")));
+        var added = prefix + string.Concat(missing.Select(n => $"@using {n}\n"));
+        if (Preview is not null)
+        {
+            Preview.Write(imports, text + added, overwrite: true, merged: true);
+            return;
+        }
+        File.AppendAllText(imports, added);
         Console.WriteLine($"  added @using {string.Join(", ", missing)} to {Path.GetRelativePath(Directory, imports)}");
     }
 
@@ -286,6 +311,11 @@ internal sealed partial class Project
             """, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         if (reference.IsMatch(File.ReadAllText(FilePath)))
         {
+            return;
+        }
+        if (Preview is not null)
+        {
+            Preview.AddPackage(id, version);
             return;
         }
         Console.WriteLine($"  adding package {(version is null ? id : $"{id} {version}")}...");
