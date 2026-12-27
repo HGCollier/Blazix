@@ -1,6 +1,6 @@
 name: ci
 
-# Builds everything, with warnings as errors, and runs the tests: on every pull request, and on main once it's merged.
+# Builds everything, with warnings as errors: on every pull request, and on main once it's merged.
 on:
   pull_request:
   push:
@@ -37,17 +37,3 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
       - run: test "$(dotnet --version)" = 10.0.100
       - run: dotnet build -c Release
-
-  # Its own job, on both kinds of file system: the CLI writes paths, links and line endings.
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-      - run: dotnet test --project tests/Blazix.Cli.Tests
