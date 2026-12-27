@@ -42,8 +42,6 @@ src/
   Blazix.Icons.Lucide/ …     → NuGet libraries, one per icon set (Lucide, Tabler, Hugeicons, Phosphor, Remixicon,
                                FontAwesome), generated on build by Blazix.Icons.Set.targets
   Blazix.Icons.Generator/    reads each set's npm tarball (no Node): the set packages' icons, RegistryIcons.g.cs
-tests/
-  Blazix.Cli.Tests/          the CLI's tests (xUnit): `dotnet test --project tests/Blazix.Cli.Tests`, no network needed
 docs/
   Blazix.Docs/               the docs site's host (run this): prerendering, Tailwind, static files
   Blazix.Docs.Client/        the docs site on WebAssembly: pages and examples
@@ -139,12 +137,12 @@ Push a tag like `v0.2.0` and [`.github/workflows/release.yml`](.github/workflows
 Each release's notes are a file in `docs/Blazix.Docs.Client/Changelog`, named after the version, which the [changelog](https://blazix-ui.com/docs/changelog) and its RSS feed read. Add it in the pull request that changes the version, then give the GitHub release the same notes, without the first lines (the title, date and description):
 
 ```bash
-tail -n +7 docs/Blazix.Docs.Client/Changelog/0.12.0.md | gh release create v0.12.0 --verify-tag --title v0.12.0 --notes-file -
+tail -n +7 docs/Blazix.Docs.Client/Changelog/0.13.0.md | gh release create v0.13.0 --verify-tag --title v0.13.0 --notes-file -
 ```
 
 ## Not done yet
 
 - **The components built on third-party libraries**: Sonner (Toast covers it) and Code Block's Markdown example (it needs Streamdown), and primitives for those libraries.
-- **Automated tests.** Browser checks of every primitive (keyboard, focus, ARIA, state sync, animations) and of the docs site ran while building this, but only the CLI has tests in the repo. bUnit for ARIA output and state, and Playwright for .NET for keyboard, focus and positioning, would need no Node.
+- **Automated tests.** Browser checks of every primitive (keyboard, focus, ARIA, state sync, animations) and of the docs site ran while building this, but they aren't in the repo yet. bUnit for ARIA output and state, and Playwright for .NET for keyboard, focus and positioning, would need no Node.
 - **Interactive Auto: what's untested.** Auto was checked by hand in Chromium and Firefox in apps from `dotnet new blazor --interactivity Auto`, with per-page and global (`--all-interactive`) interactivity and a trimmed Release publish. The checks covered the first load on Server, reloads on WebAssembly, navigating with a popup open, and a Server island over a WebAssembly page. Not covered: AOT in an Auto app (CI compiles the docs ahead of time for WebAssembly, but nothing runs that build), Safari, reconnecting a circuit after a long disconnect, and a server with several instances behind a load balancer.
 - **Platforms.** Tested on Windows x64. Tailwind asset names for macOS and Linux follow the release naming. Alpine/musl needs `<TailwindExecutable>`.

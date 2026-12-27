@@ -143,13 +143,11 @@ internal sealed class SharedPlan
         JsonObject? json;
         try
         {
-            json = JsonNode.Parse(text) as JsonObject;
-            // A key given twice throws only once the object is read.
-            _ = json?.Count;
+            json = SharedItem.Parse(text) as JsonObject;
         }
-        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        catch (JsonException ex)
         {
-            throw new CliException($"{address} isn't a registry item: it isn't JSON");
+            throw new CliException($"{address} isn't a registry item: it isn't JSON blazix can read ({Terminal.Clean(ex.Message)})");
         }
         if (json is null || (json["name"] is null && json["type"] is null))
         {

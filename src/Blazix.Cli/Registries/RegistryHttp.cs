@@ -12,12 +12,7 @@ internal static class RegistryHttp
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    /// <summary>The tests' own responses, instead of the network.</summary>
-    internal static HttpMessageHandler? Handler { get; set; }
-
-    private static readonly Lazy<HttpClient> Network = new(() => Client(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }));
-
-    private static HttpClient Client(HttpMessageHandler handler) => new(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
+    private static readonly HttpClient Client = new(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(30) };
 
     /// <summary>The text at the URL. A response that isn't a success throws <see cref="RegistryHttpException"/>.</summary>
     public static string Get(Uri url, string accept)
@@ -29,14 +24,18 @@ internal static class RegistryHttp
         var shown = new ItemAddress.Url(url).ToString();
         try
         {
-            var client = Handler is { } handler ? Client(handler) : Network.Value;
-            using var response = client.Send(request, HttpCompletionOption.ResponseHeadersRead);
+            using var response = Client.Send(request, HttpCompletionOption.ResponseHeadersRead);
             var text = StrictUtf8.GetString(ReadBody(response, shown)).TrimStart('\uFEFF');
             return response.IsSuccessStatusCode ? text : throw new RegistryHttpException(response.StatusCode, Explain(response.StatusCode, shown, text));
         }
         catch (HttpRequestException ex)
         {
             throw new CliException($"couldn't reach {shown}: {ex.Message}");
+        }
+        catch (IOException ex)
+        {
+            // The connection broke partway through the answer.
+            throw new CliException($"couldn't read all of {shown}: {ex.Message}");
         }
         catch (OperationCanceledException)
         {

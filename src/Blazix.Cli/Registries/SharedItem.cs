@@ -38,6 +38,12 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
 
     private static readonly string[] Placeholders = ["@ui/", "@components/", "@lib/", "@pages/"];
 
+    // Otherwise a key given twice throws only once its object is read, wherever that is.
+    private static readonly JsonDocumentOptions NoDuplicates = new() { AllowDuplicateProperties = false };
+
+    /// <summary>A registry's JSON. It throws <see cref="JsonException"/> for a key given twice too.</summary>
+    public static JsonNode? Parse(string text) => JsonNode.Parse(text, documentOptions: NoDuplicates);
+
     /// <summary>
     /// Whether it's only files with a target of their own (an .editorconfig, AGENTS.md), which go into any folder: no
     /// blazix.json needed.
@@ -70,6 +76,10 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
         else if (!IsName(name))
         {
             Fail($"\"{name}\" can't be a name", "Use letters, digits, dots, dashes and underscores, with / between folders.");
+        }
+        else if (authoring && name.Equals("registry", StringComparison.OrdinalIgnoreCase))
+        {
+            Fail($"\"{name}\" can't be a name", "build writes the registry's own list to registry.json, where this item would go.");
         }
 
         var type = Text(json, "type", Fail);

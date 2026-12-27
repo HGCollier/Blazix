@@ -122,7 +122,8 @@ internal sealed class RegistrySource
     private readonly bool _authoring;
     private bool _listing;
     private readonly Dictionary<string, string> _includedFrom = [];
-    private readonly Dictionary<string, string> _names = [];
+    // Whatever the case: build writes a file for each, and Windows and macOS would make two of them one.
+    private readonly Dictionary<string, string> _names = new(StringComparer.OrdinalIgnoreCase);
 
     private RegistrySource(RegistryFiles files, bool authoring) => (_files, _authoring) = (files, authoring);
 
@@ -220,15 +221,13 @@ internal sealed class RegistrySource
     {
         try
         {
-            if (JsonNode.Parse(text) is JsonObject json)
+            if (SharedItem.Parse(text) is JsonObject json)
             {
-                // A key given twice throws only once the object is read.
-                _ = json.Count;
                 return json;
             }
             report("it isn't a JSON object", null);
         }
-        catch (Exception ex) when (ex is System.Text.Json.JsonException or ArgumentException)
+        catch (System.Text.Json.JsonException ex)
         {
             report($"it isn't valid JSON: {ex.Message}", null);
         }
