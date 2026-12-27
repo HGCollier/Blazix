@@ -2,6 +2,7 @@ using System.Reflection;
 using Blazix.Cli;
 
 // blazix: copies styled components into a Blazor project.
+//   init --name <name>   create a Blazor app and set it up (create does the same)
 //   init                 set up Tailwind (no Node), theme tokens, Blazix.Primitives, the icon package and usings
 //   apply <preset>       restyle the project with a preset from https://blazix-ui.com/create
 //   preset <command>     what a preset code picks, the project's own code, and the create page's URL for one
@@ -24,7 +25,7 @@ try
 {
     return args switch
     {
-        ["init", .. var rest] => Commands.Init(Options.Parse(rest), version),
+        ["init" or "create", .. var rest] => Commands.Init(Options.Parse(rest), version),
         ["apply", .. var rest] => Commands.Apply(Options.Parse(rest), version),
         ["preset", "decode", .. var rest] => Commands.PresetDecode(Options.Parse(rest)),
         ["preset", "resolve" or "info", .. var rest] => Commands.PresetResolve(Options.Parse(rest)),

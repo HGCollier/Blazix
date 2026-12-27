@@ -10,15 +10,18 @@ namespace Blazix.Cli;
 /// </summary>
 internal static partial class Bootstrap
 {
+    /// <summary>What says an app.css is the templates': the full one has Bootstrap's buttons, and --empty's only its form rules.</summary>
+    private static readonly string[] TemplateMarks = [".btn-primary", ".form-floating > .form-control-plaintext"];
+
     /// <summary>
     /// The template's <c>app.css</c> without its rules for Bootstrap and the controls the components style: the link color,
     /// <c>.btn-*</c>, <c>.form-*</c>, the validation outlines, the font and <c>code</c>'s color. The rest stays: the error UI,
     /// the error boundary, WebAssembly's loading progress. <paramref name="removed"/> gets the selectors taken out. A file
-    /// that isn't the template's (no <c>.btn-primary</c>) comes back as it is.
+    /// that isn't the template's (none of <see cref="TemplateMarks"/>) comes back as it is.
     /// </summary>
     public static string StripTemplateRules(string css, List<string> removed)
     {
-        if (!css.Contains(".btn-primary", StringComparison.Ordinal))
+        if (!TemplateMarks.Any(mark => css.Contains(mark, StringComparison.Ordinal)))
         {
             return css;
         }

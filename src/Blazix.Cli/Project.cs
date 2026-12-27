@@ -122,7 +122,7 @@ internal sealed partial class Project
     {
         [var single] => single,
         [] => ProjectInSolutionFolder(directory)
-              ?? throw new CliException("no .csproj in this folder. Run inside your Blazor project or pass --project."),
+              ?? throw new CliException("no .csproj in this folder. Run inside your Blazor project, pass --project, or create an app with init --name MyApp."),
         _ => throw new CliException("several .csproj files here. Pass --project <path>."),
     };
 
@@ -309,16 +309,33 @@ internal sealed partial class Project
             }
             // Only a solution of this project's: the nearest one could be someone else's.
             var mine = solutions.Where(file => File.ReadAllText(file).Contains(Path.GetFileName(FilePath), StringComparison.OrdinalIgnoreCase)).ToList();
-            if (mine is not [var solution] || File.ReadAllText(solution).Contains(Path.GetFileName(other.FilePath), StringComparison.OrdinalIgnoreCase))
+            if (mine is [var solution])
             {
-                return;
+                other.AddTo(solution);
             }
-            var (added, output) = RunDotnet("sln", solution, "add", other.FilePath);
-            Console.WriteLine(added
-                ? $"  added {other.Name} to {Path.GetFileName(solution)}"
-                : $"  ! couldn't add {other.Name} to {Path.GetFileName(solution)}; add it yourself\n{output}");
             return;
         }
+    }
+
+    /// <summary>Adds this project to the solution in a folder, if it has exactly one.</summary>
+    public void AddToSolutionIn(string folder)
+    {
+        if (System.IO.Directory.GetFiles(folder, "*.sln").Concat(System.IO.Directory.GetFiles(folder, "*.slnx")).ToList() is [var solution])
+        {
+            AddTo(solution);
+        }
+    }
+
+    private void AddTo(string solution)
+    {
+        if (File.ReadAllText(solution).Contains(Path.GetFileName(FilePath), StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        var (added, output) = RunDotnet("sln", solution, "add", FilePath);
+        Console.WriteLine(added
+            ? $"  added {Name} to {Path.GetFileName(solution)}"
+            : $"  ! couldn't add {Name} to {Path.GetFileName(solution)}; add it yourself\n{output}");
     }
 
     public void AddImport(string targetsFile)
@@ -446,7 +463,7 @@ internal sealed partial class Project
     }
 
     /// <summary>Runs dotnet, and says whether it worked and, when it didn't, what it printed.</summary>
-    private static (bool Succeeded, string Output) RunDotnet(params string[] arguments)
+    public static (bool Succeeded, string Output) RunDotnet(params string[] arguments)
     {
         if (FindDotnet() is not { } dotnet)
         {

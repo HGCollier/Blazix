@@ -18,6 +18,9 @@
     <CliCommand Args="init --preset b2fA" />
     <p>With several apps, <code>--library</code> puts the components and the theme in a class library they share. See <a href="/docs/class-library">Class Library</a>.</p>
     <CliCommand Args="init --library ../Acme.UI" />
+    <p>To create an app, pass <code>--name</code>, with <code>--template</code> for its kind. <code>create</code> is another name for <code>init</code>, as in shadcn&apos;s CLI.</p>
+    <CliCommand Args="init --name MyApp --template auto" />
+    <p>It runs <code>dotnet new</code> in the current folder, sets the app up, and adds the <code>Button</code>. Every page is interactive. It adds the app to the folder&apos;s solution, if there is one.</p>
     <p>Running <code>init</code> again updates the build files and the vendored CSS. It never overwrites <code>Styles/theme.css</code> or <code>Styles/app.css</code>, which are yours, so it refuses the theme options once <code>Styles/theme.css</code> exists. To pick again, run <code>apply</code>, or delete <code>Styles/theme.css</code> and <code>Styles/Fonts</code> first.</p>
 
     <DocsHeading Title="apply" />
@@ -138,6 +141,9 @@
 
         Options:
           -p, --project <path>   the project to set up, when the folder has more than one
+          -n, --name <name>      create an app with this name, in a folder of its own
+          -t, --template <name>  the kind of app to create (default: server)
+                                 server, webassembly, auto, or standalone (WebAssembly with no server)
           --library <path>       share components between apps: the Razor class library to put them
                                  in, or a new folder to create one in
           --dir <folder>         where components go (default: "Components/UI", or "Components" in a library)

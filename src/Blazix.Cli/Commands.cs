@@ -11,6 +11,7 @@ internal static partial class Commands
         blazix — copy Blazix components into your Blazor project as source you own.
 
         Usage:
+          blazix init --name <name> [--template server|webassembly|auto|standalone] [init's other options]
           blazix init [--project <path>] [--library <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <name>]
                       [--skip-package] [--keep-bootstrap] [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>]
                       [--font <name>] [--font-heading <name>] [--menu-accent subtle|bold] [--menu-color <name>] [--pointer]
@@ -29,6 +30,10 @@ internal static partial class Commands
           blazix registry validate [registry.json | owner/repo]
           blazix migrate rtl [path] [--project <path>] [--yes]
           blazix migrate icons [path] [--from <name>] [--to <name>] [--yes] [--project <path>]
+
+        --name creates a Blazor app in a folder of that name, sets it up and adds the button. --template picks its kind, from
+        dotnet new's: server (the default), webassembly, auto, or standalone (WebAssembly with no server). create is another
+        name for init.
 
         --library puts the components and the theme in a Razor class library, which several apps can share: a project, its
         folder, or a new folder to create one in. Run init --library in each app, then add in any of them: components go in the
@@ -110,6 +115,18 @@ internal static partial class Commands
     private static readonly JsonSerializerOptions ConfigJson = new() { WriteIndented = true };
 
     public static int Init(Options options, string version)
+    {
+        if (options.Name is not null)
+        {
+            return InitNew(options, version);
+        }
+        return options.Template is null
+            ? SetUp(options, version)
+            : throw new CliException("--template picks the kind of app to create: pass --name too");
+    }
+
+    /// <param name="isNew">Whether init just created the app, and says what's next itself.</param>
+    private static int SetUp(Options options, string version, bool isNew = false)
     {
         var target = Project.Find(options.Project);
         if (options.Library is not null && target.IsSharedLibrary)
@@ -312,6 +329,10 @@ internal static partial class Commands
             }
         }
 
+        if (isNew)
+        {
+            return 0;
+        }
         if (workspace.IsLibraryAlone)
         {
             Console.WriteLine($"""
