@@ -38,6 +38,11 @@ internal static class RegistryHttp
         {
             throw new CliException($"couldn't reach {shown}: {ex.Message}");
         }
+        catch (IOException ex)
+        {
+            // The connection broke partway through the answer.
+            throw new CliException($"couldn't read all of {shown}: {ex.Message}");
+        }
         catch (OperationCanceledException)
         {
             throw new CliException($"{shown} took too long to answer");
