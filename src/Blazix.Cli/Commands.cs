@@ -83,7 +83,8 @@ internal static partial class Commands
 
         registry add gives a registry a name in blazix.json, so its items have short addresses: after
         registry add @acme=https://acme.com/r/{name}.json, add @acme/date-field fetches https://acme.com/r/date-field.json.
-        {style} in the URL is the project's style. @blazix is Blazix's own.
+        {style} in the URL is the project's style. @blazix is Blazix's own. With dnx, put -- before a command with an @:
+        dnx Blazix.Cli -- add @acme/date-field
 
         build makes a registry of your own: it reads a registry.json and writes a JSON file for each item, for any static
         host. registry validate lists every problem in one, or in a GitHub repository's. See
@@ -810,7 +811,7 @@ internal static partial class Commands
         {
             // An address (acme/ui/date-field) is another registry's, which comparing would mean fetching.
             Console.WriteLine(name.Contains('/') || name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
-                ? $"  {name}: from another registry. Compare it with: dnx Blazix.Cli diff {name}"
+                ? $"  {name}: from another registry. Compare it with: {Dnx.Command($"diff {name}")}"
                 : $"  {name,-16} not in blazix {upstream.Version}, so it can't be compared");
         }
         if (added.Any(check => !check.Matches))

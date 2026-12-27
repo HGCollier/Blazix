@@ -50,5 +50,5 @@ internal sealed class DocsConfig
 
     /// <summary>A CLI command ("add button") as the chosen runner writes it.</summary>
     public static string Command(string runner, string args) =>
-        runner == "dotnet" ? $"dotnet blazix {args}" : $"dnx Blazix.Cli {args}";
+        runner == "dotnet" ? $"dotnet blazix {args}" : $"dnx Blazix.Cli {(args.Contains(" @", StringComparison.Ordinal) ? "-- " : "")}{args}";
 }

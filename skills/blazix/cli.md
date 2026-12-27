@@ -2,6 +2,8 @@
 
 `Blazix.Cli` is a .NET tool. `dnx -y Blazix.Cli <command>` runs the latest without installing it (`-y` skips the
 download prompt). A repo that pins a version has it in `.config/dotnet-tools.json`: run `dotnet blazix <command>` there.
+With an argument that starts with `@`, `dnx` needs `--` before the command (`dnx -y Blazix.Cli -- add @acme/date-field`), and
+`dotnet blazix` must not have it. In PowerShell, quote it too: `'@acme/date-field'`.
 Every command takes `-p, --project <path>` for a folder with several projects. Full docs: https://blazix-ui.com/docs/cli
 
 ## Contents
@@ -119,7 +121,7 @@ An existing file is kept unless `--overwrite` is passed, which replaces the user
 dnx -y Blazix.Cli add acme/ui/date-field#v1.0.0            # a GitHub repository with a registry.json, at a tag, branch or commit
 dnx -y Blazix.Cli add https://acme.com/r/date-field.json   # a URL
 dnx -y Blazix.Cli add ./date-field.json                    # a file
-dnx -y Blazix.Cli add @acme/date-field                     # a registry named in blazix.json's "registries"
+dnx -y Blazix.Cli -- add @acme/date-field                     # a registry named in blazix.json's "registries"
 ```
 
 It's someone else's code, and `add` doesn't ask before it writes: only add from a registry the user named, and tell them
@@ -131,7 +133,7 @@ what it wrote. `diff` takes the same addresses. shadcn's own and other React reg
 ## build, registry add, registry validate
 
 ```bash
-dnx -y Blazix.Cli registry add @acme=https://acme.com/r/{name}.json   # name a registry in blazix.json: add @acme/date-field
+dnx -y Blazix.Cli -- registry add @acme=https://acme.com/r/{name}.json   # name a registry in blazix.json: add @acme/date-field
 dnx -y Blazix.Cli registry validate [registry.json | owner/repo]   # every problem at once; exits 1 if there are any
 dnx -y Blazix.Cli build [registry.json] [--output wwwroot/r]       # a JSON file per item, for a static host
 ```
