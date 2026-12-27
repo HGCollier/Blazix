@@ -3,11 +3,12 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.AI;
 
-namespace Blazix.Docs.RheaExamples;
+namespace Blazix.Helpers;
 
 /// <summary>
-/// A scripted conversation for the chat examples, like <c>createChat</c> from @shadcn/helpers: chain the turns, read
-/// them back with <see cref="Get"/>, and play them with a <see cref="ChatSession"/>.
+/// A scripted conversation, to build, demo and test chat interfaces without a model, like <c>createChat</c> from
+/// @shadcn/helpers: chain the turns, read them back with <see cref="Get"/>, and play them with a
+/// <see cref="ChatSession"/>, or with <see cref="Client"/> anywhere an <see cref="IChatClient"/> goes.
 /// <para>
 /// Only the model and the tools' work are scripted. The replies come through Microsoft.Extensions.AI's
 /// <see cref="FunctionInvokingChatClient"/>, so they're the messages a real model's replies are: reasoning and text a
@@ -22,20 +23,10 @@ public sealed partial class ScriptedChat
     private int _sleep;
     private int _messageCount;
 
-    /// <summary>The conversation the message scroller's demo, streaming and previous-context examples share.</summary>
-    public static ScriptedChat ScrollBehavior { get; } = new ScriptedChat()
-        .User("I'm building a chat for our app and the scroll behavior is driving me nuts. Every time the AI streams a reply, the whole thread jumps around.")
-        .Sleep(1000)
-        .Assistant("That's the classic streaming scroll problem. Wrap your message list in `MessageScroller` and turn on `autoScroll` — the viewport pins to the bottom as tokens arrive, so users always see the latest text land in place.\n\nThe important part: it only auto-scrolls while the reader is already at the bottom. The moment they scroll up to read something earlier, auto-scroll backs off and their position is preserved. You get smooth streaming without fighting the user's intent.")
-        .User("Okay, but when someone sends a new message the view still feels jarring — like the whole conversation reloads from the top.")
-        .Sleep(1000)
-        .Assistant("MessageScrollerItem fixes that with turn anchoring. Set `scrollAnchor` on the turn that should settle near the top instead of blindly snapping to the document bottom.\n\nIt also leaves a small peek of the previous exchange visible above the anchor, so context isn't lost. The reply starts in view without that disorienting jump you get from a plain overflow container.")
-        .User("And if they've scrolled up to re-read an older answer? I don't want to yank them back down.")
-        .Sleep(1000)
-        .Assistant("You won't. Auto-scroll only runs when the viewport is already pinned to the bottom, so scrolling up is a deliberate opt-out — their place in the thread stays put even as new tokens keep arriving below.\n\nWhen there is content they haven't seen yet, `MessageScrollerButton` appears at the bottom of the viewport. One tap jumps them back to the newest message and re-engages auto-scroll. Same pattern as Slack or iMessage: quiet when you're caught up, helpful when you're not.")
-        .User("Last one — does this work with assistive tech?")
-        .Sleep(1000)
-        .Assistant("`MessageScrollerContent` sets `role=\"log\"` and `aria-relevant=\"additions\"` by default, so screen readers announce new messages as they stream in.\n\nThe scroll button is a real `<button>` with an sr-only label, and it's removed from the tab order when you're already at the bottom — no ghost focus stops.");
+    private readonly IReadOnlyList<ChatMessage> _existing;
+
+    /// <summary>A script that starts from scratch, or goes on from <paramref name="messages"/>, such as a saved conversation.</summary>
+    public ScriptedChat(IEnumerable<ChatMessage>? messages = null) => _existing = [.. messages ?? []];
 
     /// <summary>A message from the person, with any files attached to it.</summary>
     public ScriptedChat User(string text, string? id = null, IEnumerable<AIContent>? files = null)
@@ -76,6 +67,9 @@ public sealed partial class ScriptedChat
         return this;
     }
 
+    /// <summary>A reply that fails before its first word, with <paramref name="message"/>. See <see cref="ScriptWriter.Error"/>.</summary>
+    public ScriptedChat Error(string message) => Assistant(writer => writer.Error(message));
+
     /// <summary>Waits before the next reply starts streaming, while the chat is <see cref="ChatStatus.Submitted"/>.</summary>
     public ScriptedChat Sleep(int delayMs)
     {
@@ -85,12 +79,13 @@ public sealed partial class ScriptedChat
 
     /// <summary>
     /// The messages of the first <paramref name="turns"/> turns, or of all of them, as they read once each reply has
-    /// finished. A reply that calls a tool is several messages: the assistant's with the call, a
-    /// <see cref="ChatRole.Tool"/> message with the result, and the assistant's next one.
+    /// finished, after any messages the script goes on from. A reply that calls a tool is several messages: the
+    /// assistant's with the call, a <see cref="ChatRole.Tool"/> message with the result, and the assistant's next one.
+    /// A reply that fails keeps what it streamed before that.
     /// </summary>
     public IReadOnlyList<ChatMessage> Get(int? turns = null)
     {
-        var messages = new List<ChatMessage>();
+        var messages = new List<ChatMessage>(_existing);
         foreach (var turn in _turns.Take(turns ?? _turns.Count))
         {
             switch (turn)
@@ -108,8 +103,17 @@ public sealed partial class ScriptedChat
                     {
                         var step = assistant.Steps[index];
                         var messageId = assistant.StepMessageId(index);
-                        updates.Add(Start(messageId));
-                        updates.AddRange(step.Events.SelectMany(e => e.Updates(messageId)));
+                        var streamed = step.Events.TakeWhile(e => e is not ErrorEvent).ToList();
+                        var fails = streamed.Count < step.Events.Count;
+                        if (!fails || streamed.Count > 0)
+                        {
+                            updates.Add(Start(messageId));
+                        }
+                        updates.AddRange(streamed.SelectMany(e => e.Updates(messageId)));
+                        if (fails)
+                        {
+                            break;
+                        }
                         if (step.Call is not { } call)
                         {
                             continue;
@@ -126,7 +130,7 @@ public sealed partial class ScriptedChat
 
     /// <summary>The script's next message from the person after <paramref name="messages"/>, or null at the end.</summary>
     public ChatMessage? Next(IReadOnlyList<ChatMessage> messages) =>
-        _turns.OfType<UserTurn>().ElementAtOrDefault(messages.Count(StartsTurn))?.ToMessage();
+        _turns.OfType<UserTurn>().ElementAtOrDefault(messages.Count(StartsTurn) - _existing.Count(StartsTurn))?.ToMessage();
 
     /// <summary>
     /// The client that plays the script's replies: a scripted model behind a <see cref="FunctionInvokingChatClient"/>
@@ -150,10 +154,6 @@ public sealed partial class ScriptedChat
             .UseFunctionInvocation()
             .Build();
     }
-
-    /// <summary>The paragraphs of a message, as the examples render them.</summary>
-    public static IEnumerable<string> Paragraphs(string text) =>
-        ParagraphBreak().Split(text).Select(p => p.Trim()).Where(p => p.Length > 0);
 
     /// <summary>Whether the person wrote a message, rather than only answering an approval request with it.</summary>
     internal static bool StartsTurn(ChatMessage message) =>
@@ -181,9 +181,6 @@ public sealed partial class ScriptedChat
 
     /// <summary>The first update of a message: it exists before its first word, as a real model's does.</summary>
     private static ChatResponseUpdate Start(string messageId) => new() { Role = ChatRole.Assistant, MessageId = messageId };
-
-    [GeneratedRegex(@"\n\s*\n")]
-    private static partial Regex ParagraphBreak();
 
     /// <summary>A word and the whitespace after it, the way <c>splitTextDeltas</c> in @shadcn/helpers splits text.</summary>
     [GeneratedRegex(@"\S+\s*")]
@@ -224,7 +221,7 @@ public sealed partial class ScriptedChat
             var history = messages.ToList();
             var start = history.FindLastIndex(StartsTurn);
             var results = history.Skip(start + 1).SelectMany(m => m.Contents).OfType<FunctionResultContent>().ToList();
-            var turn = script.ReplyTo(history.Count(StartsTurn) - 1);
+            var turn = script.ReplyTo(history.Count(StartsTurn) - script._existing.Count(StartsTurn) - 1);
             var steps = turn?.Steps ?? (fallback is null ? [] : [new ScriptStep { Events = { new TextEvent(fallback, null) } }]);
             var messageId = turn?.StepMessageId(results.Count) ?? $"fallback-{++_fallbacks}";
 
@@ -248,9 +245,16 @@ public sealed partial class ScriptedChat
             {
                 await Task.Delay(turn.Sleep, cancellationToken);
             }
-            yield return Start(messageId);
+            if (step.Events is not [ErrorEvent, ..])
+            {
+                yield return Start(messageId);
+            }
             foreach (var scriptEvent in step.Events)
             {
+                if (scriptEvent is ErrorEvent error)
+                {
+                    throw new ScriptedChatException(error.Message);
+                }
                 if (scriptEvent is SleepEvent sleep)
                 {
                     await Task.Delay(sleep.DelayMs, cancellationToken);
@@ -339,7 +343,7 @@ public sealed class ScriptWriter
         }
     }
 
-    /// <summary>Text that streams a word at a time, <paramref name="delayMs"/> apart (by default, the client's delay).</summary>
+    /// <summary>Text that streams a word at a time, <paramref name="delayMs"/> apart (by default, the client's delay; 0 for no delay).</summary>
     public ScriptWriter Text(string text, int? delayMs = null) => Add(new TextEvent(text, delayMs));
 
     /// <summary>Reasoning that streams a word at a time, as <see cref="TextReasoningContent"/>.</summary>
@@ -347,6 +351,13 @@ public sealed class ScriptWriter
 
     /// <summary>Waits before what comes next, while the chat is <see cref="ChatStatus.Streaming"/>.</summary>
     public ScriptWriter Sleep(int delayMs) => Add(new SleepEvent(delayMs));
+
+    /// <summary>
+    /// The reply fails here, as when a provider goes down: what streamed before it stays, and the client throws a
+    /// <see cref="ScriptedChatException"/> with <paramref name="message"/>. For a tool that fails, see
+    /// <see cref="ScriptedToolCall.Error"/>.
+    /// </summary>
+    public ScriptWriter Error(string message) => Add(new ErrorEvent(message));
 
     /// <summary>A content of your own type, such as the plan an agent keeps: what the AI SDK calls a data part.</summary>
     public ScriptWriter Content(AIContent content) => Add(new ContentEvent(content));
@@ -465,6 +476,11 @@ internal sealed record SleepEvent(int DelayMs) : IScriptEvent
     public IEnumerable<ChatResponseUpdate> Updates(string messageId) => [];
 }
 
+internal sealed record ErrorEvent(string Message) : IScriptEvent
+{
+    public IEnumerable<ChatResponseUpdate> Updates(string messageId) => [];
+}
+
 internal sealed record ContentEvent(AIContent Content) : IScriptEvent
 {
     public IEnumerable<ChatResponseUpdate> Updates(string messageId) =>
@@ -492,3 +508,6 @@ internal sealed record ReasoningEvent(string Text, int? DelayMs) : WordsEvent(Te
 {
     protected override AIContent Delta(string text) => new TextReasoningContent(text);
 }
+
+/// <summary>The error a script's reply fails with. See <see cref="ScriptWriter.Error"/>.</summary>
+public sealed class ScriptedChatException(string message) : Exception(message);

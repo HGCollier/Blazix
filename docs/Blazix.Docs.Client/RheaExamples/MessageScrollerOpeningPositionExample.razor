@@ -1,3 +1,4 @@
+@using Blazix.Helpers
 @using Microsoft.Extensions.AI
 
 <div class="relative flex flex-col gap-4">
@@ -18,7 +19,7 @@
                                         <MessageContent>
                                             <Bubble Variant="@(message.Role == ChatRole.User ? BubbleVariant.Muted : BubbleVariant.Ghost)">
                                                 <BubbleContent Class="space-y-2">
-                                                    @foreach (var paragraph in ScriptedChat.Paragraphs(message.Text))
+                                                    @foreach (var paragraph in ChatScripts.Paragraphs(message.Text))
                                                     {
                                                         <p class="whitespace-pre-wrap">@paragraph</p>
                                                     }

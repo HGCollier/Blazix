@@ -144,8 +144,6 @@
         <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly"/>
         <!-- For the FluentValidation form guide's examples. -->
         <PackageReference Include="FluentValidation"/>
-        <!-- For the AI Elements examples, which render Microsoft.Extensions.AI messages. -->
-        <PackageReference Include="Microsoft.Extensions.AI"/>
         <!-- For the changelog, whose release notes are Markdown. -->
         <PackageReference Include="Markdig"/>
     </ItemGroup>
@@ -153,6 +151,8 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\Blazix.Primitives\Blazix.Primitives.csproj"/>
         <ProjectReference Include="..\..\src\Blazix.Charts\Blazix.Charts.csproj"/>
+        <!-- The scripted chats the AI Elements examples stream, with Microsoft.Extensions.AI, whose messages they render. -->
+        <ProjectReference Include="..\..\src\Blazix.Helpers\Blazix.Helpers.csproj"/>
         <!-- The registry as `add` copies it in the nova style, which most pages and examples render. -->
         <ProjectReference Include="..\Blazix.Registry.Nova\Blazix.Registry.Nova.csproj"/>
         <!-- The icons in the examples and the site, as an app writes them: <Icon Data="LucideIcons.ChevronRight" />. -->

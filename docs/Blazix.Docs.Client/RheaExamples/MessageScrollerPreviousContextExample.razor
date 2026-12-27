@@ -1,3 +1,5 @@
+@using Blazix.Helpers
+
 <MessageScrollerProvider @key="_demoKey" ScrollMargin="24" ScrollPreviousItemPeek="_peek">
     <div class="relative flex flex-col gap-4">
         <Card Class="mx-auto h-140 w-full max-w-sm gap-0">
@@ -49,7 +51,7 @@
 
 @code {
     private const int DefaultPeek = 64;
-    private readonly ChatSession _chat = new(ScriptedChat.ScrollBehavior, 2, 35);
+    private readonly ChatSession _chat = new(ChatScripts.ScrollBehavior, 2, 35);
     private int _demoKey;
     private int _peek = DefaultPeek;
 

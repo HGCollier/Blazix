@@ -6,7 +6,7 @@
         <MessageContent>
             <Bubble Variant="@(IsUser ? UserVariant : AssistantVariant)">
                 <BubbleContent Class="space-y-2">
-                    @foreach (var paragraph in ScriptedChat.Paragraphs(Message.Text))
+                    @foreach (var paragraph in ChatScripts.Paragraphs(Message.Text))
                     {
                         <p class="whitespace-pre-wrap">@paragraph</p>
                     }

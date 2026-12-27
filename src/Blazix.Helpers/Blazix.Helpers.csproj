@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+      What shadcn's @shadcn/helpers is to the AI SDK, for Microsoft.Extensions.AI: scripted conversations to build, demo
+      and test chat interfaces without a model. No UI and no Blazor in it, so tests and other hosts can use it too.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+
+        <IsPackable>true</IsPackable>
+        <PackageId>Blazix.Helpers</PackageId>
+        <Description>Scripted conversations for Microsoft.Extensions.AI: build, demo and test chat interfaces with streaming replies, tool calls and approvals, without a model or an API key.</Description>
+        <PackageTags>blazor;ai;chat;testing;microsoft-extensions-ai</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.AI"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="README.md" Pack="true" PackagePath="/"/>
+        <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/"/>
+    </ItemGroup>
+
+</Project>

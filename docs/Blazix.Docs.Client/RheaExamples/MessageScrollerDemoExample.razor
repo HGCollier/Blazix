@@ -1,3 +1,5 @@
+@using Blazix.Helpers
+
 <MessageScrollerProvider>
     <div class="relative flex flex-col gap-4">
         <Card Class="mx-auto h-140 w-full max-w-sm gap-0">
@@ -55,5 +57,5 @@
 </MessageScrollerProvider>
 
 @code {
-    private readonly ChatSession _chat = new(ScriptedChat.ScrollBehavior, 0, 20);
+    private readonly ChatSession _chat = new(ChatScripts.ScrollBehavior, 0, 20);
 }
