@@ -75,27 +75,7 @@ internal static partial class Theme
     /// </summary>
     public static string Css(ThemeChoices choices, string style)
     {
-        var light = Vars(BaseColors[choices.BaseColor]!["light"]);
-        var dark = Vars(BaseColors[choices.BaseColor]!["dark"]);
-        if (choices.Theme != choices.BaseColor)
-        {
-            Overlay(light, Vars(Themes[choices.Theme]!["light"]));
-            Overlay(dark, Vars(Themes[choices.Theme]!["dark"]));
-        }
-        var chart = choices.ChartColor == choices.BaseColor ? BaseColors[choices.BaseColor]! : Themes[choices.ChartColor]!;
-        for (var i = 1; i <= 5; i++)
-        {
-            light[$"chart-{i}"] = (string)chart["light"]![$"chart-{i}"]!;
-            dark[$"chart-{i}"] = (string)chart["dark"]![$"chart-{i}"]!;
-        }
-        if (choices.MenuAccent == "bold")
-        {
-            foreach (var vars in new[] { light, dark })
-            {
-                vars["accent"] = vars["primary"];
-                vars["accent-foreground"] = vars["primary-foreground"];
-            }
-        }
+        var (light, dark) = Colors(choices.BaseColor, choices.Theme, choices.ChartColor, choices.MenuAccent == "bold");
         if ((string?)Radii[choices.Radius] is { } radius)
         {
             light["radius"] = radius;
@@ -120,6 +100,32 @@ internal static partial class Theme
         var imports = string.Concat(fonts.Select(f => $"@import \"./Fonts/{f}.css\";\n"));
         css = Replace(css, HeaderEnd, HeaderEnd + imports + "\n", "the header comment");
         return Replace(css, DefaultSummary, Summary(choices, style), "the header's summary");
+    }
+
+    /// <summary>The tokens' light and dark values: the base color's, the theme's over them, and the chart color's chart-1 to chart-5.</summary>
+    private static (Dictionary<string, string> Light, Dictionary<string, string> Dark) Colors(string baseColor, string theme, string chartColor, bool boldAccent)
+    {
+        return (Mode("light"), Mode("dark"));
+
+        Dictionary<string, string> Mode(string mode)
+        {
+            var vars = Vars(BaseColors[baseColor]![mode]);
+            if (theme != baseColor)
+            {
+                Overlay(vars, Vars(Themes[theme]![mode]));
+            }
+            var chart = chartColor == baseColor ? BaseColors[baseColor]! : Themes[chartColor]!;
+            for (var i = 1; i <= 5; i++)
+            {
+                vars[$"chart-{i}"] = (string)chart[mode]![$"chart-{i}"]!;
+            }
+            if (boldAccent)
+            {
+                vars["accent"] = vars["primary"];
+                vars["accent-foreground"] = vars["primary-foreground"];
+            }
+            return vars;
+        }
     }
 
     /// <summary>The header comment's first line, which gives the choices (<see cref="ReadChoices"/> reads them back).</summary>
@@ -249,6 +255,53 @@ internal static partial class Theme
         return css;
     }
 
+    /// <param name="Changed">How many values changed, light and dark mode together.</param>
+    /// <param name="Skipped">The variables left as they are, without their dashes, and the rule each is in: :root or .dark.</param>
+    public sealed record BaseColorChange(string Stylesheet, int Changed, IReadOnlyList<(string Name, string Selector)> Skipped);
+
+    /// <summary>
+    /// The stylesheet with the values of base color <paramref name="from"/> changed to <paramref name="to"/>'s, as init would
+    /// have written them. The theme's own colors stay, and a variable that's gone, or has another value, is listed as skipped.
+    /// </summary>
+    public static BaseColorChange WithBaseColor(string css, string from, string to, bool boldAccent)
+    {
+        // A primary color of the app's own is no theme's: it counts as an edit of the base color's.
+        var detected = Detect(css, from);
+        var theme = detected.Theme ?? from;
+        var chartColor = detected.ChartColor ?? theme;
+        var source = Colors(from, theme, chartColor, boldAccent);
+        var target = Colors(to, theme == from ? to : theme, chartColor == from ? to : chartColor, boldAccent);
+        var skipped = new List<(string Name, string Selector)>();
+        var light = Changes(source.Light, target.Light, ":root");
+        var dark = Changes(source.Dark, target.Dark, ".dark");
+        return new BaseColorChange(WithHeaderBaseColor(WithValues(css, [], light, dark), from, to), light.Count + dark.Count, skipped);
+
+        List<(string Name, string Value)> Changes(Dictionary<string, string> before, Dictionary<string, string> after, string selector)
+        {
+            var current = Declarations(css, selector);
+            var changes = new List<(string Name, string Value)>();
+            foreach (var (name, value) in after.Where(v => v.Value != before[v.Key] && v.Value != current.GetValueOrDefault(v.Key)))
+            {
+                if (current.GetValueOrDefault(name) == before[name])
+                {
+                    changes.Add((name, value));
+                }
+                else
+                {
+                    skipped.Add((name, selector));
+                }
+            }
+            return changes;
+        }
+    }
+
+    /// <summary>The header's summary with the new base color, and theme and chart color where they were the base color's own.</summary>
+    private static string WithHeaderBaseColor(string css, string from, string to) =>
+        HeaderSummary.Replace(css, summary => summary.Value.Replace($"\"{from}\"", $"\"{to}\"", StringComparison.Ordinal), 1);
+
+    /// <summary>A name <see cref="BaseColorNames"/> has, or an error that lists them.</summary>
+    public static string PickBaseColor(string name) => Pick(name, BaseColorNames, "base color");
+
     /// <summary>The custom properties a theme.css sets in every block of <paramref name="selector"/>, by name without the dashes.</summary>
     private static Dictionary<string, string> Declarations(string css, string selector)
     {
@@ -271,6 +324,9 @@ internal static partial class Theme
 
     [GeneratedRegex(@"\bheading font (?<title>[^,]+)", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HeadingFont { get; }
+
+    [GeneratedRegex(@"Design tokens for Blazix components:[^.]*\.\r?\n", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HeaderSummary { get; }
 
     private const string DefaultSummary = "  Design tokens for Blazix components: style \"nova\", base color \"neutral\", theme \"neutral\", font Geist.\n";
     private const string HeaderEnd = "*/\n\n";

@@ -65,6 +65,8 @@ the one in `blazix.json`. `migrate icons` asks which libraries to migrate from a
 differ), and confirms before it writes; `--yes` skips the confirmation. It moves the `<Icon>`s, and lists the icons with no
 equivalent in the new library, which it leaves as they are. Copies from earlier versions draw their icons inline, as SVG:
 `migrate icons` leaves those alone, and `add --overwrite` replaces a copy with one that uses `<Icon>`s.
+`migrate base-color --to stone` changes the grays in `Styles/theme.css` the same way, and leaves the values you edited.
+`migrate --list` lists the migrations.
 For icons of your own, add the set's package: `dotnet add package Blazix.Icons.Lucide`.
 
 For AI coding agents, the Blazix skill reads `info --json` and teaches the components' patterns:
