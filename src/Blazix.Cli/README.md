@@ -44,6 +44,8 @@ serves them itself. It never overwrites an existing `theme.css`. See https://bla
 dnx Blazix.Cli init --base-color stone --theme blue --font inter --radius large
 ```
 
+Registries on the [public list](https://blazix-ui.com/docs/registry/directory) work by their names, with no `registry add`.
+
 Registries can be private: `blazix.json` gives one headers or parameters, with keys from environment variables, and a private
 GitHub repository takes the GitHub CLI's sign-in or `GH_TOKEN`. See https://blazix-ui.com/docs/registry/authentication.
 

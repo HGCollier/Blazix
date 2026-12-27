@@ -1,0 +1,55 @@
+@page "/docs/registry/directory"
+
+<DocsPage Title="Registry Directory" Description="The public list of registries that work by name.">
+    <p>The CLI knows the names of the registries listed here, so you can add their items with no setup. <code>add</code> then writes the registry into your <code>blazix.json</code>, where its name stays yours to change.</p>
+    <p>For any other registry, use <a href="/docs/registry/namespaces#add-a-registry"><code>registry add</code></a> with its URL.</p>
+
+    <DocsHeading Title="Registries" />
+    @if (_registries.Count == 0)
+    {
+        <p>There are none yet. Yours can be <a href="#add-yours">the first</a>.</p>
+    }
+    else
+    {
+        <DocsTable>
+            <table>
+                <thead><tr><th>Name</th><th>What it has</th></tr></thead>
+                <tbody>
+                    @foreach (var registry in _registries)
+                    {
+                        <tr @key="registry.Name"><td><a href="@registry.Homepage" rel="noopener noreferrer" target="_blank"><code>@registry.Name</code></a></td><td>@registry.Description</td></tr>
+                    }
+                </tbody>
+            </table>
+        </DocsTable>
+    }
+    <p>Other people run these. A place on the list isn&apos;t a review of a registry&apos;s code, so read an item with <a href="/docs/cli#view"><code>view</code></a> before you add it.</p>
+
+    <DocsHeading Title="Add yours" />
+    <p>Open a pull request that adds your registry to <a href="@ListLink"><code>registries.json</code></a>:</p>
+    <CodeFigure Code="@EntryCode" Language="json" Title="docs/Blazix.Docs/wwwroot/r/registries.json" />
+    <ul>
+        <li>Its source is open, and anyone can read its items without a key.</li>
+        <li>Its URL starts with <code>https://</code>, has <code>{name}</code> where an item&apos;s name goes, and has no environment variables.</li>
+        <li><code>registry.json</code> is where an item called <code>registry</code> would be, so <code>search</code> works. <a href="/docs/registry/getting-started#build-it"><code>build</code></a> writes it there.</li>
+        <li>Its items are for Blazor.</li>
+    </ul>
+    <p>A GitHub repository doesn&apos;t need a place here: <code>acme/ui/date-field</code> <a href="/docs/registry/github">works already</a>.</p>
+</DocsPage>
+
+@code {
+    private const string ListLink = "https://github.com/HGCollier/Blazix/blob/main/docs/Blazix.Docs/wwwroot/r/registries.json";
+
+    private const string EntryCode = """
+        [
+          {
+            "name": "@acme",
+            "homepage": "https://acme.com",
+            "url": "https://acme.com/r/{name}.json",
+            "description": "Date and time fields."
+          }
+        ]
+        """;
+
+    private readonly IReadOnlyList<ListedRegistry> _registries = Sources.ListedRegistries();
+}

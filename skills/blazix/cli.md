@@ -125,6 +125,9 @@ dnx -y Blazix.Cli add ./date-field.json                    # a file
 dnx -y Blazix.Cli -- add @acme/date-field                     # a registry named in blazix.json's "registries"
 ```
 
+A name that isn't in `blazix.json` is looked up on the public list (`docs registry/directory`), and `add` writes it into
+`blazix.json`. Being on the list doesn't mean that anyone has reviewed its code.
+
 A private GitHub repository uses `gh auth login`'s sign-in, or `GH_TOKEN`. A private registry has `headers` or `params` in
 `blazix.json`, with `${ACME_TOKEN}` for an environment variable: ask the user to set it, and never write a key into the file.
 
@@ -241,7 +244,7 @@ dnx -y Blazix.Cli docs field --json
 ```
 
 Accepts component names and guides: `installation`, `cli`, `blazix-json`, `theming`, `dark-mode`, `icons`, `rtl`,
-`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `changelog`, `registry` (and `registry/getting-started`, `registry/github`, `registry/namespaces`, `registry/authentication`, `registry/dynamic-search`, `registry/examples`,
+`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `changelog`, `registry` (and `registry/getting-started`, `registry/github`, `registry/namespaces`, `registry/directory`, `registry/authentication`, `registry/dynamic-search`, `registry/examples`,
 `registry/registry-json`, `registry/registry-item-json`), the chart gallery's
 `charts/area`, `charts/bar`, `charts/line`, `charts/pie`, `charts/radar`, `charts/radial` and `charts/tooltip`, the
 composed pages `data-table`, `date-picker`, `typography`, and the AI Elements: `ai-elements`, which lists them, and each

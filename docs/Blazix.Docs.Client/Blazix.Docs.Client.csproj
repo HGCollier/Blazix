@@ -87,6 +87,8 @@
             <EmbeddedResource Include="@(_DocsRegistryFile)" LogicalName="registry/%(_DocsRegistryFile.ResourcePath)" WithCulture="false"/>
             <EmbeddedResource Include="@(_DocsRheaRegistryFile)" LogicalName="registry-rhea/%(_DocsRheaRegistryFile.ResourcePath)" WithCulture="false"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\registry.json" LogicalName="registry.json"/>
+            <!-- The public list of registries, which the CLI reads from the site. -->
+            <EmbeddedResource Include="..\Blazix.Docs\wwwroot\r\registries.json" LogicalName="registries.json"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\Vendor\typeset.css" LogicalName="setup/typeset.css"/>
             <!-- The fonts the typeset builder offers, as blazix fonts installs them. -->
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\fonts.json" LogicalName="setup/fonts.json"/>

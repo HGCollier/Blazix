@@ -134,22 +134,28 @@ internal static partial class Commands
         }
     }
 
-    /// <summary>The registries the project's blazix.json names. None without one: a URL or a repository needs no project.</summary>
-    private static RegistryNames NamedRegistries(Options options) =>
-        FindConfig(options) is { } path ? RegistryNames.Read(JsonNode.Parse(File.ReadAllText(path))!.AsObject()) : RegistryNames.None;
+    /// <summary>
+    /// The registries the project's blazix.json names, none without one, and the ones on the public list that the command was
+    /// given. Not the ones that items depend on: what names those is someone else's.
+    /// </summary>
+    private static RegistryNames NamedRegistries(Options options)
+    {
+        var names = FindConfig(options) is { } path ? RegistryNames.Read(JsonNode.Parse(File.ReadAllText(path))!.AsObject()) : RegistryNames.None;
+        return names.WithListed(options.Items);
+    }
 
     /// <summary>shadcn's registry add: names registries in blazix.json, so add takes their items as @acme/button.</summary>
     public static int AddRegistries(Options options)
     {
         if (options.Items.Count == 0)
         {
-            throw new CliException("say which, with an item's URL: 'blazix registry add @acme=https://acme.com/r/{name}.json'");
+            throw new CliException($"say which: 'blazix registry add @acme' for one on the public list ({RegistryDirectory.Page}), or 'blazix registry add @acme=https://acme.com/r/{{name}}.json'");
         }
-        var added = options.Items.Select(ReadRegistry).ToList();
         var path = FindConfig(options) ?? throw new CliException($"no {ConfigFile} found. Run 'blazix init' first.");
         var config = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
         // What's there is checked first, so an edit by hand that went wrong is said now.
-        _ = RegistryNames.Read(config);
+        var names = RegistryNames.Read(config).WithListed(options.Items.Where(item => !item.Contains('=', StringComparison.Ordinal)));
+        var added = options.Items.Select(item => ReadRegistry(item, names)).ToList();
         var registries = config["registries"] as JsonObject ?? [];
         var changed = false;
         foreach (var registry in added)
@@ -171,7 +177,7 @@ internal static partial class Commands
         return 0;
     }
 
-    private static NamedRegistry ReadRegistry(string text)
+    private static NamedRegistry ReadRegistry(string text, RegistryNames names)
     {
         var equals = text.IndexOf('=');
         var name = equals < 0 ? text : text[..equals];
@@ -185,7 +191,7 @@ internal static partial class Commands
         }
         if (equals < 0)
         {
-            throw new CliException($"{name} needs a URL: 'blazix registry add {name}=https://acme.com/r/{{name}}.json'");
+            return names.Find(name);
         }
         var url = text[(equals + 1)..];
         return NamedRegistry.Problem(url) is { } problem ? throw new CliException($"{name}'s URL {problem}") : new NamedRegistry(name, url);

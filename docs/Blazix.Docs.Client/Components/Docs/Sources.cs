@@ -140,6 +140,17 @@ internal static class Sources
     public static IEnumerable<(RegistryBlock Block, RegistryItem Item)> Blocks() =>
         Items.Value.Values.Where(i => i.Block is not null).Select(i => (i.Block!, i));
 
+    /// <summary>The public list of registries (wwwroot/r/registries.json, which the CLI reads from the site), by name.</summary>
+    public static IReadOnlyList<ListedRegistry> ListedRegistries()
+    {
+        using var stream = Assembly.GetManifestResourceStream("registries.json")
+            ?? throw new InvalidOperationException("registries.json isn't embedded.");
+        using var document = JsonDocument.Parse(stream);
+        return [.. document.RootElement.EnumerateArray()
+            .Select(item => new ListedRegistry(String(item, "name") ?? "", String(item, "homepage") ?? "", String(item, "description") ?? ""))
+            .OrderBy(registry => registry.Name, StringComparer.OrdinalIgnoreCase)];
+    }
+
     public static string Pascal(string name) =>
         string.Concat(name.Split('-', '_', ' ').Where(p => p.Length > 0).Select(p => char.ToUpperInvariant(p[0]) + p[1..]));
 
@@ -169,3 +180,6 @@ internal sealed record RegistryItem(string[] Files, string[] Dependencies, bool 
 
 /// <summary>A block's entry: its page (one of the item's files, the one with @page) and the blocks page's metadata.</summary>
 internal sealed record RegistryBlock(string Name, string Description, string[] Categories, string Page, string? IframeHeight);
+
+/// <summary>A registry on the public list.</summary>
+internal sealed record ListedRegistry(string Name, string Homepage, string Description);

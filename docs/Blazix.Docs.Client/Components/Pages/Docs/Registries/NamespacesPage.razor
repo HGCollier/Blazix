@@ -6,7 +6,8 @@
     <p>With <code>dnx</code>, put <code>--</code> before a command that has a name in it. Without it, <code>dnx</code> takes the <code>@@</code> to mean a file of arguments. In PowerShell, put quotes around the name as well: <code>&apos;@@acme/date-field&apos;</code>.</p>
 
     <DocsHeading Title="Add a registry" />
-    <p>Use <code>registry add</code>, with the URL of the registry&apos;s items and <code>{name}</code> where an item&apos;s name goes:</p>
+    <p>A registry in the <a href="/docs/registry/directory">directory</a> needs no setup: its name works, and <code>add</code> writes it into your <code>blazix.json</code>.</p>
+    <p>For any other, use <code>registry add</code>, with the URL of the registry&apos;s items and <code>{name}</code> where an item&apos;s name goes:</p>
     <CliCommand Args="@RegistryAddCode" />
     <p>It writes the name into your <code>blazix.json</code>, so everyone on your project has it. You can edit it there too.</p>
     <CodeFigure Code="@RegistriesCode" Language="json" Title="blazix.json" LineNumbers="true" />
@@ -34,7 +35,7 @@
     <DocsHeading Title="Depend on another registry" />
     <p>An item can list named items in <code>registryDependencies</code>:</p>
     <CodeFigure Code="@DependencyCode" Language="json" Title="registry.json" />
-    <p>The name is looked up in the <code>blazix.json</code> of the project that adds the item, so your own items need their registry&apos;s name there too. When it&apos;s missing, <code>add</code> stops and says which to add. Tell people which names your registry uses, or list a whole URL, which works everywhere.</p>
+    <p>The name is looked up in the <code>blazix.json</code> of the project that adds the item, so your own items need their registry&apos;s name there too. When it&apos;s missing, even if it&apos;s in the directory, <code>add</code> stops and says which to add. Tell people which names your registry uses, or list a whole URL, which works everywhere.</p>
 </DocsPage>
 
 @code {

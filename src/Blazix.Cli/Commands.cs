@@ -28,7 +28,7 @@ internal static partial class Commands
           blazix info [--json] [--project <path>]
           blazix docs [item...] [--md | --json]
           blazix build [registry.json] [--output wwwroot/r]
-          blazix registry add <@name=url...> [--project <path>]
+          blazix registry add <@name | @name=url...> [--project <path>]
           blazix registry validate [registry.json | owner/repo]
           blazix migrate rtl [path] [--project <path>] [--yes]
           blazix migrate icons [path] [--from <name>] [--to <name>] [--yes] [--project <path>]
@@ -85,6 +85,7 @@ internal static partial class Commands
 
         registry add gives a registry a name in blazix.json, so its items have short addresses: after
         registry add @acme=https://acme.com/r/{name}.json, add @acme/date-field fetches https://acme.com/r/date-field.json.
+        A name on the public list (https://blazix-ui.com/docs/registry/directory) needs no URL, or registry add at all.
         {style} in the URL is the project's style. @blazix is Blazix's own. For a private registry, give it headers or params in
         blazix.json, with keys from environment variables: "Authorization": "Bearer ${ACME_TOKEN}". A private GitHub repository
         takes what 'gh auth login' stored, or GH_TOKEN. See https://blazix-ui.com/docs/registry/authentication
@@ -450,7 +451,8 @@ internal static partial class Commands
         }
 
         // Other registries' items are fetched and checked before anything is written.
-        var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory(), NamedRegistries(options));
+        var names = NamedRegistries(options);
+        var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory(), names);
         if (shared.IsUniversal && !HasConfig(options))
         {
             return AddUniversal(shared, options);
@@ -479,8 +481,8 @@ internal static partial class Commands
         // As shadcn's add --all: every component, by name, with the dependencies they need resolved in. Not the blocks,
         // which are pages: shadcn's --all adds its ui items only.
         var headingFont = Theme.HasHeadingFont(Layout(project).Styles);
-        var names = options.All ? [.. Registry.All().Where(item => !item.IsBlock).Select(item => item.Name).Order()] : shared.BuiltIns;
-        var plan = Registry.Resolve(names);
+        var builtIns = options.All ? [.. Registry.All().Where(item => !item.IsBlock).Select(item => item.Name).Order()] : shared.BuiltIns;
+        var plan = Registry.Resolve(builtIns);
         var target = new SharedTarget(project, Layout(project).Styles, dir, ns, PartsDirectory(dir), PartsNamespace(project, dir), PagesDirectory(project, dir), rtl);
         var sharedFiles = shared.Items.ToDictionary(item => item, target.Files);
         var usesIcons = false;
@@ -540,6 +542,13 @@ internal static partial class Commands
         }
 
         config["installed"] = installed;
+        // As shadcn's: a name from the public list means the same registry from now on, whatever becomes of the list.
+        foreach (var registry in names.Listed)
+        {
+            config["registries"] ??= new JsonObject();
+            config["registries"]![registry.Name] = registry.Url;
+            Console.WriteLine($"  added {registry.Name} to {ConfigFile}, from the public list: {registry.Url}");
+        }
         WriteConfig(configPath, config);
         Console.WriteLine($"\nAdded {string.Join(", ", plan.Select(i => i.Name).Concat(shared.Items.Select(i => i.Address)))}.");
 
