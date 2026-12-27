@@ -16,6 +16,8 @@
     <CliCommand Args="init --base-color stone --theme blue --font inter --radius large" />
     <p>Or pick them all on the <a href="/create">create</a> page, and pass its preset code. A code from <a href="https://ui.shadcn.com/create">shadcn/create</a> works too. So does a style&apos;s name, such as <code>lyra</code>, which comes with that style&apos;s icons and fonts, as in shadcn&apos;s. An option you pass as well wins over the preset&apos;s choice.</p>
     <CliCommand Args="init --preset b2fA" />
+    <p>With several apps, <code>--library</code> puts the components and the theme in a class library they share. See <a href="/docs/class-library">Class Library</a>.</p>
+    <CliCommand Args="init --library ../Acme.UI" />
     <p>Running <code>init</code> again updates the build files and the vendored CSS. It never overwrites <code>Styles/theme.css</code> or <code>Styles/app.css</code>, which are yours, so it refuses the theme options once <code>Styles/theme.css</code> exists. To pick again, run <code>apply</code>, or delete <code>Styles/theme.css</code> and <code>Styles/Fonts</code> first.</p>
 
     <DocsHeading Title="apply" />
@@ -136,7 +138,9 @@
 
         Options:
           -p, --project <path>   the project to set up, when the folder has more than one
-          --dir <folder>         where components go (default: "Components/UI")
+          --library <path>       share components between apps: the Razor class library to put them
+                                 in, or a new folder to create one in
+          --dir <folder>         where components go (default: "Components/UI", or "Components" in a library)
           --preset <preset>      a code from the create page, its URL, or a style's name (see below)
           --style <name>         the components' style (default: nova)
                                  nova, vega, maia, lyra, mira, luma, rhea, sera

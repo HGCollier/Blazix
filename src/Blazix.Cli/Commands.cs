@@ -11,7 +11,7 @@ internal static partial class Commands
         blazix — copy Blazix components into your Blazor project as source you own.
 
         Usage:
-          blazix init [--project <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <name>]
+          blazix init [--project <path>] [--library <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <name>]
                       [--skip-package] [--keep-bootstrap] [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>]
                       [--font <name>] [--font-heading <name>] [--menu-accent subtle|bold] [--menu-color <name>] [--pointer]
           blazix apply <preset> [--only theme,font] [--yes] [--project <path>] [--skip-package]
@@ -29,6 +29,10 @@ internal static partial class Commands
           blazix registry validate [registry.json | owner/repo]
           blazix migrate rtl [path] [--project <path>] [--yes]
           blazix migrate icons [path] [--from <name>] [--to <name>] [--yes] [--project <path>]
+
+        --library puts the components and the theme in a Razor class library, which several apps can share: a project, its
+        folder, or a new folder to create one in. Run init --library in each app, then add in any of them: components go in the
+        library, and blocks' pages in the app. See https://blazix-ui.com/docs/class-library
 
         --preset gives init a preset's choices: a code from https://blazix-ui.com/create (shadcn's codes work too), the
         create page's URL, or a style's name (nova, vega, maia, lyra, mira, luma, sera, rhea), with the icons and fonts it
@@ -108,72 +112,90 @@ internal static partial class Commands
     public static int Init(Options options, string version)
     {
         var target = Project.Find(options.Project);
-        var (project, styles) = Layout(target);
-        var dir = (options.Dir ?? "Components/UI").Replace('\\', '/').Trim('/');
-        var ns = project.RootNamespace + "." + string.Join('.', dir.Split('/').Select(Project.Identifier));
-        Console.WriteLine($"Setting up {project.Name} (namespace {ns})");
-        if (styles != project)
+        if (options.Library is not null && target.IsSharedLibrary)
         {
-            Console.WriteLine($"  Tailwind runs in {styles.Name}, the host that serves {project.Name}'s pages");
+            throw new CliException($"{target.Name} is a class library. --library is for an app that uses one: run init in the app, or pass --project <app>.");
         }
+        var workspace = Workspace.Of(target);
+        // A library that isn't there yet is created below, once everything is checked and downloaded.
+        string? newLibrary = null;
+        if (options.Library is { } given)
+        {
+            newLibrary = CheckLibrary(workspace, given, out var library);
+            workspace = library is null ? workspace : Workspace.With(library, workspace.App, workspace.Host);
+        }
+        var settings = newLibrary is null ? workspace.Components.ReadConfig() : null;
+        // A library has the components at its top, as shadcn's packages/ui does: Acme.UI.Components.Button.
+        var inLibrary = newLibrary is not null || workspace.Components.IsSharedLibrary;
+        var defaultDir = inLibrary ? "Components" : "Components/UI";
+        var dir = (options.Dir ?? (string?)settings?["componentsDir"] ?? defaultDir).Replace('\\', '/').Trim('/');
 
         // 0. The preset, the style, the menus and the theme, checked, and the theme's fonts, downloaded, before init writes
         //    anything: theme.css is the app's, which init writes once and never overwrites (apply does). Running init again
         //    keeps the style and the menus unless options change them.
         options = WithPreset(options);
-        var configPath = Path.Combine(project.Directory, ConfigFile);
-        var existing = File.Exists(configPath) ? JsonNode.Parse(File.ReadAllText(configPath)) : null;
-        var style = Styles.Pick(options.Style ?? (string?)existing?["style"]);
-        var menuColor = Styles.PickMenuColor(options.MenuColor ?? (string?)existing?["menuColor"]);
+        var style = Styles.Pick(options.Style ?? (string?)settings?["style"]);
+        var menuColor = Styles.PickMenuColor(options.MenuColor ?? (string?)settings?["menuColor"]);
         ThemeChoices? theme = null;
-        var fonts = new List<(Font Font, Fonts.Files Files)>();
-        if (styles.Exists("Styles/theme.css"))
+        if (newLibrary is null && workspace.Styles.Exists("Styles/theme.css"))
         {
             if (Theme.Requested(options))
             {
-                throw new CliException("Styles/theme.css exists, and init never overwrites it. For another theme, run apply --preset, which "
+                throw new CliException($"{workspace.Styles.OutputPrefix}Styles/theme.css exists, and init never overwrites it. For another theme, run apply --preset, which "
                     + "rewrites it, or delete it and Styles/Fonts, and run init again with the options.");
             }
         }
         else
         {
             theme = Theme.Resolve(options, style, menuColor);
-            fonts = DownloadFonts(theme);
+        }
+        var assetPath = newLibrary is null ? workspace.Styles.AssetPath : $"_content/{Path.GetFileNameWithoutExtension(newLibrary)}/";
+        var fonts = theme is null ? [] : DownloadFonts(theme, assetPath);
+
+        if (newLibrary is not null)
+        {
+            workspace = Workspace.With(Project.CreateLibrary(newLibrary, workspace.App), workspace.App, workspace.Host);
+        }
+        var (project, styles, app, host) = workspace;
+        var ns = options.Dir is null && (string?)settings?["namespace"] is { } kept
+            ? kept
+            : project.RootNamespace + "." + string.Join('.', dir.Split('/').Select(Project.Identifier));
+        Console.WriteLine($"Setting up {app.Name} (namespace {ns})");
+        if (host != app)
+        {
+            Console.WriteLine($"  Tailwind runs in {host.Name}, the host that serves {app.Name}'s pages");
+        }
+        if (project.IsSharedLibrary)
+        {
+            // It's content by default, and publishing an app fails on two blazix.json, its own and the library's.
+            project.KeepFromPublishing(ConfigFile);
+        }
+        if (workspace.IsShared)
+        {
+            Console.WriteLine($"  The components and the theme are in {project.Name}");
+            app.AddProjectReference(project);
+            app.AddToSolution(project);
         }
 
-        // 1. Tailwind without Node: MSBuild targets + dev-time watcher. The watcher is a hosted service,
-        //    so it needs a server; a standalone WebAssembly app recompiles the CSS on each build instead.
-        styles.WriteFile("Tailwind.targets", Registry.Read("Setup/Tailwind.targets"));
-        if (styles.IsWebAssembly)
+        // 1. Tailwind, in the project that serves the pages.
+        if (!workspace.IsLibraryAlone)
         {
-            Console.WriteLine("  skipped TailwindWatcher (no server here): the CSS is recompiled on each build");
-        }
-        else
-        {
-            styles.WriteFile("TailwindWatcher.cs", Registry.RewriteRootNamespace(Registry.Read("Setup/TailwindWatcher.cs"), styles.RootNamespace));
-        }
-        if (styles != project)
-        {
-            var client = styles.RelativePathTo(project.Directory);
-            styles.AddProperty("TailwindSources", $"{client}/**/*.razor;{client}/Components/**/*.cs",
-                $"{project.Name}'s files, which Styles/app.css scans with @source: editing them rebuilds the CSS.");
-        }
-        styles.AddImport("Tailwind.targets");
-        if (!styles.IsWebAssembly)
-        {
-            styles.RegisterTailwindWatcher();
+            SetUpTailwind(workspace, dir);
         }
 
         // 2. Styles: keep the existing wwwroot/app.css by moving it next to the Tailwind entry point.
         //    Vendor/ is third-party CSS (tw-animate-css and the variants), so it's
         //    replaced on every init; theme.css and app.css are the app's own and never overwritten.
-        var siteCss = styles.MoveIfExists("wwwroot/app.css", "Styles/site.css");
-        if (!options.KeepBootstrap)
+        if (!workspace.IsLibraryAlone)
         {
-            // A Blazor Web App's app.css moved to Styles/site.css; a standalone WebAssembly app's is wwwroot/css/app.css,
-            // which its index.html links and init leaves where it is.
-            StripTemplateCss(styles, "Styles/site.css");
-            StripTemplateCss(styles, "wwwroot/css/app.css");
+            host.MoveIfExists("wwwroot/app.css", "Styles/site.css");
+            if (!options.KeepBootstrap)
+            {
+                // A Blazor Web App's app.css moved to Styles/site.css; a standalone WebAssembly app's is wwwroot/css/app.css,
+                // which its index.html links and init leaves where it is.
+                StripTemplateCss(host, "Styles/site.css");
+                StripTemplateCss(host, "wwwroot/css/app.css");
+            }
         }
         styles.WriteFile("Styles/Vendor/tw-animate.css", Registry.Read("Setup/Vendor/tw-animate.css"));
         styles.WriteFile("Styles/Vendor/variants.css", Registry.Read("Setup/Vendor/variants.css"));
@@ -185,73 +207,74 @@ internal static partial class Commands
         {
             WriteTheme(styles, theme, style, fonts);
         }
-        var clientSources = "";
-        if (styles != project)
+        WriteStylesheets(workspace);
+        if (!workspace.IsLibraryAlone)
         {
-            var client = "../" + styles.RelativePathTo(project.Directory);
-            clientSources = $"""
-                @source "{client}";
-                @source not "{client}/bin";
-                @source not "{client}/obj";
-
-                """;
-        }
-        styles.WriteFile("Styles/app.css", $"""
-            /* Compiled by Tailwind.targets into wwwroot/app.css. Edit this file, not the output. */
-            @import "tailwindcss" source("..");
-            @import "./Vendor/tw-animate.css";
-            @import "./Vendor/variants.css";
-            @import "./theme.css";
-            {(siteCss || styles.Exists("Styles/site.css") ? "@import \"./site.css\";\n" : "")}{clientSources}@source not "../bin";
-            @source not "../obj";
-
-            """, overwrite: false);
-        if (styles.IsWebAssembly)
-        {
-            styles.LinkStylesheetInIndexHtml("app.css");
-        }
-
-        if (!options.KeepBootstrap)
-        {
-            RemoveBootstrap(styles);
+            if (host.IsWebAssembly)
+            {
+                host.LinkStylesheetInIndexHtml("app.css");
+            }
+            if (!options.KeepBootstrap)
+            {
+                RemoveBootstrap(host);
+            }
         }
 
         // 3. Usings. The primitives are a C# global using only: their enums (Side, Orientation...) work in pages,
         // and Razor matches tags against the copied components alone (DialogTitle is the styled one). The
         // components' @using comes with the first component (see Add): a using of a namespace with no types
         // fails the build (CS0234), so init doesn't write it into a project that has none yet.
-        project.AddGlobalUsing("Blazix.Primitives");
-        if (styles != project)
+        foreach (var each in workspace.Projects)
         {
-            styles.AddGlobalUsing("Blazix.Primitives");
+            each.AddGlobalUsing("Blazix.Primitives");
         }
 
-        // 4. The headless primitives package, pinned to this CLI's version.
+        // 4. The headless primitives package, pinned to this CLI's version. A library's apps get it through the library.
         if (!options.SkipPackage)
         {
             project.EnsurePackage("Blazix.Primitives", version);
         }
 
-        // Running init again keeps the record of what's installed, and the icon library unless one is given.
-        var installed = existing?["installed"]?.DeepClone();
-        var iconLibrary = Icons.Library(options.IconLibrary ?? (string?)existing?["iconLibrary"]);
+        // Running init again keeps the record of what's installed, right-to-left, and the icon library unless one is given.
+        var rtl = options.Rtl || (bool?)settings?["rtl"] == true;
+        var installed = settings?["installed"]?.DeepClone() as JsonObject ?? [];
+        var iconLibrary = Icons.Library(options.IconLibrary ?? (string?)settings?["iconLibrary"]);
+        if (inLibrary)
+        {
+            // As shadcn's init adds its utils. The namespace has types from the start, so every app can have its @using now:
+            // add runs in one app, and the others wouldn't get it.
+            foreach (var item in Registry.Resolve(["utils"]))
+            {
+                foreach (var file in item.Files)
+                {
+                    project.WriteFile($"{dir}/{file}", Render(file, ns, style, menuColor, iconLibrary, rtl, headingFont: false, out _), overwrite: false);
+                }
+                installed[item.Name] ??= version;
+            }
+        }
         var config = new JsonObject
         {
-            ["namespace"] = ns, ["componentsDir"] = dir, ["version"] = version, ["style"] = style, ["rtl"] = options.Rtl, ["iconLibrary"] = iconLibrary,
+            ["namespace"] = ns, ["componentsDir"] = dir, ["version"] = version, ["style"] = style,
+            ["rtl"] = rtl, ["iconLibrary"] = iconLibrary,
             // As shadcn's components.json keeps them: the base color and the menu accent of the theme init wrote.
-            ["baseColor"] = theme?.BaseColor ?? (string?)existing?["baseColor"] ?? ThemeChoices.Default.BaseColor,
-            ["menuAccent"] = theme?.MenuAccent ?? (string?)existing?["menuAccent"] ?? ThemeChoices.Default.MenuAccent,
+            ["baseColor"] = theme?.BaseColor ?? (string?)settings?["baseColor"] ?? ThemeChoices.Default.BaseColor,
+            ["menuAccent"] = theme?.MenuAccent ?? (string?)settings?["menuAccent"] ?? ThemeChoices.Default.MenuAccent,
             // As shadcn's: how add draws the components' menus.
             ["menuColor"] = menuColor,
-            ["installed"] = installed ?? new JsonObject(),
+            ["installed"] = installed,
         };
-        WriteConfig(configPath, config);
-        Console.WriteLine($"  wrote {ConfigFile}");
-        if (ComponentSources(project, dir).Count > 0)
+        WriteConfig(project, config);
+        Console.WriteLine($"  wrote {project.OutputPrefix}{ConfigFile}");
+        if (workspace.IsShared)
         {
-            // Running init in a project that already has components keeps their usings.
-            AddComponentUsings(project, styles, ns);
-            AddIconUsings(project, styles, dir, iconLibrary, usesIcons: false);
+            // The app's only says where the settings are, and which blocks it has.
+            WriteConfig(app, new JsonObject
+            {
+                ["library"] = app.RelativePathTo(project.FilePath),
+                ["version"] = version,
+                ["installed"] = app.ReadConfig()?["installed"]?.DeepClone() ?? new JsonObject(),
+            });
+            Console.WriteLine($"  wrote {ConfigFile}");
         }
 
         // The components draw their icons from the set's package: shadcn's init installs its icon library the same way.
@@ -260,16 +283,22 @@ internal static partial class Commands
         {
             project.EnsurePackage(package, version);
         }
+        if (ComponentSources(project, dir).Count > 0 || inLibrary)
+        {
+            // Running init in a project that already has components keeps their usings.
+            AddComponentUsings(workspace, ns);
+            AddIconUsings(workspace, dir, iconLibrary, usesIcons: inLibrary && !options.SkipPackage);
+        }
 
         // A blazix.json without style is nova, the only style earlier versions copied.
-        var previousStyle = existing is null ? null : Styles.Pick((string?)existing["style"]);
+        var previousStyle = settings is null ? null : Styles.Pick((string?)settings["style"]);
         if (previousStyle is not null && previousStyle != style && ComponentSources(project, dir).Count > 0)
         {
             Console.WriteLine($"  Components you've already added keep the {previousStyle} style. To restyle them: dnx Blazix.Cli add <item...> --overwrite");
         }
 
         // A blazix.json without iconLibrary is Lucide, which is what earlier versions drew with.
-        var previousLibrary = existing is null ? null : Icons.Library((string?)existing["iconLibrary"]);
+        var previousLibrary = settings is null ? null : Icons.Library((string?)settings["iconLibrary"]);
         if (previousLibrary is not null && previousLibrary != iconLibrary)
         {
             var sources = ComponentSources(project, dir);
@@ -283,7 +312,16 @@ internal static partial class Commands
             }
         }
 
-        var output = styles == project ? "wwwroot/app.css" : $"{styles.Name}'s wwwroot/app.css";
+        if (workspace.IsLibraryAlone)
+        {
+            Console.WriteLine($"""
+
+                Done. Next, in each app that shares {project.Name}:
+                  dnx Blazix.Cli init --library {Path.GetFileName(project.Directory)}   (its path from where you run it)
+                """);
+            return 0;
+        }
+        var output = host == app ? "wwwroot/app.css" : $"{host.Name}'s wwwroot/app.css";
         var install = options.SkipPackage ? $" Add it with: dotnet add package {package}" : "";
         Console.WriteLine($"""
 
@@ -294,17 +332,170 @@ internal static partial class Commands
             {output} is now generated on build; you can add it to .gitignore.
             The components come in the {style} style{(menuColor == Styles.DefaultMenuColor ? "" : $" with {menuColor} menus")}, and draw their icons from {package} ({iconLibrary}).{install}
             """);
-        if (styles != project)
+        if (workspace.IsShared)
+        {
+            Console.WriteLine($"""
+
+                Components go in {project.Name}, with the theme, and blocks' pages in {app.Name}. To share them with another app,
+                run init --library in that app too. See {DocsSite}/docs/class-library
+                """);
+        }
+        if (host != app)
         {
             Console.WriteLine($"""
 
                 The components are in {project.Name}, so pages on every render mode (Server, WebAssembly, Auto) can use them.
                 Give the pages and components that use them a render mode, e.g. @rendermode InteractiveAuto:
-                {styles.Name}'s layouts render statically unless the app is interactive everywhere.
+                {host.Name}'s layouts render statically unless the app is interactive everywhere.
                 See https://blazix-ui.com/docs/installation#render-modes
                 """);
         }
         return 0;
+    }
+
+    /// <summary>
+    /// Finds the library --library names: a project, its folder, or one to create, whose .csproj this returns. Throws when
+    /// the app can't use it, before anything is written.
+    /// </summary>
+    private static string? CheckLibrary(Workspace workspace, string given, out Project? library)
+    {
+        library = null;
+        var path = Path.GetFullPath(given);
+        var isProjectFile = path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase);
+        var folder = isProjectFile ? Path.GetDirectoryName(path)! : path;
+        var projectFile = isProjectFile ? path : Path.Combine(path, Path.GetFileName(Path.TrimEndingDirectorySeparator(path)) + ".csproj");
+        if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
+        {
+            if (Directory.GetFiles(folder, "*.csproj").Length == 0)
+            {
+                throw new CliException($"{given} isn't empty and has no .csproj, so blazix can't tell whether it's the library. Name an existing Razor class library, or a new folder for one.");
+            }
+            library = Project.Find(path);
+            projectFile = library.FilePath;
+            if (!library.IsRazorLibrary)
+            {
+                throw new CliException($"{library.Name} isn't a Razor class library (Microsoft.NET.Sdk.Razor), so it can't have the components");
+            }
+            if (!library.IsSharedLibrary)
+            {
+                throw new CliException($"{library.Name} compiles its own CSS (it has a Tailwind.targets), so its apps can't share its theme. "
+                    + $"Delete its Tailwind.targets, the <Import> of it in {Path.GetFileName(library.FilePath)}, TailwindWatcher.cs and Styles/app.css, and run init again.");
+            }
+        }
+        if (workspace.IsShared)
+        {
+            return string.Equals(Path.GetFullPath(projectFile), workspace.Components.FilePath, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : throw new CliException($"{workspace.App.Name} already takes its components from {workspace.Components.Name}. For another library, delete its {ConfigFile} and the @import of {workspace.Components.Name}'s app.css in Styles/app.css first.");
+        }
+        if (workspace.App.ReadConfig() is { } own)
+        {
+            var added = AddedComponents(own);
+            throw new CliException($"{workspace.App.Name} already has components and a theme of its own, which init doesn't move. To share them instead: "
+                + $"delete {ConfigFile}, {(string?)own["componentsDir"]} and its @using in _Imports.razor, and {(workspace.Host == workspace.App ? "" : workspace.Host.Name + "/")}Styles/app.css, theme.css and Fonts, run init --library again"
+                + (added.Count == 0 ? "." : $", then: add {string.Join(' ', added)}. Commit first: your edits to them have to be made again."));
+        }
+        return library is null ? projectFile : null;
+    }
+
+    /// <summary>
+    /// Tailwind without Node: MSBuild targets and a dev-time watcher. The watcher is a hosted service, so it needs a server; a
+    /// standalone WebAssembly app recompiles the CSS on each build instead.
+    /// </summary>
+    private static void SetUpTailwind(Workspace workspace, string dir)
+    {
+        var (project, _, app, host) = workspace;
+        host.WriteFile("Tailwind.targets", Registry.Read("Setup/Tailwind.targets"));
+        if (host.IsWebAssembly)
+        {
+            Console.WriteLine("  skipped TailwindWatcher (no server here): the CSS is recompiled on each build");
+        }
+        else
+        {
+            host.WriteFile("TailwindWatcher.cs", Registry.RewriteRootNamespace(Registry.Read("Setup/TailwindWatcher.cs"), host.RootNamespace));
+        }
+        var sources = new List<string>();
+        var others = new List<string>();
+        if (host != app)
+        {
+            var client = host.RelativePathTo(app.Directory);
+            sources.AddRange([$"{client}/**/*.razor", $"{client}/Components/**/*.cs"]);
+            others.Add(app.Name);
+        }
+        if (workspace.IsShared)
+        {
+            var library = host.RelativePathTo(project.Directory);
+            sources.AddRange([$"{library}/**/*.razor", $"{library}/{dir.Split('/')[0]}/**/*.cs", $"{library}/Styles/**/*.css"]);
+            others.Add(project.Name);
+        }
+        if (sources.Count > 0)
+        {
+            host.AddTailwindSources(sources, $"{string.Join("'s and ", others)}'s files, which Styles/app.css scans with @source: editing them rebuilds the CSS.");
+        }
+        host.AddImport("Tailwind.targets");
+        if (!host.IsWebAssembly)
+        {
+            host.RegisterTailwindWatcher();
+        }
+    }
+
+    /// <summary>
+    /// Styles/app.css, Tailwind's entry point, unless there's one. A library has one too, which its apps import: the theme and
+    /// what the components need, so CSS that add brings later reaches every app.
+    /// </summary>
+    private static void WriteStylesheets(Workspace workspace)
+    {
+        var (project, _, app, host) = workspace;
+        const string theme = """
+            @import "./Vendor/tw-animate.css";
+            @import "./Vendor/variants.css";
+            @import "./theme.css";
+            """;
+        if (project.IsSharedLibrary)
+        {
+            project.WriteFile("Styles/app.css", $"""
+                /* Imported by the Styles/app.css of each app that uses {project.Name}, which Tailwind compiles there.
+                   source(none): each app says which of its files to scan. */
+                @import "tailwindcss" source(none);
+                {theme}
+                @source "..";
+                @source not "../bin";
+                @source not "../obj";
+
+                """, overwrite: false);
+        }
+        if (workspace.IsLibraryAlone)
+        {
+            return;
+        }
+        var shared = workspace.IsShared ? $"@import \"../{host.RelativePathTo(project.Directory)}/Styles/app.css\";" : null;
+        var imports = shared ?? $"""
+            @import "tailwindcss" source("..");
+            {theme}
+            """;
+        var clientSources = "";
+        if (host != app)
+        {
+            var client = "../" + host.RelativePathTo(app.Directory);
+            clientSources = $"""
+                @source "{client}";
+                @source not "{client}/bin";
+                @source not "{client}/obj";
+
+                """;
+        }
+        var existed = host.Exists("Styles/app.css");
+        host.WriteFile("Styles/app.css", $"""
+            /* Compiled by Tailwind.targets into wwwroot/app.css. Edit this file, not the output. */
+            {imports}
+            {(host.Exists("Styles/site.css") ? "@import \"./site.css\";\n" : "")}{(shared is null ? "" : "@source \"..\";\n")}{clientSources}@source not "../bin";
+            @source not "../obj";
+
+            """, overwrite: false);
+        if (existed && shared is not null && !host.ReadText("Styles/app.css").Contains(shared, StringComparison.Ordinal))
+        {
+            Console.WriteLine($"  ! import the library's CSS in Styles/app.css yourself, instead of tailwindcss and the theme: {shared} (then @source \"..\"; for the app's files)");
+        }
     }
 
     /// <summary>
@@ -366,29 +557,23 @@ internal static partial class Commands
     }
 
     /// <summary>
-    /// Where the components go, and where Tailwind runs. A Blazor Web App with a .Client project keeps the
-    /// components in the client, so pages on every render mode can use them, and Tailwind in the server host,
-    /// which serves the CSS and can run the watcher. Either project can be the one init was pointed at.
-    /// </summary>
-    private static (Project Components, Project Styles) Layout(Project target)
-    {
-        if (target.IsWebAssembly)
-        {
-            return (target, target.Host() ?? target);
-        }
-        return target.WebAssemblyClient() is { } client ? (client, target) : (target, target);
-    }
-
-    /// <summary>
-    /// The components' @using, in their project and, for a .Client, its host: <c>App.razor</c> and the layouts can use them too.
+    /// The components' @using, in their project, the app and, for a .Client, its host: <c>App.razor</c> and the layouts can use them too.
     /// Only once there are components (see Init and Add).
     /// </summary>
-    private static void AddComponentUsings(Project components, Project styles, params string[] namespaces)
+    private static void AddComponentUsings(Workspace workspace, params string[] namespaces)
     {
-        components.AddRazorUsings(namespaces);
-        if (styles != components)
+        foreach (var project in workspace.Projects)
         {
-            styles.AddRazorUsings(namespaces);
+            project.AddRazorUsings(namespaces);
+        }
+    }
+
+    /// <summary>The @using of a block's parts, which are the app's: a library doesn't see them.</summary>
+    private static void AddPartUsings(Workspace workspace, string ns)
+    {
+        foreach (var project in new[] { workspace.App, workspace.Host }.Distinct())
+        {
+            project.AddRazorUsings(ns);
         }
     }
 
@@ -397,11 +582,11 @@ internal static partial class Commands
     /// <c>&lt;Icon Data="LucideIcons.Search" /&gt;</c> too. Only once a component draws the set's icons, so its package is
     /// referenced: a using of a namespace with no types fails the build (CS0234).
     /// </summary>
-    private static void AddIconUsings(Project components, Project styles, string dir, string library, bool usesIcons)
+    private static void AddIconUsings(Workspace workspace, string dir, string library, bool usesIcons)
     {
-        if (usesIcons || ComponentSources(components, dir).Any(source => Icons.UsesLibrary(source, library)))
+        if (usesIcons || ComponentSources(workspace.Components, dir).Any(source => Icons.UsesLibrary(source, library)))
         {
-            AddComponentUsings(components, styles, "Blazix.Icons", Icons.Namespace(library));
+            AddComponentUsings(workspace, "Blazix.Icons", Icons.Namespace(library));
         }
     }
 
@@ -416,6 +601,47 @@ internal static partial class Commands
             return client;
         }
         return project;
+    }
+
+    /// <summary>The projects of the one with blazix.json, and the settings, which a shared library has. Throws when init hasn't run.</summary>
+    private static (Workspace Workspace, JsonObject Config) Configured(Options options)
+    {
+        var workspace = Workspace.Of(ComponentsProject(options));
+        return (workspace, workspace.Components.ReadConfig()
+            ?? throw new CliException($"no {workspace.Components.OutputPrefix}{ConfigFile} found. Run 'blazix init' first."));
+    }
+
+    /// <summary>
+    /// What's been added, as blazix.json's installed lists it. With a library, that's its components, then the app's blocks.
+    /// </summary>
+    private static JsonObject Installed(Workspace workspace)
+    {
+        var installed = workspace.Components.ReadConfig()?["installed"]?.DeepClone() as JsonObject ?? [];
+        if (workspace.IsShared)
+        {
+            foreach (var (name, version) in workspace.App.ReadConfig()?["installed"] as JsonObject ?? [])
+            {
+                installed[name] = version?.DeepClone();
+            }
+        }
+        return installed;
+    }
+
+    /// <summary>Records items added to a project in its blazix.json: another registry's by address, which replaces it at another version.</summary>
+    private static void RecordInstalled(Project project, IEnumerable<(string Name, string Version)> added)
+    {
+        var config = project.ReadConfig()!;
+        var installed = config["installed"] as JsonObject ?? [];
+        foreach (var (name, version) in added)
+        {
+            foreach (var earlier in installed.Select(entry => entry.Key).Where(key => key != name && key.Split('#')[0] == name.Split('#')[0]).ToList())
+            {
+                installed.Remove(earlier);
+            }
+            installed[name] = version;
+        }
+        config["installed"] = installed;
+        WriteConfig(project, config);
     }
 
     public static int Add(Options options, string version)
@@ -435,17 +661,13 @@ internal static partial class Commands
         {
             return AddUniversal(shared, options);
         }
-        var project = ComponentsProject(options);
-        var configPath = Path.Combine(project.Directory, ConfigFile);
-        if (!File.Exists(configPath))
-        {
-            throw new CliException($"no {ConfigFile} found. Run 'blazix init' first.");
-        }
-
-        var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
+        var (workspace, config) = Configured(options);
+        var (project, styles, app, host) = workspace;
         var ns = (string)config["namespace"]!;
         var dir = (string)config["componentsDir"]!;
-        var installed = config["installed"] as JsonObject ?? [];
+        // Beside the app's own pages, when a library has the components.
+        var partsBeside = workspace.PartsBeside(dir);
+        var partsNamespace = PartsNamespace(app, partsBeside);
         var rtl = (bool?)config["rtl"] ?? false;
         var style = Styles.Pick((string?)config["style"]);
         var menuColor = Styles.PickMenuColor((string?)config["menuColor"]);
@@ -458,49 +680,47 @@ internal static partial class Commands
 
         // As shadcn's add --all: every component, by name, with the dependencies they need resolved in. Not the blocks,
         // which are pages: shadcn's --all adds its ui items only.
-        var headingFont = Theme.HasHeadingFont(Layout(project).Styles);
+        var headingFont = Theme.HasHeadingFont(styles);
         var names = options.All ? [.. Registry.All().Where(item => !item.IsBlock).Select(item => item.Name).Order()] : shared.BuiltIns;
         var plan = Registry.Resolve(names);
-        var target = new SharedTarget(project, Layout(project).Styles, dir, ns, PartsDirectory(dir), PartsNamespace(project, dir), PagesDirectory(project, dir), rtl);
+        var target = SharedTargetOf(workspace, dir, ns, rtl);
         var sharedFiles = shared.Items.ToDictionary(item => item, target.Files);
         var usesIcons = false;
         var pages = new List<string>();
         foreach (var item in plan)
         {
+            var into = workspace.ProjectOf(item);
             foreach (var file in item.Files)
             {
                 var content = Render(file, ns, style, menuColor, iconLibrary, rtl, headingFont, out var fileUsesIcons);
                 usesIcons |= fileUsesIcons;
-                var path = TargetPath(project, dir, item, file);
-                project.WriteFile(path, content, options.Overwrite);
+                var path = TargetPath(into, item.IsBlock ? partsBeside : dir, item, file);
+                into.WriteFile(path, content, options.Overwrite);
                 if (file == item.Page)
                 {
                     pages.Add(path);
                 }
             }
-            installed[item.Name] = version;
         }
 
         // The first component gives the namespace types, so its @using goes in now (see Init). A block's page reaches its
         // parts the same way: they're in the folder above componentsDir (Components/), a namespace of their own.
-        var (_, styles) = Layout(project);
         if (plan.Count > 0)
         {
-            AddComponentUsings(project, styles, plan.Any(i => i.IsBlock) ? [ns, PartsNamespace(project, dir)] : [ns]);
+            AddComponentUsings(workspace, ns);
+            if (plan.Any(i => i.IsBlock))
+            {
+                AddPartUsings(workspace, partsNamespace);
+            }
         }
         foreach (var item in shared.Items)
         {
             pages.AddRange(WriteShared(target, item, sharedFiles[item], options, version));
-            foreach (var earlier in installed.Select(entry => entry.Key).Where(item.IsSameItem).ToList())
-            {
-                installed.Remove(earlier);
-            }
-            installed[item.Address] = item.Stamp;
         }
-        AddIconUsings(project, styles, dir, iconLibrary, usesIcons);
+        AddIconUsings(workspace, dir, iconLibrary, usesIcons);
         foreach (var page in pages)
         {
-            WarnOnSameRoute(project, page);
+            WarnOnSameRoute(app, page);
         }
 
         if (!options.SkipPackage && plan.Any(i => i.UsesPrimitives))
@@ -513,29 +733,60 @@ internal static partial class Commands
         }
         if (!options.SkipPackage)
         {
-            foreach (var (id, packageVersion) in plan.SelectMany(i => i.Packages).Distinct().Select(p => Registry.Package(p, version)))
+            foreach (var (into, package) in plan.SelectMany(i => i.Packages.Select(p => (workspace.ProjectOf(i), p))).Distinct())
             {
-                project.EnsurePackage(id, packageVersion);
+                var (id, packageVersion) = Registry.Package(package, version);
+                into.EnsurePackage(id, packageVersion);
             }
         }
 
-        config["installed"] = installed;
-        WriteConfig(configPath, config);
+        // With a library, its blazix.json lists what's in it, and the app's what's in the app. An item can have files in both.
+        foreach (var into in new[] { project, app }.Distinct())
+        {
+            RecordInstalled(into, plan.Where(i => workspace.ProjectOf(i) == into).Select(i => (i.Name, version))
+                .Concat(shared.Items.Where(i => target.Projects(sharedFiles[i]).Contains(into)).Select(i => (i.Address, i.Stamp))));
+        }
         Console.WriteLine($"\nAdded {string.Join(", ", plan.Select(i => i.Name).Concat(shared.Items.Select(i => i.Address)))}.");
 
         // Services the components inject. A .Client's pages also run on its host, so both register them.
-        var programs = ServiceProjects(project);
+        var programs = ServiceProjects(app);
         foreach (var service in plan.SelectMany(i => i.Services).Concat(shared.Items.SelectMany(i => i.Item.Services)).Distinct())
         {
-            var missing = programs.Where(p => !p.ProgramMentions(service)).Select(p => $"{p.Name}/Program.cs").ToList();
-            if (missing.Count > 0)
+            SuggestService(workspace, programs, service);
+        }
+        if (workspace.IsLibraryAlone)
+        {
+            foreach (var page in pages)
             {
-                Console.WriteLine($"Register {service} for each user: add builder.Services.AddScoped<{service}>(); to {string.Join(" and ", missing)}.");
+                Console.WriteLine($"{page} is in a class library: an app routes to it only with {project.Name} in its Router's AdditionalAssemblies. To put it in an app instead, run add there.");
             }
         }
-        SuggestRenderMode(project, styles, pages);
+        else
+        {
+            SuggestRenderMode(app, host, pages);
+        }
         PrintDocs(shared.Items);
         return 0;
+    }
+
+    /// <summary>Says which Program.cs files don't register a service yet. A library's components need it in every app that has them.</summary>
+    private static void SuggestService(Workspace workspace, List<Project> programs, string service)
+    {
+        var missing = programs.Where(p => !p.ProgramMentions(service)).Select(p => $"{p.Name}/Program.cs").ToList();
+        if (workspace.Components.IsSharedLibrary)
+        {
+            missing.Add($"the Program.cs of each {(workspace.IsShared ? "other " : "")}app that uses {workspace.Components.Name}");
+        }
+        if (missing.Count > 0)
+        {
+            Console.WriteLine($"Register {service} for each user: add builder.Services.AddScoped<{service}>(); to {string.Join(" and ", missing)}.");
+        }
+    }
+
+    private static SharedTarget SharedTargetOf(Workspace workspace, string dir, string ns, bool rtl)
+    {
+        var beside = workspace.PartsBeside(dir);
+        return new SharedTarget(workspace, dir, ns, PartsDirectory(dir), PartsDirectory(beside), PartsNamespace(workspace.App, beside), PagesDirectory(workspace.App, beside), rtl);
     }
 
     /// <summary>
@@ -662,7 +913,8 @@ internal static partial class Commands
             throw new CliException($"unknown font{(unknown.Count == 1 ? "" : "s")} {string.Join(", ", unknown.Select(n => $"'{n}'"))}. "
                 + $"Available: {string.Join(", ", Fonts.Names)}");
         }
-        var (_, styles) = Layout(Project.Find(options.Project));
+        // An app's own styles, so into the app, even when a library has the theme's.
+        var styles = Workspace.Of(Project.Find(options.Project)).Host;
 
         // Every font downloaded before any is written, as init does.
         var fonts = new List<(Font Font, Fonts.Files Files)>();
@@ -671,7 +923,7 @@ internal static partial class Commands
             foreach (var font in options.Items.Distinct().Select(Fonts.Get))
             {
                 Console.WriteLine($"  downloading {font.Title} ({font.Package} {font.Version})");
-                fonts.Add((font, Fonts.Download(font, http, "import it in Styles/app.css")));
+                fonts.Add((font, Fonts.Download(font, http, "import it in Styles/app.css", styles.AssetPath)));
             }
         }
         foreach (var (font, files) in fonts)
@@ -702,12 +954,7 @@ internal static partial class Commands
         JsonObject? installed = null;
         try
         {
-            var project = ComponentsProject(options);
-            var configPath = Path.Combine(project.Directory, ConfigFile);
-            if (File.Exists(configPath))
-            {
-                installed = JsonNode.Parse(File.ReadAllText(configPath))?["installed"] as JsonObject;
-            }
+            installed = Installed(Workspace.Of(ComponentsProject(options)));
         }
         catch (CliException)
         {
@@ -735,16 +982,10 @@ internal static partial class Commands
     /// </summary>
     public static int Diff(Options options, string version)
     {
-        var project = ComponentsProject(options);
-        var configPath = Path.Combine(project.Directory, ConfigFile);
-        if (!File.Exists(configPath))
-        {
-            throw new CliException($"no {ConfigFile} found. Run 'blazix init' first.");
-        }
-        var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
-        var upstream = new Upstream(project, (string)config["componentsDir"]!, (string)config["namespace"]!, Styles.Pick((string?)config["style"]),
+        var (workspace, config) = Configured(options);
+        var upstream = new Upstream(workspace, (string)config["componentsDir"]!, (string)config["namespace"]!, Styles.Pick((string?)config["style"]),
             Styles.PickMenuColor((string?)config["menuColor"]), Icons.Library((string?)config["iconLibrary"]), (bool?)config["rtl"] ?? false,
-            Theme.HasHeadingFont(Layout(project).Styles), version);
+            Theme.HasHeadingFont(workspace.Styles), version);
 
         if (options.Items.Count > 0)
         {
@@ -752,7 +993,7 @@ internal static partial class Commands
         }
         else
         {
-            DiffAdded(upstream, config["installed"] as JsonObject ?? []);
+            DiffAdded(upstream, Installed(workspace));
         }
         return 0;
     }
@@ -820,20 +1061,15 @@ internal static partial class Commands
     /// </summary>
     public static int MigrateRtl(Options options)
     {
-        var project = ComponentsProject(options);
-        var configPath = Path.Combine(project.Directory, ConfigFile);
-        if (!File.Exists(configPath))
-        {
-            throw new CliException($"no {ConfigFile} found. Run 'blazix init' first.");
-        }
-        var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
+        var (workspace, config) = Configured(options);
+        var project = workspace.Components;
         if ((bool?)config["rtl"] == true && options.Items.Count == 0 && !options.Yes)
         {
             throw new CliException($"{ConfigFile} already has \"rtl\": true, so your components came mapped. Pass a path to migrate other files, or --yes to map them again.");
         }
 
         var root = options.Items.Count > 0
-            ? Path.GetFullPath(options.Items[0], project.Directory)
+            ? Path.GetFullPath(options.Items[0], workspace.App.Directory)
             : Path.Combine(project.Directory, (string)config["componentsDir"]!);
         if (!File.Exists(root) && !Directory.Exists(root))
         {
@@ -842,7 +1078,7 @@ internal static partial class Commands
         string[] files = File.Exists(root)
             ? [root]
             : [.. Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories).Where(IsComponentSource)
-                .Concat(BlockCopies(project, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)];
+                .Concat(BlockCopies(workspace, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
         var changed = 0;
         foreach (var file in files)
@@ -859,8 +1095,9 @@ internal static partial class Commands
         }
 
         config["rtl"] = true;
-        WriteConfig(configPath, config);
-        Console.WriteLine($"\nMigrated {changed} of {files.Length} file(s) and set \"rtl\": true in {ConfigFile}.");
+        WriteConfig(project, config);
+        Console.WriteLine($"\nMigrated {changed} of {files.Length} file(s) and set \"rtl\": true in {project.OutputPrefix}{ConfigFile}.");
+        PrintOtherApps(workspace, options, "migrate rtl <path>");
         var review = files.Select(Path.GetFileName).Where(f => Rtl.ManualReview.Contains(f)).ToList();
         if (review.Count > 0)
         {
@@ -877,17 +1114,12 @@ internal static partial class Commands
     /// </summary>
     public static int MigrateIcons(Options options, string version)
     {
-        var project = ComponentsProject(options);
-        var configPath = Path.Combine(project.Directory, ConfigFile);
-        if (!File.Exists(configPath))
-        {
-            throw new CliException($"no {ConfigFile} found. Run 'blazix init' first.");
-        }
-        var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
+        var (workspace, config) = Configured(options);
+        var project = workspace.Components;
         var current = Icons.Library((string?)config["iconLibrary"]);
 
         var root = options.Items.Count > 0
-            ? Path.GetFullPath(options.Items[0], project.Directory)
+            ? Path.GetFullPath(options.Items[0], workspace.App.Directory)
             : Path.Combine(project.Directory, (string)config["componentsDir"]!);
         if (!File.Exists(root) && !Directory.Exists(root))
         {
@@ -896,7 +1128,7 @@ internal static partial class Commands
         string[] files = File.Exists(root)
             ? [root]
             : [.. Directory.EnumerateFiles(root, "*.razor", SearchOption.AllDirectories).Where(IsComponentSource)
-                .Concat(BlockCopies(project, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)];
+                .Concat(BlockCopies(workspace, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
         // The libraries are asked for when they aren't given, as shadcn asks. The library to migrate from defaults to the current
         // one; the library to migrate to has no default, since the icons have to move somewhere.
@@ -948,13 +1180,12 @@ internal static partial class Commands
         if (options.Items.Count == 0)
         {
             config["iconLibrary"] = to;
-            WriteConfig(configPath, config);
+            WriteConfig(project, config);
         }
         if (swapped > 0)
         {
             // Pages that draw the new set's icons need its @using too; the old set's stays for the icons left as they were.
-            var (_, styles) = Layout(project);
-            AddComponentUsings(project, styles, "Blazix.Icons", Icons.Namespace(to));
+            AddComponentUsings(workspace, "Blazix.Icons", Icons.Namespace(to));
         }
         if (!options.SkipPackage && swapped > 0)
         {
@@ -967,7 +1198,8 @@ internal static partial class Commands
             : $"Migrated {swapped} icon(s) in {changed} of {files.Length} file(s) from {from} to {to}.");
         if (options.Items.Count == 0)
         {
-            Console.WriteLine($"Set \"iconLibrary\": \"{to}\" in {ConfigFile}.");
+            Console.WriteLine($"Set \"iconLibrary\": \"{to}\" in {project.OutputPrefix}{ConfigFile}.");
+            PrintOtherApps(workspace, options, $"migrate icons <path> --from {from} --to {to}");
         }
 
         // Listed by name, as shadcn lists them: the icons of the library migrated from that the new one has no equivalent for.
@@ -984,23 +1216,32 @@ internal static partial class Commands
         return 0;
     }
 
+    /// <summary>A library's migration covers its components and this app's blocks: the other apps' blocks are theirs.</summary>
+    private static void PrintOtherApps(Workspace workspace, Options options, string command)
+    {
+        if (workspace.Components.IsSharedLibrary && options.Items.Count == 0)
+        {
+            Console.WriteLine($"This didn't touch the {(workspace.IsShared ? "other " : "")}apps that use {workspace.Components.Name}. For the blocks in one, run there: dnx Blazix.Cli {command}");
+        }
+    }
+
     /// <summary>
     /// The copies of the blocks added (blazix.json's installed) that are still where add put them, outside componentsDir: the
     /// migrations cover them too, unless they were given a path.
     /// </summary>
-    private static IEnumerable<string> BlockCopies(Project project, JsonObject config, Options options)
+    private static IEnumerable<string> BlockCopies(Workspace workspace, JsonObject config, Options options)
     {
         if (options.Items.Count > 0)
         {
             return [];
         }
-        var dir = (string)config["componentsDir"]!;
-        var installed = config["installed"] as JsonObject ?? [];
+        var beside = workspace.PartsBeside((string)config["componentsDir"]!);
+        var installed = Installed(workspace);
         return Registry.All()
             .Where(item => item.IsBlock && installed.ContainsKey(item.Name))
-            .SelectMany(item => item.Files.Select(file => TargetPath(project, dir, item, file)))
-            .Where(project.Exists)
-            .Select(project.FullPath)
+            .SelectMany(item => item.Files.Select(file => TargetPath(workspace.App, beside, item, file)))
+            .Where(workspace.App.Exists)
+            .Select(workspace.App.FullPath)
             .Distinct(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -1112,7 +1353,7 @@ internal static partial class Commands
 
     /// <summary>What add writes into a project: where each registry file goes, and how it's rendered there.</summary>
     private sealed record Upstream(
-        Project Project, string Dir, string Namespace, string Style, string MenuColor, string IconLibrary, bool Rtl, bool HeadingFont, string Version);
+        Workspace Workspace, string Dir, string Namespace, string Style, string MenuColor, string IconLibrary, bool Rtl, bool HeadingFont, string Version);
 
     /// <summary>A registry item, and how each of its files compares with the project's copy.</summary>
     private sealed record ItemCheck(RegistryItem Item, List<FileCheck> Files)
@@ -1134,14 +1375,16 @@ internal static partial class Commands
 
     private static FileCheck CheckFile(Upstream upstream, RegistryItem item, string file)
     {
-        var relative = TargetPath(upstream.Project, upstream.Dir, item, file);
-        if (!upstream.Project.Exists(relative))
+        var project = upstream.Workspace.ProjectOf(item);
+        var relative = TargetPath(project, item.IsBlock ? upstream.Workspace.PartsBeside(upstream.Dir) : upstream.Dir, item, file);
+        var shown = project.OutputPrefix + relative;
+        if (!project.Exists(relative))
         {
-            return new FileCheck(relative, null);
+            return new FileCheck(shown, null);
         }
         var content = Render(file, upstream.Namespace, upstream.Style, upstream.MenuColor, upstream.IconLibrary, upstream.Rtl, upstream.HeadingFont, out _);
-        return new FileCheck(relative, LineDiff.Compare(upstream.Project.ReadText(relative), content,
-            $"{relative} (yours)", $"{relative} (blazix {upstream.Version})"));
+        return new FileCheck(shown, LineDiff.Compare(project.ReadText(relative), content,
+            $"{shown} (yours)", $"{shown} (blazix {upstream.Version})"));
     }
 
     private static void PrintSummary(List<ItemCheck> checks)
@@ -1199,6 +1442,6 @@ internal static partial class Commands
     private static bool IsComponentSource(string file) =>
         Path.GetExtension(file) is ".razor" or ".cs" && !file.Replace(Path.DirectorySeparatorChar, '/').Split('/').Any(p => p is "bin" or "obj");
 
-    private static void WriteConfig(string path, JsonObject config) =>
-        File.WriteAllText(path, config.ToJsonString(ConfigJson) + "\n");
+    private static void WriteConfig(Project project, JsonObject config) =>
+        File.WriteAllText(project.FullPath(ConfigFile), config.ToJsonString(ConfigJson) + "\n");
 }

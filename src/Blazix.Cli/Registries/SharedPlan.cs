@@ -7,11 +7,7 @@ namespace Blazix.Cli.Registries;
 
 /// <param name="Address">What add was given for it, as blazix.json's installed records it.</param>
 /// <param name="Stamp">Which version it is: the repository's commit, or a hash of the item's JSON.</param>
-internal sealed record SharedAddition(string Address, string Stamp, SharedItem Item)
-{
-    /// <summary>Whether a name in blazix.json's installed is this item, at any branch, tag or commit.</summary>
-    public bool IsSameItem(string installed) => installed.Split('#')[0] == Address.Split('#')[0];
-}
+internal sealed record SharedAddition(string Address, string Stamp, SharedItem Item);
 
 /// <summary>
 /// What add was asked for, with everything it depends on, from every registry: Blazix's own items by name, for

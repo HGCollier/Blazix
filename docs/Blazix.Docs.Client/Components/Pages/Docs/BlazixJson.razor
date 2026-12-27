@@ -45,6 +45,10 @@
     <DocsHeading Title="installed" />
     <p>What you&apos;ve added, with the version each came from. <code>list</code> marks these. To pick up a newer version of a component, run <code>add &lt;name&gt; --overwrite</code> and review the diff. An item from <a href="/docs/registry">another registry</a> is listed by its address, with the commit it came from or a hash of its file.</p>
     <CodeFigure Code="@InstalledCode" Language="json" Title="blazix.json" />
+
+    <DocsHeading Title="library" />
+    <p>In an app that shares its components with others: the class library they&apos;re in, relative to the app. The library&apos;s own <code>blazix.json</code> then has the settings above, and the app&apos;s has only <code>library</code>, <code>version</code> and <code>installed</code>, which lists the app&apos;s blocks. Set it with <code>init --library</code>. See <a href="/docs/class-library">Class Library</a>.</p>
+    <CodeFigure Code="@LibraryCode" Language="json" Title="blazix.json" />
 </DocsPage>
 
 @code {
@@ -111,6 +115,12 @@
     private const string MenuAccentCode = """
         {
           "menuAccent": "bold"
+        }
+        """;
+
+    private const string LibraryCode = """
+        {
+          "library": "../Acme.UI/Acme.UI.csproj"
         }
         """;
 

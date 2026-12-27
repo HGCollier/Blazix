@@ -1,0 +1,129 @@
+@page "/docs/class-library"
+
+<DocsPage Title="Class Library" Description="Share one set of components between several apps.">
+    <p>
+        When you have more than one app, such as a store and its admin site, you can keep the components in a Razor class library
+        that they all reference. A component you add or change is then the same in every app, and so is the theme. It&apos;s what
+        shadcn&apos;s <a href="https://ui.shadcn.com/docs/monorepo" target="_blank" rel="noreferrer">monorepo</a> setup does with <code>packages/ui</code>.
+    </p>
+    <CodeFigure Code="@LayoutCode" Language="text" />
+
+    <DocsHeading Title="Getting Started" />
+    <Steps>
+        <Step>Set up the first app</Step>
+        <p>From the folder your apps are in, run <code>init</code> with <code>--library</code> and the library&apos;s folder. If it isn&apos;t there yet, <code>init</code> creates it:</p>
+        <CliCommand Args="init --project Store --library Acme.UI" />
+        <p>
+            The options that pick a look, such as <code>--preset</code> and <code>--icon-library</code>, go with this first one: they&apos;re
+            the library&apos;s, so every app gets them.
+        </p>
+        <Step>Set up the other apps</Step>
+        <p>Run it again for each app that shares the library. The library&apos;s components and theme stay as they are.</p>
+        <CliCommand Args="init --project Admin --library Acme.UI" />
+        <Step>Add components</Step>
+        <p>Run <code>add</code> in any of the apps:</p>
+        <CliCommand Args="add button --project Store" />
+        <p>The <code>Button</code> goes in <code>Acme.UI/Components/Button</code>, and every app can use it: <code>init</code> gave each one the library&apos;s <code>@@using</code>.</p>
+        <CodeFigure Code="@PageCode" Title="Admin/Components/Pages/Home.razor" LineNumbers="true" />
+    </Steps>
+
+    <DocsHeading Title="Where Things Go" />
+    <p>What&apos;s shared goes in the library, and what belongs to one app stays in it:</p>
+    <ul>
+        <li><strong>Components</strong> go in the library, with the packages they use.</li>
+        <li>
+            <strong>Blocks</strong> are pages, so the page and its parts go in the app you run <code>add</code> in, and the components they use in the library.
+            <code>add login-03 --project Store</code> writes <code>Store/Components/Pages/Login.razor</code> and <code>Store/Components/LoginForm.razor</code>.
+        </li>
+        <li>
+            <strong>Items from other registries</strong> are split the same way: <code>registry:ui</code> and <code>registry:lib</code> files go in the library,
+            and the rest in the app. Their CSS goes in the library.
+        </li>
+        <li><strong>The theme and its fonts</strong> are in the library&apos;s <code>Styles</code> and <code>wwwroot/fonts</code>.</li>
+        <li><strong>Tailwind</strong> runs in each app, which compiles a <code>wwwroot/app.css</code> with the classes it and the library use.</li>
+    </ul>
+    <p>
+        In an app with a <code>.Client</code> project, the <code>.Client</code> references the library, so pages in every render mode can use
+        the components. A <a href="/docs/installation#render-modes">service</a> a component injects, such as <code>ToastManager</code>, has to be registered in
+        every app that uses it.
+    </p>
+
+    <DocsHeading Title="blazix.json" />
+    <p>
+        The library&apos;s <a href="/docs/blazix-json"><code>blazix.json</code></a> has the settings: the style, the icons, the namespace and the components you&apos;ve added.
+        Each app&apos;s says where the library is, and lists its own blocks.
+    </p>
+    <CodeFigure Code="@ConfigCode" Language="json" Title="Store/blazix.json" />
+    <p>
+        <code>apply</code>, <code>migrate</code> and <code>diff</code> work from any of the apps, and from the library. <code>apply</code> restyles the library,
+        so every app that uses it changes.
+    </p>
+
+    <DocsHeading Title="A Different Theme for One App" />
+    <p>Each app&apos;s <code>Styles/app.css</code> imports the library&apos;s. Set a variable after the import, for light and for dark mode, to change it in that app only:</p>
+    <CodeFigure Code="@ThemeCode" Language="css" Title="Admin/Styles/app.css" />
+
+    <DocsHeading Title="Using a Library You Have" />
+    <p>
+        <code>--library</code> also takes a Razor class library you already have. Or run <code>init</code> in the library itself, then
+        <code>init --library</code> in each app.
+    </p>
+    <CliCommand Args="init --project Acme.UI" />
+
+    <DocsHeading Title="Moving an App&apos;s Components" />
+    <p>
+        <code>init --library</code> doesn&apos;t move the components of an app you&apos;ve already set up, and stops when it finds them. To share them, commit your work, then:
+    </p>
+    <ol>
+        <li>Run <code>preset resolve</code> in the app, and note the code: it&apos;s the app&apos;s look.</li>
+        <li>Delete the app&apos;s <code>blazix.json</code>, its components folder and that folder&apos;s <code>@@using</code> in <code>_Imports.razor</code>, and <code>app.css</code>, <code>theme.css</code> and <code>Fonts</code> in <code>Styles</code>.</li>
+        <li>Run <code>init --library</code> with <code>--preset</code> and the code.</li>
+        <li>Add the components again. The error lists them. Then make your own edits to them again, from your last commit.</li>
+    </ol>
+</DocsPage>
+
+@code {
+    private const string LayoutCode = """
+        Acme.UI/            the components, the theme and the fonts
+          blazix.json
+          Components/
+          Styles/
+        Store/              an app: its pages, and its compiled CSS
+          blazix.json
+          Styles/app.css
+        Admin/              another app
+          blazix.json
+          Styles/app.css
+        """;
+
+    private const string PageCode = """
+        @page "/"
+
+        <Button>Click me</Button>
+        """;
+
+    private const string ConfigCode = """
+        {
+          "library": "../Acme.UI/Acme.UI.csproj",
+          "version": "0.17.0",
+          "installed": {
+            "login-03": "0.17.0"
+          }
+        }
+        """;
+
+    private const string ThemeCode = """
+        @import "../../Acme.UI/Styles/app.css";
+        @source "..";
+        @source not "../bin";
+        @source not "../obj";
+
+        :root {
+          --primary: oklch(0.55 0.2 260);
+        }
+
+        .dark {
+          --primary: oklch(0.7 0.15 260);
+        }
+        """;
+}

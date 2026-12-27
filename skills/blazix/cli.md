@@ -26,12 +26,15 @@ Every command takes `-p, --project <path>` for a folder with several projects. F
 Sets up a Blazor project: Tailwind (the standalone CLI, no Node.js), theme tokens, usings, packages and `blazix.json`.
 
 ```bash
-dnx -y Blazix.Cli init [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <set>] [--skip-package]
+dnx -y Blazix.Cli init [--library <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <set>] [--skip-package]
     [--keep-bootstrap] [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>] [--font <name>]
     [--font-heading <name>] [--menu-accent subtle|bold] [--menu-color <name>] [--pointer]
 ```
 
-- `--dir`: where components go (default `Components/UI`). The namespace follows: `MyApp.Components.UI`.
+- `--library`: put the components and the theme in a Razor class library that several apps share: a project, its folder, or a
+  new folder to create one in. Run it once for each app, with the same library. It refuses an app that already has its own
+  components. See `docs class-library --md`.
+- `--dir`: where components go (default `Components/UI`, or `Components` in a library). The namespace follows: `MyApp.Components.UI`.
 - `--preset`: every choice at once: a code from https://blazix-ui.com/create (codes from shadcn/create work too), the create
   page's URL, or a style's name (`lyra`), which comes with its icons and fonts. An option given as well wins.
 - `--style`: the components' style, as shadcn/create picks it: `nova` (default), `vega`, `maia`, `lyra`, `mira`, `luma`,
@@ -62,6 +65,9 @@ What it changes, all plain files the user owns:
 In a Blazor Web App with a `.Client` project, run it in either project or the solution folder: components,
 `blazix.json` and packages go in the `.Client`, Tailwind in the server project. Running `init` again updates the build
 files and vendored CSS, and never overwrites `theme.css` or `app.css`.
+
+With `--library`, the components, packages, theme and fonts go in the library, and its `blazix.json` has the settings. Each app
+keeps Tailwind, its pages, and a `blazix.json` that says where the library is.
 
 `wwwroot/app.css` is build output: the user can add it to `.gitignore`.
 
@@ -110,6 +116,9 @@ dnx -y Blazix.Cli add --all
 Copies each component to `componentsDir/<Component>/`, with the components it depends on, rewriting the namespace,
 icons (for `iconLibrary`) and classes (for `rtl`). Adds `Blazix.Primitives` and the icon package when needed.
 Prints each service a component injects that a Program.cs doesn't register yet.
+
+In an app that uses a shared library, components go in the library and a block's page and parts in the app, so run it in the
+app the block is for.
 
 An existing file is kept unless `--overwrite` is passed, which replaces the user's copy: only with their approval, after `diff`.
 
@@ -189,10 +198,11 @@ With `--json` it always prints JSON and exits 0; a problem finding the project i
 | `error` | Only when no project was found: why, e.g. several projects (pass `--project`). |
 | `project` | `name`, `path`, `rootNamespace` of the components project (the `.Client` in a Web App with one). |
 | `host` | The server project that serves the CSS and runs Tailwind, when it's a different project; else `null`. |
-| `framework` | `blazor-web-app` or `blazor-webassembly` (standalone). |
+| `library` | `name` and `path` of the class library that has the components and the theme, when apps share one; else `null`. `project` is then the app. |
+| `framework` | `blazor-web-app`, `blazor-webassembly` (standalone), or `class-library` when run in a shared library. |
 | `interactivity` | `server` / `webAssembly`: whether Program.cs enables those render modes. `global`: the mode `App.razor` gives `<Routes>` (every page interactive), or `null` when pages set their own. |
 | `namespace` | The components' namespace (from `blazix.json`). |
-| `componentsDir` | Where components are, relative to the project. |
+| `componentsDir` | Where components are, relative to the project, or to the library. |
 | `version` | The CLI version that set the project up. |
 | `style` | The style components are copied in (`nova`, `vega`, ...). |
 | `rtl` | Components are copied with logical classes. |
@@ -218,7 +228,7 @@ dnx -y Blazix.Cli docs                      # the guides' URLs
 dnx -y Blazix.Cli docs field --json
 ```
 
-Accepts component names and guides: `installation`, `cli`, `blazix-json`, `theming`, `dark-mode`, `icons`, `rtl`,
+Accepts component names and guides: `installation`, `cli`, `blazix-json`, `class-library`, `theming`, `dark-mode`, `icons`, `rtl`,
 `typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `changelog`, `registry` (and `registry/getting-started`, `registry/github`, `registry/examples`,
 `registry/registry-json`, `registry/registry-item-json`), the chart gallery's
 `charts/area`, `charts/bar`, `charts/line`, `charts/pie`, `charts/radar`, `charts/radial` and `charts/tooltip`, the

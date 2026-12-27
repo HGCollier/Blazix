@@ -164,25 +164,38 @@ internal static partial class Commands
         var item = addition.Item;
         foreach (var file in files)
         {
-            target.Project.WriteFile(file.Relative, file.Content, options.Overwrite);
+            file.Project.WriteFile(file.Relative, file.Content, options.Overwrite);
         }
-        if (target.Usings(files).ToArray() is { Length: > 0 } usings)
+        var workspace = target.Workspace;
+        foreach (var ns in target.Usings(files))
         {
-            AddComponentUsings(target.Project, target.Styles, usings);
+            if (ns == target.Namespace)
+            {
+                AddComponentUsings(workspace, ns);
+            }
+            else
+            {
+                AddPartUsings(workspace, ns);
+            }
         }
-        WriteSharedCss(target.Styles, addition, options.Overwrite);
-        WriteSettings(target.Styles, item);
+        WriteSharedCss(workspace, addition, options.Overwrite);
+        WriteSettings(workspace, item);
+        // An app has its library's packages too.
+        var project = target.Projects(files)[0];
         foreach (var (id, packageVersion) in item.Dependencies.Select(SharedPackage))
         {
             if (!options.SkipPackage)
             {
                 // Blazix's packages are released together, so one without a version is the CLI's.
-                target.Project.EnsurePackage(id, packageVersion ?? (id.StartsWith("Blazix.", StringComparison.OrdinalIgnoreCase) ? version : null));
+                project.EnsurePackage(id, packageVersion ?? (id.StartsWith("Blazix.", StringComparison.OrdinalIgnoreCase) ? version : null));
             }
             // The author's icons, whichever set the app's own components use.
             if (Icons.Libraries.FirstOrDefault(library => string.Equals(Icons.Package(library), id, StringComparison.OrdinalIgnoreCase)) is { } icons)
             {
-                AddComponentUsings(target.Project, target.Styles, "Blazix.Icons", Icons.Namespace(icons));
+                foreach (var each in workspace.Projects.Where(each => each != workspace.Components || project == each))
+                {
+                    each.AddRazorUsings("Blazix.Icons", Icons.Namespace(icons));
+                }
             }
         }
         return [.. files.Where(file => file.IsPage).Select(file => file.Relative)];
@@ -191,13 +204,15 @@ internal static partial class Commands
     private static (string Id, string? Version) SharedPackage(string package) =>
         package.Split('@') is [var id, var version] ? (id, version) : (package, null);
 
-    private static void WriteSharedCss(Project styles, SharedAddition addition, bool overwrite)
+    private static void WriteSharedCss(Workspace workspace, SharedAddition addition, bool overwrite)
     {
         var item = addition.Item;
         if (item.CssVars is null && item.Css is null)
         {
             return;
         }
+        // With a library, the CSS goes beside its theme, and its own app.css imports it, so every app has it.
+        var styles = workspace.Styles;
         const string themeFile = "Styles/theme.css";
         const string appFile = "Styles/app.css";
         var theme = styles.Exists(themeFile) ? styles.ReadText(themeFile) : "";
@@ -237,10 +252,16 @@ internal static partial class Commands
         }
     }
 
-    private static void WriteSettings(Project server, SharedItem item)
+    private static void WriteSettings(Workspace workspace, SharedItem item)
     {
         if (item.EnvVars.Count == 0)
         {
+            return;
+        }
+        var server = workspace.Host;
+        if (workspace.IsLibraryAlone)
+        {
+            Console.WriteLine($"  ! add these to appsettings.Development.json in each app that uses {server.Name}: {Terminal.Clean(string.Join(", ", item.EnvVars.Keys))}");
             return;
         }
         // A standalone WebAssembly app reads its settings from wwwroot.
@@ -268,12 +289,11 @@ internal static partial class Commands
 
     private static void DiffShared(Upstream upstream, SharedPlan shared)
     {
-        var target = new SharedTarget(upstream.Project, Layout(upstream.Project).Styles, upstream.Dir, upstream.Namespace, PartsDirectory(upstream.Dir),
-            PartsNamespace(upstream.Project, upstream.Dir), PagesDirectory(upstream.Project, upstream.Dir), upstream.Rtl);
+        var target = SharedTargetOf(upstream.Workspace, upstream.Dir, upstream.Namespace, upstream.Rtl);
         foreach (var item in shared.Items)
         {
-            var files = target.Files(item).Select(file => new FileCheck(file.Relative, upstream.Project.Exists(file.Relative)
-                ? LineDiff.Compare(upstream.Project.ReadText(file.Relative), file.Content, $"{file.Relative} (yours)", $"{file.Relative} ({item.Address})")
+            var files = target.Files(item).Select(file => new FileCheck(file.Shown, file.Project.Exists(file.Relative)
+                ? LineDiff.Compare(file.Project.ReadText(file.Relative), file.Content, $"{file.Shown} (yours)", $"{file.Shown} ({item.Address})")
                 : null)).ToList();
             PrintDiffs(files);
             if (files.TrueForAll(file => file.Matches))

@@ -24,7 +24,8 @@ dotnet tool install Blazix.Cli
 dotnet blazix add dropdown-menu
 ```
 
-Options: `--project <path>` (when a folder has several projects), `--dir <folder>` (`init`, default `Components/UI`),
+Options: `--project <path>` (when a folder has several projects), `--library <path>` (`init`, put the components in a Razor class
+library that several apps share: see https://blazix-ui.com/docs/class-library), `--dir <folder>` (`init`, default `Components/UI`),
 `--rtl` (`init`, copy components right-to-left ready), `--icon-library <name>` (`init`, the components' icon set),
 `--all` (`add`, every component), `--overwrite` (`add`, replace files you already have),
 `--skip-package` (don't touch package references).

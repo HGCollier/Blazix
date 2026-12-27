@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace Blazix.Cli;
@@ -21,6 +22,35 @@ internal sealed partial class Project
     public string Name { get; }
     public string RootNamespace { get; }
     public string FilePath { get; }
+
+    /// <summary>What a file's path starts with where the output names one: a shared library's name, or nothing.</summary>
+    public string OutputPrefix { get; set; } = "";
+
+    /// <summary>
+    /// A Razor class library whose components and theme the apps that reference it share. One with a Tailwind.targets of its
+    /// own compiles its own CSS, as init set libraries up before 0.17.0, and is treated as an app.
+    /// </summary>
+    public bool IsSharedLibrary => IsRazorLibrary && !Exists("Tailwind.targets");
+
+    public bool IsRazorLibrary => RazorSdk.IsMatch(File.ReadAllText(FilePath));
+
+    /// <summary>
+    /// Where the browser finds the project's wwwroot, from the app's: a library's static files are under its package's name.
+    /// </summary>
+    public string AssetPath => IsSharedLibrary ? $"_content/{PackageId}/" : "";
+
+    private string PackageId
+    {
+        get
+        {
+            var xml = File.ReadAllText(FilePath);
+            var match = new[] { PackageIdElement.Match(xml), AssemblyNameElement.Match(xml) }.FirstOrDefault(m => m.Success);
+            return match?.Groups[1].Value ?? Name;
+        }
+    }
+
+    /// <summary>The project's blazix.json, or null when it has none.</summary>
+    public JsonObject? ReadConfig() => Exists("blazix.json") ? JsonNode.Parse(ReadText("blazix.json")) as JsonObject : null;
 
     /// <summary>A Blazor WebAssembly project: a standalone app, or the .Client of a Blazor Web App (Auto/WebAssembly).</summary>
     public bool IsWebAssembly => WebAssemblySdk.IsMatch(File.ReadAllText(FilePath));
@@ -110,6 +140,13 @@ internal sealed partial class Project
         {
             return only.FilePath;
         }
+        // Apps beside the library they share: one app is the one meant.
+        var sharing = projects.Where(p => p.ReadConfig()?["library"] is not null).ToList();
+        if (sharing is [var app])
+        {
+            Console.WriteLine($"Using {app.Name}, the app in this folder");
+            return app.FilePath;
+        }
         var hosts = projects
             .Where(p => p.WebAssemblyClient() is { } client && projects.Any(other => SamePath(other.FilePath, client.FilePath)))
             .ToList();
@@ -146,12 +183,12 @@ internal sealed partial class Project
         var full = Full(relative);
         if (File.Exists(full) && !overwrite)
         {
-            Console.WriteLine($"  kept {relative} (already exists{(relative.EndsWith(".css") ? "" : "; --overwrite to replace, or dnx Blazix.Cli diff to compare")})");
+            Console.WriteLine($"  kept {OutputPrefix}{relative} (already exists{(relative.EndsWith(".css") ? "" : "; --overwrite to replace, or dnx Blazix.Cli diff to compare")})");
             return;
         }
         System.IO.Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllText(full, content);
-        Console.WriteLine($"  wrote {relative}");
+        Console.WriteLine($"  wrote {OutputPrefix}{relative}");
     }
 
     /// <summary>Writes a binary file (a font), replacing one there, without a line of output for each.</summary>
@@ -172,6 +209,116 @@ internal sealed partial class Project
         File.Move(Full(from), Full(to));
         Console.WriteLine($"  moved {from} -> {to} (now imported by Styles/app.css)");
         return true;
+    }
+
+    /// <summary>
+    /// Adds files outside the project to TailwindSources, the property that has a change to them rebuild the CSS: globs
+    /// from the project's folder.
+    /// </summary>
+    public void AddTailwindSources(IReadOnlyList<string> globs, string comment)
+    {
+        var xml = File.ReadAllText(FilePath);
+        if (TailwindSourcesElement.Match(xml) is not { Success: true } match)
+        {
+            AddProperty("TailwindSources", string.Join(';', globs), comment);
+            return;
+        }
+        var current = match.Groups[1].Value.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var missing = globs.Except(current).ToList();
+        if (missing.Count == 0)
+        {
+            return;
+        }
+        var group = match.Groups[1];
+        File.WriteAllText(FilePath, xml[..group.Index] + string.Join(';', current.Concat(missing)) + xml[(group.Index + group.Length)..]);
+        Console.WriteLine($"  added {string.Join(" and ", missing)} to TailwindSources in {Path.GetFileName(FilePath)}");
+    }
+
+    /// <summary>Leaves a file of the project's out of what an app that references it publishes.</summary>
+    public void KeepFromPublishing(string file)
+    {
+        var xml = File.ReadAllText(FilePath);
+        if (xml.Contains($"<Content Update=\"{file}\"", StringComparison.Ordinal))
+        {
+            return;
+        }
+        var index = xml.LastIndexOf("</Project>", StringComparison.Ordinal);
+        File.WriteAllText(FilePath, xml[..index] + $"  <ItemGroup>\n    <Content Update=\"{file}\" CopyToPublishDirectory=\"Never\" />\n  </ItemGroup>\n\n" + xml[index..]);
+    }
+
+    /// <summary>References another project, unless this one does already.</summary>
+    public void AddProjectReference(Project other)
+    {
+        if (ProjectReferences().Any(path => SamePath(path, other.FilePath)))
+        {
+            return;
+        }
+        var xml = File.ReadAllText(FilePath);
+        var index = xml.LastIndexOf("</Project>", StringComparison.Ordinal);
+        xml = xml[..index] + $"  <ItemGroup>\n    <ProjectReference Include=\"{RelativePathTo(other.FilePath)}\" />\n  </ItemGroup>\n\n" + xml[index..];
+        File.WriteAllText(FilePath, xml);
+        Console.WriteLine($"  referenced {other.Name} from {Path.GetFileName(FilePath)}");
+    }
+
+    /// <summary>
+    /// Creates an empty Razor class library. It names no package: Blazix.Primitives, which init adds, brings Blazor's.
+    /// </summary>
+    /// <param name="path">Its .csproj.</param>
+    /// <param name="app">The app it's for, whose target framework it takes.</param>
+    public static Project CreateLibrary(string path, Project app)
+    {
+        var framework = TargetFrameworkElement.Match(File.ReadAllText(app.FilePath)) is { Success: true } match ? match.Groups[1].Value : "net10.0";
+        System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, $"""
+            <Project Sdk="Microsoft.NET.Sdk.Razor">
+
+              <PropertyGroup>
+                <TargetFramework>{framework}</TargetFramework>
+                <Nullable>enable</Nullable>
+                <ImplicitUsings>enable</ImplicitUsings>
+              </PropertyGroup>
+
+              <ItemGroup>
+                <SupportedPlatform Include="browser" />
+              </ItemGroup>
+
+            </Project>
+
+            """.ReplaceLineEndings("\n"));
+        var library = new Project(path);
+        File.WriteAllText(library.Full("_Imports.razor"), """
+            @using Microsoft.AspNetCore.Components.Forms
+            @using Microsoft.AspNetCore.Components.Routing
+            @using Microsoft.AspNetCore.Components.Web
+            @using Microsoft.JSInterop
+
+            """.ReplaceLineEndings("\n"));
+        Console.WriteLine($"  created {library.Name}, a Razor class library, in {app.RelativePathTo(library.Directory)}");
+        return library;
+    }
+
+    /// <summary>Adds the other project to the solution this one is in, if there's one, looked for in the folders above it.</summary>
+    public void AddToSolution(Project other)
+    {
+        for (var folder = Directory; folder is not null; folder = Path.GetDirectoryName(folder))
+        {
+            var solutions = System.IO.Directory.GetFiles(folder, "*.sln").Concat(System.IO.Directory.GetFiles(folder, "*.slnx")).ToList();
+            if (solutions.Count == 0)
+            {
+                continue;
+            }
+            // Only a solution of this project's: the nearest one could be someone else's.
+            var mine = solutions.Where(file => File.ReadAllText(file).Contains(Path.GetFileName(FilePath), StringComparison.OrdinalIgnoreCase)).ToList();
+            if (mine is not [var solution] || File.ReadAllText(solution).Contains(Path.GetFileName(other.FilePath), StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            var (added, output) = RunDotnet("sln", solution, "add", other.FilePath);
+            Console.WriteLine(added
+                ? $"  added {other.Name} to {Path.GetFileName(solution)}"
+                : $"  ! couldn't add {other.Name} to {Path.GetFileName(solution)}; add it yourself\n{output}");
+            return;
+        }
     }
 
     public void AddImport(string targetsFile)
@@ -269,7 +416,7 @@ internal sealed partial class Project
         }
         var prefix = text.Length == 0 || text.EndsWith('\n') ? "" : "\n";
         File.AppendAllText(imports, prefix + string.Concat(missing.Select(n => $"@using {n}\n")));
-        Console.WriteLine($"  added @using {string.Join(", ", missing)} to {Path.GetRelativePath(Directory, imports)}");
+        Console.WriteLine($"  added @using {string.Join(", ", missing)} to {OutputPrefix}{RelativePathTo(imports)}");
     }
 
     /// <summary>Adds the package unless the project references it already. Without a version, NuGet picks the latest.</summary>
@@ -284,34 +431,37 @@ internal sealed partial class Project
             return;
         }
         Console.WriteLine($"  adding package {(version is null ? id : $"{id} {version}")}...");
-        var manualStep = $"  ! couldn't add {id}; run: dotnet add package {id}{(version is null ? "" : $" --version {version}")}";
-        if (FindDotnet() is not { } dotnet)
+        var manualStep = $"  ! couldn't add {id}; run{(OutputPrefix.Length > 0 ? $" in {Name}" : "")}: dotnet add package {id}{(version is null ? "" : $" --version {version}")}";
+        string[] arguments = ["add", FilePath, "package", id, .. version is null ? Array.Empty<string>() : ["--version", version]];
+        var (added, output) = RunDotnet(arguments);
+        if (added)
         {
-            Console.WriteLine(manualStep);
             return;
         }
-
-        var start = new ProcessStartInfo(dotnet)
+        Console.WriteLine(manualStep);
+        if (output.Length > 0)
         {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            ArgumentList = { "add", FilePath, "package", id },
-        };
-        if (version is not null)
-        {
-            start.ArgumentList.Add("--version");
-            start.ArgumentList.Add(version);
+            Console.WriteLine(output);
         }
+    }
+
+    /// <summary>Runs dotnet, and says whether it worked and, when it didn't, what it printed.</summary>
+    private static (bool Succeeded, string Output) RunDotnet(params string[] arguments)
+    {
+        if (FindDotnet() is not { } dotnet)
+        {
+            return (false, "");
+        }
+        var start = new ProcessStartInfo(dotnet, arguments) { RedirectStandardOutput = true, RedirectStandardError = true };
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         process.WaitForExit();
         if (process.ExitCode == 0)
         {
-            return;
+            return (true, "");
         }
-        Console.WriteLine(manualStep);
-        Console.WriteLine(error.Result.Length > 0 ? error.Result : output.Result);
+        return (false, error.Result.Length > 0 ? error.Result : output.Result);
     }
 
     /// <summary>
@@ -338,6 +488,23 @@ internal sealed partial class Project
 
     [GeneratedRegex(@"<RootNamespace>\s*([^<\s]+)\s*</RootNamespace>", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RootNamespaceElement { get; }
+
+    [GeneratedRegex(@"<TargetFramework>\s*([^<\s]+)\s*</TargetFramework>", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex TargetFrameworkElement { get; }
+
+    [GeneratedRegex(@"<PackageId>\s*([^<\s]+)\s*</PackageId>", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex PackageIdElement { get; }
+
+    [GeneratedRegex(@"<AssemblyName>\s*([^<\s]+)\s*</AssemblyName>", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex AssemblyNameElement { get; }
+
+    [GeneratedRegex(@"<TailwindSources>([^<]*)</TailwindSources>", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex TailwindSourcesElement { get; }
+
+    [GeneratedRegex("""
+        <Project\s+Sdk\s*=\s*"Microsoft\.NET\.Sdk\.Razor"
+        """, RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex RazorSdk { get; }
 
     [GeneratedRegex(@"[^\p{L}\p{Nd}_]", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex NonIdentifierChar { get; }
