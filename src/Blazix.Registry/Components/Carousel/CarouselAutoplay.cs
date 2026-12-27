@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Blazix.Registry;
 
 /// <summary>
@@ -45,7 +47,9 @@ public sealed class CarouselAutoplay : CarouselPlugin
     public async Task<bool> IsPlayingAsync() => await InvokeAsync<bool>("isPlaying");
 
     /// <summary>Milliseconds until the next scroll, or null when stopped.</summary>
-    public Task<double?> TimeUntilNextAsync() => InvokeAsync<double?>("timeUntilNext");
+    public async Task<double?> TimeUntilNextAsync() =>
+        // Not InvokeAsync<double?>, which JS interop can't convert under Native AOT.
+        (await InvokeAsync<JsonNode>("timeUntilNext"))?.GetValue<double>();
 
     protected internal override IReadOnlyDictionary<string, object> GetOptions()
     {

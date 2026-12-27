@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.JSInterop;
 
 namespace Blazix.Registry;
@@ -138,4 +139,18 @@ internal sealed record CarouselState(
     bool CanScrollNext,
     double ScrollProgress,
     int[] SlidesInView,
-    int[] SlidesNotInView);
+    int[] SlidesNotInView)
+{
+    // Read by hand: JS interop can't convert the arrays of numbers under Native AOT.
+    public static CarouselState FromJs(JsonObject state) => new(
+        state["selectedScrollSnap"]!.GetValue<int>(),
+        state["previousScrollSnap"]!.GetValue<int>(),
+        [.. state["scrollSnapList"]!.AsArray().Select(snap => snap!.GetValue<double>())],
+        state["canScrollPrev"]!.GetValue<bool>(),
+        state["canScrollNext"]!.GetValue<bool>(),
+        state["scrollProgress"]!.GetValue<double>(),
+        Indexes(state["slidesInView"]!),
+        Indexes(state["slidesNotInView"]!));
+
+    private static int[] Indexes(JsonNode slides) => [.. slides.AsArray().Select(index => index!.GetValue<int>())];
+}

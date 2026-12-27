@@ -1,5 +1,6 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Blazix.Charts.Engine;
 using Microsoft.AspNetCore.Components;
@@ -258,12 +259,6 @@ public abstract partial class ChartBase : IAsyncDisposable
     }
 
     /// <summary>Sends the layout to the browser and takes back what it measured.</summary>
-    // JS interop serializes these by reflection; keep their properties when the app is trimmed.
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(SyncPayload))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(MeasureRequest))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(HitModel))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties, typeof(TooltipSettingsPayload))]
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicConstructors, typeof(SyncResult))]
     private async Task SyncAsync(bool redraw = true)
     {
         if (Context.Controller is not { } controller || _syncing || _model is null)
@@ -288,7 +283,9 @@ public abstract partial class ChartBase : IAsyncDisposable
                 Tooltip = BuildTooltipSettings(),
             };
             _syncedModel = _model;
-            var result = await controller.InvokeAsync<SyncResult?>("sync", payload);
+            // As JSON nodes: JS interop converts other types by reflection, which can't convert double[] under Native AOT.
+            var answer = await controller.InvokeAsync<JsonNode?>("sync", JsonSerializer.SerializeToNode(payload, SyncJson.Default.SyncPayload));
+            var result = answer.Deserialize(SyncJson.Default.SyncResult);
             if (_disposed || result is null)
             {
                 return;
@@ -559,6 +556,12 @@ internal sealed class SyncResult
     public IReadOnlyDictionary<string, double[]>? YAxisWidths { get; set; }
     public double[]? Legend { get; set; }
 }
+
+/// <summary>Converts what a chart and charts.js exchange, with code generated at build time.</summary>
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(SyncPayload))]
+[JsonSerializable(typeof(SyncResult))]
+internal sealed partial class SyncJson : JsonSerializerContext;
 
 /// <summary>The size a <see cref="ResponsiveContainer"/> measured, cascaded to its chart; <paramref name="Measured"/> is
 /// false while it's the initial one.</summary>

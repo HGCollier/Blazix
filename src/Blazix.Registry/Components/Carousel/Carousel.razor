@@ -1,6 +1,7 @@
 ﻿@namespace Blazix.Registry
 @using System.Globalization
 @using System.Text
+@using System.Text.Json.Nodes
 @using Microsoft.JSInterop
 @using Blazix.Primitives
 @using static Blazix.Registry.ClassNames
@@ -72,7 +73,7 @@
             }
             _interop = DotNetObjectReference.Create(new CarouselInterop(this));
             _controller = await _module.InvokeAsync<IJSObjectReference>("create", _root, _interop, options, plugins);
-            var state = await _controller.InvokeAsync<CarouselState>("state");
+            var state = CarouselState.FromJs(await _controller.InvokeAsync<JsonObject>("state"));
             if (_disposed)
             {
                 // ...or while Embla started: stop it too.
@@ -203,6 +204,6 @@
     private sealed class CarouselInterop(Carousel owner)
     {
         [JSInvokable]
-        public Task OnEvent(string eventName, CarouselState state) => owner.OnEventAsync(eventName, state);
+        public Task OnEvent(string eventName, JsonObject state) => owner.OnEventAsync(eventName, CarouselState.FromJs(state));
     }
 }
