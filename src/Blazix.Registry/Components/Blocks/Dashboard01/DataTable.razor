@@ -10,7 +10,7 @@
             View
         </Label>
         <Select Value="outline" Items="Views">
-            <SelectTrigger Class="flex w-fit @@4xl/main:hidden" Size="SelectTriggerSize.Sm" id="view-selector">
+            <SelectTrigger Class="@("flex w-fit @4xl/main:hidden")" Size="SelectTriggerSize.Sm" id="view-selector">
                 <SelectValue Placeholder="Select a view" />
             </SelectTrigger>
             <SelectContent>
@@ -22,7 +22,7 @@
                 </SelectGroup>
             </SelectContent>
         </Select>
-        <TabsList Class="hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1 @@4xl/main:flex">
+        <TabsList Class="@("hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1 @4xl/main:flex")">
             <TabsTrigger Value="outline">Outline</TabsTrigger>
             <TabsTrigger Value="past-performance">
                 Past Performance <Badge Variant="BadgeVariant.Secondary">3</Badge>

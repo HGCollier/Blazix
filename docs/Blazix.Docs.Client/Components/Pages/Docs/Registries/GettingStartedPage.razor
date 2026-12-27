@@ -1,0 +1,90 @@
+@page "/docs/registry/getting-started"
+
+<DocsPage Title="Getting Started" Description="Set up and run your own component registry.">
+    <p>This guide turns components you already have into a registry. If they&apos;re in a public GitHub repository, you only need the first three steps: see <a href="/docs/registry/github">GitHub</a>.</p>
+
+    <DocsHeading Title="Start from a project" />
+    <p>A registry is a Blazor project with a <code>registry.json</code>. Set the project up with <code>init</code>, so your components are built on the same theme and the same Blazix components as the projects they&apos;ll be added to.</p>
+    <CliCommand Args="init" />
+
+    <DocsHeading Title="Add a component" />
+    <p>Here&apos;s a component to share. It uses Blazix&apos;s <code>Button</code>, and is in the namespace of the project&apos;s <code>blazix.json</code>.</p>
+    <CodeFigure Code="@ComponentCode" Title="Components/UI/Counter/Counter.razor" LineNumbers="true" />
+    <p>A component can&apos;t rely on your <code>_Imports.razor</code>, since other projects have their own. Put its <code>@@using</code>s in the file.</p>
+
+    <DocsHeading Title="List it in registry.json" />
+    <p>Create a <code>registry.json</code> at the root of the project, and list the component in <code>items</code>.</p>
+    <CodeFigure Code="@RegistryCode" Language="json" Title="registry.json" LineNumbers="true" />
+    <ul>
+        <li><code>namespace</code> is the one in your <code>blazix.json</code>. <code>add</code> changes it to the other project&apos;s, everywhere in your code.</li>
+        <li><code>registryDependencies</code> are the items it needs. A plain name is one of Blazix&apos;s.</li>
+        <li><code>dependencies</code> are the NuGet packages it needs, such as <code>NodaTime@@3.2.0</code>.</li>
+        <li><code>files</code> are its files, with paths from <code>registry.json</code>. The <code>type</code> decides where each goes.</li>
+    </ul>
+    <p>See <a href="/docs/registry/registry-item-json">registry-item.json</a> for every field. A large registry can be split into several files with <a href="/docs/registry/registry-json#include"><code>include</code></a>.</p>
+
+    <DocsHeading Title="Check it" />
+    <p><code>registry validate</code> lists every problem at once: missing files, code in another namespace, targets outside the project.</p>
+    <CliCommand Args="registry validate" />
+
+    <DocsHeading Title="Build it" />
+    <p><code>build</code> writes a JSON file for each item, with its files inside, and the registry&apos;s list, <code>registry.json</code>.</p>
+    <CliCommand Args="build" />
+    <p>They go into <code>wwwroot/r</code>, so your app serves them. Pass <code>--output</code> for another folder. Any static host works: the files don&apos;t need .NET.</p>
+
+    <DocsHeading Title="Try it" />
+    <p>Run your project, then add the item to another one by its URL, with the port your project runs on.</p>
+    <CliCommand Args="add http://localhost:5000/r/counter.json" />
+    <p>Or add the file itself, with nothing running:</p>
+    <CliCommand Args="add ../MyRegistry/wwwroot/r/counter.json" />
+
+    <DocsHeading Title="Publish it" />
+    <p>Deploy the project, and people can add your items by URL.</p>
+    <CliCommand Args="add https://acme.com/r/counter.json" />
+
+    <DocsHeading Title="Guidelines" />
+    <ul>
+        <li>Give each item a <code>description</code>. It helps people, and AI agents, see what it&apos;s for.</li>
+        <li>List everything the item needs in <code>dependencies</code> and <code>registryDependencies</code>. Try it in a new project to be sure.</li>
+        <li>Pin the packages&apos; versions, so an item works as it did when you published it.</li>
+        <li>Use the theme&apos;s colors (<code>bg-primary</code>, <code>text-muted-foreground</code>), so your components follow each project&apos;s theme.</li>
+        <li>If your components draw icons, list the icon package, such as <code>Blazix.Icons.Lucide</code>. They keep your icons in a project that uses another set.</li>
+    </ul>
+</DocsPage>
+
+@code {
+    private const string ComponentCode = """
+        @namespace MyRegistry.Components.UI
+        @using Microsoft.AspNetCore.Components.Web
+
+        <Button Variant="ButtonVariant.Outline" @onclick="() => _count++">Clicked @_count times</Button>
+
+        @code {
+            private int _count;
+        }
+        """;
+
+    private const string RegistryCode = """
+        {
+          "$schema": "https://blazix-ui.com/schema/registry.json",
+          "name": "acme",
+          "homepage": "https://acme.com",
+          "namespace": "MyRegistry.Components.UI",
+          "items": [
+            {
+              "name": "counter",
+              "type": "registry:ui",
+              "title": "Counter",
+              "description": "A button that counts its clicks.",
+              "registryDependencies": ["button"],
+              "files": [
+                {
+                  "path": "Components/UI/Counter/Counter.razor",
+                  "type": "registry:ui"
+                }
+              ]
+            }
+          ]
+        }
+        """;
+}

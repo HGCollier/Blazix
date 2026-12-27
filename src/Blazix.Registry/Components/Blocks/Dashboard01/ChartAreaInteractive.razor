@@ -1,7 +1,7 @@
 @using System.Globalization
 @using Blazix.Charts
 
-<Card Class="@@container/card">
+<Card Class="@("@container/card")">
     <CardHeader>
         <CardTitle>Total Visitors</CardTitle>
         <CardDescription>
@@ -12,13 +12,13 @@
         </CardDescription>
         <CardAction>
             <ToggleGroup Value="@([_timeRange])" ValueChanged="SetTimeRange" Variant="ToggleVariant.Outline"
-                         Class="hidden *:data-[slot=toggle-group-item]:px-4! @@[767px]/card:flex">
+                         Class="@("hidden *:data-[slot=toggle-group-item]:px-4! @[767px]/card:flex")">
                 <ToggleGroupItem Value="90d">Last 3 months</ToggleGroupItem>
                 <ToggleGroupItem Value="30d">Last 30 days</ToggleGroupItem>
                 <ToggleGroupItem Value="7d">Last 7 days</ToggleGroupItem>
             </ToggleGroup>
             <Select Items="TimeRanges" Value="@_timeRange" ValueChanged="SetSelectedTimeRange">
-                <SelectTrigger Class="flex w-40 **:data-[slot=select-value]:block **:data-[slot=select-value]:truncate @@[767px]/card:hidden"
+                <SelectTrigger Class="@("flex w-40 **:data-[slot=select-value]:block **:data-[slot=select-value]:truncate @[767px]/card:hidden")"
                                Size="SelectTriggerSize.Sm" aria-label="Select a value">
                     <SelectValue Placeholder="Last 3 months" />
                 </SelectTrigger>

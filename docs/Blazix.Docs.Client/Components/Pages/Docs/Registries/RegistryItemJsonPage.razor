@@ -1,0 +1,218 @@
+@page "/docs/registry/registry-item-json"
+
+<DocsPage Title="registry-item.json" Description="An item of a registry, and its fields.">
+    <p>These are the fields of an item in a <a href="/docs/registry/registry-json"><code>registry.json</code></a>. The JSON file <code>build</code> writes for each item has the same ones, with the files&apos; text in <code>content</code>.</p>
+    <CodeFigure Code="@ExampleCode" Language="json" Title="registry-item.json" LineNumbers="true" />
+    <p>The names and types are <a href="https://ui.shadcn.com/docs/registry/registry-item-json">shadcn&apos;s</a>. These are the differences: <code>dependencies</code> are NuGet packages, <code>namespace</code> and <code>services</code> are new, <code>envVars</code> go into <code>appsettings.Development.json</code>, a page needs no <code>target</code>, and <code>registry:hook</code>, <code>registry:style</code>, <code>registry:base</code> and <code>registry:font</code> aren&apos;t supported.</p>
+
+    <DocsHeading Title="$schema" />
+    <p>The <a href="/schema/registry-item.json" download>JSON Schema</a>, for your editor to check the file and complete it.</p>
+
+    <DocsHeading Title="name" />
+    <p>The item&apos;s name, which people add it by. It has to be unique in the registry.</p>
+
+    <DocsHeading Title="title" />
+    <p>A short title, for people.</p>
+
+    <DocsHeading Title="description" />
+    <p>What the item is for.</p>
+
+    <DocsHeading Title="type" />
+    <p>What the item is.</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Type</th><th>For</th></tr></thead>
+            <tbody>
+                <tr><td><code>registry:ui</code></td><td>A component to build others with</td></tr>
+                <tr><td><code>registry:component</code></td><td>A component made of others</td></tr>
+                <tr><td><code>registry:block</code></td><td>Several components, or a page and its parts</td></tr>
+                <tr><td><code>registry:page</code></td><td>A page</td></tr>
+                <tr><td><code>registry:lib</code></td><td>C# classes</td></tr>
+                <tr><td><code>registry:theme</code></td><td>A theme: new values for the project&apos;s CSS variables</td></tr>
+                <tr><td><code>registry:file</code></td><td>Any other file</td></tr>
+                <tr><td><code>registry:item</code></td><td>Any mix of files</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+
+    <DocsHeading Title="author" />
+    <p>Who made it, such as <code>Jane Doe &lt;jane@@acme.com&gt;</code>.</p>
+
+    <DocsHeading Title="namespace" />
+    <p>The namespace of the item&apos;s code, if it isn&apos;t the registry&apos;s. <code>add</code> changes it to the project&apos;s. <code>build</code> writes it into every item.</p>
+
+    <DocsHeading Title="dependencies" />
+    <p>The NuGet packages it needs, with <code>@@</code> and a version to pin one. Without a version, people get the latest one. <code>add</code> leaves a package the project already has at its version.</p>
+    <CodeFigure Code="@DependenciesCode" Language="json" Title="registry-item.json" />
+
+    <DocsHeading Title="registryDependencies" />
+    <p>The items it needs, which <code>add</code> adds first: Blazix&apos;s by name, and others by their URL or as <code>owner/repo/item</code>. A path to a file works only from another file, on your machine.</p>
+    <CodeFigure Code="@RegistryDependenciesCode" Language="json" Title="registry-item.json" />
+
+    <DocsHeading Title="services" />
+    <p>The classes its components inject. <code>add</code> tells people to register each in <code>Program.cs</code>, unless they have.</p>
+    <CodeFigure Code="@ServicesCode" Language="json" Title="registry-item.json" />
+
+    <DocsHeading Title="files" />
+    <p>The item&apos;s files. Each has a <code>path</code>, from the <code>registry.json</code> that lists the item, and a <code>type</code>, which decides where it goes:</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Type</th><th>Where it goes, with the default folders</th></tr></thead>
+            <tbody>
+                <tr><td><code>registry:ui</code></td><td><code>Components/UI/DateField/</code>, for an item called <code>date-field</code></td></tr>
+                <tr><td><code>registry:component</code>, <code>registry:block</code></td><td><code>Components/</code></td></tr>
+                <tr><td><code>registry:lib</code></td><td><code>Components/Lib/</code></td></tr>
+                <tr><td><code>registry:page</code></td><td><code>Components/Pages/</code>, or <code>Pages/</code> in a WebAssembly project</td></tr>
+                <tr><td><code>registry:file</code>, <code>registry:item</code></td><td>Its <code>target</code>, which it needs. The file is copied as it is</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <p>A <code>.razor</code> file without an <code>@@namespace</code> gets the project&apos;s when it goes into a folder of its own, so pages find it.</p>
+    <DocsHeading Title="target" Level="3" />
+    <p>Puts a file somewhere else. <code>~/</code> is the project&apos;s folder, and these are the project&apos;s own folders, wherever it keeps them:</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Start</th><th>Folder</th></tr></thead>
+            <tbody>
+                <tr><td><code>@@ui/</code></td><td><code>componentsDir</code> in <code>blazix.json</code></td></tr>
+                <tr><td><code>@@components/</code></td><td>The folder <code>componentsDir</code> is in</td></tr>
+                <tr><td><code>@@lib/</code></td><td><code>Lib</code> in that folder</td></tr>
+                <tr><td><code>@@pages/</code></td><td>The pages folder</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <CodeFigure Code="@TargetCode" Language="json" Title="registry-item.json" />
+
+    <DocsHeading Title="cssVars" />
+    <p>CSS variables: <code>theme</code> for Tailwind&apos;s own (<code>@@theme</code>), and <code>light</code> and <code>dark</code> values. A color is a Tailwind color too, so this one gives you <code>bg-brand</code>:</p>
+    <CodeFigure Code="@CssVarsCode" Language="json" Title="registry-item.json" />
+    <p>They go into <code>Styles/registry.css</code>, which <code>Styles/app.css</code> imports. A variable the project&apos;s theme has already keeps the theme&apos;s value, unless the item is a <code>registry:theme</code>: its values replace the ones in <code>Styles/theme.css</code>.</p>
+
+    <DocsHeading Title="css" />
+    <p>CSS rules, by selector or at-rule. An empty object is an at-rule without a body.</p>
+    <CodeFigure Code="@CssCode" Language="json" Title="registry-item.json" />
+    <p>They go into <code>Styles/registry.css</code> too. <code>@@import</code> and <code>@@plugin</code> go into <code>Styles/app.css</code>, where Tailwind needs them. Tailwind&apos;s standalone CLI comes with its own plugins, such as <code>@@tailwindcss/typography</code>. It can&apos;t load others from npm.</p>
+
+    <DocsHeading Title="envVars" />
+    <p>Settings for development, added to <code>appsettings.Development.json</code> unless they&apos;re there. Split a setting&apos;s sections with a colon. Never put a real secret here: everyone who adds the item gets it.</p>
+    <CodeFigure Code="@EnvVarsCode" Language="json" Title="registry-item.json" />
+
+    <DocsHeading Title="docs" />
+    <p>What the CLI prints once the item is added, such as a step people have to do themselves.</p>
+    <CodeFigure Code="@DocsCode" Language="json" Title="registry-item.json" />
+
+    <DocsHeading Title="categories" />
+    <p>Categories, for listing the item: <code>["forms", "dates"]</code>.</p>
+
+    <DocsHeading Title="meta" />
+    <p>An object for anything else you want to keep with the item. The CLI doesn&apos;t use it.</p>
+</DocsPage>
+
+@code {
+    private const string ExampleCode = """
+        {
+          "$schema": "https://blazix-ui.com/schema/registry-item.json",
+          "name": "date-field",
+          "type": "registry:ui",
+          "title": "Date Field",
+          "description": "A field for a date.",
+          "namespace": "Acme.Components.UI",
+          "dependencies": ["NodaTime@3.2.0"],
+          "registryDependencies": ["button"],
+          "services": ["DateFieldState"],
+          "files": [
+            {
+              "path": "Components/UI/DateField/DateField.razor",
+              "type": "registry:ui"
+            },
+            {
+              "path": "Components/UI/DateField/DateFieldState.cs",
+              "type": "registry:lib"
+            }
+          ]
+        }
+        """;
+
+    private const string DependenciesCode = """
+        {
+          "dependencies": ["NodaTime@3.2.0", "Blazix.Icons.Lucide"]
+        }
+        """;
+
+    private const string RegistryDependenciesCode = """
+        {
+          "registryDependencies": [
+            "button",
+            "acme/ui/calendar#v1.0.0",
+            "https://example.com/r/editor.json"
+          ]
+        }
+        """;
+
+    private const string ServicesCode = """
+        {
+          "services": ["DateFieldState"]
+        }
+        """;
+
+    private const string TargetCode = """
+        {
+          "files": [
+            {
+              "path": "DateField/Parts/DateSegment.razor",
+              "type": "registry:ui",
+              "target": "@ui/DateField/Parts/DateSegment.razor"
+            },
+            {
+              "path": "date-field.md",
+              "type": "registry:file",
+              "target": "~/docs/date-field.md"
+            }
+          ]
+        }
+        """;
+
+    private const string CssVarsCode = """
+        {
+          "cssVars": {
+            "theme": { "font-display": "Poppins, sans-serif" },
+            "light": { "brand": "oklch(0.6 0.2 250)" },
+            "dark": { "brand": "oklch(0.8 0.1 250)" }
+          }
+        }
+        """;
+
+    private const string CssCode = """
+        {
+          "css": {
+            "@plugin @tailwindcss/typography": {},
+            "@layer base": {
+              "h1": { "font-size": "var(--text-2xl)" }
+            },
+            "@utility text-magic": {
+              "font-size": "var(--text-base)",
+              "line-height": "1.5"
+            },
+            "@keyframes wiggle": {
+              "0%, 100%": { "transform": "rotate(-3deg)" },
+              "50%": { "transform": "rotate(3deg)" }
+            }
+          }
+        }
+        """;
+
+    private const string EnvVarsCode = """
+        {
+          "envVars": {
+            "Smtp:Host": "localhost",
+            "Smtp:Port": "25"
+          }
+        }
+        """;
+
+    private const string DocsCode = """
+        {
+          "docs": "Get an API key at https://acme.com, and set it with: dotnet user-secrets set Acme:ApiKey <key>"
+        }
+        """;
+}

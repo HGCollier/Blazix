@@ -272,7 +272,8 @@ internal sealed partial class Project
         Console.WriteLine($"  added @using {string.Join(", ", missing)} to {Path.GetRelativePath(Directory, imports)}");
     }
 
-    public void EnsurePackage(string id, string version)
+    /// <summary>Adds the package unless the project references it already. Without a version, NuGet picks the latest.</summary>
+    public void EnsurePackage(string id, string? version)
     {
         // A PackageReference specifically: init's <Using Include="Blazix.Primitives" /> names it too.
         var reference = new Regex($"""
@@ -282,8 +283,8 @@ internal sealed partial class Project
         {
             return;
         }
-        Console.WriteLine($"  adding package {id} {version}...");
-        var manualStep = $"  ! couldn't add {id}; run: dotnet add package {id} --version {version}";
+        Console.WriteLine($"  adding package {(version is null ? id : $"{id} {version}")}...");
+        var manualStep = $"  ! couldn't add {id}; run: dotnet add package {id}{(version is null ? "" : $" --version {version}")}";
         if (FindDotnet() is not { } dotnet)
         {
             Console.WriteLine(manualStep);
@@ -294,8 +295,13 @@ internal sealed partial class Project
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            ArgumentList = { "add", FilePath, "package", id, "--version", version },
+            ArgumentList = { "add", FilePath, "package", id },
         };
+        if (version is not null)
+        {
+            start.ArgumentList.Add("--version");
+            start.ArgumentList.Add(version);
+        }
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();

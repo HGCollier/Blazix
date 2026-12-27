@@ -1,0 +1,209 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://blazix-ui.com/schema/registry-item.json",
+  "title": "Blazix registry item",
+  "type": "object",
+  "required": [
+    "name",
+    "type"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "description": "The item's name, which people add it by. Unique in the registry.",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*(/[a-zA-Z0-9][a-zA-Z0-9._-]*)*$"
+    },
+    "type": {
+      "type": "string",
+      "description": "What the item is.",
+      "enum": [
+        "registry:ui",
+        "registry:component",
+        "registry:block",
+        "registry:lib",
+        "registry:page",
+        "registry:file",
+        "registry:theme",
+        "registry:item"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "description": "A short title for people."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the item is for."
+    },
+    "author": {
+      "type": "string",
+      "description": "Who made it: Jane Doe <jane@acme.com>."
+    },
+    "namespace": {
+      "type": "string",
+      "description": "The namespace the item's code is in, the namespace of your blazix.json. The CLI changes it to the app's. registry.json's own is the default."
+    },
+    "dependencies": {
+      "type": "array",
+      "description": "NuGet packages, with @ and a version to pin one: NodaTime@3.2.0.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "registryDependencies": {
+      "type": "array",
+      "description": "Items this one needs: Blazix's by name (button), others by URL or owner/repo/item.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "services": {
+      "type": "array",
+      "description": "Classes the components inject. The CLI tells people to register them in Program.cs.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "The item's files.",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "type"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The file, from the registry.json that lists the item."
+          },
+          "content": {
+            "type": "string",
+            "description": "The file's text, which blazix build fills in."
+          },
+          "type": {
+            "type": "string",
+            "description": "What the file is, which decides where it goes.",
+            "enum": [
+              "registry:ui",
+              "registry:component",
+              "registry:block",
+              "registry:lib",
+              "registry:page",
+              "registry:file",
+              "registry:item"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "Where it goes instead: ~/ is the project's folder, and @ui/, @components/, @lib/ and @pages/ the app's own folders."
+          }
+        },
+        "if": {
+          "properties": {
+            "type": {
+              "enum": [
+                "registry:file",
+                "registry:item"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "target"
+          ]
+        }
+      }
+    },
+    "cssVars": {
+      "type": "object",
+      "description": "CSS variables: Tailwind's theme, and light and dark values.",
+      "additionalProperties": false,
+      "properties": {
+        "theme": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "light": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "dark": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "css": {
+      "type": "object",
+      "description": "CSS rules, by selector or at-rule. An empty object is an at-rule without a body.",
+      "additionalProperties": {
+        "$ref": "#/definitions/cssValue"
+      }
+    },
+    "envVars": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Settings for development, added to appsettings.Development.json when they aren't there: Smtp:Host."
+    },
+    "docs": {
+      "type": "string",
+      "description": "What the CLI prints once the item is added."
+    },
+    "categories": {
+      "type": "array",
+      "description": "Categories, for listing the item.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "meta": {
+      "type": "object",
+      "description": "Anything else."
+    }
+  },
+  "definitions": {
+    "cssValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/definitions/cssValue"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/cssValue"
+          }
+        }
+      ]
+    }
+  }
+}

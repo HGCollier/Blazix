@@ -1,0 +1,149 @@
+@page "/docs/registry/examples"
+
+<DocsPage Title="Examples" Description="Registry items to start from.">
+    <p>Each of these goes in the <code>items</code> of a <a href="/docs/registry/registry-json"><code>registry.json</code></a>. See <a href="/docs/registry/registry-item-json">registry-item.json</a> for every field.</p>
+
+    <DocsHeading Title="Component" />
+    <p>A component on top of two of Blazix&apos;s, with a color of its own.</p>
+    <CodeFigure Code="@ComponentCode" Language="json" Title="registry.json" LineNumbers="true" />
+
+    <DocsHeading Title="Block" />
+    <p>A page, the form on it and the service the form uses.</p>
+    <CodeFigure Code="@BlockCode" Language="json" Title="registry.json" LineNumbers="true" />
+
+    <DocsHeading Title="C# classes" />
+    <p>They&apos;re in the registry&apos;s <code>namespace</code>, like the components, whatever folder they&apos;re in: <code>registry validate</code> tells you if they aren&apos;t.</p>
+    <CodeFigure Code="@LibCode" Language="json" Title="registry.json" LineNumbers="true" />
+
+    <DocsHeading Title="Theme" />
+    <p>New values for the variables in <code>Styles/theme.css</code>. The ones you leave out stay as they are.</p>
+    <CodeFigure Code="@ThemeCode" Language="json" Title="registry.json" LineNumbers="true" />
+
+    <DocsHeading Title="Utility and animation" />
+    <p>CSS alone, with no files. This adds <code>content-auto</code> and <code>animate-wiggle</code>.</p>
+    <CodeFigure Code="@CssCode" Language="json" Title="registry.json" LineNumbers="true" />
+
+    <DocsHeading Title="Any files" />
+    <p>Files with a <code>target</code>, for any folder, with or without a Blazor project.</p>
+    <CodeFigure Code="@FilesCode" Language="json" Title="registry.json" LineNumbers="true" />
+</DocsPage>
+
+@code {
+    private const string ComponentCode = """
+        {
+          "name": "price-card",
+          "type": "registry:ui",
+          "title": "Price Card",
+          "description": "A plan, its price and a button to pick it.",
+          "registryDependencies": ["button", "card"],
+          "files": [
+            {
+              "path": "Components/UI/PriceCard/PriceCard.razor",
+              "type": "registry:ui"
+            }
+          ],
+          "cssVars": {
+            "light": { "brand": "oklch(0.6 0.2 250)" },
+            "dark": { "brand": "oklch(0.8 0.1 250)" }
+          }
+        }
+        """;
+
+    private const string BlockCode = """
+        {
+          "name": "contact",
+          "type": "registry:block",
+          "title": "Contact",
+          "description": "A contact page with a form that sends an email.",
+          "dependencies": ["MailKit@5.2.0"],
+          "registryDependencies": ["button", "field", "input", "textarea"],
+          "services": ["ContactMailer"],
+          "files": [
+            {
+              "path": "Components/Pages/Contact.razor",
+              "type": "registry:page"
+            },
+            {
+              "path": "Components/ContactForm.razor",
+              "type": "registry:component"
+            },
+            {
+              "path": "Components/Lib/ContactMailer.cs",
+              "type": "registry:lib"
+            }
+          ],
+          "envVars": { "Smtp:Host": "localhost" }
+        }
+        """;
+
+    private const string LibCode = """
+        {
+          "name": "relative-time",
+          "type": "registry:lib",
+          "title": "Relative Time",
+          "description": "Writes a date as 3 days ago.",
+          "files": [
+            {
+              "path": "Components/Lib/RelativeTime.cs",
+              "type": "registry:lib"
+            }
+          ]
+        }
+        """;
+
+    private const string ThemeCode = """
+        {
+          "name": "ocean",
+          "type": "registry:theme",
+          "title": "Ocean",
+          "cssVars": {
+            "light": {
+              "primary": "oklch(0.52 0.13 230)",
+              "primary-foreground": "oklch(0.98 0.01 230)",
+              "radius": "0.5rem"
+            },
+            "dark": {
+              "primary": "oklch(0.72 0.12 230)",
+              "primary-foreground": "oklch(0.2 0.03 230)"
+            }
+          }
+        }
+        """;
+
+    private const string CssCode = """
+        {
+          "name": "extras",
+          "type": "registry:item",
+          "cssVars": {
+            "theme": { "animate-wiggle": "wiggle 1s ease-in-out infinite" }
+          },
+          "css": {
+            "@utility content-auto": { "content-visibility": "auto" },
+            "@keyframes wiggle": {
+              "0%, 100%": { "transform": "rotate(-3deg)" },
+              "50%": { "transform": "rotate(3deg)" }
+            }
+          }
+        }
+        """;
+
+    private const string FilesCode = """
+        {
+          "name": "house-rules",
+          "type": "registry:item",
+          "title": "House Rules",
+          "files": [
+            {
+              "path": ".editorconfig",
+              "type": "registry:file",
+              "target": "~/.editorconfig"
+            },
+            {
+              "path": "workflows/ci.yml",
+              "type": "registry:file",
+              "target": "~/.github/workflows/ci.yml"
+            }
+          ]
+        }
+        """;
+}

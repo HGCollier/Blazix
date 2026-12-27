@@ -1,0 +1,73 @@
+@page "/docs/registry/github"
+
+<DocsPage Title="GitHub Registries" Description="Use a GitHub repository as a registry.">
+    <p>Any public GitHub repository can be a registry. Add a <code>registry.json</code> to its root, and people can add its items. There&apos;s nothing to build or host: the CLI reads the source files from the repository.</p>
+    <CliCommand Args="add <owner>/<repo>/<item>" />
+
+    <DocsHeading Title="Add registry.json" />
+    <p>Items aren&apos;t limited to components. This one shares a team&apos;s conventions:</p>
+    <CodeFigure Code="@ConventionsCode" Language="json" Title="registry.json" LineNumbers="true" />
+    <p>Push it, and it&apos;s ready:</p>
+    <CliCommand Args="add acme/toolkit/project-conventions" />
+    <p>An item like this one, only files with a <code>target</code>, goes into any folder. It doesn&apos;t need a project that <code>init</code> has set up.</p>
+    <p>For components, see <a href="/docs/registry/getting-started">Getting Started</a>. The <code>registry.json</code> is the same.</p>
+
+    <DocsHeading Title="Check it" />
+    <p>Before you push, check the folder. After that, check the repository, or a branch, tag or commit of it.</p>
+    <CliCommand Args="registry validate" />
+    <CliCommand Args="registry validate acme/toolkit" />
+
+    <DocsHeading Title="Pin a version" />
+    <p>Without a version, <code>add</code> takes the default branch as it is now. Put a tag, a branch or a commit after <code>#</code> for another. A full commit is the only one that can&apos;t change.</p>
+    <CliCommand Args="add acme/toolkit/project-conventions#v1.0.0" />
+    <p>Either way the CLI finds the commit first and reads every file from it, and <code>blazix.json</code> records which it was.</p>
+
+    <DocsHeading Title="Depend on another item" />
+    <p>In <code>registryDependencies</code>, a plain name such as <code>button</code> always means Blazix&apos;s. For an item of the same repository, give its whole address. It doesn&apos;t take the version of the item that needs it, so pin it too if that matters.</p>
+    <CodeFigure Code="@DependencyCode" Language="json" Title="registry.json" />
+
+    <DocsHeading Title="Limits" />
+    <ul>
+        <li>The repository has to be public, and on <code>github.com</code>.</li>
+        <li>Each file has to be a text file of 5 MB or less.</li>
+        <li>GitHub limits how often you can ask it for a branch&apos;s latest commit. Past the limit, the CLI still reads the files, from the branch itself.</li>
+    </ul>
+</DocsPage>
+
+@code {
+    private const string ConventionsCode = """
+        {
+          "$schema": "https://blazix-ui.com/schema/registry.json",
+          "name": "acme-toolkit",
+          "homepage": "https://github.com/acme/toolkit",
+          "items": [
+            {
+              "name": "project-conventions",
+              "type": "registry:item",
+              "title": "Project Conventions",
+              "description": "Editor settings and agent instructions.",
+              "files": [
+                {
+                  "path": "AGENTS.md",
+                  "type": "registry:file",
+                  "target": "~/AGENTS.md"
+                },
+                {
+                  "path": ".editorconfig",
+                  "type": "registry:file",
+                  "target": "~/.editorconfig"
+                }
+              ]
+            }
+          ]
+        }
+        """;
+
+    private const string DependencyCode = """
+        {
+          "name": "date-range",
+          "type": "registry:ui",
+          "registryDependencies": ["button", "acme/ui/date-field#v1.0.0"]
+        }
+        """;
+}

@@ -28,7 +28,8 @@ src/
     Engine/                  recharts' selectors: axis domains, ticks, layout, the series' geometry, the tooltip
     Components/              the chart roots and their elements (axes, series, tooltip, legend, labels, shapes)
     wwwroot/charts.js        measures text and containers, tracks the pointer and keyboard, places the tooltip
-  Blazix.Cli/                → NuGet tool (`dnx Blazix.Cli ...`): init / add / list / diff, embeds Blazix.Registry/
+  Blazix.Cli/                → NuGet tool (`dnx Blazix.Cli ...`): init / add / list / diff, embeds Blazix.Registry/;
+                               Registries/ has what adds from and builds other people's
   Blazix.Registry/           source of truth for what the CLI copies (never packed)
     registry.json            items, files, dependencies
     Components/              ← what `add` copies: styled components (Tailwind classes), a folder per item
@@ -41,6 +42,8 @@ src/
   Blazix.Icons.Lucide/ …     → NuGet libraries, one per icon set (Lucide, Tabler, Hugeicons, Phosphor, Remixicon,
                                FontAwesome), generated on build by Blazix.Icons.Set.targets
   Blazix.Icons.Generator/    reads each set's npm tarball (no Node): the set packages' icons, RegistryIcons.g.cs
+tests/
+  Blazix.Cli.Tests/          the CLI's tests (xUnit): `dotnet test --project tests/Blazix.Cli.Tests`, no network needed
 docs/
   Blazix.Docs/               the docs site's host (run this): prerendering, Tailwind, static files
   Blazix.Docs.Client/        the docs site on WebAssembly: pages and examples
@@ -142,6 +145,6 @@ tail -n +7 docs/Blazix.Docs.Client/Changelog/0.12.0.md | gh release create v0.12
 ## Not done yet
 
 - **The components built on third-party libraries**: Sonner (Toast covers it) and Code Block's Markdown example (it needs Streamdown), and primitives for those libraries.
-- **Automated tests.** Browser checks of every primitive (keyboard, focus, ARIA, state sync, animations) and of the docs site ran while building this, but they aren't in the repo yet. bUnit for ARIA output and state, and Playwright for .NET for keyboard, focus and positioning, would need no Node.
+- **Automated tests.** Browser checks of every primitive (keyboard, focus, ARIA, state sync, animations) and of the docs site ran while building this, but only the CLI has tests in the repo. bUnit for ARIA output and state, and Playwright for .NET for keyboard, focus and positioning, would need no Node.
 - **Interactive Auto: what's untested.** Auto was checked by hand in Chromium and Firefox in apps from `dotnet new blazor --interactivity Auto`, with per-page and global (`--all-interactive`) interactivity and a trimmed Release publish. The checks covered the first load on Server, reloads on WebAssembly, navigating with a popup open, and a Server island over a WebAssembly page. Not covered: AOT in an Auto app (CI compiles the docs ahead of time for WebAssembly, but nothing runs that build), Safari, reconnecting a circuit after a long disconnect, and a server with several instances behind a load balancer.
 - **Platforms.** Tested on Windows x64. Tailwind asset names for macOS and Linux follow the release naming. Alpine/musl needs `<TailwindExecutable>`.

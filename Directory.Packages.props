@@ -17,6 +17,8 @@
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <!-- docs/Prerender.cs: reads the prerendered pages to save them as Markdown. -->
     <PackageVersion Include="AngleSharp" Version="1.10.5" />
+    <!-- tests/ -->
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- Analyzers (every project, via Directory.Build.props). -->
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.36.0.15337" />
   </ItemGroup>
