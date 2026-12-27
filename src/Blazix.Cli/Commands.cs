@@ -85,7 +85,9 @@ internal static partial class Commands
 
         registry add gives a registry a name in blazix.json, so its items have short addresses: after
         registry add @acme=https://acme.com/r/{name}.json, add @acme/date-field fetches https://acme.com/r/date-field.json.
-        {style} in the URL is the project's style. @blazix is Blazix's own.
+        {style} in the URL is the project's style. @blazix is Blazix's own. For a private registry, give it headers or params in
+        blazix.json, with keys from environment variables: "Authorization": "Bearer ${ACME_TOKEN}". A private GitHub repository
+        takes what 'gh auth login' stored, or GH_TOKEN. See https://blazix-ui.com/docs/registry/authentication
 
         search finds items by their names, titles and descriptions, in Blazix's own registry and the ones blazix.json names, or
         in the ones given: @acme, acme/ui for a GitHub repository, or the URL of a registry.json. What it lists is what add

@@ -5,9 +5,18 @@ namespace Blazix.Cli.Registries;
 
 /// <summary>A registry with a name in blazix.json, as in shadcn's components.json: <c>"@acme": "https://acme.com/r/{name}.json"</c>.</summary>
 /// <param name="Name">The name, with its @.</param>
-/// <param name="Url">An item's URL, with <c>{name}</c> where the item's name goes, and <c>{style}</c> where the project's style does.</param>
+/// <param name="Url">
+/// An item's URL, with <c>{name}</c> where the item's name goes, and <c>{style}</c> where the project's style does. In it, the
+/// parameters and the headers, <c>${ACME_TOKEN}</c> is the environment variable's value.
+/// </param>
 internal sealed partial record NamedRegistry(string Name, string Url)
 {
+    /// <summary>Added to the URL's query.</summary>
+    public IReadOnlyDictionary<string, string> Parameters { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Sent with each request to the registry's server.</summary>
+    public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Blazix's own items, which need no setup: <c>@blazix/button</c> is <c>button</c>.</summary>
     public const string BuiltIn = "@blazix";
 
@@ -20,13 +29,38 @@ internal sealed partial record NamedRegistry(string Name, string Url)
         {
             return "needs {name} where the item's name goes, as in https://acme.com/r/{name}.json";
         }
-        return Uri.TryCreate(Fill(url, "item", Styles.Default), UriKind.Absolute, out var filled) && ItemAddress.IsAllowed(filled)
+        return Uri.TryCreate(Variable.Replace(Fill(url, "item", Styles.Default), "x"), UriKind.Absolute, out var filled) && ItemAddress.IsAllowed(filled)
             ? null
             : "isn't an https:// URL. Plain http:// works for localhost only";
     }
 
-    /// <summary>The URL of one of its items.</summary>
-    public Uri ItemUrl(string item, string style) => new(Fill(Url, item, style));
+    /// <summary>The request for one of its items, with its keys. An environment variable that isn't set is an error, before anything is sent.</summary>
+    public RegistryRequest Item(string item, string style)
+    {
+        List<string> texts = [Url, .. Parameters.Values, .. Headers.Values];
+        List<string> variables = [.. texts.SelectMany(text => Variable.Matches(text)).Select(match => match.Groups[1].Value).Distinct()];
+        if (variables.Where(variable => string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(variable))).ToList() is { Count: > 0 } missing)
+        {
+            throw new CliException($"{Name} needs {(missing.Count == 1 ? "the environment variable" : "the environment variables")} {string.Join(" and ", missing)}. Set {(missing.Count == 1 ? "it" : "them")}, then try again");
+        }
+        var filled = Fill(Url, item, style);
+        var shown = filled.Split('?')[0];
+        var query = string.Join('&', Parameters.Select(parameter => $"{Uri.EscapeDataString(parameter.Key)}={Uri.EscapeDataString(Expand(parameter.Value))}"));
+        var address = Expand(filled);
+        if (query.Length > 0)
+        {
+            address += (address.Contains('?', StringComparison.Ordinal) ? "&" : "?") + query;
+        }
+        return Uri.TryCreate(address, UriKind.Absolute, out var url) && ItemAddress.IsAllowed(url)
+            ? new RegistryRequest(url, shown, Headers.ToDictionary(header => header.Key, header => Expand(header.Value)), variables)
+            : throw new CliException($"{Name}'s URL, {shown}, isn't an https:// URL: check {string.Join(" and ", variables)}");
+    }
+
+    private static string Expand(string text) => Variable.Replace(text, match => Environment.GetEnvironmentVariable(match.Groups[1].Value)!.Trim());
+
+    // shadcn's syntax.
+    [GeneratedRegex(@"\$\{(\w+)\}", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Variable { get; }
 
     private static string Fill(string url, string item, string style) =>
         url.Replace("{name}", item, StringComparison.Ordinal).Replace("{style}", style, StringComparison.Ordinal);
@@ -74,11 +108,33 @@ internal sealed class RegistryNames
         {
             throw new CliException($"{shown} is Blazix's own, so it can't be another registry");
         }
-        if (value is not JsonValue text || !text.TryGetValue<string>(out var url))
+        // A URL alone, or an object with one: shadcn's two forms.
+        var address = value is JsonObject json ? json["url"] : value;
+        if (address is not JsonValue text || !text.TryGetValue<string>(out var url))
         {
-            throw new CliException($"{shown} isn't a URL");
+            throw new CliException($"{shown} has no URL");
         }
-        return NamedRegistry.Problem(url) is { } problem ? throw new CliException($"{shown} {problem}") : new NamedRegistry(name, url);
+        if (NamedRegistry.Problem(url) is { } problem)
+        {
+            throw new CliException($"{shown} {problem}");
+        }
+        return new NamedRegistry(name, url) { Parameters = ReadTexts(value, "params", shown), Headers = ReadTexts(value, "headers", shown) };
+    }
+
+    private static Dictionary<string, string> ReadTexts(JsonNode? value, string key, string shown)
+    {
+        var texts = new Dictionary<string, string>();
+        if ((value as JsonObject)?[key] is not { } node)
+        {
+            return texts;
+        }
+        foreach (var (name, entry) in node as JsonObject ?? throw new CliException($"{shown}: \"{key}\" isn't an object"))
+        {
+            texts[name] = entry is JsonValue text && text.TryGetValue<string>(out var content)
+                ? content
+                : throw new CliException($"{shown}: \"{Terminal.Clean(name)}\" in \"{key}\" isn't text");
+        }
+        return texts;
     }
 
     /// <param name="name">The registry's name, with its @.</param>

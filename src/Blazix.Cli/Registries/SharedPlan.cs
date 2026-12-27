@@ -68,7 +68,7 @@ internal sealed class SharedPlan
         switch (address)
         {
             case ItemAddress.Named named:
-                return RegistryHttp.Get(_registries.Find(named.Registry, dependent).ItemUrl(named.Item, _registries.Style), "application/json");
+                return RegistryHttp.Get(_registries.Find(named.Registry, dependent).Item(named.Item, _registries.Style), "application/json");
             case ItemAddress.Url { Address: var url }:
                 return RegistryHttp.Get(url, "application/json");
             default:

@@ -123,6 +123,9 @@ dnx -y Blazix.Cli add ./date-field.json                    # a file
 dnx -y Blazix.Cli add @acme/date-field                     # a registry named in blazix.json's "registries"
 ```
 
+A private GitHub repository uses `gh auth login`'s sign-in, or `GH_TOKEN`. A private registry has `headers` or `params` in
+`blazix.json`, with `${ACME_TOKEN}` for an environment variable: ask the user to set it, and never write a key into the file.
+
 It's someone else's code, and `add` doesn't ask before it writes: only add from a registry the user named, and tell them
 what it wrote. `diff` takes the same addresses. shadcn's own and other React registries are refused. Their CSS goes into
 `Styles/registry.css`.
@@ -236,7 +239,7 @@ dnx -y Blazix.Cli docs field --json
 ```
 
 Accepts component names and guides: `installation`, `cli`, `blazix-json`, `theming`, `dark-mode`, `icons`, `rtl`,
-`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `changelog`, `registry` (and `registry/getting-started`, `registry/github`, `registry/namespaces`, `registry/dynamic-search`, `registry/examples`,
+`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `changelog`, `registry` (and `registry/getting-started`, `registry/github`, `registry/namespaces`, `registry/authentication`, `registry/dynamic-search`, `registry/examples`,
 `registry/registry-json`, `registry/registry-item-json`), the chart gallery's
 `charts/area`, `charts/bar`, `charts/line`, `charts/pie`, `charts/radar`, `charts/radial` and `charts/tooltip`, the
 composed pages `data-table`, `date-picker`, `typography`, and the AI Elements: `ai-elements`, which lists them, and each
