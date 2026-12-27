@@ -133,13 +133,11 @@ internal static class RegistrySearch
         JsonObject? json;
         try
         {
-            json = JsonNode.Parse(text) as JsonObject;
-            // A key given twice throws only once the object is read.
-            _ = json?.Count;
+            json = SharedItem.Parse(text) as JsonObject;
         }
-        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        catch (JsonException ex)
         {
-            throw new CliException($"{registry}'s registry.json isn't JSON");
+            throw new CliException($"{registry}'s registry.json isn't JSON blazix can read ({Terminal.Clean(ex.Message)})");
         }
         if (json?["items"] is not JsonArray list)
         {
