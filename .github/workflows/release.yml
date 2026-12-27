@@ -1,18 +1,66 @@
 name: release
 
-# Push a tag like v0.2.0 to publish Blazix.Primitives, Blazix.Charts, Blazix.Cli and the Blazix.Icons packages at that
-# version, which has to be their <Version> in Directory.Build.props. A package at another version isn't published.
+# Publishes Blazix.Primitives, Blazix.Charts, Blazix.Cli and the Blazix.Icons packages when a commit on main has a
+# <Version> in Directory.Build.props that has no tag yet, then creates its tag and GitHub release, with the notes in
+# docs/Blazix.Docs.Client/Changelog. So merging the pull request that changes the version releases it.
+# Pushing a tag like v0.2.0, or creating a release with one, does the same for that version.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
 
+permissions:
+  contents: read
+
+# One release at a time, and none stopped halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#v}"
+            release=true
+          else
+            version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+            tag=$(git ls-remote origin "refs/tags/v$version")
+            if [ -z "$tag" ]; then release=true; else release=false; fi
+          fi
+          if [ -z "$version" ]; then
+            echo "::error::Directory.Build.props has no <Version>."
+            exit 1
+          fi
+          # Before anything is published: a version on NuGet can't be replaced.
+          if [ "$release" = true ] && [ ! -f "docs/Blazix.Docs.Client/Changelog/$version.md" ]; then
+            echo "::error::$version has no notes. Add docs/Blazix.Docs.Client/Changelog/$version.md."
+            exit 1
+          fi
+          echo "$version: release=$release"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
   publish:
+    needs: check
+    if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # To create the tag and the release.
+      contents: write
       # NuGet Trusted Publishing: the job's OIDC token is exchanged for a short-lived API key.
       id-token: write
+    env:
+      # Not VERSION, which MSBuild would read as the Version property.
+      RELEASE_VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -23,26 +71,25 @@ jobs:
       # Builds the docs app and Blazix.Registry too, so Tailwind.targets and the components are compiled before release.
       - run: dotnet build -c Release
 
-      - name: Pack the packages at the tag's version
+      - name: Pack the packages at the version
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
           packages=(Blazix.Primitives Blazix.Charts Blazix.Cli Blazix.Icons Blazix.Icons.Lucide Blazix.Icons.Tabler
             Blazix.Icons.Hugeicons Blazix.Icons.Phosphor Blazix.Icons.Remixicon Blazix.Icons.FontAwesome)
           release=()
           for project in "${packages[@]}"; do
             version=$(dotnet msbuild "src/$project" -getProperty:Version)
-            if [ "$version" = "$VERSION" ]; then
+            if [ "$version" = "$RELEASE_VERSION" ]; then
               release+=("$project")
             else
               echo "$project stays at $version"
             fi
           done
           if [ ${#release[@]} -eq 0 ]; then
-            echo "::error::No package is at $VERSION. Set <Version> in Directory.Build.props before tagging."
+            echo "::error::No package is at $RELEASE_VERSION. Set <Version> in Directory.Build.props."
             exit 1
           fi
           if [[ " ${release[*]} " == *" Blazix.Cli "* && ${#release[@]} -ne ${#packages[@]} ]]; then
-            echo "::error::The CLI adds every other package at its own version, so they all have to be at $VERSION."
+            echo "::error::The CLI adds every other package at its own version, so they all have to be at $RELEASE_VERSION."
             exit 1
           fi
           # The icon sets are generated from their npm tarballs (pinned, checked against their sha512) as they build.
@@ -61,3 +108,18 @@ jobs:
           --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}"
           --source https://api.nuget.org/v3/index.json
           --skip-duplicate
+
+      # Last, so a tag means its packages are published: a run that failed before this can be run again. A tag made with
+      # this token doesn't start another run.
+      - name: Create the tag and the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$RELEASE_VERSION" > /dev/null 2>&1; then
+            echo "v$RELEASE_VERSION has a release already."
+            exit 0
+          fi
+          prerelease=()
+          if [[ "$RELEASE_VERSION" == *-* ]]; then prerelease=(--prerelease); fi
+          tail -n +7 "docs/Blazix.Docs.Client/Changelog/$RELEASE_VERSION.md" |
+            gh release create "v$RELEASE_VERSION" --target "$GITHUB_SHA" --title "v$RELEASE_VERSION" --notes-file - "${prerelease[@]}"
