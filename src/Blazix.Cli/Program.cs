@@ -3,6 +3,7 @@ using Blazix.Cli;
 
 // blazix: copies styled components into a Blazor project.
 //   init                 set up Tailwind (no Node), theme tokens, Blazix.Primitives, the icon package and usings
+//   init <item...>       the same, with a design system's settings, components and theme
 //   apply <preset>       restyle the project with a preset from https://blazix-ui.com/create
 //   preset <command>     what a preset code picks, the project's own code, and the create page's URL for one
 //   add <item...>|--all  copy components (and their dependencies) into your project, with their icon package: Blazix's

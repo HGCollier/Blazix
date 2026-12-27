@@ -16,6 +16,8 @@
     <CliCommand Args="init --base-color stone --theme blue --font inter --radius large" />
     <p>Or pick them all on the <a href="/create">create</a> page, and pass its preset code. A code from <a href="https://ui.shadcn.com/create">shadcn/create</a> works too. So does a style&apos;s name, such as <code>lyra</code>, which comes with that style&apos;s icons and fonts, as in shadcn&apos;s. An option you pass as well wins over the preset&apos;s choice.</p>
     <CliCommand Args="init --preset b2fA" />
+    <p>To start from someone else&apos;s design system, give <code>init</code> its address. It sets the project up with the design system&apos;s style, icons and colors, then adds its components, theme and fonts. It takes any other item too, and an option you pass wins over the design system&apos;s settings. In a new project, a name such as <code>@@acme/base</code> works only for a registry on the <a href="/docs/registry/directory">public list</a>. For any other, use the design system&apos;s URL or GitHub address. See <a href="/docs/registry/examples#design-system">Examples</a> to make one.</p>
+    <CliCommand Args="init acme/ui/acme" />
     <p>Running <code>init</code> again updates the build files and the vendored CSS. It never overwrites <code>Styles/theme.css</code> or <code>Styles/app.css</code>, which are yours, so it refuses the theme options once <code>Styles/theme.css</code> exists. To pick again, run <code>apply</code>, or delete <code>Styles/theme.css</code> and <code>Styles/Fonts</code> first.</p>
 
     <DocsHeading Title="apply" />
@@ -171,7 +173,10 @@
         """;
 
     private const string InitOptionsCode = """
-        Usage: blazix init [options]
+        Usage: blazix init [options] [item...]
+
+        Arguments:
+          item                   items to add once the project is set up, such as a design system from a registry
 
         Options:
           -p, --project <path>   the project to set up, when the folder has more than one

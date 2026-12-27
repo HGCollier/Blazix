@@ -11,7 +11,7 @@ internal static partial class Commands
         blazix — copy Blazix components into your Blazor project as source you own.
 
         Usage:
-          blazix init [--project <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <name>]
+          blazix init [item...] [--project <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <name>]
                       [--skip-package] [--keep-bootstrap] [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>]
                       [--font <name>] [--font-heading <name>] [--menu-accent subtle|bold] [--menu-color <name>] [--pointer]
           blazix apply <preset> [--only theme,font] [--yes] [--project <path>] [--skip-package]
@@ -39,6 +39,9 @@ internal static partial class Commands
         --preset gives init a preset's choices: a code from https://blazix-ui.com/create (shadcn's codes work too), the
         create page's URL, or a style's name (nova, vega, maia, lyra, mira, luma, sera, rhea), with the icons and fonts it
         comes with. An option given as well wins over the preset's choice.
+
+        init takes items as well, and adds them once the project is set up: init acme/ui/base sets it up with the style, icons
+        and colors of a registry's design system. An option given as well wins over the item's.
 
         apply gives a project a preset's look: it rewrites Styles/theme.css, and adds the components you've added again,
         overwriting them, in the preset's style, icons and menus. It confirms first (--yes skips that): commit or stash your
@@ -135,6 +138,10 @@ internal static partial class Commands
 
     public static int Init(Options options, string version)
     {
+        if (options.IsPreview)
+        {
+            throw new CliException("--dry-run, --diff and --view are add's: init has no preview");
+        }
         var target = Project.Find(options.Project);
         var (project, styles) = Layout(target);
         var dir = (options.Dir ?? "Components/UI").Replace('\\', '/').Trim('/');
@@ -149,6 +156,19 @@ internal static partial class Commands
         //    anything: theme.css is the app's, which init writes once and never overwrites (apply does). Running init again
         //    keeps the style and the menus unless options change them.
         options = WithPreset(options);
+        // The items given with it, a design system say, are fetched and checked before anything is written too.
+        var names = NamedRegistries(options);
+        if (!File.Exists(Path.Combine(project.Directory, ConfigFile))
+            && options.Items.Find(item => ItemAddress.Parse(item) is ItemAddress.Named { Registry: var name } && names.Listed.All(listed => listed.Name != name)) is { } named)
+        {
+            throw new CliException($"{named} is from a registry blazix can't find on the public list ({RegistryDirectory.Page}), and a new project has no {ConfigFile} to name it. "
+                + "Give the item's URL, or its GitHub repository: init acme/ui/base");
+        }
+        var shared = options.Items.Count > 0 ? SharedPlan.Load(options.Items, Directory.GetCurrentDirectory(), names) : null;
+        if (shared?.Config is { } baseConfig)
+        {
+            options = WithBase(options, baseConfig, styles.Exists("Styles/theme.css"));
+        }
         var configPath = Path.Combine(project.Directory, ConfigFile);
         var existing = File.Exists(configPath) ? JsonNode.Parse(File.ReadAllText(configPath)) : null;
         var style = Styles.Pick(options.Style ?? (string?)existing?["style"]);
@@ -319,6 +339,11 @@ internal static partial class Commands
             }
         }
 
+        if (shared is not null)
+        {
+            AddItems(shared, names, options with { IconLibrary = null }, version, isInit: true);
+        }
+
         var output = styles == project ? "wwwroot/app.css" : $"{styles.Name}'s wwwroot/app.css";
         var install = options.SkipPackage ? $" Add it with: dotnet add package {package}" : "";
         Console.WriteLine($"""
@@ -477,6 +502,12 @@ internal static partial class Commands
         {
             return AddUniversal(shared, options);
         }
+        return AddItems(shared, names, options, version, isInit: false);
+    }
+
+    /// <summary>Adds what was asked for to a project init has set up.</summary>
+    private static int AddItems(SharedPlan shared, RegistryNames names, Options options, string version, bool isInit)
+    {
         var project = ComponentsProject(options);
         var configPath = Path.Combine(project.Directory, ConfigFile);
         if (!File.Exists(configPath))
@@ -542,7 +573,7 @@ internal static partial class Commands
         }
         foreach (var item in shared.Items)
         {
-            pages.AddRange(WriteShared(target, item, sharedFiles[item], sharedFonts.GetValueOrDefault(item), options, version));
+            pages.AddRange(WriteShared(target, item, sharedFiles[item], sharedFonts.GetValueOrDefault(item), (string?)config["menuAccent"] == "bold", options, version));
             foreach (var earlier in installed.Select(entry => entry.Key).Where(item.IsSameItem).ToList())
             {
                 installed.Remove(earlier);
@@ -607,6 +638,10 @@ internal static partial class Commands
             }
         }
         SuggestRenderMode(project, styles, pages);
+        if (!isInit)
+        {
+            PrintBaseSettings(shared, config);
+        }
         PrintDocs(shared.Items);
         if (options.IsPreview)
         {
