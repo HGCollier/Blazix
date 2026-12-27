@@ -127,7 +127,7 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
             next = Multiple ? [.. current.Where(v => v != item.ItemValue), item.ItemValue] : [item.ItemValue];
         }
 
-        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, "trigger-press");
+        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, ValueChangeReason.TriggerPress);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
         {

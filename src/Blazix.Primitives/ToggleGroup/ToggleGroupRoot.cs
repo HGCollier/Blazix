@@ -96,7 +96,7 @@ public class ToggleGroupRoot : PrimitivePart<ToggleGroupRenderProps>
             next = Multiple ? [.. current.Where(v => v != value), value] : [value];
         }
 
-        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, "none");
+        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, ValueChangeReason.None);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
         {

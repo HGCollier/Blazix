@@ -142,7 +142,7 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
         {
             return;
         }
-        var args = new ValueChangeEventArgs<string?>(value, reason == OpenChangeReason.TriggerHover ? "trigger-hover" : "trigger-press");
+        var args = new ValueChangeEventArgs<string?>(value, reason == OpenChangeReason.TriggerHover ? ValueChangeReason.TriggerHover : ValueChangeReason.TriggerPress);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
         {

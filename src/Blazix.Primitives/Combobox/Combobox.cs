@@ -403,7 +403,7 @@ public class ComboboxRoot : PopupRootBase
         var selected = _values.Value.FirstOrDefault();
         if (_input.Value.Length == 0 && selected is not null)
         {
-            await SetValuesAsync([], "input-clear");
+            await SetValuesAsync([], ValueChangeReason.InputClear);
             return;
         }
         var label = selected is null ? "" : LabelFor(selected);
@@ -427,7 +427,7 @@ public class ComboboxRoot : PopupRootBase
                 return RemoveAsync(value);
             // Escape while closed clears the combobox, as it does a native search field.
             case "clear" when !IsOpen && !IsDisabled && !ReadOnly:
-                return ClearAsync("escape-key");
+                return ClearAsync(ValueChangeReason.EscapeKey);
             default:
                 return Task.CompletedTask;
         }
@@ -484,7 +484,7 @@ public class ComboboxRoot : PopupRootBase
         {
             next = [value];
         }
-        if (!await SetValuesAsync(next, "item-press"))
+        if (!await SetValuesAsync(next, ValueChangeReason.ItemPress))
         {
             return;
         }
@@ -505,7 +505,7 @@ public class ComboboxRoot : PopupRootBase
         StateHasChanged();
     }
 
-    private async Task<bool> SetValuesAsync(IReadOnlyList<string> next, string reason)
+    private async Task<bool> SetValuesAsync(IReadOnlyList<string> next, ValueChangeReason reason)
     {
         if (SequenceComparer<string>.Instance.Equals(next, _values.Value))
         {
@@ -528,7 +528,7 @@ public class ComboboxRoot : PopupRootBase
         return true;
     }
 
-    internal async Task ClearAsync(string reason = "clear-press")
+    internal async Task ClearAsync(ValueChangeReason reason = ValueChangeReason.ClearPress)
     {
         if (!IsAutocomplete && !await SetValuesAsync([], reason))
         {
@@ -543,7 +543,7 @@ public class ComboboxRoot : PopupRootBase
         StateHasChanged();
     }
 
-    internal Task RemoveAsync(string value) => SetValuesAsync([.. _values.Value.Where(v => v != value)], "chip-remove-press");
+    internal Task RemoveAsync(string value) => SetValuesAsync([.. _values.Value.Where(v => v != value)], ValueChangeReason.ChipRemovePress);
 
     internal ComboboxRenderProps Props(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, IsOpen, _values.Value, _input.Value, IsDisabled, VisibleCount == 0);

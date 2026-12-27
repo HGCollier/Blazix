@@ -84,7 +84,7 @@ public class TabsRoot : PrimitivePart<TabsRenderProps>
             return;
         }
 
-        var args = new ValueChangeEventArgs<string?>(tab.TabValue, "trigger-press");
+        var args = new ValueChangeEventArgs<string?>(tab.TabValue, ValueChangeReason.TriggerPress);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
         {
