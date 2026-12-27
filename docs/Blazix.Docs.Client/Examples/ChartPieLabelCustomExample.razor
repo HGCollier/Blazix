@@ -15,7 +15,7 @@
                 </ChartTooltip>
                 <Pie Data="_chartData" DataKey="visitors" LabelLine="false">
                     <LabelContent Context="label">
-                        <Text X="label.X" Y="label.Y" TextAnchor="label.TextAnchor" VerticalAnchor="VerticalAnchor.Middle" Fill="var(--foreground)"
+                        <Text X="label.X" Y="label.Y" TextAnchor="label.TextAnchor" Fill="var(--foreground)"
                               Value="@(label.GetPayloadValue("visitors")?.ToString())" />
                     </LabelContent>
                 </Pie>
