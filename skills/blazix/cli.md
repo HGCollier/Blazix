@@ -17,6 +17,7 @@ Every command takes `-p, --project <path>` for a folder with several projects. F
 - list
 - search, view
 - fonts
+- mcp
 - info
 - docs
 - migrate icons
@@ -188,6 +189,19 @@ Self-hosts fonts for the app's own styles, such as the body, heading and code fo
 builds one), as `init` does the theme's: each font's files from its Fontsource package on npm into `wwwroot/fonts/<font>`, and
 its `@font-face` rules into `Styles/Fonts/<font>.css`. It prints the `@import` lines to add to `Styles/app.css` and each
 font's family. With no fonts, it lists them (the same as `init --font`'s). Needs the network.
+
+---
+
+## mcp
+
+```bash
+dnx -y Blazix.Cli mcp init --client <name> [--project <path>]   # claude, cursor, vscode, codex, opencode
+```
+
+Sets up an AI tool to start the CLI's MCP server (`mcp`), which searches registries, reads items and docs, and gives the `add`
+command. Run it in the folder the tool opens, and always pass `--client`: without it, it asks. It edits the tool's own file in
+that folder. The user restarts the tool afterwards. If the `blazix` MCP tools are already there, use them to search other
+registries.
 
 ---
 

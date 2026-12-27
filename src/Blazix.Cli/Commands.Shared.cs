@@ -9,7 +9,7 @@ namespace Blazix.Cli;
 internal static partial class Commands
 {
     // The components' markup and C# as they are, rather than with < and " escaped: people read these files too.
-    private static readonly JsonSerializerOptions RegistryJson = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonSerializerOptions RegistryJson = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
     /// shadcn's build: a JSON file for each item of a registry.json, with its files' contents, which add reads from any static
@@ -135,7 +135,7 @@ internal static partial class Commands
     }
 
     /// <summary>The registries the project's blazix.json names. None without one: a URL or a repository needs no project.</summary>
-    private static RegistryNames NamedRegistries(Options options) =>
+    internal static RegistryNames NamedRegistries(Options options) =>
         FindConfig(options) is { } path ? RegistryNames.Read(JsonNode.Parse(File.ReadAllText(path))!.AsObject()) : RegistryNames.None;
 
     /// <summary>shadcn's registry add: names registries in blazix.json, so add takes their items as @acme/button.</summary>

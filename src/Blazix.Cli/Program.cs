@@ -14,6 +14,8 @@ using Blazix.Cli;
 //   fonts [font...]      self-host fonts for your own styles (a typeset), or list them
 //   info [--json]        the project as the CLI sees it: config, installed components, icons, paths
 //   docs [item...]       the docs pages of components and guides
+//   mcp                  the MCP server, which an AI tool starts to find and add components
+//   mcp init             set up an AI tool to start it
 //   build [registry]     turn a registry.json into the JSON files add reads, for any static host
 //   registry add         name a registry in blazix.json, for addresses like @acme/button
 //   registry validate    check a registry.json, or a GitHub repository's
@@ -42,6 +44,8 @@ try
         ["info", .. var rest] => Commands.Info(Options.Parse(rest), version),
         ["docs", .. var rest] => Commands.Docs(Options.Parse(rest)),
         ["build", .. var rest] => Commands.Build(Options.Parse(rest)),
+        ["mcp", "init", .. var rest] => Commands.McpInit(Options.Parse(rest)),
+        ["mcp", .. var rest] => Commands.Mcp(Options.Parse(rest), version),
         ["registry", "build", .. var rest] => Commands.Build(Options.Parse(rest)),
         ["registry", "add", .. var rest] => Commands.AddRegistries(Options.Parse(rest)),
         ["registry", "validate", .. var rest] => Commands.ValidateRegistry(Options.Parse(rest)),

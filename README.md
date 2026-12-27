@@ -68,6 +68,13 @@ npx skills add HGCollier/Blazix
 
 That's the one step that uses Node.js. Without it, copy [`skills/blazix`](skills/blazix) into your agent's skills folder.
 
+**MCP server.** Let your AI tool search the components and add them for you (Claude Code, Cursor, VS Code, Codex, OpenCode).
+See [MCP Server](https://blazix-ui.com/docs/mcp):
+
+```bash
+dnx Blazix.Cli mcp init
+```
+
 ## Accessibility
 
 Blazix's behavior (keyboard use, focus and ARIA) aims for WCAG 2.2 AA and follows the [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) patterns, but it hasn't been tested with screen readers or voice control, and it hasn't been audited.

@@ -27,6 +27,8 @@ internal static partial class Commands
           blazix fonts [font...] [--project <path>]
           blazix info [--json] [--project <path>]
           blazix docs [item...] [--md | --json]
+          blazix mcp [--project <path>]
+          blazix mcp init [--client <name>] [--project <path>]
           blazix build [registry.json] [--output wwwroot/r]
           blazix registry add <@name=url...> [--project <path>]
           blazix registry validate [registry.json | owner/repo]
@@ -111,6 +113,10 @@ internal static partial class Commands
 
         docs prints the URL of the docs page of each component (with its examples and API reference) or guide you name,
         and with no names, the guides. --md prints the pages themselves, as Markdown with each example's whole source.
+
+        mcp is a Model Context Protocol server, which lets AI tools find Blazix's components and other registries' items, read
+        their docs and add them. An AI tool starts it, not you: mcp init sets one up for the folder you run it in.
+        --client: claude, cursor, vscode, codex, opencode.
 
         Run without installing:  dnx Blazix.Cli <command>
         """;
@@ -1027,20 +1033,23 @@ internal static partial class Commands
             .Distinct(StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>Asks for an icon library. See <see cref="AskOne"/>.</summary>
+    private static string? AskLibrary(string question, string? defaultLibrary) =>
+        AskOne(question, [.. Icons.Libraries], defaultLibrary) is { } answer ? Icons.Library(answer) : null;
+
     /// <summary>
-    /// Asks for an icon library: the names are numbered, and a number or a name answers. Enter takes
-    /// <paramref name="defaultLibrary"/>, or gives no answer when there is none. Null when there is no answer, including when
-    /// the input has ended, so no answer is made up.
+    /// Asks for one of <paramref name="names"/>, which are numbered: a number or a name answers. Enter takes
+    /// <paramref name="defaultName"/>, or gives no answer when there is none. Null when there is no answer, including when
+    /// the input has ended, so no answer is made up. A name that isn't one of them is returned as it is.
     /// </summary>
-    private static string? AskLibrary(string question, string? defaultLibrary)
+    private static string? AskOne(string question, IReadOnlyList<string> names, string? defaultName)
     {
-        var names = Icons.Libraries.ToList();
         Console.WriteLine(question);
         for (var i = 0; i < names.Count; i++)
         {
             Console.WriteLine($"  {i + 1}. {names[i]}");
         }
-        var prompt = defaultLibrary is null ? "Enter a number or a name: " : $"Enter a number or a name [{defaultLibrary}]: ";
+        var prompt = defaultName is null ? "Enter a number or a name: " : $"Enter a number or a name [{defaultName}]: ";
         Console.Write(prompt);
         var answer = ReadAnswer();
         if (answer is null)
@@ -1050,11 +1059,9 @@ internal static partial class Commands
         }
         if (answer.Length == 0)
         {
-            return defaultLibrary;
+            return defaultName;
         }
-        return int.TryParse(answer, out var number) && number >= 1 && number <= names.Count
-            ? names[number - 1]
-            : Icons.Library(answer);
+        return int.TryParse(answer, out var number) && number >= 1 && number <= names.Count ? names[number - 1] : answer;
     }
 
     /// <summary>Asks a yes-or-no question, where Enter says yes. When the input has ended, the answer is no.</summary>
