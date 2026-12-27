@@ -31,6 +31,9 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
 
     private static readonly string[] ItemTypes = [.. PlacedTypes, "registry:file", "registry:theme", "registry:item"];
 
+    /// <summary>The types an item can have.</summary>
+    public static IReadOnlyList<string> Types => ItemTypes;
+
     private static readonly string[] FileTypes = [.. PlacedTypes, "registry:file", "registry:item"];
 
     private static readonly string[] Placeholders = ["@ui/", "@components/", "@lib/", "@pages/"];

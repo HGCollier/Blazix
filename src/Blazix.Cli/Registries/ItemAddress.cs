@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Blazix.Cli.Registries;
@@ -120,4 +121,28 @@ internal static class Terminal
     /// <summary>The text without control characters, which could move the cursor or rewrite lines already printed. Line breaks stay.</summary>
     public static string Clean(string text) =>
         string.Concat(text.Where(c => c == '\n' || !(char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format)));
+
+    /// <summary>
+    /// JSON with the characters <see cref="Clean"/> takes out written as escapes, so the code in it reads as what it is. In JSON
+    /// they can only be inside text.
+    /// </summary>
+    public static string Json(string json)
+    {
+        var text = new StringBuilder(json.Length);
+        foreach (var rune in json.EnumerateRunes())
+        {
+            if (rune.Value != '\n' && (Rune.IsControl(rune) || Rune.GetUnicodeCategory(rune) == System.Globalization.UnicodeCategory.Format))
+            {
+                foreach (var c in rune.ToString())
+                {
+                    text.Append(System.Globalization.CultureInfo.InvariantCulture, $"\\u{(int)c:x4}");
+                }
+            }
+            else
+            {
+                text.Append(rune.ToString());
+            }
+        }
+        return text.ToString();
+    }
 }

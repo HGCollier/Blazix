@@ -47,6 +47,36 @@ internal sealed class SharedPlan
         return plan;
     }
 
+    /// <summary>The items' JSON with their files' contents, as their registries have them, for view. Nothing they depend on.</summary>
+    /// <param name="names">What view was given.</param>
+    /// <param name="directory">The folder a file's path is from.</param>
+    /// <param name="registries">The registries the project names.</param>
+    /// <param name="builtIn">Makes the JSON of one of Blazix's own items, from its name.</param>
+    public static List<JsonObject> Read(IEnumerable<string> names, string directory, RegistryNames registries, Func<string, JsonObject> builtIn)
+    {
+        var plan = new SharedPlan(registries);
+        return [.. names.Select(ItemAddress.Parse).Select(address => address switch
+        {
+            ItemAddress.BuiltIn { Name: var name } => builtIn(name),
+            ItemAddress.GitHub github => plan.ReadGitHub(github).Json,
+            _ => ParseItem(address, plan.ReadText(address, directory, null)),
+        })];
+    }
+
+    private string ReadText(ItemAddress address, string directory, ItemAddress? dependent)
+    {
+        switch (address)
+        {
+            case ItemAddress.Named named:
+                return RegistryHttp.Get(_registries.Find(named.Registry, dependent).ItemUrl(named.Item, _registries.Style), "application/json");
+            case ItemAddress.Url { Address: var url }:
+                return RegistryHttp.Get(url, "application/json");
+            default:
+                var file = Path.GetFullPath(Path.Combine(directory, ((ItemAddress.LocalFile)address).Path));
+                return File.Exists(file) ? File.ReadAllText(file) : throw new CliException($"there's no file {address}");
+        }
+    }
+
     private void Visit(ItemAddress address, string directory, ItemAddress? dependent)
     {
         if (address is ItemAddress.BuiltIn { Name: var name })
@@ -72,13 +102,7 @@ internal sealed class SharedPlan
             throw new CliException($"{dependent} depends on the file {Terminal.Clean(address.ToString())}, which is only on its author's machine. It needs a URL or owner/repo/item");
         }
 
-        var (item, stamp) = address switch
-        {
-            ItemAddress.GitHub github => FromGitHub(github),
-            ItemAddress.Named named => FromJson(address, RegistryHttp.Get(_registries.Find(named.Registry, dependent).ItemUrl(named.Item, _registries.Style), "application/json")),
-            ItemAddress.Url { Address: var at } => FromJson(address, RegistryHttp.Get(at, "application/json")),
-            _ => FromJson(address, File.Exists(file) ? File.ReadAllText(file) : throw new CliException($"there's no file {address}")),
-        };
+        var (item, stamp) = address is ItemAddress.GitHub github ? FromGitHub(github) : FromJson(address, ReadText(address, directory, dependent));
         foreach (var dependency in item.RegistryDependencies)
         {
             Visit(ItemAddress.Parse(dependency), file is null ? directory : Path.GetDirectoryName(file)!, address);
@@ -87,6 +111,12 @@ internal sealed class SharedPlan
     }
 
     private (SharedItem Item, string Stamp) FromGitHub(ItemAddress.GitHub address)
+    {
+        var (_, item, files) = ReadGitHub(address);
+        return (item, files.Commit ?? address.Source.Ref ?? "HEAD");
+    }
+
+    private (JsonObject Json, SharedItem Item, GitHubRegistryFiles Files) ReadGitHub(ItemAddress.GitHub address)
     {
         if (!_repositories.TryGetValue(address.Source, out var files))
         {
@@ -105,10 +135,10 @@ internal sealed class SharedPlan
             throw new CliException($"{address.Source} has no item '{Terminal.Clean(address.Item)}'");
         }
         RefuseReact(address, entry?.Json);
-        return problems.Count == 0 && entry?.Item is { } item ? (item, files.Commit ?? address.Source.Ref ?? "HEAD") : throw Broken(address, problems);
+        return problems.Count == 0 && entry?.Item is { } item ? (entry.Json, item, files) : throw Broken(address, problems);
     }
 
-    private static (SharedItem Item, string Stamp) FromJson(ItemAddress address, string text)
+    private static JsonObject ParseItem(ItemAddress address, string text)
     {
         JsonObject? json;
         try
@@ -130,6 +160,12 @@ internal sealed class SharedPlan
             throw new CliException($"{address} is a whole registry. Add one of its items, whose files 'blazix build' writes beside it: {Suggest(address)}");
         }
         RefuseReact(address, json);
+        return json;
+    }
+
+    private static (SharedItem Item, string Stamp) FromJson(ItemAddress address, string text)
+    {
+        var json = ParseItem(address, text);
         var problems = new List<Problem>();
         var item = SharedItem.Read(json, null, authoring: false, (message, fix) => problems.Add(new Problem(address.ToString(), null, message, fix)));
         if (item?.Files.FirstOrDefault(file => file.Content is null) is { } empty)

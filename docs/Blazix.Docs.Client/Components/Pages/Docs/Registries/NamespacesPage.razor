@@ -17,6 +17,14 @@
         <li><code>{style}</code> is your project&apos;s <a href="/docs/blazix-json#style"><code>style</code></a>, for a registry with a version of its items for each.</li>
     </ul>
 
+    <DocsHeading Title="Find items" />
+    <p><code>search</code> looks in Blazix&apos;s registry and every one you&apos;ve named, or in the ones you give it:</p>
+    <CliCommand Args="search --query date" />
+    <CliCommand Args="@SearchCode" />
+    <p>It reads the registry&apos;s list from where an item called <code>registry</code> would be: <code>https://acme.com/r/registry.json</code>, which <code>build</code> writes.</p>
+    <p>Then read an item before you add it:</p>
+    <CliCommand Args="@ViewCode" />
+
     <DocsHeading Title="Blazix's own" />
     <p><code>@@blazix</code> is always Blazix&apos;s own registry, so <code>@@blazix/button</code> is the same as <code>button</code>. You can&apos;t give the name to another.</p>
 
@@ -29,6 +37,8 @@
 @code {
     // In constants: SDKs before 10.0.4xx reject an escaped at sign in a component's attribute.
     private const string AddCode = "add @acme/date-field";
+    private const string SearchCode = "search @acme --query date";
+    private const string ViewCode = "view @acme/date-field";
     private const string RegistryAddCode = "registry add @acme=https://acme.com/r/{name}.json";
 
     private const string RegistriesCode = """

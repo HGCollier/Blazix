@@ -101,6 +101,21 @@
         it migrates the files in <code>componentsDir</code>; with one, it leaves <code>blazix.json</code> alone.
     </p>
 
+    <DocsHeading Title="search" />
+    <p>Use the <code>search</code> command to find items by their names, titles and descriptions. It looks in Blazix&apos;s own registry and the ones your <code>blazix.json</code> <a href="/docs/registry/namespaces">names</a>. What it lists is what <code>add</code> takes.</p>
+    <CliCommand Args="search --query login" />
+    <p>To look in others, give their names, GitHub repositories, or the URLs of their <code>registry.json</code>:</p>
+    <CliCommand Args="@SearchCode" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@SearchOptionsCode" Language="text" />
+
+    <DocsHeading Title="view" />
+    <p>Use the <code>view</code> command to read an item before you add it. It prints the item as JSON, with the code of its files. It takes the names and addresses <code>add</code> does.</p>
+    <CliCommand Args="view button" />
+    <CliCommand Args="view acme/ui/date-field" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@ViewOptionsCode" Language="text" />
+
     <DocsHeading Title="list" />
     <p>Use the <code>list</code> command to see the components you can add. The ones you&apos;ve added are marked.</p>
     <CliCommand Args="list" />
@@ -130,6 +145,7 @@
 
 @code {
     // A constant: SDKs before 10.0.4xx reject an escaped at sign in a component's attribute.
+    private const string SearchCode = "search @acme acme/ui --query date";
     private const string RegistryAddCode = "registry add @acme=https://acme.com/r/{name}.json";
 
     private const string ToolCode = """
@@ -210,6 +226,23 @@
 
         Options:
           -o, --output <path>    where to write the files (default: wwwroot/r)
+        """;
+
+    private const string SearchOptionsCode = """
+        Usage: blazix search [registry...] [options]
+
+        -q, --query <text>    words to find; without them, it lists every item
+        -t, --type <types>    only these types of items: ui, block, component, lib, page, theme...
+        -l, --limit <number>  how many to show (default: 100)
+        --offset <number>     how many to skip first (default: 0)
+        --json                print JSON
+        -p, --project <path>  the project, when a folder has several
+        """;
+
+    private const string ViewOptionsCode = """
+        Usage: blazix view <item...> [options]
+
+        -p, --project <path>  the project, when a folder has several
         """;
 
     private const string ValidateOptionsCode = """

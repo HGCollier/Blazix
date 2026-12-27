@@ -22,6 +22,8 @@ internal static partial class Commands
           blazix add <item...> | --all [--project <path>] [--overwrite] [--skip-package]
           blazix diff [item...] [--project <path>]
           blazix list [--project <path>]
+          blazix search [registry...] [--query <text>] [--type ui,block] [--limit 100] [--offset 0] [--json] [--project <path>]
+          blazix view <item...> [--project <path>]
           blazix fonts [font...] [--project <path>]
           blazix info [--json] [--project <path>]
           blazix docs [item...] [--md | --json]
@@ -84,6 +86,12 @@ internal static partial class Commands
         registry add gives a registry a name in blazix.json, so its items have short addresses: after
         registry add @acme=https://acme.com/r/{name}.json, add @acme/date-field fetches https://acme.com/r/date-field.json.
         {style} in the URL is the project's style. @blazix is Blazix's own.
+
+        search finds items by their names, titles and descriptions, in Blazix's own registry and the ones blazix.json names, or
+        in the ones given: @acme, acme/ui for a GitHub repository, or the URL of a registry.json. What it lists is what add
+        takes. --type narrows it to components (ui), blocks (block) and so on, and --json prints it for agents and scripts.
+
+        view prints an item as JSON, with the code of its files, to read before you add it. It takes the addresses add does.
 
         build makes a registry of your own: it reads a registry.json and writes a JSON file for each item, for any static
         host. registry validate lists every problem in one, or in a GitHub repository's. See
@@ -708,6 +716,11 @@ internal static partial class Commands
 
     public static int List(Options options)
     {
+        // shadcn's list is its search, of the registries given.
+        if (options.Items.Count > 0)
+        {
+            return Search(options);
+        }
         JsonObject? installed = null;
         try
         {

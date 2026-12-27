@@ -11,6 +11,7 @@
         <li><a href="/docs/registry/getting-started">Getting Started</a>: set up and build your own registry.</li>
         <li><a href="/docs/registry/github">GitHub</a>: turn a GitHub repository into a registry, with nothing to host.</li>
         <li><a href="/docs/registry/namespaces">Namespaces</a>: give a registry a name, such as <code>@@acme</code>.</li>
+        <li><a href="/docs/registry/dynamic-search">Dynamic Search</a>: search a large registry on your server.</li>
         <li><a href="/docs/registry/examples">Examples</a>: items to start from.</li>
         <li><a href="/docs/registry/registry-json">registry.json</a> and <a href="/docs/registry/registry-item-json">registry-item.json</a>: every field.</li>
     </ul>
@@ -31,7 +32,9 @@
     </DocsTable>
     <p>As with Blazix&apos;s own components, a file you already have is kept unless you pass <code>--overwrite</code>, and <code>diff</code> with the same address shows what that would change. <code>blazix.json</code> lists what you&apos;ve added under <code>installed</code>, by address.</p>
 
+    <p>To find items, use <a href="/docs/cli#search"><code>search</code></a>.</p>
+
     <DocsHeading Title="Is it safe?" />
-    <p>What you add runs in your app, so add from people you trust, and read it first. For a GitHub repository, put a tag or a commit in the address to get the version you&apos;ve read.</p>
+    <p>What you add runs in your app, so add from people you trust, and read it first with <a href="/docs/cli#view"><code>view</code></a>. For a GitHub repository, put a tag or a commit in the address to get the version you&apos;ve read.</p>
     <p>The CLI checks an item before it writes anything. An item can only write inside your project, never in <code>.git</code>, <code>bin</code> or <code>obj</code>, and if one file would break that, nothing is written.</p>
 </DocsPage>

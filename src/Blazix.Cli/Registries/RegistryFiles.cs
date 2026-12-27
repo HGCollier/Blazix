@@ -120,6 +120,7 @@ internal sealed class RegistrySource
 
     private readonly RegistryFiles _files;
     private readonly bool _authoring;
+    private bool _listing;
     private readonly Dictionary<string, string> _includedFrom = [];
     private readonly Dictionary<string, string> _names = [];
 
@@ -140,6 +141,17 @@ internal sealed class RegistrySource
         var source = new RegistrySource(files, authoring);
         source.LoadFile(FileName, [], null, only);
         return source;
+    }
+
+    /// <summary>The registry's items as they're listed, without reading their files: from GitHub, each is a request.</summary>
+    public static IReadOnlyList<JsonObject> List(RegistryFiles files)
+    {
+        var source = new RegistrySource(files, authoring: false) { _listing = true };
+        source.LoadFile(FileName, [], null, null);
+        // An item's problem is for add to report.
+        return source.Problems.Find(problem => problem.Item is null) is { } problem
+            ? throw new CliException(Terminal.Clean($"{problem.File}: {problem.Message}"))
+            : [.. source.Items.Select(item => item.Json)];
     }
 
     private void LoadFile(string path, List<string> chain, string? inherited, string? only)
@@ -267,6 +279,14 @@ internal sealed class RegistrySource
         }
         if (only is not null && only != name)
         {
+            return;
+        }
+        if (_listing)
+        {
+            if (json is not null)
+            {
+                Items.Add(new Entry(name, null, json));
+            }
             return;
         }
         var count = Problems.Count;

@@ -9,6 +9,8 @@ using Blazix.Cli;
 //                        by name, others' by URL, file or owner/repo/item
 //   diff [item...]       preview what add --overwrite would change in your components
 //   list                 show what's available
+//   search [registry...] find items in registries: Blazix's and the ones blazix.json names, or the ones given
+//   view <item...>       an item's JSON, with its files, to read before adding it
 //   fonts [font...]      self-host fonts for your own styles (a typeset), or list them
 //   info [--json]        the project as the CLI sees it: config, installed components, icons, paths
 //   docs [item...]       the docs pages of components and guides
@@ -34,6 +36,8 @@ try
         ["add", .. var rest] => Commands.Add(Options.Parse(rest), version),
         ["diff", .. var rest] => Commands.Diff(Options.Parse(rest), version),
         ["list", .. var rest] => Commands.List(Options.Parse(rest)),
+        ["search", .. var rest] => Commands.Search(Options.Parse(rest)),
+        ["view", .. var rest] => Commands.View(Options.Parse(rest), version),
         ["fonts", .. var rest] => Commands.InstallFonts(Options.Parse(rest)),
         ["info", .. var rest] => Commands.Info(Options.Parse(rest), version),
         ["docs", .. var rest] => Commands.Docs(Options.Parse(rest)),
