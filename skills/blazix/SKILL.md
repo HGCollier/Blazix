@@ -15,10 +15,6 @@ written as Razor: `<Button Variant="ButtonVariant.Outline">`, not `<Button varia
 > `dnx.cmd -y Blazix.Cli <command>`; PowerShell and cmd find `dnx`. If the repo has a tool manifest
 > (`.config/dotnet-tools.json` listing `blazix.cli`), use `dotnet blazix <command>` so the pinned version runs.
 
-> While 1.0 is a release candidate, this skill describes 1.0.0-rc.1, and `Blazix.Cli` alone runs 0.13.0. If the project's
-> `version` is a prerelease, or the user wants the release candidate, write `Blazix.Cli@1.0.0-rc.1` for `Blazix.Cli` in every
-> command here. Otherwise, a command that 0.13.0 doesn't have prints the CLI's usage: say it needs the release candidate.
-
 ## Current Project Context
 
 ```

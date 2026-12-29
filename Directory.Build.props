@@ -14,7 +14,7 @@
       consumer's project. So `add` installs a fix to any package only once the CLI is released
       too, and a release of the CLI is a release of every package.
     -->
-    <Version>1.0.0-rc.1</Version>
+    <Version>1.0.0</Version>
 
     <Authors>Halden Collier</Authors>
     <Copyright>Copyright (c) 2026 Halden Collier</Copyright>
