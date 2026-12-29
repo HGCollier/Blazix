@@ -19,6 +19,8 @@ using Blazix.Cli;
 //   registry validate    check a registry.json, or a GitHub repository's
 //   migrate rtl [path]   make components you already copied right-to-left ready
 //   migrate icons [path] move the icons of components you already copied to another library's, asking and confirming first
+//   migrate base-color   change the grays in Styles/theme.css to another base color's
+//   migrate --list       the migrations
 
 var version = typeof(Registry).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
     .InformationalVersion.Split('+')[0];
@@ -45,8 +47,12 @@ try
         ["registry", "build", .. var rest] => Commands.Build(Options.Parse(rest)),
         ["registry", "add", .. var rest] => Commands.AddRegistries(Options.Parse(rest)),
         ["registry", "validate", .. var rest] => Commands.ValidateRegistry(Options.Parse(rest)),
+        ["migrate"] => Commands.ListMigrations(),
+        ["migrate", .. var rest] when rest.Contains("--list") || rest.Contains("-l") => Commands.ListMigrations(),
         ["migrate", "rtl", .. var rest] => Commands.MigrateRtl(Options.Parse(rest)),
         ["migrate", "icons", .. var rest] => Commands.MigrateIcons(Options.Parse(rest), version),
+        ["migrate", "base-color", .. var rest] => Commands.MigrateBaseColor(Options.Parse(rest)),
+        ["migrate", var name, ..] => Commands.UnknownMigration(name),
         // Not for apps: the docs build renders its RTL examples and its installation steps from copies made by these.
         ["rtl-copy", var from, var to, var ns] => Commands.RegistryCopy(from, to, ns, rtl: true),
         ["copy", var from, var to, var ns] => Commands.RegistryCopy(from, to, ns, rtl: false),

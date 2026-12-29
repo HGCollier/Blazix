@@ -101,6 +101,17 @@
         it migrates the files in <code>componentsDir</code>; with one, it leaves <code>blazix.json</code> alone.
     </p>
 
+    <DocsHeading Title="migrate base-color" />
+    <p>Use <code>migrate base-color</code> to change the grays in <code>Styles/theme.css</code> to another base color&apos;s, and set <code>baseColor</code>. See <a href="/docs/theming#base-colors">Theming</a>.</p>
+    <CliCommand Args="migrate base-color --to stone" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@MigrateBaseColorOptionsCode" Language="text" />
+    <p>It changes only the values that are still the old base color&apos;s, so your own edits, your theme&apos;s primary color, the radius and the fonts stay. It lists each variable it skipped because you&apos;d changed it.</p>
+
+    <DocsHeading Title="migrate --list" />
+    <p>Use <code>migrate --list</code> to see the migrations.</p>
+    <CliCommand Args="migrate --list" />
+
     <DocsHeading Title="search" />
     <p>Use the <code>search</code> command to find items by their names, titles and descriptions. It looks in Blazix&apos;s own registry and the ones your <code>blazix.json</code> <a href="/docs/registry/namespaces">names</a>. What it lists is what <code>add</code> takes.</p>
     <CliCommand Args="search --query login" />
@@ -273,6 +284,17 @@
         Options:
           --from <library>       the library the icons come from (default: iconLibrary)
           --to <library>         the library to migrate to (asked for when omitted; must differ from --from)
+          -y, --yes              migrate without the confirmation
+          -p, --project <path>   the project, when the folder has more than one
+        """;
+
+    private const string MigrateBaseColorOptionsCode = """
+        Usage: blazix migrate base-color [options]
+
+        Options:
+          --from <name>          the base color to migrate from (default: baseColor)
+          --to <name>            the base color to migrate to (asked for when omitted)
+                                 neutral, stone, zinc, mauve, olive, mist, taupe
           -y, --yes              migrate without the confirmation
           -p, --project <path>   the project, when the folder has more than one
         """;

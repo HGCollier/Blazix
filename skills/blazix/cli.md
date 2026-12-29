@@ -21,6 +21,7 @@ Every command takes `-p, --project <path>` for a folder with several projects. F
 - docs
 - migrate icons
 - migrate rtl
+- migrate base-color
 
 ---
 
@@ -274,3 +275,16 @@ dnx -y Blazix.Cli migrate rtl [path] [--yes]
 ```
 
 Converts added components to logical classes and sets `"rtl": true`. Run it once: `--yes` runs it again when `rtl` is already true.
+
+---
+
+## migrate base-color
+
+```bash
+dnx -y Blazix.Cli migrate base-color --to <name> [--from <name>] [--yes]
+dnx -y Blazix.Cli migrate --list   # the migrations
+```
+
+Changes the grays in `Styles/theme.css` to another base color's (`neutral`, `stone`, `zinc`, `mauve`, `olive`, `mist`, `taupe`)
+and sets `baseColor`. The user's own values and the theme's primary color stay; the ones it skipped are listed. Asks for
+confirmation unless `--yes`.

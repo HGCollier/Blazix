@@ -32,6 +32,8 @@ internal static partial class Commands
           blazix registry validate [registry.json | owner/repo]
           blazix migrate rtl [path] [--project <path>] [--yes]
           blazix migrate icons [path] [--from <name>] [--to <name>] [--yes] [--project <path>]
+          blazix migrate base-color [--from <name>] [--to <name>] [--yes] [--project <path>]
+          blazix migrate --list
 
         --preset gives init a preset's choices: a code from https://blazix-ui.com/create (shadcn's codes work too), the
         create page's URL, or a style's name (nova, vega, maia, lyra, mira, luma, sera, rhea), with the icons and fonts it
@@ -105,6 +107,10 @@ internal static partial class Commands
         give, and confirms before it writes (--yes skips that). It lists the icons with no equivalent in the new library and
         leaves them as they are. Copies from earlier versions draw their icons inline, as SVG: migrate icons leaves those as
         they are, and add --overwrite replaces a copy with one that uses <Icon>s.
+
+        migrate base-color changes the grays in Styles/theme.css to another base color's, as shadcn's does. It asks and
+        confirms as migrate icons does, and leaves the values you've changed, and a theme's own colors, as they are, listed.
+        migrate --list lists the migrations.
 
         diff shows what add --overwrite would change before you run it. With no items, it says whether each component
         you've added still matches. With items, it shows the changes to their files: - lines are yours, + lines are blazix's.
@@ -936,10 +942,10 @@ internal static partial class Commands
         // one; the library to migrate to has no default, since the icons have to move somewhere.
         var from = options.From is { } given
             ? Icons.Library(given)
-            : AskLibrary("Which icon library would you like to migrate from?", current) ?? current;
+            : AskName("Which icon library would you like to migrate from?", Icons.Libraries, current, Icons.Library) ?? current;
         var to = options.To is { } target
             ? Icons.Library(target)
-            : AskLibrary("Which icon library would you like to migrate to?", null)
+            : AskName("Which icon library would you like to migrate to?", Icons.Libraries, null, Icons.Library)
             ?? throw new CliException($"say which icon library to migrate to, e.g. --to tabler. Available: {string.Join(", ", Icons.Libraries)}");
         if (from == to)
         {
@@ -1018,6 +1024,94 @@ internal static partial class Commands
         return 0;
     }
 
+    private static readonly (string Name, string Description)[] Migrations =
+    [
+        ("icons", "move your components' icons to another icon library"),
+        ("base-color", "change your theme's base color"),
+        ("rtl", "make your components right-to-left ready"),
+    ];
+
+    /// <summary>shadcn's migrate --list, which migrate alone prints too.</summary>
+    public static int ListMigrations()
+    {
+        Console.WriteLine("Migrations:");
+        foreach (var (name, description) in Migrations)
+        {
+            Console.WriteLine($"  {name,-12} {description}");
+        }
+        return 0;
+    }
+
+    public static int UnknownMigration(string name) =>
+        throw new CliException($"unknown migration '{name}'. Available: {string.Join(", ", Migrations.Select(m => m.Name))}");
+
+    /// <summary>
+    /// shadcn's migrate base-color: changes the values Styles/theme.css has from one base color to another's, then sets
+    /// <c>baseColor</c>. It asks for the color it isn't given, and confirms before it writes, as migrate icons does. A value
+    /// that isn't the old base color's (a theme's, or an edit) is listed and left as it is.
+    /// </summary>
+    public static int MigrateBaseColor(Options options)
+    {
+        const string themeFile = "Styles/theme.css";
+        if (options.Items.Count > 0)
+        {
+            throw new CliException($"migrate base-color takes no path: it changes {themeFile}");
+        }
+        var project = ComponentsProject(options);
+        var configPath = Path.Combine(project.Directory, ConfigFile);
+        if (!File.Exists(configPath))
+        {
+            throw new CliException($"no {ConfigFile} found. Run 'blazix init' first.");
+        }
+        var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
+        var (_, styles) = Layout(project);
+        if (!styles.Exists(themeFile))
+        {
+            throw new CliException($"{styles.Name} has no {themeFile}, where init writes the theme. Run 'blazix init' first.");
+        }
+
+        var from = Theme.PickBaseColor(options.From ?? (string?)config["baseColor"] ?? ThemeChoices.Default.BaseColor);
+        var to = options.To is { } target
+            ? Theme.PickBaseColor(target)
+            : AskName("Which base color would you like to migrate to?", Theme.BaseColorNames, null, Theme.PickBaseColor)
+            ?? throw new CliException($"say which base color to migrate to, e.g. --to stone. Available: {string.Join(", ", Theme.BaseColorNames)}");
+        if (from == to)
+        {
+            throw new CliException($"cannot migrate to the same base color ({from}): choose a different one, or give the one your theme has now with --from");
+        }
+        if (!options.Yes && !Confirm($"We will migrate {themeFile} from {from} to {to}. Continue?"))
+        {
+            Console.WriteLine("Migration cancelled.");
+            return 0;
+        }
+
+        var css = styles.ReadText(themeFile);
+        var change = Theme.WithBaseColor(css, from, to, boldAccent: (string?)config["menuAccent"] == "bold");
+        if (change.Changed == 0 && change.Skipped.Count > 0)
+        {
+            Console.WriteLine($"Nothing to migrate: {themeFile} has none of {from}'s values that {to} changes. If they're another base color's, name it with --from.");
+            return 0;
+        }
+        if (change.Stylesheet != css)
+        {
+            styles.WriteFile(themeFile, change.Stylesheet);
+        }
+        config["baseColor"] = to;
+        WriteConfig(configPath, config);
+
+        Console.WriteLine($"\nMigrated {Count(change.Changed, "value")} from {from} to {to}, and set \"baseColor\": \"{to}\" in {ConfigFile}.");
+        if (change.Skipped.Count > 0)
+        {
+            var variables = change.Skipped.GroupBy(variable => variable.Name).ToList();
+            Console.WriteLine($"Skipped {Count(variables.Count, "variable")} without {from}'s value. These were left untouched:");
+            foreach (var variable in variables)
+            {
+                Console.WriteLine($"  - --{variable.Key} in {string.Join(" and ", variable.Select(v => v.Selector))}");
+            }
+        }
+        return 0;
+    }
+
     /// <summary>
     /// The copies of the blocks added (blazix.json's installed) that are still where add put them, outside componentsDir: the
     /// migrations cover them too, unless they were given a path.
@@ -1039,19 +1133,19 @@ internal static partial class Commands
     }
 
     /// <summary>
-    /// Asks for an icon library: the names are numbered, and a number or a name answers. Enter takes
-    /// <paramref name="defaultLibrary"/>, or gives no answer when there is none. Null when there is no answer, including when
-    /// the input has ended, so no answer is made up.
+    /// Asks for one of the names: they're numbered, and a number or a name answers. Enter takes
+    /// <paramref name="defaultName"/>, or gives no answer when there is none. Null when there is no answer, including when
+    /// the input has ended, so no answer is made up. <paramref name="pick"/> checks a name.
     /// </summary>
-    private static string? AskLibrary(string question, string? defaultLibrary)
+    private static string? AskName(string question, IEnumerable<string> choices, string? defaultName, Func<string, string> pick)
     {
-        var names = Icons.Libraries.ToList();
+        var names = choices.ToList();
         Console.WriteLine(question);
         for (var i = 0; i < names.Count; i++)
         {
             Console.WriteLine($"  {i + 1}. {names[i]}");
         }
-        var prompt = defaultLibrary is null ? "Enter a number or a name: " : $"Enter a number or a name [{defaultLibrary}]: ";
+        var prompt = defaultName is null ? "Enter a number or a name: " : $"Enter a number or a name [{defaultName}]: ";
         Console.Write(prompt);
         var answer = ReadAnswer();
         if (answer is null)
@@ -1061,11 +1155,11 @@ internal static partial class Commands
         }
         if (answer.Length == 0)
         {
-            return defaultLibrary;
+            return defaultName;
         }
         return int.TryParse(answer, out var number) && number >= 1 && number <= names.Count
             ? names[number - 1]
-            : Icons.Library(answer);
+            : pick(answer);
     }
 
     /// <summary>Asks a yes-or-no question, where Enter says yes. When the input has ended, the answer is no.</summary>
