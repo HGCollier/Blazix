@@ -10,6 +10,11 @@
         <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     </PropertyGroup>
 
+    <!-- CI's .NET 11 build: UseWebAssemblyDebugging is obsolete there, and still what .NET 10 has. -->
+    <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
+        <NoWarn>$(NoWarn);ASPDEPR011</NoWarn>
+    </PropertyGroup>
+
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server"/>
         <!-- Reads the pages' HTML to serve them as Markdown (Markdown/DocsMarkdown.cs). -->

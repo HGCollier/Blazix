@@ -265,15 +265,22 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        try
         {
-            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/calendar.js");
-            _calendar = await _module.InvokeAsync<IJSObjectReference>("attach", _root);
+            if (firstRender)
+            {
+                _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/calendar.js");
+                _calendar = await _module.InvokeAsync<IJSObjectReference>("attach", _root);
+            }
+            if (_focusPending && _calendar is not null)
+            {
+                _focusPending = false;
+                await _calendar.InvokeVoidAsync("focusDay");
+            }
         }
-        if (_focusPending && _calendar is not null)
+        catch (JSDisconnectedException)
         {
-            _focusPending = false;
-            await _calendar.InvokeVoidAsync("focusDay");
+            // The circuit is gone, and the page with it.
         }
     }
 

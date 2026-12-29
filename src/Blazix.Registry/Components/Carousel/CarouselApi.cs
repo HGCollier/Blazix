@@ -48,16 +48,16 @@ public sealed class CarouselApi
     public IReadOnlyList<CarouselPlugin> Plugins { get; internal set; }
 
     /// <summary>Scrolls to the previous snap. Pass jump to skip the animation.</summary>
-    public Task ScrollPrevAsync(bool jump = false) => _controller.InvokeVoidAsync("scrollPrev", jump).AsTask();
+    public Task ScrollPrevAsync(bool jump = false) => InvokeAsync("scrollPrev", jump);
 
     /// <summary>Scrolls to the next snap. Pass jump to skip the animation.</summary>
-    public Task ScrollNextAsync(bool jump = false) => _controller.InvokeVoidAsync("scrollNext", jump).AsTask();
+    public Task ScrollNextAsync(bool jump = false) => InvokeAsync("scrollNext", jump);
 
     /// <summary>Scrolls to a snap. Pass jump to skip the animation.</summary>
-    public Task ScrollToAsync(int index, bool jump = false) => _controller.InvokeVoidAsync("scrollTo", index, jump).AsTask();
+    public Task ScrollToAsync(int index, bool jump = false) => InvokeAsync("scrollTo", index, jump);
 
     /// <summary>Measures the slides again, keeping the selected snap.</summary>
-    public Task ReInitAsync() => _controller.InvokeVoidAsync("reInit", null, null).AsTask();
+    public Task ReInitAsync() => InvokeAsync("reInit", null, null);
 
     /// <summary>
     /// Runs handler on an Embla event: "select", "scroll", "settle", "init", "reInit", "resize", "pointerDown",
@@ -97,11 +97,13 @@ public sealed class CarouselApi
         return this;
     }
 
-    private async Task ListenAsync(string eventName)
+    private Task ListenAsync(string eventName) => InvokeAsync("listen", eventName);
+
+    private async Task InvokeAsync(string method, params object?[] args)
     {
         try
         {
-            await _controller.InvokeVoidAsync("listen", eventName);
+            await _controller.InvokeVoidAsync(method, args);
         }
         catch (JSDisconnectedException)
         {

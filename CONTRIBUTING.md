@@ -4,7 +4,7 @@ Thanks for helping out. This guide covers running the repo, how it's laid out, h
 
 ## Getting started
 
-You need the .NET 10 SDK. There's no Node.js, npm or `package.json` anywhere in the repo.
+You need the .NET 10 SDK, which builds the packages for .NET 10 and later. There's no Node.js, npm or `package.json` anywhere in the repo.
 
 ```bash
 dotnet watch --project docs/Blazix.Docs

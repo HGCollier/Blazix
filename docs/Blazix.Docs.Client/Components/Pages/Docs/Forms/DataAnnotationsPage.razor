@@ -57,7 +57,7 @@
     </p>
     <CodeFigure Code="@ValidatorCode" />
     <DocsHeading Level="3" Title="Validation Modes" />
-    <p>Blazor validates the whole model when you call <code>EditContext.Validate()</code> and a single field when you call <code>EditContext.NotifyFieldChanged()</code>. The examples here validate like this:</p>
+    <p>Blazor validates the whole model when you call <code>EditContext.Validate()</code> and a single field when you call <code>EditContext.NotifyFieldChanged()</code>. On .NET 11, <code>Validate()</code> still works but is marked obsolete: call <code>await _editContext.ValidateAsync()</code> there, which .NET 10 doesn&apos;t have. The examples here validate like this:</p>
     <DocsTable>
         <table>
             <thead>

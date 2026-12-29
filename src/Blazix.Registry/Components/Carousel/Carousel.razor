@@ -59,43 +59,50 @@
         var plugins = JsPlugins();
         var optionsKey = Key(options);
         var pluginsKey = Key(plugins);
-        if (firstRender)
+        try
         {
+            if (firstRender)
+            {
+                _optionsKey = optionsKey;
+                _pluginsKey = pluginsKey;
+                _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/carousel.js");
+                // Removed while the module loaded. The first import can take a while (in Firefox especially), long
+                // enough to navigate away: the element is gone, and DisposeAsync ran before there was a module.
+                if (_disposed)
+                {
+                    await DisposeJsAsync();
+                    return;
+                }
+                _interop = DotNetObjectReference.Create(new CarouselInterop(this));
+                _controller = await _module.InvokeAsync<IJSObjectReference>("create", _root, _interop, options, plugins);
+                var state = CarouselState.FromJs(await _controller.InvokeAsync<JsonObject>("state"));
+                if (_disposed)
+                {
+                    // ...or while Embla started: stop it too.
+                    await DisposeJsAsync();
+                    return;
+                }
+                AttachPlugins();
+                _context.Api = new CarouselApi(_controller, state, Plugins ?? []);
+                StateHasChanged();
+                await SetApi.InvokeAsync(_context.Api);
+                return;
+            }
+            if (_controller is null)
+                return;
+            AttachPlugins();
+            _context.Api!.Plugins = Plugins ?? [];
+            if (optionsKey == _optionsKey && pluginsKey == _pluginsKey)
+                return;
+            var pluginsChanged = pluginsKey != _pluginsKey;
             _optionsKey = optionsKey;
             _pluginsKey = pluginsKey;
-            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/carousel.js");
-            // Removed while the module loaded. The first import can take a while (in Firefox especially), long
-            // enough to navigate away: the element is gone, and DisposeAsync ran before there was a module.
-            if (_disposed)
-            {
-                await DisposeJsAsync();
-                return;
-            }
-            _interop = DotNetObjectReference.Create(new CarouselInterop(this));
-            _controller = await _module.InvokeAsync<IJSObjectReference>("create", _root, _interop, options, plugins);
-            var state = CarouselState.FromJs(await _controller.InvokeAsync<JsonObject>("state"));
-            if (_disposed)
-            {
-                // ...or while Embla started: stop it too.
-                await DisposeJsAsync();
-                return;
-            }
-            AttachPlugins();
-            _context.Api = new CarouselApi(_controller, state, Plugins ?? []);
-            StateHasChanged();
-            await SetApi.InvokeAsync(_context.Api);
-            return;
+            await _controller.InvokeVoidAsync("reInit", options, pluginsChanged ? plugins : null);
         }
-        if (_controller is null)
-            return;
-        AttachPlugins();
-        _context.Api!.Plugins = Plugins ?? [];
-        if (optionsKey == _optionsKey && pluginsKey == _pluginsKey)
-            return;
-        var pluginsChanged = pluginsKey != _pluginsKey;
-        _optionsKey = optionsKey;
-        _pluginsKey = pluginsKey;
-        await _controller.InvokeVoidAsync("reInit", options, pluginsChanged ? plugins : null);
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone, and the carousel with it.
+        }
     }
 
     private Dictionary<string, object> JsOptions()
