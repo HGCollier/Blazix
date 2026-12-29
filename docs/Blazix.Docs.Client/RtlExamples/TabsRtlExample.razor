@@ -1,5 +1,5 @@
 <Tabs Value="overview" Class="w-full max-w-sm min-w-0">
-    <TabsList Class="max-w-full justify-start overflow-x-auto">
+    <TabsList Class="max-w-full justify-start overflow-x-auto overflow-y-hidden">
         @foreach (var tab in T.Tabs)
         {
             <TabsTrigger Value="@tab.Value">@tab.Label</TabsTrigger>
