@@ -39,6 +39,7 @@ internal static partial class Commands
         ("forms", "/docs/forms", "Forms with EditForm and Field"),
         ("data-annotations", "/docs/forms/data-annotations", "Forms validated with data annotations"),
         ("fluent-validation", "/docs/forms/fluent-validation", "Forms validated with FluentValidation"),
+        ("scripted-chat", "/docs/helpers/scripted-chat", "Blazix.Helpers: script a conversation to build, demo and test a chat without a model"),
         ("scroll-fade", "/docs/utils/scroll-fade", "The scroll-fade utility"),
         ("shimmer", "/docs/utils/shimmer", "The shimmer utility"),
         ("skills", "/docs/skills", "The Blazix skill for AI coding agents"),

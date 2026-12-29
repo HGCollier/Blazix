@@ -8,6 +8,10 @@ and `Trace` (assistant activity). Add them with
 chat, the AI Elements compose them into patterns that render Microsoft.Extensions.AI messages, such as
 `ai-elements/chat`, `ai-elements/message` and `ai-elements/tool`: `docs ai-elements --md` lists them.
 
+When there's no model yet, or for a demo or a test, script the conversation with `ScriptedChat` and play it with
+`ChatSession` (`dotnet add package Blazix.Helpers`, `docs scripted-chat --md`). Don't write a fake `IChatClient` or loops
+of `Task.Delay`. `ChatSession` takes the real `IChatClient` later, with the same members.
+
 ## Contents
 
 - The conversation is a MessageScroller

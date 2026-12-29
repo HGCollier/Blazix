@@ -30,6 +30,7 @@ src/
     wwwroot/charts.js        measures text and containers, tracks the pointer and keyboard, places the tooltip
   Blazix.Cli/                → NuGet tool (`dnx Blazix.Cli ...`): init / add / list / diff, embeds Blazix.Registry/;
                                Registries/ has what adds from and builds other people's
+  Blazix.Helpers/            → NuGet library: scripted chats for Microsoft.Extensions.AI, which the AI Elements examples play
   Blazix.Registry/           source of truth for what the CLI copies (never packed)
     registry.json            items, files, dependencies
     Components/              ← what `add` copies: styled components (Tailwind classes), a folder per item
@@ -128,7 +129,7 @@ dnx Blazix.Cli init && dnx Blazix.Cli add dropdown-menu
 
 ## Releasing
 
-The packages (Blazix.Primitives, Blazix.Charts, Blazix.Cli, Blazix.Icons and the six set packages) share one version (`<Version>` in `Directory.Build.props`), and they release together.
+The packages (Blazix.Primitives, Blazix.Charts, Blazix.Cli, Blazix.Helpers, Blazix.Icons and the six set packages) share one version (`<Version>` in `Directory.Build.props`), and they release together.
 CLI `0.3.0` adds `Blazix.Primitives 0.3.0` and copies components written against exactly that version. It adds the other packages at its own version too, so `add` installs a fix to any package only once the CLI is released too, and the CLI needs every package at its version. That's why 0.6.2, a fix to Blazix.Charts alone, released all ten.
 Data attributes and CSS variables are public API, so treat changes to them as breaking (SemVer).
 

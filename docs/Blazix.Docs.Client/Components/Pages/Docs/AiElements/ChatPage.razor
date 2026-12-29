@@ -14,7 +14,7 @@
     <p>Stream the reply as <a href="/docs/ai-elements#microsoft-extensions-ai">AI Elements</a> shows, and render the conversation by turn: the person's message, then the reply's messages in one item under it. A reply can be several messages, since a tool's result comes back in a message of its own.</p>
     <p>Each <code>MessageScrollerItem</code> needs an id. Set <code>MessageId</code> on the messages the person sends, and key the reply's item by its turn, as <code>{id}-reply</code>, since a provider may send its messages without one.</p>
     <CodeFigure Code="@TurnCode" LineNumbers="true" />
-    <p>The example streams from a scripted <code>IChatClient</code>, with reasoning, a tool call and a reply in each turn. Send fills the field with the script's next message, and a reply of its own answers once the script runs out.</p>
+    <p>The example streams from a <a href="/docs/helpers/scripted-chat">scripted chat</a>, with reasoning, a tool call and a reply in each turn. Send fills the field with the script's next message, and a reply of its own answers once the script runs out.</p>
 </DocsPage>
 
 @code {

@@ -1,8 +1,8 @@
 name: release
 
-# Publishes Blazix.Primitives, Blazix.Charts, Blazix.Cli and the Blazix.Icons packages when a commit on main has a
-# <Version> in Directory.Build.props that has no tag yet, then creates its tag and GitHub release, with the notes in
-# docs/Blazix.Docs.Client/Changelog. So merging the pull request that changes the version releases it.
+# Publishes Blazix.Primitives, Blazix.Charts, Blazix.Cli, Blazix.Helpers and the Blazix.Icons packages when a commit on main
+# has a <Version> in Directory.Build.props that has no tag yet, then creates its tag and GitHub release, with the notes
+# in docs/Blazix.Docs.Client/Changelog. So merging the pull request that changes the version releases it.
 # Pushing a tag like v0.2.0, or creating a release with one, does the same for that version.
 on:
   push:
@@ -73,8 +73,8 @@ jobs:
 
       - name: Pack the packages at the version
         run: |
-          packages=(Blazix.Primitives Blazix.Charts Blazix.Cli Blazix.Icons Blazix.Icons.Lucide Blazix.Icons.Tabler
-            Blazix.Icons.Hugeicons Blazix.Icons.Phosphor Blazix.Icons.Remixicon Blazix.Icons.FontAwesome)
+          packages=(Blazix.Primitives Blazix.Charts Blazix.Cli Blazix.Helpers Blazix.Icons Blazix.Icons.Lucide
+            Blazix.Icons.Tabler Blazix.Icons.Hugeicons Blazix.Icons.Phosphor Blazix.Icons.Remixicon Blazix.Icons.FontAwesome)
           release=()
           for project in "${packages[@]}"; do
             version=$(dotnet msbuild "src/$project" -getProperty:Version)

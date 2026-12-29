@@ -49,6 +49,12 @@ dotnet add package Blazix.Primitives
 dotnet add package Blazix.Charts
 ```
 
+**Scripted chats.** Build, demo and test chat interfaces without a model. See [Scripted Chat](https://blazix-ui.com/docs/helpers/scripted-chat):
+
+```bash
+dotnet add package Blazix.Helpers
+```
+
 **Icons.** The components draw their icons with the `Icon` component. `dnx Blazix.Cli add` installs the package of the icon set
 in `blazix.json`'s `iconLibrary`: [Lucide](https://lucide.dev) by default, or Tabler, Hugeicons, Phosphor, Remix Icon or Font Awesome
 with `init --icon-library`. For icons of your own, add the set's package too:
