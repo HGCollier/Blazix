@@ -78,20 +78,22 @@ internal sealed partial class Project
         Console.WriteLine($"  set {name} in {Path.GetFileName(FilePath)}");
     }
 
-    public static Project Find(string? path)
+    /// <param name="path">The project, or a folder; the current one when null.</param>
+    /// <param name="quiet">Whether to leave out which project it picked in a solution's folder.</param>
+    public static Project Find(string? path, bool quiet = false)
     {
         path ??= System.IO.Directory.GetCurrentDirectory();
         if (System.IO.Directory.Exists(path))
         {
-            path = ProjectFileIn(path);
+            path = ProjectFileIn(path, quiet);
         }
         return File.Exists(path) ? new Project(Path.GetFullPath(path)) : throw new CliException($"'{path}' not found");
     }
 
-    private static string ProjectFileIn(string directory) => System.IO.Directory.GetFiles(directory, "*.csproj") switch
+    private static string ProjectFileIn(string directory, bool quiet) => System.IO.Directory.GetFiles(directory, "*.csproj") switch
     {
         [var single] => single,
-        [] => ProjectInSolutionFolder(directory)
+        [] => ProjectInSolutionFolder(directory, quiet)
               ?? throw new CliException("no .csproj in this folder. Run inside your Blazor project or pass --project."),
         _ => throw new CliException("several .csproj files here. Pass --project <path>."),
     };
@@ -100,7 +102,7 @@ internal sealed partial class Project
     /// A solution folder with a project per subfolder, as <c>dotnet new blazor --interactivity Auto</c> makes it: the
     /// only project, or the one Blazor Web App host whose .Client is beside it (test projects don't count).
     /// </summary>
-    private static string? ProjectInSolutionFolder(string directory)
+    private static string? ProjectInSolutionFolder(string directory, bool quiet)
     {
         var projects = System.IO.Directory.GetDirectories(directory)
             .SelectMany(d => System.IO.Directory.GetFiles(d, "*.csproj"))
@@ -119,7 +121,10 @@ internal sealed partial class Project
                 ? throw new CliException($"several projects in this folder's subfolders ({string.Join(", ", projects.Select(p => p.Name))}). Pass --project <path>.")
                 : null;
         }
-        Console.WriteLine($"Using {host.Name}, the Blazor Web App in this folder");
+        if (!quiet)
+        {
+            Console.WriteLine($"Using {host.Name}, the Blazor Web App in this folder");
+        }
         return host.FilePath;
     }
 

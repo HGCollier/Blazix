@@ -1,0 +1,51 @@
+@page "/docs/registry/namespaces"
+
+<DocsPage Title="Namespaces" Description="Give registries names, and use several of them.">
+    <p>Give a registry a name, and you can add its items by that instead of their whole URLs. A name starts with <code>@@</code>, then has letters, digits, dashes and underscores.</p>
+    <CliCommand Args="@AddCode" />
+    <p>With <code>dnx</code>, put <code>--</code> before a command that has a name in it. Without it, <code>dnx</code> takes the <code>@@</code> to mean a file of arguments. In PowerShell, put quotes around the name as well: <code>&apos;@@acme/date-field&apos;</code>.</p>
+
+    <DocsHeading Title="Add a registry" />
+    <p>Use <code>registry add</code>, with the URL of the registry&apos;s items and <code>{name}</code> where an item&apos;s name goes:</p>
+    <CliCommand Args="@RegistryAddCode" />
+    <p>It writes the name into your <code>blazix.json</code>, so everyone on your project has it. You can edit it there too.</p>
+    <CodeFigure Code="@RegistriesCode" Language="json" Title="blazix.json" LineNumbers="true" />
+    <p>Now <code>@@acme/date-field</code> is <code>https://acme.com/r/date-field.json</code>. The URL has to be <code>https://</code>, or on localhost.</p>
+
+    <DocsHeading Title="Placeholders" />
+    <ul>
+        <li><code>{name}</code> is the item&apos;s name. The URL needs one.</li>
+        <li><code>{style}</code> is your project&apos;s <a href="/docs/blazix-json#style"><code>style</code></a>, for a registry with a version of its items for each.</li>
+    </ul>
+
+    <DocsHeading Title="Blazix's own" />
+    <p><code>@@blazix</code> is always Blazix&apos;s own registry, so <code>@@blazix/button</code> is the same as <code>button</code>. You can&apos;t give the name to another.</p>
+
+    <DocsHeading Title="Depend on another registry" />
+    <p>An item can list named items in <code>registryDependencies</code>:</p>
+    <CodeFigure Code="@DependencyCode" Language="json" Title="registry.json" />
+    <p>The name is looked up in the <code>blazix.json</code> of the project that adds the item, so your own items need their registry&apos;s name there too. When it&apos;s missing, <code>add</code> stops and says which to add. Tell people which names your registry uses, or list a whole URL, which works everywhere.</p>
+</DocsPage>
+
+@code {
+    // In constants: SDKs before 10.0.4xx reject an escaped at sign in a component's attribute.
+    private const string AddCode = "add @acme/date-field";
+    private const string RegistryAddCode = "registry add @acme=https://acme.com/r/{name}.json";
+
+    private const string RegistriesCode = """
+        {
+          "registries": {
+            "@acme": "https://acme.com/r/{name}.json",
+            "@studio": "https://studio.example/{style}/{name}.json"
+          }
+        }
+        """;
+
+    private const string DependencyCode = """
+        {
+          "name": "booking-form",
+          "type": "registry:block",
+          "registryDependencies": ["button", "@acme/date-field"]
+        }
+        """;
+}

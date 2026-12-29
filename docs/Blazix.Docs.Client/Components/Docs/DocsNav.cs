@@ -63,6 +63,7 @@ internal static class DocsNav
         new("Introduction", "/docs/registry"),
         new("Getting Started", "/docs/registry/getting-started"),
         new("GitHub", "/docs/registry/github"),
+        new("Namespaces", "/docs/registry/namespaces"),
         new("Examples", "/docs/registry/examples"),
         new("registry.json", "/docs/registry/registry-json"),
         new("registry-item.json", "/docs/registry/registry-item-json"),

@@ -24,6 +24,9 @@ internal sealed class SharedPlan
 
     private readonly Dictionary<GitHubSource, GitHubRegistryFiles> _repositories = [];
     private readonly HashSet<string> _seen = [];
+    private readonly RegistryNames _registries;
+
+    private SharedPlan(RegistryNames registries) => _registries = registries;
 
     public List<string> BuiltIns { get; } = [];
     public List<SharedAddition> Items { get; } = [];
@@ -33,9 +36,10 @@ internal sealed class SharedPlan
 
     /// <param name="names">What add was given.</param>
     /// <param name="directory">The folder a file's path is from.</param>
-    public static SharedPlan Load(IEnumerable<string> names, string directory)
+    /// <param name="registries">The registries the project names.</param>
+    public static SharedPlan Load(IEnumerable<string> names, string directory, RegistryNames registries)
     {
-        var plan = new SharedPlan();
+        var plan = new SharedPlan(registries);
         foreach (var name in names)
         {
             plan.Visit(ItemAddress.Parse(name), directory, null);
@@ -71,6 +75,7 @@ internal sealed class SharedPlan
         var (item, stamp) = address switch
         {
             ItemAddress.GitHub github => FromGitHub(github),
+            ItemAddress.Named named => FromJson(address, RegistryHttp.Get(_registries.Find(named.Registry, dependent).ItemUrl(named.Item, _registries.Style), "application/json")),
             ItemAddress.Url { Address: var at } => FromJson(address, RegistryHttp.Get(at, "application/json")),
             _ => FromJson(address, File.Exists(file) ? File.ReadAllText(file) : throw new CliException($"there's no file {address}")),
         };

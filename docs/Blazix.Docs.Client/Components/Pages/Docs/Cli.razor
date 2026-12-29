@@ -71,6 +71,10 @@
     <p><strong>Options</strong></p>
     <CodeFigure Code="@BuildOptionsCode" Language="text" />
 
+    <DocsHeading Title="registry add" />
+    <p>Use <code>registry add</code> to give a registry a name in <code>blazix.json</code>. Its items then have short addresses, such as <code>@@acme/date-field</code>. See <a href="/docs/registry/namespaces">Namespaces</a>.</p>
+    <CliCommand Args="@RegistryAddCode" />
+
     <DocsHeading Title="registry validate" />
     <p>Use <code>registry validate</code> to check a registry. It lists every problem at once, and exits with 1 if there are any.</p>
     <CliCommand Args="registry validate" />
@@ -125,6 +129,9 @@
 </DocsPage>
 
 @code {
+    // A constant: SDKs before 10.0.4xx reject an escaped at sign in a component's attribute.
+    private const string RegistryAddCode = "registry add @acme=https://acme.com/r/{name}.json";
+
     private const string ToolCode = """
         dotnet new tool-manifest
         dotnet tool install Blazix.Cli

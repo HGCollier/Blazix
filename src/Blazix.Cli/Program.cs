@@ -13,6 +13,7 @@ using Blazix.Cli;
 //   info [--json]        the project as the CLI sees it: config, installed components, icons, paths
 //   docs [item...]       the docs pages of components and guides
 //   build [registry]     turn a registry.json into the JSON files add reads, for any static host
+//   registry add         name a registry in blazix.json, for addresses like @acme/button
 //   registry validate    check a registry.json, or a GitHub repository's
 //   migrate rtl [path]   make components you already copied right-to-left ready
 //   migrate icons [path] move the icons of components you already copied to another library's, asking and confirming first
@@ -38,6 +39,7 @@ try
         ["docs", .. var rest] => Commands.Docs(Options.Parse(rest)),
         ["build", .. var rest] => Commands.Build(Options.Parse(rest)),
         ["registry", "build", .. var rest] => Commands.Build(Options.Parse(rest)),
+        ["registry", "add", .. var rest] => Commands.AddRegistries(Options.Parse(rest)),
         ["registry", "validate", .. var rest] => Commands.ValidateRegistry(Options.Parse(rest)),
         ["migrate", "rtl", .. var rest] => Commands.MigrateRtl(Options.Parse(rest)),
         ["migrate", "icons", .. var rest] => Commands.MigrateIcons(Options.Parse(rest), version),

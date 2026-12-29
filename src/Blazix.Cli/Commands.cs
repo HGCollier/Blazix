@@ -26,6 +26,7 @@ internal static partial class Commands
           blazix info [--json] [--project <path>]
           blazix docs [item...] [--md | --json]
           blazix build [registry.json] [--output wwwroot/r]
+          blazix registry add <@name=url...> [--project <path>]
           blazix registry validate [registry.json | owner/repo]
           blazix migrate rtl [path] [--project <path>] [--yes]
           blazix migrate icons [path] [--from <name>] [--to <name>] [--yes] [--project <path>]
@@ -79,6 +80,11 @@ internal static partial class Commands
         (./date-field.json), or a GitHub repository with a registry.json (acme/ui/date-field, or acme/ui/date-field#v1.0.0 for
         a branch, tag or commit). It writes their files without asking, as it does Blazix's own, and keeps yours unless you
         give --overwrite. Their code runs in your app, so add only what you trust.
+
+        registry add gives a registry a name in blazix.json, so its items have short addresses: after
+        registry add @acme=https://acme.com/r/{name}.json, add @acme/date-field fetches https://acme.com/r/date-field.json.
+        {style} in the URL is the project's style. @blazix is Blazix's own. With dnx, put -- before a command with an @:
+        dnx Blazix.Cli -- add @acme/date-field
 
         build makes a registry of your own: it reads a registry.json and writes a JSON file for each item, for any static
         host. registry validate lists every problem in one, or in a GitHub repository's. See
@@ -245,6 +251,10 @@ internal static partial class Commands
             ["menuColor"] = menuColor,
             ["installed"] = installed ?? new JsonObject(),
         };
+        if (existing?["registries"] is { } registries)
+        {
+            config["registries"] = registries.DeepClone();
+        }
         WriteConfig(configPath, config);
         Console.WriteLine($"  wrote {ConfigFile}");
         if (ComponentSources(project, dir).Count > 0)
@@ -406,9 +416,9 @@ internal static partial class Commands
     }
 
     /// <summary>The project with blazix.json: the one given, or the .Client of the host given.</summary>
-    private static Project ComponentsProject(Options options)
+    private static Project ComponentsProject(Options options, bool quiet = false)
     {
-        var project = Project.Find(options.Project);
+        var project = Project.Find(options.Project, quiet);
         if (!File.Exists(Path.Combine(project.Directory, ConfigFile))
             && project.WebAssemblyClient() is { } client
             && File.Exists(Path.Combine(client.Directory, ConfigFile)))
@@ -430,7 +440,7 @@ internal static partial class Commands
         }
 
         // Other registries' items are fetched and checked before anything is written.
-        var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory());
+        var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory(), NamedRegistries(options));
         if (shared.IsUniversal && !HasConfig(options))
         {
             return AddUniversal(shared, options);
@@ -760,7 +770,7 @@ internal static partial class Commands
     /// <summary>The changes to the named items' files, and their dependencies', as add --overwrite would write them.</summary>
     private static void DiffItems(Upstream upstream, Options options)
     {
-        var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory());
+        var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory(), NamedRegistries(options));
         if (shared.Items.Count > 0)
         {
             DiffShared(upstream, shared);
@@ -801,7 +811,7 @@ internal static partial class Commands
         {
             // An address (acme/ui/date-field) is another registry's, which comparing would mean fetching.
             Console.WriteLine(name.Contains('/') || name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
-                ? $"  {name}: from another registry. Compare it with: dnx Blazix.Cli diff {name}"
+                ? $"  {name}: from another registry. Compare it with: {Dnx.Command($"diff {name}")}"
                 : $"  {name,-16} not in blazix {upstream.Version}, so it can't be compared");
         }
         if (added.Any(check => !check.Matches))
