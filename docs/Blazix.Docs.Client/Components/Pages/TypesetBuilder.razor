@@ -58,7 +58,7 @@
                         }
                     </div>
                     <div class="dark flex items-center gap-1 rounded-xl bg-card/90 p-1 shadow-xl backdrop-blur-xl">
-                        <a href="@_previewUrl" target="_blank" rel="noreferrer"
+                        <a href="@PreviewUrl(_params)" target="_blank" rel="noreferrer"
                            class="@SiteButton.Get(SiteButton.Ghost, SiteButton.SizeSm, "h-7 cursor-pointer rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground")">
                             <Icon Data="HugeiconsIcons.LinkSquare02" class="size-3.5 md:hidden" />
                             <span class="max-md:sr-only">Open in New Tab</span>
@@ -153,6 +153,7 @@
     private readonly List<TypesetParams> _history = [];
     private int _index;
     private readonly HashSet<string> _locks = [];
+    // The frame's page, which changes only with the item: messages bring the frame the other choices, without a reload.
     private string _previewUrl = "";
     private bool _isMobile;
     private bool _isMac;

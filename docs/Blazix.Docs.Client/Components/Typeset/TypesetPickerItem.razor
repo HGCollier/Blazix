@@ -1,8 +1,9 @@
 @using Blazix.Primitives
 @* A choice in a typeset picker's menu (shadcn's PickerRadioItem). It previews on the specimen while hovered or
-   focused: typeset.js reads its param and value. *@
+   focused: typeset.js reads its param and value. Below md picking one closes the menu, as shadcn's does: the menu covers the
+   preview there, and the page doesn't scroll while it's open. *@
 
-<MenuRadioItem data-slot="dropdown-menu-radio-item" Value="@Value" data-typeset-param="@Param" data-typeset-value="@Value"
+<MenuRadioItem data-slot="dropdown-menu-radio-item" Value="@Value" CloseOnClick="CloseOnPick" data-typeset-param="@Param" data-typeset-value="@Value"
                class="relative flex cursor-default items-center gap-2 rounded-lg py-1.5 pr-8 pl-2 text-sm font-medium outline-hidden select-none **:text-neutral-100
                       focus:bg-neutral-600 focus:text-neutral-100 focus:**:text-neutral-100 data-inset:pl-8 [:root.dark_&]:focus:bg-neutral-700/80
                       pointer-coarse:gap-3 pointer-coarse:py-2.5 pointer-coarse:pl-3 pointer-coarse:text-base data-disabled:pointer-events-none data-disabled:opacity-50
@@ -20,6 +21,9 @@
     [Parameter, EditorRequired] public string Param { get; set; } = "";
 
     [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    /// <summary>Whether picking the item closes the menu, from its <see cref="TypesetPicker"/>.</summary>
+    [CascadingParameter(Name = "CloseOnPick")] public bool CloseOnPick { get; set; }
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 }

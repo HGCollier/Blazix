@@ -18,7 +18,7 @@
                    SideOffset="20" AlignOffset="@AlignOffset" Anchor="@(IsMobile ? AnchorId : null)"
                    PositionerAttributes="@Positioner"
                    class="@Cn(PopupClasses, PopupClass)">
-            @ChildContent
+            <CascadingValue Name="CloseOnPick" Value="IsMobile">@ChildContent</CascadingValue>
         </MenuPopup>
     </MenuRoot>
     @if (Lockable)

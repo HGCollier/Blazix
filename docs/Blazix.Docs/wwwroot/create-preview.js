@@ -27,6 +27,8 @@ export function connect(dotnet) {
   };
   addEventListener('message', onMessage);
   document.addEventListener('keydown', onKey);
+  // Asks for the choices made while the frame was starting, which had no listener to reach.
+  if (parent !== window) parent.postMessage({ type: 'typeset-ready' }, location.origin);
 
   // The menu color, as shadcn's DesignSystemProvider gives it: inverted menus (cn-menu-target) take the dark class, and
   // translucent ones keep cn-menu-translucent, which the others trade for a data-menu-translucent attribute, so that a
