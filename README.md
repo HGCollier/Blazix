@@ -33,7 +33,7 @@ Built with .NET, Tailwind CSS and JavaScript modules for browser behavior, with 
 **Styled components.** Copy them into your project as source you own:
 
 ```bash
-dnx Blazix.Cli init
+dnx Blazix.Cli init                  # in your app's folder, or init --name MyApp for a new app
 dnx Blazix.Cli add dropdown-menu
 ```
 

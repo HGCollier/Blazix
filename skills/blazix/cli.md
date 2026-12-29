@@ -31,11 +31,14 @@ Every command takes `-p, --project <path>` for a folder with several projects. F
 Sets up a Blazor project: Tailwind (the standalone CLI, no Node.js), theme tokens, usings, packages and `blazix.json`.
 
 ```bash
-dnx -y Blazix.Cli init [--library <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <set>] [--skip-package]
+dnx -y Blazix.Cli init [--name <name> [--template <kind>]] [--library <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <set>] [--skip-package]
     [--keep-bootstrap] [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>] [--font <name>]
     [--font-heading <name>] [--menu-accent subtle|bold] [--menu-color <name>] [--pointer]
 ```
 
+- `--name`: create a Blazor app in a folder of that name, set it up, and add `button`. `--template` picks its kind: `server`
+  (default), `webassembly`, `auto`, or `standalone` (WebAssembly with no server). Every page is interactive. Don't combine with
+  `--project`. `create` is another name for `init`.
 - `--library`: put the components and the theme in a Razor class library that several apps share: a project, its folder, or a
   new folder to create one in. Run it once for each app, with the same library. It refuses an app that already has its own
   components. See `docs class-library --md`.

@@ -27,6 +27,10 @@
         <CodeFigure Code="@PageCode" Title="Admin/Components/Pages/Home.razor" LineNumbers="true" />
     </Steps>
 
+    <p>To start from nothing, create the apps with <code>--name</code>. Both commands run in the same folder, and the second finds the library the first one made:</p>
+    <CliCommand Args="init --name Store --library Acme.UI" />
+    <CliCommand Args="init --name Admin --library Acme.UI" />
+
     <DocsHeading Title="Where Things Go" />
     <p>What&apos;s shared goes in the library, and what belongs to one app stays in it:</p>
     <ul>

@@ -3,6 +3,7 @@
 Copies Blazix's styled Blazor components into your project as source you own. No Node.js needed.
 
 ```bash
+dnx Blazix.Cli init --name MyApp   # a new Blazor app, set up (--template server, webassembly, auto or standalone)
 dnx Blazix.Cli init                # once: Tailwind (standalone binary), theme tokens, usings, Blazix.Primitives
 dnx Blazix.Cli init acme/ui/acme   # the same, with a design system from someone else's registry
 dnx Blazix.Cli preset resolve      # the preset code for the project's look (preset decode <code> lists what a code picks)

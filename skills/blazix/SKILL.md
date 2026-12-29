@@ -220,6 +220,9 @@ Never fetch component source from GitHub by hand: the CLI rewrites namespaces, i
 ## Quick Reference
 
 ```bash
+# Create an app, set up (--template server, webassembly, auto or standalone).
+dnx -y Blazix.Cli init --name MyApp
+
 # Set up a project (from the app folder, or the solution folder of a Web App with a .Client).
 dnx -y Blazix.Cli init
 dnx -y Blazix.Cli init --icon-library tabler --rtl --dir Components/UI
