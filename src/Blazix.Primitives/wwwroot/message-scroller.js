@@ -20,6 +20,7 @@ import { call, on } from './core/dom.js';
 
 const EPSILON = 0.5;
 const AUTOSCROLLING_CLEAR_DELAY = 180;
+const OPENING_SETTLE_FRAMES = 10;
 const USER_SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp', ' ']);
 
 // --- Geometry (geometry.ts) ---
@@ -124,6 +125,7 @@ export function createMessageScroller(key, dotnet, initial) {
   let stateFrame = 0;
   let visibilityFrame = 0;
   let resizeFrame = 0;
+  let openingFrame = 0;
   let watchingVisibility = false;
   /** @type {IntersectionObserver | null} */ let visibilityObserver = null;
   /** @type {Set<HTMLElement>} */ const observed = new Set();
@@ -289,8 +291,27 @@ export function createMessageScroller(key, dotnet, initial) {
     scheduleStateCommit();
   }
 
+  /**
+   * Items off screen have estimated heights (content-visibility), and in Firefox they get their real ones
+   * only after the scroll, which can move the end. Follows it for the first few frames.
+   */
+  function settleAtEnd(frames = OPENING_SETTLE_FRAMES) {
+    openingFrame = requestAnimationFrame(() => {
+      openingFrame = 0;
+      if (!viewport || mode !== 'free-scrolling') return;
+      scrollToPosition(maxScrollTop(viewport), 'auto', true);
+      if (frames > 1) settleAtEnd(frames - 1);
+    });
+  }
+
+  function cancelSettle() {
+    cancelAnimationFrame(openingFrame);
+    openingFrame = 0;
+  }
+
   function scrollToStart(/** @type {ScrollBehavior} */ behavior = 'auto') {
     if (!viewport) return false;
+    cancelSettle();
     setTailSpacerHeight(0);
     streamingTurn = null;
     mode = 'free-scrolling';
@@ -312,6 +333,7 @@ export function createMessageScroller(key, dotnet, initial) {
   /** @param {HTMLElement} element @param {ScrollOptions} [scrollOptions] @param {boolean} [keepPreviousPeek] */
   function scrollToElement(element, scrollOptions = {}, keepPreviousPeek = false) {
     if (!content || !viewport || !content.contains(element)) return false;
+    cancelSettle();
     const margin = scrollOptions.scrollMargin ?? options.scrollMargin;
     const scrollTop = elementScrollTop(element, viewport, spacer, scrollOptions.align ?? 'start',
       keepPreviousPeek ? margin + options.scrollPreviousItemPeek : margin);
@@ -378,20 +400,27 @@ export function createMessageScroller(key, dotnet, initial) {
     if (anchor) prependAnchor = { element: anchor, viewportTop: viewportTopOf(anchor, viewport) };
   }
 
+  function openAtEnd() {
+    if (!scrollToEnd()) return false;
+    cancelSettle();
+    settleAtEnd();
+    return true;
+  }
+
   function applyDefaultScrollPosition() {
     if (defaultApplied || itemCount === 0) return false;
     let handled;
     if (options.defaultScrollPosition === 'last-anchor') {
       const anchor = content && viewport ? items().findLast(isAnchor) : null;
       if (!content || !viewport || !anchor) {
-        handled = scrollToEnd();
+        handled = openAtEnd();
       } else {
         // A short last turn already fits: opening at the end shows all of it without a blank gap.
         const fits = contentBottom(content, spacer, viewport) - elementTop(anchor, viewport) <= viewport.clientHeight;
-        handled = fits ? scrollToEnd() : scrollToElement(anchor, { align: 'start' }, true);
+        handled = fits ? openAtEnd() : scrollToElement(anchor, { align: 'start' }, true);
       }
     } else {
-      handled = options.defaultScrollPosition === 'end' ? scrollToEnd() : scrollToStart();
+      handled = options.defaultScrollPosition === 'end' ? openAtEnd() : scrollToStart();
     }
     if (handled) markDefaultApplied();
     return handled;
@@ -500,6 +529,7 @@ export function createMessageScroller(key, dotnet, initial) {
   };
 
   function userScrollIntent() {
+    cancelSettle();
     if (mode === 'free-scrolling') return;
     streamingTurn = null;
     mode = 'free-scrolling';
@@ -515,6 +545,7 @@ export function createMessageScroller(key, dotnet, initial) {
   function disconnect() {
     for (const off of offs) off();
     offs = [];
+    cancelSettle();
     cancelAnimationFrame(resizeFrame);
     resizeFrame = 0;
   }
