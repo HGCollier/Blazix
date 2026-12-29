@@ -9,6 +9,8 @@ dnx Blazix.Cli add dropdown-menu   # copies the component and its dependencies
 dnx Blazix.Cli add acme/ui/date-field   # from someone else's registry: a GitHub repository, a URL or a file
 dnx Blazix.Cli -- registry add @acme=https://acme.com/r/{name}.json   # name a registry (dnx needs the -- before an @)
 dnx Blazix.Cli -- add @acme/date-field   # then add its items by that name
+dnx Blazix.Cli search --query login   # find items in Blazix's registry and the ones you've named
+dnx Blazix.Cli -- view @acme/date-field   # read an item, with its code, before adding it
 dnx Blazix.Cli build               # turns a registry.json into a registry of your own
 dnx Blazix.Cli diff dropdown-menu  # what add --overwrite would change in your copy
 dnx Blazix.Cli list                # what's available / installed
