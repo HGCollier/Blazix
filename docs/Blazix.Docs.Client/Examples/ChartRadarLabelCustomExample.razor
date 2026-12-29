@@ -19,10 +19,9 @@
                         @{ var data = _chartData[tick.Index]; }
                         <text x="@Px(tick.X)" y="@Px(tick.Y + (tick.Index == 0 ? -10 : 0))" text-anchor="@tick.TextAnchor.ToString().ToLowerInvariant()"
                               font-size="13" font-weight="500" fill="@tick.Fill">
-                            <tspan>@data.Desktop</tspan>
-                            <tspan class="fill-muted-foreground">/</tspan>
-                            <tspan>@data.Mobile</tspan>
-                            <tspan x="@Px(tick.X)" dy="1rem" font-size="12" class="fill-muted-foreground">@data.Month</tspan>
+                            @* No spaces between the parts: SVG would draw them. *@
+                            <tspan>@data.Desktop</tspan><tspan class="fill-muted-foreground">/</tspan><tspan>@data.Mobile</tspan><tspan
+                                x="@Px(tick.X)" dy="1rem" font-size="12" class="fill-muted-foreground">@data.Month</tspan>
                         </text>
                     </TickContent>
                 </PolarAngleAxis>
