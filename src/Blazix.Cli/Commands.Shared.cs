@@ -200,6 +200,10 @@ internal static partial class Commands
     /// <summary>Items that are only files with a target (an .editorconfig, AGENTS.md) into a folder init hasn't set up, or one without a project.</summary>
     private static int AddUniversal(SharedPlan shared, Options options)
     {
+        if (options.Path is not null)
+        {
+            throw NothingToMove(shared.Items[^1].Address);
+        }
         var root = Path.GetFullPath(options.Project ?? ".");
         if (File.Exists(root))
         {
@@ -209,6 +213,19 @@ internal static partial class Commands
             .Select(file => file with { Target = file.Target!.StartsWith("~/", StringComparison.Ordinal) ? file.Target[2..] : file.Target })
             .Select(file => (file.Target, Full: SafePath.Resolve(root, file.Target!), file.Content))
             .ToList();
+        if (options.IsPreview)
+        {
+            var preview = new Preview(root);
+            foreach (var (_, full, content) in files)
+            {
+                preview.Write(full, content!, options.Overwrite, merged: false);
+            }
+            if (PrintPreview(preview, options))
+            {
+                Preview.PrintNextSteps();
+            }
+            return 0;
+        }
         foreach (var (target, full, content) in files)
         {
             if (File.Exists(full) && !options.Overwrite)
@@ -274,7 +291,7 @@ internal static partial class Commands
             var themed = Theme.WithValues(theme, SharedCss.Variables(item.CssVars, "theme"), SharedCss.Variables(item.CssVars, "light"), SharedCss.Variables(item.CssVars, "dark"));
             if (themed != theme)
             {
-                styles.WriteFile(themeFile, themed);
+                styles.UpdateFile(themeFile, themed);
             }
         }
         var sheet = SharedCss.Write(item.CssVars, item.Css, (name, selector) => Theme.Sets(theme, selector, name));
@@ -283,9 +300,9 @@ internal static partial class Commands
             return;
         }
         var current = styles.Exists(SharedCss.File) ? styles.ReadText(SharedCss.File) : null;
-        if (SharedCss.WithSection(current, addition.Address.Split('#')[0], sheet.Rules, overwrite) is { } updated)
+        if (SharedCss.WithSection(current, addition.Key, sheet.Rules, overwrite) is { } updated)
         {
-            styles.WriteFile(SharedCss.File, updated);
+            styles.UpdateFile(SharedCss.File, updated);
         }
         else
         {
@@ -300,7 +317,7 @@ internal static partial class Commands
         var imported = SharedCss.WithImports(app, sheet.Imports, sheet.Layers);
         if (imported != app)
         {
-            styles.WriteFile(appFile, imported);
+            styles.UpdateFile(appFile, imported);
         }
     }
 
@@ -321,8 +338,11 @@ internal static partial class Commands
         {
             return;
         }
-        server.WriteFile(file, settings.Json);
-        Console.WriteLine($"    with {Terminal.Clean(string.Join(", ", settings.Added))}");
+        server.UpdateFile(file, settings.Json);
+        if (server.Preview is null)
+        {
+            Console.WriteLine($"    with {Terminal.Clean(string.Join(", ", settings.Added))}");
+        }
     }
 
     private static void PrintDocs(List<SharedAddition> items)
@@ -336,7 +356,7 @@ internal static partial class Commands
     private static void DiffShared(Upstream upstream, SharedPlan shared)
     {
         var target = new SharedTarget(upstream.Project, Layout(upstream.Project).Styles, upstream.Dir, upstream.Namespace, PartsDirectory(upstream.Dir),
-            PartsNamespace(upstream.Project, upstream.Dir), PagesDirectory(upstream.Project, upstream.Dir), upstream.Rtl);
+            PartsNamespace(upstream.Project, upstream.Dir), PagesDirectory(upstream.Project, upstream.Dir), upstream.Rtl, upstream.Paths);
         foreach (var item in shared.Items)
         {
             var files = target.Files(item).Select(file => new FileCheck(file.Relative, upstream.Project.Exists(file.Relative)

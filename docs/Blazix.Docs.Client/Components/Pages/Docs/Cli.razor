@@ -57,6 +57,11 @@
     <p>A file you already have is kept, unless you pass <code>--overwrite</code>. Run <code>diff</code> first to see what it would change. A copy from an earlier version draws its icons inline, as SVG: <code>add --overwrite</code> replaces it with one that uses <code>&lt;Icon&gt;</code>s from your <code>iconLibrary</code>. To add every component, pass <code>--all</code>, as shadcn&apos;s <code>add --all</code> does.</p>
     <p><code>add</code> also takes items from other people&apos;s registries, by GitHub repository, URL or file. See <a href="/docs/registry#adding-from-a-registry">Registry</a>.</p>
     <CliCommand Args="add acme/ui/date-field" />
+    <p>To see what <code>add</code> would do first, pass <code>--dry-run</code>. It lists each file and whether it would be created, updated, overwritten or kept, and the packages, and writes nothing. <code>--diff</code> shows the changes to the files, and <code>--view</code> the files themselves. Both take part of a file&apos;s path, to show only that one.</p>
+    <CliCommand Args="add card --dry-run" />
+    <CliCommand Args="add card --diff Card.razor" />
+    <p><code>--path</code> puts the components you name in another folder of the project. The components they depend on go in <code>componentsDir</code> as always. The folder has to be one your <code>_Imports.razor</code> reaches: in <code>Components</code>, unless you&apos;ve moved it to the project&apos;s folder. <code>blazix.json</code> records it in <a href="/docs/blazix-json#paths"><code>paths</code></a>, so <code>diff</code>, <code>apply</code> and the migrations find the files.</p>
+    <CliCommand Args="add dialog --path Components/Shared" />
 
     <DocsHeading Title="diff" />
     <p>Use the <code>diff</code> command to see what <code>add --overwrite</code> would change before you run it. With no components, it says whether each one you&apos;ve added still matches this version&apos;s. With components, it shows the changes to their files as a diff, where <code>-</code> lines are yours and <code>+</code> lines are the version&apos;s.</p>
@@ -311,6 +316,10 @@
           -p, --project <path>   the project to add to, when the folder has more than one
           -a, --all              add every component, with the dependencies they need
           --overwrite            replace files you already have
+          --path <folder>        put the items you name in this folder instead
+          --dry-run              list what would be written, and write nothing
+          --diff [file]          show the changes, or one file's, and write nothing
+          --view [file]          show the files, or one of them, and write nothing
           --skip-package         don't add the Blazix.Primitives or icon package
         """;
 

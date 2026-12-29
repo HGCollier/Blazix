@@ -107,9 +107,16 @@ dnx -y Blazix.Cli preset open <code>              # opens it in the browser
 ## add
 
 ```bash
-dnx -y Blazix.Cli add <component...> [--overwrite] [--skip-package]
+dnx -y Blazix.Cli add <component...> [--overwrite] [--skip-package] [--path <folder>]
+dnx -y Blazix.Cli add <component...> --dry-run | --diff [file] | --view [file]   # shows it, and writes nothing
 dnx -y Blazix.Cli add --all
 ```
+
+- `--dry-run` lists every file with what would happen to it (`create`, `update`, `overwrite`, `keep`, `unchanged`) and the
+  packages. `--diff` shows the changes and `--view` the files, all or those with the given text in their path. Put them after
+  the component names. Run one before adding from someone else's registry.
+- `--path` puts the named components in another folder, not their dependencies, and records it in `blazix.json`'s `paths`. The
+  folder has to be one `_Imports.razor` reaches.
 
 Copies each component to `componentsDir/<Component>/`, with the components it depends on, rewriting the namespace,
 icons (for `iconLibrary`) and classes (for `rtl`). Adds `Blazix.Primitives` and the icon package when needed.

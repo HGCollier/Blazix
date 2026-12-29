@@ -9,8 +9,11 @@ namespace Blazix.Cli.Registries;
 /// <param name="Stamp">Which version it is: the repository's commit, or a hash of the item's JSON.</param>
 internal sealed record SharedAddition(string Address, string Stamp, SharedItem Item)
 {
+    /// <summary>The address without its branch, tag or commit.</summary>
+    public string Key => Address.Split('#')[0];
+
     /// <summary>Whether a name in blazix.json's installed is this item, at any branch, tag or commit.</summary>
-    public bool IsSameItem(string installed) => installed.Split('#')[0] == Address.Split('#')[0];
+    public bool IsSameItem(string installed) => installed.Split('#')[0] == Key;
 }
 
 /// <summary>

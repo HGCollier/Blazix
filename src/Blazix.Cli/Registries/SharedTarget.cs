@@ -9,7 +9,9 @@ namespace Blazix.Cli.Registries;
 /// <param name="PartsNamespace">Its namespace.</param>
 /// <param name="Pages">The app's pages folder.</param>
 /// <param name="Rtl">Whether components are copied right-to-left ready.</param>
-internal sealed record SharedTarget(Project Project, Project Styles, string Dir, string Namespace, string Parts, string PartsNamespace, string Pages, bool Rtl)
+/// <param name="Paths">The folders add --path put items in, by the items' names.</param>
+internal sealed record SharedTarget(Project Project, Project Styles, string Dir, string Namespace, string Parts, string PartsNamespace, string Pages, bool Rtl,
+    IReadOnlyDictionary<string, string> Paths)
 {
     /// <param name="Relative">Its path in the project.</param>
     /// <param name="IsPage">Whether it's a page.</param>
@@ -21,7 +23,7 @@ internal sealed record SharedTarget(Project Project, Project Styles, string Dir,
         var item = addition.Item;
         var files = item.Files.Select(file =>
         {
-            var relative = Place(item, file);
+            var relative = Place(addition, file);
             SafePath.Resolve(Project.Directory, relative);
             return new Placed(relative, Render(item, file, relative), file.Type == "registry:page");
         }).ToList();
@@ -30,8 +32,9 @@ internal sealed record SharedTarget(Project Project, Project Styles, string Dir,
             : files;
     }
 
-    private string Place(SharedItem item, SharedFile file)
+    private string Place(SharedAddition addition, SharedFile file)
     {
+        var item = addition.Item;
         if (file.Target is { } target)
         {
             var slash = target.IndexOf('/');
@@ -46,6 +49,10 @@ internal sealed record SharedTarget(Project Project, Project Styles, string Dir,
             };
         }
         var name = SharedItem.FileName(file.Path);
+        if (Paths.TryGetValue(addition.Key, out var path))
+        {
+            return Under(path, name);
+        }
         return file.Type switch
         {
             // A folder for each component, as Blazix's own have.
