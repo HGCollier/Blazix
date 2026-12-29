@@ -25,7 +25,7 @@ dnx Blazix.Cli docs dialog         # the docs page of a component, or with no na
 dnx Blazix.Cli docs dialog --md    # the page itself, as Markdown with each example's whole code
 ```
 
-`dnx` ships with the .NET 10 SDK. To pin a version per repo instead:
+`dnx` ships with the .NET SDK, from version 10. Blazix works on .NET 10 and .NET 11. To pin a version per repo instead:
 
 ```bash
 dotnet new tool-manifest

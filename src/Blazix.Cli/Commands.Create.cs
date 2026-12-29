@@ -60,7 +60,7 @@ internal static partial class Commands
         var (created, output) = Project.RunDotnet(["new", .. arguments, "--empty", "--no-restore", "--name", name, "--output", folder]);
         if (!created)
         {
-            throw new CliException($"dotnet new couldn't create {name}. It needs the .NET 10 SDK.\n{output}".TrimEnd());
+            throw new CliException($"dotnet new couldn't create {name}. It needs the .NET SDK, version 10 or later.\n{output}".TrimEnd());
         }
 
         // The two-project templates put them in a folder each.

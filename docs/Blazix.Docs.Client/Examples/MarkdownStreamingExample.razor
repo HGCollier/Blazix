@@ -4,7 +4,7 @@
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-2">
             <Switch id="markdown-streaming-heal" @bind-Checked="_heal" />
-            <Label for="markdown-streaming-heal">Heal while it streams</Label>
+            <Label HtmlFor="markdown-streaming-heal">Heal while it streams</Label>
         </div>
         <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Disabled="@_streaming" @onclick="ReplayAsync">Replay</Button>
     </div>

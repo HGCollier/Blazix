@@ -21,6 +21,14 @@
     </PropertyGroup>
 
     <!--
+      CI builds this for .NET 11 as well, to compile the components as an app there does. The site runs on .NET 10, so
+      it keeps to what .NET 10 has: EditContext.Validate (.NET 11's ValidateAsync isn't there), and no BL0012 or BL0016.
+    -->
+    <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
+        <NoWarn>$(NoWarn);CS0618;BL0012;BL0016</NoWarn>
+    </PropertyGroup>
+
+    <!--
       The site isn't compiled ahead of time: AOT more than doubles its first download, for pages that barely run
       faster. Apps that use Blazix can compile ahead of time, though, so CI publishes the docs that way too, with
       `-p:DocsAot=true` (which needs `dotnet workload install wasm-tools`). Set only in the WebAssembly SDK's nested

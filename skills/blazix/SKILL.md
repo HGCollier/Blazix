@@ -11,7 +11,7 @@ shadcn/ui for Blazor: styled components that the CLI copies into the user's proj
 headless `Blazix.Primitives` package and Tailwind CSS v4 (no Node.js). Component APIs follow shadcn/ui's Base UI variant,
 written as Razor: `<Button Variant="ButtonVariant.Outline">`, not `<Button variant="outline">`.
 
-> Run the CLI with `dnx -y Blazix.Cli <command>` (ships with the .NET 10 SDK). On Windows, Git Bash finds it only as
+> Run the CLI with `dnx -y Blazix.Cli <command>` (ships with the .NET SDK, from version 10). On Windows, Git Bash finds it only as
 > `dnx.cmd -y Blazix.Cli <command>`; PowerShell and cmd find `dnx`. If the repo has a tool manifest
 > (`.config/dotnet-tools.json` listing `blazix.cli`), use `dotnet blazix <command>` so the pinned version runs.
 

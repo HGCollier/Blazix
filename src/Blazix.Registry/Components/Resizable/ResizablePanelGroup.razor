@@ -83,27 +83,34 @@
             return;
 
         _optionsKey = key;
-        if (_controller is null)
+        try
         {
-            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/resizable.js");
-            // Removed while the module loaded. The first import can take a while (in Firefox especially), long
-            // enough to navigate away: the element is gone, and DisposeAsync ran before there was a module.
-            if (_disposed)
+            if (_controller is null)
             {
-                await DisposeJsAsync();
-                return;
+                _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/resizable.js");
+                // Removed while the module loaded. The first import can take a while (in Firefox especially), long
+                // enough to navigate away: the element is gone, and DisposeAsync ran before there was a module.
+                if (_disposed)
+                {
+                    await DisposeJsAsync();
+                    return;
+                }
+                _interop = DotNetObjectReference.Create(new Interop(this));
+                _controller = await _module.InvokeAsync<IJSObjectReference>("createGroup", _element, _interop, options);
+                if (_disposed)
+                {
+                    // ...or while the group started: stop it too, or its document listeners stay.
+                    await DisposeJsAsync();
+                }
             }
-            _interop = DotNetObjectReference.Create(new Interop(this));
-            _controller = await _module.InvokeAsync<IJSObjectReference>("createGroup", _element, _interop, options);
-            if (_disposed)
+            else
             {
-                // ...or while the group started: stop it too, or its document listeners stay.
-                await DisposeJsAsync();
+                await _controller.InvokeVoidAsync("update", options);
             }
         }
-        else
+        catch (JSDisconnectedException)
         {
-            await _controller.InvokeVoidAsync("update", options);
+            // The circuit is gone, and the page with it.
         }
     }
 
@@ -114,9 +121,16 @@
     /// </summary>
     public async Task SetLayoutAsync(IReadOnlyDictionary<string, double> layout)
     {
-        if (_controller is not null)
+        try
         {
-            await _controller.InvokeVoidAsync("setLayout", ToJs(layout));
+            if (_controller is not null)
+            {
+                await _controller.InvokeVoidAsync("setLayout", ToJs(layout));
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone, and the page with it.
         }
     }
 
