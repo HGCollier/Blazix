@@ -197,7 +197,7 @@ For related checkboxes, radios or switches, not a `div` with a heading. A list o
 
 Validate with Blazor's `EditForm` and an `EditContext`, using data annotations (`DataAnnotationsValidator`) or
 FluentValidation. The full pattern, with every control type, resetting and array fields, is in the guides:
-`dnx -y Blazix.Cli docs data-annotations` and `docs fluent-validation`. Its shape:
+`dnx -y Blazix.Cli@1.0.0-rc.1 docs data-annotations` and `docs fluent-validation`. Its shape:
 
 ```razor
 <EditForm EditContext="_editContext" OnSubmit="Submit">

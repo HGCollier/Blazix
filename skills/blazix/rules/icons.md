@@ -14,7 +14,7 @@ add them yourself only if they're missing:
 ```
 
 `add` installs the set's package (`icons.package`) with the first component that has icons. For an icon before then:
-`dotnet add package Blazix.Icons.Lucide`. Never mix sets in one project: to switch, `dnx -y Blazix.Cli migrate icons --to <set>`.
+`dotnet add package Blazix.Icons.Lucide`. Never mix sets in one project: to switch, `dnx -y Blazix.Cli@1.0.0-rc.1 migrate icons --to <set>`.
 
 ---
 

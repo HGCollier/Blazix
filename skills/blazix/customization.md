@@ -75,7 +75,7 @@ Then `bg-warning text-warning-foreground`. Edit `theme.css`; never create anothe
 
 Tokens switch under a `.dark` class, on `<html>` for the whole app or on any element for part of it. The setup (a
 `<head>` script in `App.razor` so the saved theme applies before paint, a small JS module, and a toggle) is in
-`dnx -y Blazix.Cli docs dark-mode`. Write components with tokens and they follow; no `dark:` color classes.
+`dnx -y Blazix.Cli@1.0.0-rc.1 docs dark-mode`. Write components with tokens and they follow; no `dark:` color classes.
 
 ---
 
@@ -92,7 +92,7 @@ The components' titles use `font-heading`. To use a font of your own, add its `@
 With `"rtl": true`, `add` copies components with logical classes (`ms-2`, `ps-4`, `start-0`, `text-start`) and flips
 directional icons. Write your own markup the same way, and set the direction with a `DirectionProvider` or, across
 render modes, `builder.Services.AddCascadingValue(_ => TextDirection.Rtl);` in each Program.cs.
-See `dnx -y Blazix.Cli docs rtl`.
+See `dnx -y Blazix.Cli@1.0.0-rc.1 docs rtl`.
 
 ---
 

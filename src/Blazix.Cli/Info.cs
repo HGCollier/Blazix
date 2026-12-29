@@ -7,7 +7,7 @@ using Blazix.Registry;
 namespace Blazix.Cli;
 
 /// <summary>
-/// shadcn's info and docs: the project as the CLI sees it, and where a component's docs are. An agent skill injects
+/// shadcn's info and docs: the project as the CLI sees it, and where a component's docs are. An agent skill reads
 /// <c>info --json</c> as its project context, so it writes against the namespace, icons and render modes the app has.
 /// </summary>
 internal static partial class Commands
@@ -106,7 +106,7 @@ internal static partial class Commands
         }
         catch (CliException ex) when (options.Json)
         {
-            // An agent injects this output, so even a folder with no project gives JSON that says what's wrong.
+            // An agent reads this output, so even a folder with no project gives JSON that says what's wrong.
             info = new JsonObject { ["cliVersion"] = version, ["initialized"] = false, ["error"] = ex.Message };
         }
         finally
