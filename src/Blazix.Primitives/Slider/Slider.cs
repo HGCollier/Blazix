@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
@@ -218,9 +219,10 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
             ["thumbAlignment"] = ThumbAlignment == SliderThumbAlignment.Edge ? "edge" : "center",
             ["disabled"] = IsDisabled,
             ["readOnly"] = ReadOnly,
-            ["values"] = _values.Value,
+            // Not the list of doubles itself, which JS interop can't convert under Native AOT.
+            ["values"] = _values.Value.Cast<object>().ToArray(),
         };
-        var key = string.Join(',', options.Values.Select(v => v is IEnumerable<double> list ? string.Join(';', list) : v?.ToString()));
+        var key = string.Join(',', options.Values.Select(v => v is object[] list ? string.Join(';', list) : v?.ToString()));
         if (_js is null)
         {
             _js = new JsController(JsRuntime, "slider.js", "createSlider");
@@ -325,7 +327,8 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
 internal sealed class SliderInterop(SliderRoot root)
 {
     [JSInvokable]
-    public Task Change(double[] values, bool commit) => root.Dispatch(() => root.ChangeAsync(values, commit, commit ? ValueChangeReason.Keyboard : ValueChangeReason.Drag));
+    public Task Change(JsonArray values, bool commit) =>
+        root.Dispatch(() => root.ChangeAsync([.. values.Select(value => value!.GetValue<double>())], commit, commit ? ValueChangeReason.Keyboard : ValueChangeReason.Drag));
 
     [JSInvokable]
     public Task DragStart(int index) => root.Dispatch(() => root.DragStartAsync(index));

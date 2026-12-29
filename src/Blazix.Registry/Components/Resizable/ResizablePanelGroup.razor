@@ -1,5 +1,6 @@
 @namespace Blazix.Registry
 @using System.Globalization
+@using System.Text.Json.Nodes
 @using Microsoft.JSInterop
 @using Blazix.Primitives
 @using static Blazix.Registry.ClassNames
@@ -71,7 +72,7 @@
             ["orientation"] = Orientation == Orientation.Horizontal ? "horizontal" : "vertical",
             ["disabled"] = Disabled,
             ["disableCursor"] = DisableCursor,
-            ["defaultLayout"] = DefaultLayout,
+            ["defaultLayout"] = DefaultLayout is null ? null : ToJs(DefaultLayout),
             ["notifyChange"] = OnLayoutChange.HasDelegate,
             ["notifyChanged"] = OnLayoutChanged.HasDelegate,
         };
@@ -115,9 +116,16 @@
     {
         if (_controller is not null)
         {
-            await _controller.InvokeVoidAsync("setLayout", layout);
+            await _controller.InvokeVoidAsync("setLayout", ToJs(layout));
         }
     }
+
+    // JS interop can't convert a dictionary of doubles under Native AOT, so layouts travel as objects, both ways.
+    private static Dictionary<string, object?> ToJs(IReadOnlyDictionary<string, double> layout) =>
+        layout.ToDictionary(p => p.Key, p => (object?)p.Value, StringComparer.Ordinal);
+
+    private static Dictionary<string, double> FromJs(JsonObject layout) =>
+        layout.ToDictionary(p => p.Key, p => p.Value!.GetValue<double>(), StringComparer.Ordinal);
 
     public async ValueTask DisposeAsync()
     {
@@ -152,9 +160,9 @@
     private sealed class Interop(ResizablePanelGroup owner)
     {
         [JSInvokable]
-        public Task LayoutChange(Dictionary<string, double> layout) => owner.OnLayoutChange.InvokeAsync(layout);
+        public Task LayoutChange(JsonObject layout) => owner.OnLayoutChange.InvokeAsync(FromJs(layout));
 
         [JSInvokable]
-        public Task LayoutChanged(Dictionary<string, double> layout) => owner.OnLayoutChanged.InvokeAsync(layout);
+        public Task LayoutChanged(JsonObject layout) => owner.OnLayoutChanged.InvokeAsync(FromJs(layout));
     }
 }
