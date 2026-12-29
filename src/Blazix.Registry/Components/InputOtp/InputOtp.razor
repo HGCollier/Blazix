@@ -98,15 +98,22 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        try
         {
-            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/input-otp.js");
-            _controller = await _module.InvokeAsync<IJSObjectReference>("createInputOtp", _input, _container);
+            if (firstRender)
+            {
+                _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/input-otp.js");
+                _controller = await _module.InvokeAsync<IJSObjectReference>("createInputOtp", _input, _container);
+            }
+            else if (_controller is not null && _painted != _value)
+            {
+                _painted = _value;
+                await _controller.InvokeVoidAsync("sync");
+            }
         }
-        else if (_controller is not null && _painted != _value)
+        catch (JSDisconnectedException)
         {
-            _painted = _value;
-            await _controller.InvokeVoidAsync("sync");
+            // The circuit is gone, and the page with it.
         }
     }
 

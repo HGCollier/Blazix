@@ -21,6 +21,14 @@
     </PropertyGroup>
 
     <!--
+      CI builds this for .NET 11 as well, to compile the components as an app there does. The site runs on .NET 10, so
+      it keeps to what .NET 10 has: EditContext.Validate (.NET 11's ValidateAsync isn't there), and no BL0012 or BL0016.
+    -->
+    <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
+        <NoWarn>$(NoWarn);CS0618;BL0012;BL0016</NoWarn>
+    </PropertyGroup>
+
+    <!--
       The site isn't compiled ahead of time: AOT more than doubles its first download, for pages that barely run
       faster. Apps that use Blazix can compile ahead of time, though, so CI publishes the docs that way too, with
       `-p:DocsAot=true` (which needs `dotnet workload install wasm-tools`). Set only in the WebAssembly SDK's nested
@@ -87,6 +95,8 @@
             <EmbeddedResource Include="@(_DocsRegistryFile)" LogicalName="registry/%(_DocsRegistryFile.ResourcePath)" WithCulture="false"/>
             <EmbeddedResource Include="@(_DocsRheaRegistryFile)" LogicalName="registry-rhea/%(_DocsRheaRegistryFile.ResourcePath)" WithCulture="false"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\registry.json" LogicalName="registry.json"/>
+            <!-- The public list of registries, which the CLI reads from the site. -->
+            <EmbeddedResource Include="..\Blazix.Docs\wwwroot\r\registries.json" LogicalName="registries.json"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\Vendor\typeset.css" LogicalName="setup/typeset.css"/>
             <!-- The fonts the typeset builder offers, as blazix fonts installs them. -->
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\fonts.json" LogicalName="setup/fonts.json"/>
@@ -144,8 +154,6 @@
         <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly"/>
         <!-- For the FluentValidation form guide's examples. -->
         <PackageReference Include="FluentValidation"/>
-        <!-- For the AI Elements examples, which render Microsoft.Extensions.AI messages. -->
-        <PackageReference Include="Microsoft.Extensions.AI"/>
         <!-- For the changelog, whose release notes are Markdown. -->
         <PackageReference Include="Markdig"/>
     </ItemGroup>
@@ -153,6 +161,8 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\Blazix.Primitives\Blazix.Primitives.csproj"/>
         <ProjectReference Include="..\..\src\Blazix.Charts\Blazix.Charts.csproj"/>
+        <!-- The scripted chats the AI Elements examples stream, with Microsoft.Extensions.AI, whose messages they render. -->
+        <ProjectReference Include="..\..\src\Blazix.Helpers\Blazix.Helpers.csproj"/>
         <!-- The registry as `add` copies it in the nova style, which most pages and examples render. -->
         <ProjectReference Include="..\Blazix.Registry.Nova\Blazix.Registry.Nova.csproj"/>
         <!-- The icons in the examples and the site, as an app writes them: <Icon Data="LucideIcons.ChevronRight" />. -->

@@ -32,6 +32,37 @@
       "items": {
         "$ref": "https://blazix-ui.com/schema/registry-item.json"
       }
+    },
+    "pagination": {
+      "type": "object",
+      "description": "Which page of the items this is, when the server searched them itself (dynamic search).",
+      "required": [
+        "total",
+        "offset",
+        "limit",
+        "hasMore"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many items match, in every page."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many come before this page."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most items a page has."
+        },
+        "hasMore": {
+          "type": "boolean",
+          "description": "Whether there are more after this page."
+        }
+      }
     }
   },
   "anyOf": [

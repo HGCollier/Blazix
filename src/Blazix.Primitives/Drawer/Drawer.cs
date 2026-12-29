@@ -138,7 +138,7 @@ public class DrawerRoot() : DialogRoot("drawer")
 
     private bool SnapControlled => SnapPointChanged.HasDelegate;
 
-    private async Task SetSnapPointAsync(DrawerSnapPoint? next, string reason)
+    private async Task SetSnapPointAsync(DrawerSnapPoint? next, ValueChangeReason reason)
     {
         if (next == ActiveSnapPoint)
         {
@@ -208,7 +208,7 @@ public class DrawerRoot() : DialogRoot("drawer")
             // hasn't changed (the change was canceled, or is controlled and wasn't taken), so the
             // browser moves it back.
             _snapSwipes++;
-            await SetSnapPointAsync(points[index], "swipe");
+            await SetSnapPointAsync(points[index], ValueChangeReason.Swipe);
             StateHasChanged();
             return;
         }
@@ -225,7 +225,7 @@ public class DrawerRoot() : DialogRoot("drawer")
         if (changed && !open && SnapPoints is { Count: > 0 })
         {
             // A closed drawer opens at its default snap point again.
-            await SetSnapPointAsync(InitialSnapPoint, "close");
+            await SetSnapPointAsync(InitialSnapPoint, ValueChangeReason.Close);
         }
         return changed;
     }

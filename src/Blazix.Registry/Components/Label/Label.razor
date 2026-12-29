@@ -1,7 +1,7 @@
 @namespace Blazix.Registry
 @using static Blazix.Registry.ClassNames
 
-<label data-slot="label" @attributes="AdditionalAttributes"
+<label data-slot="label" for="@HtmlFor" @attributes="AdditionalAttributes"
        class="@Cn(
            "cn-label flex items-center select-none group-data-disabled:pointer-events-none " +
            "peer-disabled:cursor-not-allowed peer-data-disabled:cursor-not-allowed peer-data-disabled:opacity-50",
@@ -10,6 +10,11 @@
 </label>
 
 @code {
+    /// <summary>
+    /// The id of the control it labels. Use it instead of <c>for</c>, which .NET 11's compiler takes for the
+    /// <c>For</c> of its own <c>Label</c> where <c>Microsoft.AspNetCore.Components.Forms</c> is imported.
+    /// </summary>
+    [Parameter] public string? HtmlFor { get; set; }
     [Parameter] public string? Class { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 

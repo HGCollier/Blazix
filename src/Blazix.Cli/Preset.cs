@@ -76,10 +76,8 @@ internal static partial class Commands
             {
                 Console.SetOut(TextWriter.Null);
             }
-            var project = ComponentsProject(options);
-            var configPath = Path.Combine(project.Directory, ConfigFile);
-            var config = File.Exists(configPath) ? JsonNode.Parse(File.ReadAllText(configPath)) as JsonObject : null;
-            preset = config is null ? null : ProjectPreset(config, Layout(project).Styles);
+            var workspace = Workspace.Of(ComponentsProject(options));
+            preset = workspace.Components.ReadConfig() is { } config ? ProjectPreset(config, workspace.Styles) : null;
         }
         finally
         {
@@ -92,7 +90,7 @@ internal static partial class Commands
         }
         else if (preset is null)
         {
-            Console.WriteLine($"No {ConfigFile} found. Set the project up with: dnx Blazix.Cli init");
+            Console.WriteLine($"No {ConfigFile} found. Set the project up with: dnx {Dnx.Tool} init");
         }
         else
         {

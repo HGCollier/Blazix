@@ -124,10 +124,46 @@ public class ComboboxRoot : PopupRootBase
 
     internal string? ButtonTriggerId { get; set; }
 
+    /// <summary>The element around the chips, whose arrow keys move between them.</summary>
+    internal string? ChipsId { get; set; }
+
+    /// <summary>The trigger button, which renders again when it turns out to have an input beside it.</summary>
+    internal ComboboxTrigger? ButtonTrigger { get; set; }
+
+    private bool _hasOuterInput;
+
+    /// <summary>
+    /// Whether the input is inside the popup, so that the trigger button is the form control: it takes Tab and the
+    /// field's label, and the input is a search box that starts empty each time the popup opens.
+    /// </summary>
+    internal bool InputInPopup => !_hasOuterInput && ButtonTrigger is not null;
+
+    /// <summary>An input outside the popup came or went.</summary>
+    internal void SetOuterInput(bool present)
+    {
+        if (_hasOuterInput != present)
+        {
+            _hasOuterInput = present;
+            ButtonTrigger?.Refresh();
+        }
+    }
+
+    /// <summary>The input rendered inside the popup: it starts empty, not with the selected item's label.</summary>
+    internal void StartPopupInput()
+    {
+        if (InputInPopup && !IsAutocomplete && InputValue is null)
+        {
+            ShowInput("");
+        }
+    }
+
     internal string? LabelId { get; set; }
 
     /// <summary>The ids of the &lt;label&gt;s of the input (found in the browser), when there's no combobox or field label.</summary>
     internal string? InputLabelIds { get; set; }
+
+    /// <summary>The id of the combobox's label, or else its field's.</summary>
+    internal string? ControlLabelIds => LabelId ?? (Field is { HasLabel: true } ? Field.LabelId : null);
 
     /// <summary>The aria-label the author put on the input.</summary>
     internal string? InputAriaLabel { get; set; }
@@ -138,7 +174,7 @@ public class ComboboxRoot : PopupRootBase
     /// </summary>
     internal void AddListName(AttributeBuilder attributes)
     {
-        var labelledBy = LabelId ?? (Field is { HasLabel: true } ? Field.LabelId : null) ?? InputLabelIds;
+        var labelledBy = ControlLabelIds ?? InputLabelIds;
         if (labelledBy is not null)
         {
             attributes.LabelledBy(labelledBy);
@@ -175,6 +211,10 @@ public class ComboboxRoot : PopupRootBase
         ["openOnInputClick"] = OpenOnInputClick ?? DefaultOpenOnInputClick,
         ["inlinePreview"] = InlinePreview,
         ["triggerId"] = ButtonTriggerId,
+        ["inputInPopup"] = InputInPopup,
+        ["multiple"] = Multiple,
+        ["chipsId"] = ChipsId,
+        ["valueId"] = IsAutocomplete ? null : HiddenInputId,
         ["readOnly"] = ReadOnly,
         ["disabled"] = IsDisabled,
         ["grid"] = Grid,
@@ -199,7 +239,7 @@ public class ComboboxRoot : PopupRootBase
     /// <summary>Whether an item's label matches what's typed.</summary>
     internal bool Matches(string label)
     {
-        var query = _closingQuery ?? _query;
+        var query = (_closingQuery ?? _query).Trim();
         if (!Filters || query.Length == 0)
         {
             return true;
@@ -268,7 +308,7 @@ public class ComboboxRoot : PopupRootBase
         {
             _values.Sync(Values);
         }
-        else if (_values.Sync(Value is null ? [] : [Value]) && !Multiple && InputValue is null)
+        else if (_values.Sync(Value is null ? [] : [Value]) && !Multiple && InputValue is null && !InputInPopup)
         {
             ShowInput(Value is null ? "" : LabelFor(Value));
         }
@@ -279,7 +319,8 @@ public class ComboboxRoot : PopupRootBase
         }
         if (Field is { IsItem: false })
         {
-            Field.RegisterControl(new FieldControlRegistration(TriggerId, HiddenInputId, () => Multiple ? _values.Value : _values.Value.FirstOrDefault(), TriggerId));
+            var control = InputInPopup && ButtonTriggerId is not null ? ButtonTriggerId : TriggerId;
+            Field.RegisterControl(new FieldControlRegistration(control, HiddenInputId, () => Multiple ? _values.Value : _values.Value.FirstOrDefault(), control));
         }
     }
 
@@ -318,6 +359,7 @@ public class ComboboxRoot : PopupRootBase
         if (changed && !open)
         {
             HighlightedItemId = null;
+            _pendingFocus = "none";
             await SettleInputAsync();
         }
         else if (closing || changed)
@@ -339,18 +381,29 @@ public class ComboboxRoot : PopupRootBase
     }
 
     // Closing a single combobox puts the selected item's label back in the input (or clears the
-    // value when the input was emptied), so the input never shows text that isn't the value.
+    // value when the input was emptied), so the input never shows text that isn't the value. Closing a multiple one,
+    // or one with its input inside the popup, clears what was typed.
     private async Task SettleInputAsync()
     {
-        if (IsAutocomplete || Multiple)
+        if (IsAutocomplete)
         {
-            _query = IsAutocomplete ? _input.Value : "";
+            _query = _input.Value;
+            return;
+        }
+        if (Multiple || InputInPopup)
+        {
+            if (_input.Value.Length > 0)
+            {
+                ShowInput("");
+                await InputValueChanged.InvokeAsync("");
+            }
+            _query = "";
             return;
         }
         var selected = _values.Value.FirstOrDefault();
         if (_input.Value.Length == 0 && selected is not null)
         {
-            await SetValuesAsync([], "input-clear");
+            await SetValuesAsync([], ValueChangeReason.InputClear);
             return;
         }
         var label = selected is null ? "" : LabelFor(selected);
@@ -364,12 +417,20 @@ public class ComboboxRoot : PopupRootBase
 
     internal override Task OnNotifyAsync(string name, string? value)
     {
-        if (name == "highlight" && value != HighlightedItemId)
+        switch (name)
         {
-            HighlightedItemId = value;
-            StateHasChanged();
+            case "highlight" when value != HighlightedItemId:
+                HighlightedItemId = value;
+                StateHasChanged();
+                return Task.CompletedTask;
+            case "remove-chip" when value is not null && !IsDisabled && !ReadOnly:
+                return RemoveAsync(value);
+            // Escape while closed clears the combobox, as it does a native search field.
+            case "clear" when !IsOpen && !IsDisabled && !ReadOnly:
+                return ClearAsync(ValueChangeReason.EscapeKey);
+            default:
+                return Task.CompletedTask;
         }
-        return Task.CompletedTask;
     }
 
     internal async Task TypedAsync(string text)
@@ -387,7 +448,7 @@ public class ComboboxRoot : PopupRootBase
         }
         if (!IsOpen && !ReadOnly)
         {
-            _pendingFocus = "none";
+            _pendingFocus = "typed";
             await RequestOpenChangeAsync(true, OpenChangeReason.None);
         }
         StateHasChanged();
@@ -423,7 +484,7 @@ public class ComboboxRoot : PopupRootBase
         {
             next = [value];
         }
-        if (!await SetValuesAsync(next, "item-press"))
+        if (!await SetValuesAsync(next, ValueChangeReason.ItemPress))
         {
             return;
         }
@@ -434,7 +495,7 @@ public class ComboboxRoot : PopupRootBase
         }
         else
         {
-            var label = LabelFor(value);
+            var label = InputInPopup ? "" : LabelFor(value);
             // The list keeps showing what was typed while it closes.
             _closingQuery ??= _query;
             ShowInput(label);
@@ -444,7 +505,7 @@ public class ComboboxRoot : PopupRootBase
         StateHasChanged();
     }
 
-    private async Task<bool> SetValuesAsync(IReadOnlyList<string> next, string reason)
+    private async Task<bool> SetValuesAsync(IReadOnlyList<string> next, ValueChangeReason reason)
     {
         if (SequenceComparer<string>.Instance.Equals(next, _values.Value))
         {
@@ -467,11 +528,11 @@ public class ComboboxRoot : PopupRootBase
         return true;
     }
 
-    internal async Task ClearAsync()
+    internal async Task ClearAsync(ValueChangeReason reason = ValueChangeReason.ClearPress)
     {
-        if (!IsAutocomplete)
+        if (!IsAutocomplete && !await SetValuesAsync([], reason))
         {
-            await SetValuesAsync([], "clear-press");
+            return;
         }
         ShowInput("");
         await InputValueChanged.InvokeAsync("");
@@ -482,7 +543,7 @@ public class ComboboxRoot : PopupRootBase
         StateHasChanged();
     }
 
-    internal Task RemoveAsync(string value) => SetValuesAsync([.. _values.Value.Where(v => v != value)], "chip-remove-press");
+    internal Task RemoveAsync(string value) => SetValuesAsync([.. _values.Value.Where(v => v != value)], ValueChangeReason.ChipRemovePress);
 
     internal ComboboxRenderProps Props(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, IsOpen, _values.Value, _input.Value, IsDisabled, VisibleCount == 0);
@@ -546,6 +607,10 @@ public abstract class ComboboxPart : PrimitivePart<ComboboxRenderProps>
 public class ComboboxLabel : ComboboxPart
 {
     private string _id = "";
+    private string? _renderedFor;
+
+    /// <summary>The form control: the input, or the trigger when the input is inside the popup.</summary>
+    private string ControlId => Root is { InputInPopup: true, ButtonTriggerId: { } trigger } ? trigger : Root.TriggerId;
 
     protected override string Tag => "label";
 
@@ -558,7 +623,17 @@ public class ComboboxLabel : ComboboxPart
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
         base.BuildAttributes(attributes);
-        attributes.Set("id", _id).Set("for", Root.TriggerId);
+        _renderedFor = ControlId;
+        attributes.Set("id", _id).Set("for", _renderedFor);
+    }
+
+    // The control renders after its label, with an id of its own.
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (_renderedFor != ControlId)
+        {
+            StateHasChanged();
+        }
     }
 }
 
@@ -594,6 +669,16 @@ public class ComboboxInput : ComboboxPart
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
+    [CascadingParameter] private ComboboxPopup? Popup { get; set; }
+
+    /// <summary>Inside this combobox's own popup, rather than one its root is in.</summary>
+    private bool InPopup => Popup is not null && ReferenceEquals(Popup.Combobox, Root);
+
+    /// <summary>The input of a combobox whose form control is its trigger.</summary>
+    private bool IsSearchBox => InPopup && Root.InputInPopup;
+
+    private FieldContext? Field => IsSearchBox ? null : Root.Field;
+
     /// <summary>Shown while the input is empty.</summary>
     [Parameter] public string? Placeholder { get; set; }
 
@@ -609,17 +694,25 @@ public class ComboboxInput : ComboboxPart
     protected override void OnInitialized()
     {
         _onInput = EventCallback.Factory.Create<ChangeEventArgs>(this, e => Root.TypedAsync(e.Value?.ToString() ?? ""));
-        _onFocus = EventCallback.Factory.Create<FocusEventArgs>(this, () => Root.Field?.FocusAsync() ?? Task.CompletedTask);
-        _onBlur = EventCallback.Factory.Create<FocusEventArgs>(this, () => Root.Field?.BlurAsync() ?? Task.CompletedTask);
+        if (InPopup)
+        {
+            Root.StartPopupInput();
+        }
+        else
+        {
+            Root.SetOuterInput(true);
+        }
+        _onFocus = EventCallback.Factory.Create<FocusEventArgs>(this, () => Field?.FocusAsync() ?? Task.CompletedTask);
+        _onBlur = EventCallback.Factory.Create<FocusEventArgs>(this, () => Field?.BlurAsync() ?? Task.CompletedTask);
         _onKeyDown = EventCallback.Factory.Create<KeyboardEventArgs>(this, e =>
-            e.Key == "Backspace" && Root is { Multiple: true, CurrentInput.Length: 0, SelectedValues.Count: > 0 }
+            e.Key == "Backspace" && !IsSearchBox && Root is { Multiple: true, ReadOnly: false, CurrentInput.Length: 0, SelectedValues.Count: > 0 }
                 ? Root.RemoveAsync(Root.SelectedValues[^1])
                 : Task.CompletedTask);
     }
 
     protected override void OnParametersSet()
     {
-        _id = ElementAttributes.IdOr(AdditionalAttributes, () => Root.Field?.ControlId ?? (_id is { Length: > 0 } ? _id : Ids.Next("combobox-input")));
+        _id = ElementAttributes.IdOr(AdditionalAttributes, () => Field?.ControlId ?? (_id is { Length: > 0 } ? _id : Ids.Next("combobox-input")));
         Root.TriggerId = _id;
         Root.HasTrigger = true;
         Root.InputAriaLabel = AdditionalAttributes is not null && AdditionalAttributes.TryGetValue("aria-label", out var label) && label is string { Length: > 0 } text
@@ -668,7 +761,7 @@ public class ComboboxInput : ComboboxPart
             .Set("aria-controls", Root.IsOpen ? Root.ListId : null)
             .Set("aria-readonly", Root.ReadOnly ? "true" : null)
             .Set("aria-required", Root.Required ? "true" : null)
-            .LabelledBy(Root.LabelId is null && Root.Field is { HasLabel: true } ? Root.Field.LabelId : null)
+            .LabelledBy(SearchBoxLabelIds ?? (Root.LabelId is null && Field is { HasLabel: true } ? Field.LabelId : null))
             .Set("autocomplete", "off")
             .Set("autocorrect", "off")
             .Set("spellcheck", "false")
@@ -680,14 +773,31 @@ public class ComboboxInput : ComboboxPart
             .Set("onfocus", _onFocus)
             .Set("onblur", _onBlur)
             .Set("onkeydown", _onKeyDown)
-            .FieldAria(Root.Field, labelledByLabel: false);
+            .FieldAria(Field, labelledByLabel: false);
+    }
+
+    /// <summary>The label belongs to the trigger, so a search box takes its name from the same one.</summary>
+    private string? SearchBoxLabelIds => IsSearchBox ? Root.ControlLabelIds : null;
+
+    protected override void Dispose(bool disposing)
+    {
+        if (!InPopup)
+        {
+            Root.SetOuterInput(false);
+        }
+        base.Dispose(disposing);
     }
 }
 
-/// <summary>A button that opens and closes the list. Not a tab stop; focus stays in the input.</summary>
+/// <summary>
+/// A button that opens and closes the list. Beside an input it's not a tab stop, and focus stays in the input. With the
+/// input inside the popup, it's the form control: <c>role="combobox"</c>, a tab stop, and named by the label.
+/// </summary>
 public class ComboboxTrigger : ButtonPart<ComboboxRenderProps>
 {
     private EventCallback<MouseEventArgs> _onClick;
+    private EventCallback<FocusEventArgs> _onFocus;
+    private EventCallback<FocusEventArgs> _onBlur;
 
     [CascadingParameter] private ComboboxRoot Root { get; set; } = null!;
 
@@ -698,14 +808,38 @@ public class ComboboxTrigger : ButtonPart<ComboboxRenderProps>
 
     protected override string IdPrefix => "combobox-trigger";
 
-    protected override void OnInitialized() =>
+    /// <summary>The author's id, or the field's control id when this is the form control.</summary>
+    private string TriggerId => Root is { InputInPopup: true, Field: { } fieldContext } ? ElementAttributes.IdOr(AdditionalAttributes, () => fieldContext.ControlId) : ButtonId;
+
+    protected override void OnInitialized()
+    {
+        Root.ButtonTrigger = this;
         _onClick = EventCallback.Factory.Create<MouseEventArgs>(this, () =>
             IsDisabled ? Task.CompletedTask : Root.RequestOpenChangeAsync(!Root.IsOpen, OpenChangeReason.TriggerPress));
+        _onFocus = EventCallback.Factory.Create<FocusEventArgs>(this, () => Root.Field?.FocusAsync() ?? Task.CompletedTask);
+        _onBlur = EventCallback.Factory.Create<FocusEventArgs>(this, () => Root.IsOpen ? Task.CompletedTask : Root.Field?.BlurAsync() ?? Task.CompletedTask);
+    }
 
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
-        Root.ButtonTriggerId = ButtonId;
+        Root.ButtonTriggerId = TriggerId;
+    }
+
+    internal void Refresh()
+    {
+        Root.ButtonTriggerId = TriggerId;
+        StateHasChanged();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (Root.InputInPopup)
+        {
+            // The input isn't there to do it until the popup opens, and the arrow keys open it.
+            await Root.EnsureJsAsync();
+        }
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes)
@@ -714,15 +848,42 @@ public class ComboboxTrigger : ButtonPart<ComboboxRenderProps>
         Root.AddState(attributes);
         attributes
             .Flag("data-disabled", IsDisabled)
+            .Set("aria-expanded", Root.IsOpen ? "true" : "false")
+            .Set("onclick", _onClick);
+        if (Root.InputInPopup)
+        {
+            attributes
+                .Set("id", TriggerId)
+                .Set("tabindex", IsDisabled ? "-1" : "0")
+                .Set("role", "combobox")
+                .Set("aria-haspopup", "dialog")
+                .Set("aria-controls", Root.IsOpen ? Root.PopupId : null)
+                .Set("aria-required", Root.Required ? "true" : null)
+                .Set("aria-readonly", Root.ReadOnly ? "true" : null)
+                .LabelledBy(Root.ControlLabelIds)
+                .Set("onfocus", _onFocus)
+                .Set("onblur", _onBlur)
+                .FieldAria(Root.Field, labelledByLabel: false);
+            return;
+        }
+        attributes
             .Set("tabindex", "-1")
             .Set("aria-haspopup", "listbox")
-            .Set("aria-expanded", Root.IsOpen ? "true" : "false")
             .Set("aria-controls", Root.IsOpen ? Root.ListId : null)
-            .Default("aria-label", "Show options")
-            .Set("onclick", _onClick);
+            .Default("aria-label", "Show options");
     }
 
     protected override ComboboxRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => Root.Props(attributes);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (ReferenceEquals(Root.ButtonTrigger, this))
+        {
+            Root.ButtonTrigger = null;
+            Root.ButtonTriggerId = null;
+        }
+        base.Dispose(disposing);
+    }
 }
 
 /// <summary>An icon beside the input.</summary>
@@ -763,6 +924,7 @@ public class ComboboxClear : ButtonPart<ComboboxRenderProps>
             .Flag("data-disabled", IsDisabled)
             .Set("tabindex", "-1")
             .Default("aria-label", "Clear")
+            .Set("data-blazix-clear", Root.TriggerId)
             .Flag("data-visible", HasValue)
             .Set("onclick", _onClick);
     }
@@ -799,11 +961,32 @@ public class ComboboxValue : ComboboxPart
     }
 }
 
-/// <summary>A container for the chips of a multiple combobox. Its <see cref="Template"/> renders one chip per selected value.</summary>
+/// <summary>
+/// A container for the chips of a multiple combobox. Its <see cref="Template"/> renders one chip per selected value.
+/// The left arrow at the start of the input moves to the last chip; from there the arrows move between the chips, and
+/// Backspace or Delete removes one.
+/// </summary>
 public class ComboboxChips : ComboboxPart
 {
+    private string _id = "";
+
     /// <summary>Renders a chip for each selected value.</summary>
     [Parameter] public RenderFragment<string>? Template { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("combobox-chips"));
+        Root.ChipsId = _id;
+    }
+
+    protected override void BuildAttributes(AttributeBuilder attributes)
+    {
+        base.BuildAttributes(attributes);
+        // NVDA stays in focus mode while the arrow keys move between the chips only inside a toolbar.
+        attributes
+            .Set("id", _id)
+            .Default("role", Root.SelectedValues.Count > 0 ? "toolbar" : null);
+    }
 
     protected override void BuildChildren(RenderTreeBuilder builder)
     {
@@ -837,7 +1020,11 @@ public class ComboboxChip : ComboboxPart
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
         base.BuildAttributes(attributes);
-        attributes.Set("data-value", Value ?? Chip?.Value);
+        attributes
+            .Set("data-value", Value ?? Chip?.Value)
+            .Set("data-blazix-chip", "")
+            .Set("tabindex", "-1")
+            .Set("aria-disabled", Root.IsDisabled ? "true" : null);
     }
 }
 
@@ -875,6 +1062,11 @@ public class ComboboxChipRemove : ButtonPart<ComboboxRenderProps>
 /// <summary>The combobox's popup, lined up with the input group. Marked <c>data-empty</c> when nothing matches.</summary>
 public class ComboboxPopup : AnchoredPopupPart<ComboboxRoot, ComboboxRenderProps>
 {
+    internal ComboboxRoot Combobox => Root;
+
+    // For the input to know that it's inside.
+    protected override void BuildRenderTree(RenderTreeBuilder builder) => Cascade(builder, this, base.BuildRenderTree, isFixed: true);
+
     protected override Align DefaultAlign => Primitives.Align.Start;
 
     protected override int DefaultSideOffset => 4;
@@ -890,9 +1082,13 @@ public class ComboboxPopup : AnchoredPopupPart<ComboboxRoot, ComboboxRenderProps
     {
         attributes
             .Set("id", Root.PopupId)
-            .Set("role", "presentation")
+            .Set("role", Root.InputInPopup ? "dialog" : "presentation")
             .Set("data-blazix-query", Root.Query)
             .Flag("data-empty", Root.IsEmpty);
+        if (Root.InputInPopup)
+        {
+            attributes.LabelledBy(Root.ControlLabelIds ?? Root.ButtonTriggerId);
+        }
         Root.AddOpenAttributes(attributes);
     }
 
@@ -914,6 +1110,8 @@ public class ComboboxList : ComboboxPart
             .Set("id", Root.ListId)
             .Set("role", Root.Grid ? "grid" : "listbox")
             .Set("aria-multiselectable", Root.Multiple ? "true" : null)
+            // It scrolls, and browsers make a scroll container a tab stop unless told otherwise. The arrow keys scroll it.
+            .Set("tabindex", "-1")
             .Flag("data-empty", Root.IsEmpty);
         Root.AddListName(attributes);
     }

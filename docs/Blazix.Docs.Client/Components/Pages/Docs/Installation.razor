@@ -1,6 +1,7 @@
 @page "/docs/installation"
 
 <DocsPage Title="Installation" Description="How to install dependencies and structure your app.">
+    <PrereleaseNote />
     <p>Choose the setup that matches your starting point.</p>
     <div class="mt-6 grid gap-4 sm:grid-cols-2 sm:gap-6">
         <a href="#new-project" class="flex w-full flex-col items-start gap-1 rounded-2xl bg-(--surface) p-6 text-sm text-(--surface-foreground) no-underline! transition-colors hover:bg-(--surface)/80">
@@ -14,21 +15,23 @@
     </div>
 
     <DocsHeading Title="New Project" />
-    <p>You need the .NET 10 SDK. Nothing else: no Node.js, npm or <code>package.json</code>.</p>
+    <p>You need the .NET SDK, version 10 or 11. Nothing else: no Node.js, npm or <code>package.json</code>.</p>
     <Steps>
-        <Step>Create a Blazor app</Step>
-        <p>Components need interactivity. Create a Blazor Web App with interactive server rendering:</p>
-        <CliCommandRaw Command="dotnet new blazor -n MyApp --interactivity Server --all-interactive" />
-        <Step>Run the init command</Step>
-        <p>From the app&apos;s folder, run <code>init</code> to set up Tailwind, the theme and the usings:</p>
-        <CliCommand Args="init" />
+        <Step>Create your app</Step>
+        <p>Run <code>init</code> with a name. It creates a Blazor Web App, with Tailwind, the theme and the usings set up:</p>
+        <CliCommand Args="init --name MyApp" />
+        <p>
+            Pages run on the server. For another <a href="#render-modes">render mode</a>, pass <code>--template</code>: <code>webassembly</code>, <code>auto</code>, or
+            <code>standalone</code> for a WebAssembly app with no server.
+        </p>
         <Step>Add components</Step>
-        <p>You can now start adding components to your project.</p>
-        <CliCommand Args="add button" />
-        <p>The command above adds the <code>Button</code> component to <code>Components/UI/Button</code>. You can then use it in a page:</p>
+        <p>From the app&apos;s folder, <code>MyApp</code>, you can now start adding components.</p>
+        <CliCommand Args="add card" />
+        <p>The command above adds the <code>Card</code> components to <code>Components/UI/Card</code>. <code>init</code> added the <code>Button</code> already. You can then use them in a page:</p>
         <CodeFigure Code="@PageCode" Title="Components/Pages/Home.razor" LineNumbers="true" />
         <Step>Run your app</Step>
         <CliCommandRaw Command="dotnet watch" />
+        <p>For the <code>webassembly</code> and <code>auto</code> templates, which have two projects, run the server&apos;s: <code>dotnet watch --project MyApp</code>.</p>
         <p>Tailwind builds with your project, and recompiles as you edit while <code>dotnet watch</code> runs.</p>
     </Steps>
 
@@ -56,6 +59,9 @@
         <a href="#render-modes">Render Modes</a>.
     </p>
     <p>
+        If you have several apps, <code>init --library</code> puts the components in a class library they share. See <a href="/docs/class-library">Class Library</a>.
+    </p>
+    <p>
         A standalone WebAssembly app has no server to run the watcher, so <code>init</code> leaves it out and links <code>app.css</code> in <code>wwwroot/index.html</code>.
         The CSS is recompiled on each build.
     </p>
@@ -72,9 +78,8 @@
         Interactive Auto runs a page on the server the first time, while the WebAssembly runtime downloads, and in the browser once
         it&apos;s cached, usually from the next full page load. Nothing changes in how you use the components. To set up an Auto app:
     </p>
-    <CliCommandRaw Command="dotnet new blazor -n MyApp --interactivity Auto" />
-    <CliCommand Args="init" />
-    <p>Run <code>init</code> in the <code>MyApp</code> folder the template made. Then keep these in mind:</p>
+    <CliCommand Args="init --name MyApp --template auto" />
+    <p>Every page is then interactive. For an app whose pages choose, create it with <code>dotnet new blazor -n MyApp --interactivity Auto</code> and run <code>init</code> in its folder. Then keep these in mind:</p>
     <ul>
         <li>
             <strong>Components that use Blazix go in the <code>.Client</code> project</strong>, where <code>add</code> puts the components.
@@ -127,6 +132,10 @@
     private const string PageCode = """
         @page "/"
 
-        <Button>Click me</Button>
+        <Card>
+            <CardContent>
+                <Button>Click me</Button>
+            </CardContent>
+        </Card>
         """;
 }

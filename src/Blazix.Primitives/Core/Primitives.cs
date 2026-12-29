@@ -98,13 +98,37 @@ public sealed class OpenChangeEventArgs(bool open, OpenChangeReason reason) : Ev
     public void Cancel() => Canceled = true;
 }
 
+/// <summary>Why a value changed.</summary>
+public enum ValueChangeReason
+{
+    None,
+    TriggerPress,
+    TriggerHover,
+    ItemPress,
+    InputChange,
+    InputClear,
+    InputBlur,
+    InputPaste,
+    ClearPress,
+    ChipRemovePress,
+    EscapeKey,
+    IncrementPress,
+    DecrementPress,
+    Keyboard,
+    Drag,
+    Swipe,
+
+    /// <summary>The popup closed, which puts the value back to where it starts.</summary>
+    Close,
+}
+
 /// <summary>Passed to <c>OnValueChange</c> callbacks before a value changes. <see cref="Cancel"/> keeps the old value.</summary>
-public sealed class ValueChangeEventArgs<T>(T value, string reason) : EventArgs
+public sealed class ValueChangeEventArgs<T>(T value, ValueChangeReason reason) : EventArgs
 {
     public T Value { get; } = value;
 
-    /// <summary>What caused it, e.g. "trigger-press", "item-press", "keyboard", "drag", "input-change".</summary>
-    public string Reason { get; } = reason;
+    /// <summary>What caused it.</summary>
+    public ValueChangeReason Reason { get; } = reason;
 
     public bool Canceled { get; private set; }
 

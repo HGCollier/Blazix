@@ -27,6 +27,9 @@
         "registry:page",
         "registry:file",
         "registry:theme",
+        "registry:style",
+        "registry:base",
+        "registry:font",
         "registry:item"
       ]
     },
@@ -140,6 +143,87 @@
         "dark": {
           "type": "object",
           "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "description": "The settings of a registry:base, which init writes into a new project's blazix.json.",
+      "additionalProperties": false,
+      "properties": {
+        "style": {
+          "type": "string",
+          "enum": ["nova", "vega", "maia", "lyra", "mira", "luma", "rhea", "sera"]
+        },
+        "iconLibrary": {
+          "type": "string",
+          "enum": ["lucide", "tabler", "hugeicons", "phosphor", "remixicon", "fontawesome"]
+        },
+        "baseColor": {
+          "type": "string",
+          "enum": ["neutral", "stone", "zinc", "mauve", "olive", "mist", "taupe"]
+        },
+        "menuColor": {
+          "type": "string",
+          "enum": ["default", "inverted", "default-translucent", "inverted-translucent"]
+        },
+        "menuAccent": {
+          "type": "string",
+          "enum": ["subtle", "bold"]
+        },
+        "rtl": {
+          "type": "boolean"
+        }
+      }
+    },
+    "font": {
+      "type": "object",
+      "description": "The font of a registry:font.",
+      "required": [
+        "family",
+        "variable"
+      ],
+      "properties": {
+        "family": {
+          "type": "string",
+          "description": "The font, as CSS names it: 'Lora Variable', serif."
+        },
+        "variable": {
+          "type": "string",
+          "description": "The Tailwind font it sets: --font-sans, --font-serif or --font-mono for the app's text, --font-heading for the components' titles, or a --font- name of your own.",
+          "pattern": "^--font-[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "dependency": {
+          "type": "string",
+          "description": "The Fontsource package, @fontsource-variable/lora or @fontsource/poppins@5.2.8. The default is @fontsource-variable/ and the item's name without font-.",
+          "pattern": "^@fontsource(-variable)?/[a-z0-9]+(-[a-z0-9]+)*(@[0-9]+\\.[0-9]+\\.[0-9]+)?$"
+        },
+        "selector": {
+          "type": "string",
+          "description": "The elements that get the font. The default is html for --font-sans, --font-serif and --font-mono, and none for others."
+        },
+        "weight": {
+          "type": "array",
+          "description": "The weights to copy, for a font that isn't variable. The default is 400.",
+          "items": {
+            "type": "string",
+            "pattern": "^[1-9]00$"
+          }
+        },
+        "provider": {
+          "type": "string",
+          "description": "For shadcn's CLI. Blazix ignores it."
+        },
+        "import": {
+          "type": "string",
+          "description": "For shadcn's CLI. Blazix ignores it."
+        },
+        "subsets": {
+          "type": "array",
+          "description": "For shadcn's CLI. Blazix ignores it: every subset is copied.",
+          "items": {
             "type": "string"
           }
         }

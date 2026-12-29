@@ -6,7 +6,7 @@
 
 <Tabs Value="outline" Class="w-full flex-col justify-start gap-6">
     <div class="flex items-center justify-between px-4 lg:px-6">
-        <Label for="view-selector" Class="sr-only">
+        <Label HtmlFor="view-selector" Class="sr-only">
             View
         </Label>
         <Select Value="outline" Items="Views">
@@ -151,7 +151,7 @@
                                 {
                                     <TableCell>
                                         <form @onsubmit="@(() => SaveAsync(item))" @onsubmit:preventDefault>
-                                            <Label for="@($"{item.Id}-target")" Class="sr-only">
+                                            <Label HtmlFor="@($"{item.Id}-target")" Class="sr-only">
                                                 Target
                                             </Label>
                                             <Input Class="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
@@ -163,7 +163,7 @@
                                 {
                                     <TableCell>
                                         <form @onsubmit="@(() => SaveAsync(item))" @onsubmit:preventDefault>
-                                            <Label for="@($"{item.Id}-limit")" Class="sr-only">
+                                            <Label HtmlFor="@($"{item.Id}-limit")" Class="sr-only">
                                                 Limit
                                             </Label>
                                             <Input Class="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
@@ -180,7 +180,7 @@
                                         }
                                         else
                                         {
-                                            <Label for="@($"{item.Id}-reviewer")" Class="sr-only">
+                                            <Label HtmlFor="@($"{item.Id}-reviewer")" Class="sr-only">
                                                 Reviewer
                                             </Label>
                                             <Select Items="Reviewers">
@@ -240,7 +240,7 @@
             </div>
             <div class="flex w-full items-center gap-8 lg:w-fit">
                 <div class="hidden items-center gap-2 lg:flex">
-                    <Label for="rows-per-page" Class="text-sm font-medium">
+                    <Label HtmlFor="rows-per-page" Class="text-sm font-medium">
                         Rows per page
                     </Label>
                     <Select Value="@_pageSize.ToString(CultureInfo.InvariantCulture)" ValueChanged="SetPageSize" Items="PageSizes">
@@ -341,18 +341,25 @@
         {
             return;
         }
-        // The row dragging is dnd-kit's sortable list, ported to sortable.js.
-        _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/sortable.js");
-        if (_disposed)
+        try
         {
-            await DisposeJsAsync();
-            return;
+            // The row dragging is dnd-kit's sortable list, ported to sortable.js.
+            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/sortable.js");
+            if (_disposed)
+            {
+                await DisposeJsAsync();
+                return;
+            }
+            _interop = DotNetObjectReference.Create(this);
+            _sortable = await _module.InvokeAsync<IJSObjectReference>("create", _bodyId, _describedById, _interop);
+            if (_disposed)
+            {
+                await DisposeJsAsync();
+            }
         }
-        _interop = DotNetObjectReference.Create(this);
-        _sortable = await _module.InvokeAsync<IJSObjectReference>("create", _bodyId, _describedById, _interop);
-        if (_disposed)
+        catch (JSDisconnectedException)
         {
-            await DisposeJsAsync();
+            // The circuit is gone, and the page with it.
         }
     }
 

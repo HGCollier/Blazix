@@ -39,8 +39,10 @@ internal static partial class Fonts
     /// Downloads the font's package and takes what the app serves from it: the font files its index.css (the variable
     /// font at normal style, every subset, as importing the package gives you) uses, as WOFF2 only, and the license.
     /// <paramref name="importedBy"/> says in the CSS's header comment what imports it.
+    /// <paramref name="assetPath"/> is where the browser finds the project's wwwroot (<see cref="Project.AssetPath"/>).
+    /// With <paramref name="weights"/>, a font that isn't variable comes in those rather than index.css's 400.
     /// </summary>
-    public static Files Download(Font font, HttpClient http, string importedBy)
+    public static Files Download(Font font, HttpClient http, string importedBy, string assetPath, params string[] weights)
     {
         var url = $"https://registry.npmjs.org/{font.Package}/-/{font.Package[(font.Package.IndexOf('/') + 1)..]}-{font.Version}.tgz";
         byte[] tarball;
@@ -78,12 +80,12 @@ internal static partial class Fonts
             }
         }
 
-        if (!entries.TryGetValue("package/index.css", out var index))
-        {
-            throw new CliException($"the {font.Title} font's package ({font.Package} {font.Version}) has no index.css");
-        }
+        string[] sheets = weights.Length == 0 || font.Package.StartsWith("@fontsource-variable/", StringComparison.Ordinal) ? ["index.css"] : [.. weights.Select(w => w + ".css")];
+        var index = string.Join("\n", sheets.Select(sheet => entries.TryGetValue("package/" + sheet, out var bytes)
+            ? Encoding.UTF8.GetString(bytes)
+            : throw new CliException($"the {font.Title} font's package ({font.Package} {font.Version}) has no {sheet}")));
         var assets = new Dictionary<string, byte[]>();
-        var css = WoffFallback.Replace(Encoding.UTF8.GetString(index), "");
+        var css = WoffFallback.Replace(index, "");
         css = FileUrl.Replace(css, m =>
         {
             var file = m.Groups["file"].Value;
@@ -92,15 +94,15 @@ internal static partial class Fonts
                 throw new CliException($"the {font.Title} font's package ({font.Package} {font.Version}) has no files/{file}");
             }
             assets[$"wwwroot/fonts/{font.Name}/{file}"] = bytes;
-            // Relative to wwwroot/app.css, which Tailwind compiles this into: it leaves url()s as they are.
-            return $"url(fonts/{font.Name}/{file})";
+            // Relative to the app's wwwroot/app.css, which Tailwind compiles this into: it leaves url()s as they are.
+            return $"url({assetPath}fonts/{font.Name}/{file})";
         });
         if (entries.TryGetValue("package/LICENSE", out var license))
         {
             assets[$"wwwroot/fonts/{font.Name}/LICENSE"] = license;
         }
         // Written with \n whatever this file's line endings are, as the package's CSS is.
-        var header = $"/*\n  {font.Title}: the @font-face rules of {font.Package} {font.Version} (index.css), with its WOFF2 files and license\n"
+        var header = $"/*\n  {font.Title}: the @font-face rules of {font.Package} {font.Version} ({string.Join(", ", sheets)}), with its WOFF2 files and license\n"
             + $"  in wwwroot/fonts/{font.Name} ({font.License}). Written by blazix; {importedBy}.\n*/\n\n";
         return new Files(header + css.TrimStart(), assets);
     }

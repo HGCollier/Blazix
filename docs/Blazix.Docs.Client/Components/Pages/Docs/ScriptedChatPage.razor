@@ -1,0 +1,194 @@
+@page "/docs/helpers/scripted-chat"
+
+<DocsPage Title="Scripted Chat" Description="Script a conversation and stream it into your chat interface, without a model.">
+    <p><code>ScriptedChat</code> plays a conversation you write, through <a href="https://learn.microsoft.com/dotnet/ai/microsoft-extensions-ai">Microsoft.Extensions.AI</a>. Replies stream a word at a time, tools run and ask for approval, and replies fail when you say so. There&apos;s no model, network call or API key.</p>
+    <p>Use it to build a chat page before you have a model, for demos that go the same way every time, and in tests.</p>
+    <ComponentPreview Name="tool-approval" />
+
+    <DocsHeading Title="Installation" />
+    <CliCommandRaw Command="@DocsConfig.AddPackage("Blazix.Helpers")" />
+
+    <DocsHeading Title="Usage" />
+    <p>Chain the messages in order. <code>User</code> is a message from the person, and <code>Assistant</code> the reply to it.</p>
+    <CodeFigure Code="@ScriptCode" Language="csharp" />
+    <p>Play it with a <code>ChatSession</code>, which keeps the conversation and streams each reply into it. <code>SendAsync</code> sends the script&apos;s next message, and calls you back after each update to render.</p>
+    <CodeFigure Code="@SessionCode" LineNumbers="true" />
+    <p>To render reasoning, tool calls and the rest, copy a pattern from <a href="/docs/ai-elements">AI Elements</a>. Their examples all play a <code>ScriptedChat</code>.</p>
+
+    <DocsHeading Title="Writing a reply" />
+    <p>Pass <code>Assistant</code> a function to write more than text. The contents stream in the order you add them.</p>
+    <CodeFigure Code="@WriterCode" Language="csharp" LineNumbers="true" />
+    <DocsTable>
+        <table>
+            <thead><tr><th>Method</th><th>What it streams</th></tr></thead>
+            <tbody>
+                <tr><td><code>Text</code></td><td>Text, a word at a time.</td></tr>
+                <tr><td><code>Reasoning</code></td><td>The model&apos;s thinking, a word at a time, as <code>TextReasoningContent</code>.</td></tr>
+                <tr><td><code>Tool</code></td><td>A call to a tool, then its result once the tool has done its work.</td></tr>
+                <tr><td><code>Source</code></td><td>A link the reply cites, as a <code>CitationAnnotation</code>.</td></tr>
+                <tr><td><code>Content</code></td><td>Any other <code>AIContent</code>, such as a file, or one of your own types.</td></tr>
+                <tr><td><code>Sleep</code></td><td>Nothing, for a number of milliseconds.</td></tr>
+                <tr><td><code>Error</code></td><td>Nothing more: the reply fails here.</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+
+    <DocsHeading Level="3" Title="Tools" />
+    <p><code>Tool</code> returns the call. Chain what the tool does: <code>Sleep</code> while it works, <code>Progress</code> to report how far it has got (read it from <code>ChatSession.Progress</code>, by the call&apos;s id), and <code>Output</code> or <code>Error</code> to end it.</p>
+    <CodeFigure Code="@ToolCode" Language="csharp" />
+
+    <DocsHeading Level="3" Title="Approvals" />
+    <p>With <code>needsApproval</code>, the reply stops at a <code>ToolApprovalRequestContent</code> and waits. Add a second <code>Assistant</code> for what comes after the person answers.</p>
+    <CodeFigure Code="@ApprovalCode" Language="csharp" LineNumbers="true" />
+    <p>Send the answer with <code>RespondAsync</code>:</p>
+    <CodeFigure Code="@RespondCode" Language="csharp" />
+
+    <DocsHeading Level="3" Title="Errors" />
+    <p><code>Error</code> on the script fails a whole reply. On the writer, it fails partway, and what streamed before stays. The session&apos;s <code>Status</code> becomes <code>ChatStatus.Error</code>, with the exception in <code>Error</code>.</p>
+    <CodeFigure Code="@ErrorCode" Language="csharp" />
+
+    <DocsHeading Title="Timing" />
+    <p>Words stream 50 ms apart. Change that for the whole chat with <code>delayMs</code>, or for one text with its own. <code>Sleep</code> on the script waits before the next reply starts, while <code>Status</code> is <code>Submitted</code>.</p>
+    <CodeFigure Code="@TimingCode" Language="csharp" />
+
+    <DocsHeading Title="Starting partway" />
+    <p><code>initialTurns</code> starts the session with messages already there. Each <code>User</code> and each <code>Assistant</code> is a turn.</p>
+    <CodeFigure Code="@InitialCode" Language="csharp" />
+    <p>To go on from a conversation you saved, pass its messages to the script:</p>
+    <CodeFigure Code="@ExistingCode" Language="csharp" />
+
+    <DocsHeading Title="Past the end" />
+    <p>Once the script runs out, <code>NextMessage</code> is <code>null</code>. A message the person types themselves gets the <code>fallback</code> reply, or an empty one without it.</p>
+    <CodeFigure Code="@FallbackCode" Language="csharp" />
+
+    <DocsHeading Title="Switching to a real model" />
+    <p>Give <code>ChatSession</code> your own <code>IChatClient</code>. The page doesn&apos;t change, except that there&apos;s no <code>NextMessage</code>: send what the person typed.</p>
+    <CodeFigure Code="@ModelCode" Language="csharp" LineNumbers="true" />
+
+    <DocsHeading Title="In tests" />
+    <p><code>Client</code> gives you the script as an <code>IChatClient</code>, to register in place of the real one. With <code>delayMs: 0</code> and no <code>Sleep</code>s, replies arrive at once.</p>
+    <CodeFigure Code="@TestCode" Language="csharp" LineNumbers="true" />
+    <p>It picks the reply by how many messages the person has sent, not by what they say, so send the script&apos;s messages in order.</p>
+</DocsPage>
+
+@code {
+    private const string ScriptCode = """
+        using Blazix.Helpers;
+
+        var chat = new ScriptedChat()
+            .User("What's the weather in Paris?")
+            .Assistant("It's 21 °C and sunny.")
+            .User("And tomorrow?")
+            .Assistant("Rain in the morning, then clear.");
+        """;
+
+    private const string SessionCode = """
+        @using Blazix.Helpers
+        @implements IDisposable
+
+        @foreach (var turn in _chat.Turns)
+        {
+            <p>@turn.Request.Text</p>
+            <p>@turn.Text</p>
+        }
+        <Button Disabled="@(_chat.IsBusy || _chat.NextMessage is null)" @onclick="SendAsync">Send</Button>
+
+        @code {
+            private static readonly ScriptedChat Script = new ScriptedChat()
+                .User("What's the weather in Paris?")
+                .Assistant("It's 21 °C and sunny.");
+
+            private readonly ChatSession _chat = new(Script);
+
+            private Task SendAsync() => _chat.SendAsync(() => InvokeAsync(StateHasChanged));
+
+            public void Dispose() => _chat.Dispose();
+        }
+        """;
+
+    private const string WriterCode = """
+        chat.Assistant(writer =>
+        {
+            writer.Reasoning("They want the forecast, so I should look it up.");
+            writer.Tool("getWeather", new() { ["city"] = "Paris" }).Output(new { temperature = 21 });
+            writer.Text("It's 21 °C and sunny.");
+            writer.Source("https://example.com/paris", "Paris forecast");
+        });
+        """;
+
+    private const string ToolCode = """
+        writer.Tool("runTests").Sleep(400).Progress("12 of 40").Sleep(400).Output(new { passed = 40 });
+        writer.Tool("deploy").Sleep(800).Error("The server didn't answer.");
+        """;
+
+    private const string ApprovalCode = """
+        new ScriptedChat()
+            .User("Clean up the build folder.")
+            .Assistant(writer =>
+            {
+                writer.Tool("runCommand", new() { ["command"] = "rm -rf dist" }, needsApproval: true).Output(new { exitCode = 0 });
+            })
+            .Assistant((writer, approved) =>
+            {
+                writer.Text(approved ? "Removed the dist folder." : "Okay, I left it in place.");
+            });
+        """;
+
+    private const string RespondCode = """
+        await _chat.RespondAsync(request.CreateResponse(approved: true), () => InvokeAsync(StateHasChanged));
+        """;
+
+    private const string ErrorCode = """
+        new ScriptedChat()
+            .User("Load the report.")
+            .Error("The model is overloaded.")
+            .User("Try again.")
+            .Assistant(writer => writer.Text("Here's the first ").Error("The connection dropped."));
+        """;
+
+    private const string TimingCode = """
+        var chat = new ScriptedChat()
+            .User("Hi")
+            .Sleep(1000)
+            .Assistant(writer => writer.Text("Slowly, ", delayMs: 200).Text("then all at once.", delayMs: 0));
+
+        var session = new ChatSession(chat, delayMs: 20);
+        """;
+
+    private const string InitialCode = """
+        // The first question and its reply.
+        var session = new ChatSession(chat, initialTurns: 2);
+        """;
+
+    private const string ExistingCode = """
+        var chat = new ScriptedChat(savedMessages)
+            .User("What should we do next?")
+            .Assistant("Turn the open questions into a checklist.");
+        """;
+
+    private const string FallbackCode = """
+        var session = new ChatSession(chat, fallback: "That's the end of the demo.");
+        await session.SendAsync(new ChatMessage(ChatRole.User, _input), () => InvokeAsync(StateHasChanged));
+        """;
+
+    private const string ModelCode = """
+        @inject IChatClient ChatClient
+
+        @code {
+            private ChatSession _chat = null!;
+
+            protected override void OnInitialized() => _chat = new ChatSession(ChatClient);
+
+            private Task SendAsync() =>
+                _chat.SendAsync(new ChatMessage(ChatRole.User, _input), () => InvokeAsync(StateHasChanged));
+        }
+        """;
+
+    private const string TestCode = """
+        var chat = new ScriptedChat()
+            .User("Hi")
+            .Assistant("Hello!");
+
+        services.AddSingleton<IChatClient>(chat.Client(delayMs: 0));
+        """;
+}

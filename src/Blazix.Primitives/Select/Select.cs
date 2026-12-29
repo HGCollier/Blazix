@@ -216,13 +216,13 @@ public class SelectRoot() : PopupRootBase("select")
             var option = options[(current + step + options.Count) % options.Count];
             if (option.Item2.StartsWith(key, StringComparison.CurrentCultureIgnoreCase))
             {
-                return SelectAsync(option.Item1, "keyboard");
+                return SelectAsync(option.Item1, ValueChangeReason.Keyboard);
             }
         }
         return Task.CompletedTask;
     }
 
-    internal async Task SelectAsync(string value, string reason = "item-press")
+    internal async Task SelectAsync(string value, ValueChangeReason reason = ValueChangeReason.ItemPress)
     {
         if (IsDisabled || ReadOnly)
         {

@@ -1,7 +1,7 @@
 @page "/docs/ai-elements"
 
 <DocsPage Title="AI Elements" Description="Patterns for agentic interfaces, built from Blazix components.">
-    <p>AI Elements are patterns for building agentic interfaces. Each one is a composition of Blazix components that you copy into your project. There is no package to install. The code is yours.</p>
+    <p>AI Elements are patterns for building agentic interfaces. Each one is a composition of Blazix components that you copy into your project. The code is yours.</p>
     <p>A <a href="/docs/ai-elements/chat">Chat</a> is a list of <a href="/docs/ai-elements/message">Message</a> turns inside a <a href="/docs/components/message-scroller">Message Scroller</a>. The steps an agent takes inside a turn, like <a href="/docs/ai-elements/reasoning">Reasoning</a>, <a href="/docs/ai-elements/tool">Tool</a> and <a href="/docs/ai-elements/plan">Plan</a>, are built on <a href="/docs/components/trace">Trace</a>, so every step has the same shape.</p>
     <p>The patterns render the messages of <a href="https://learn.microsoft.com/dotnet/ai/microsoft-extensions-ai">Microsoft.Extensions.AI</a>. Each page has a section on the contents it renders. See <a href="#microsoft-extensions-ai">Microsoft.Extensions.AI</a> below.</p>
     <DocsHeading Title="Patterns" />
@@ -19,7 +19,8 @@
     <p>An <code>IChatClient</code> streams a reply as <code>ChatResponseUpdate</code>s. Keep the conversation in a list of <code>ChatMessage</code>s, show the updates as they arrive, and add the reply's messages to the list once it ends:</p>
     <CodeFigure Code="@StreamingCode" LineNumbers="true" />
     <p><code>ToChatResponse</code> joins the updates into messages: text and reasoning that stream without a break become one content each. A reply that calls a tool is several messages. The call is in the assistant's message, its result comes back in a <code>ChatRole.Tool</code> message, and the model answers it in a new assistant message.</p>
-    <p>The examples on these pages stream from a scripted model, through the same <code>FunctionInvokingChatClient</code> that calls your tools. Their messages are the ones a real model's reply would have.</p>
+    <p>The examples on these pages stream from a <a href="/docs/helpers/scripted-chat">scripted chat</a>, through the same <code>FunctionInvokingChatClient</code> that calls your tools. Their messages are the ones a real model's reply would have. To run an example as it is, add its package:</p>
+    <CliCommandRaw Command="@DocsConfig.AddPackage("Blazix.Helpers")" />
     <DocsHeading Title="Get Started" />
     <Steps>
         <Step>Add the components</Step>

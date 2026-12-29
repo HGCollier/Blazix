@@ -32,8 +32,13 @@ Built with .NET, Tailwind CSS and JavaScript modules for browser behavior, with 
 
 **Styled components.** Copy them into your project as source you own:
 
+> [!NOTE]
+> 1.0 is a release candidate. To try it, write `Blazix.Cli@1.0.0-rc.1` for `Blazix.Cli` below, and add
+> `--version 1.0.0-rc.1` to `dotnet add package`. Without a version, NuGet installs 0.13.0, which doesn't have
+> `init --name` or `mcp`.
+
 ```bash
-dnx Blazix.Cli init
+dnx Blazix.Cli init                  # in your app's folder, or init --name MyApp for a new app
 dnx Blazix.Cli add dropdown-menu
 ```
 
@@ -47,6 +52,12 @@ dotnet add package Blazix.Primitives
 
 ```bash
 dotnet add package Blazix.Charts
+```
+
+**Scripted chats.** Build, demo and test chat interfaces without a model. See [Scripted Chat](https://blazix-ui.com/docs/helpers/scripted-chat):
+
+```bash
+dotnet add package Blazix.Helpers
 ```
 
 **Icons.** The components draw their icons with the `Icon` component. `dnx Blazix.Cli add` installs the package of the icon set
@@ -67,6 +78,13 @@ npx skills add HGCollier/Blazix
 ```
 
 That's the one step that uses Node.js. Without it, copy [`skills/blazix`](skills/blazix) into your agent's skills folder.
+
+**MCP server.** Let your AI tool search the components and add them for you (Claude Code, Cursor, VS Code, Codex, OpenCode).
+See [MCP Server](https://blazix-ui.com/docs/mcp):
+
+```bash
+dnx Blazix.Cli mcp init
+```
 
 ## Accessibility
 

@@ -4,8 +4,9 @@ using System.Text.RegularExpressions;
 namespace Blazix.Docs.Components.Changelog;
 
 /// <summary>A release's notes: a file in Changelog/, named after its version, which the GitHub release has too.</summary>
+/// <param name="Version">As NuGet has it: "0.10.0", or "1.0.0-rc.1" for a prerelease.</param>
 /// <param name="Text">The notes, as Markdown, with the pull requests and issues they name linked.</param>
-public sealed partial record Release(Version Version, string Name, DateOnly Date, string Description, string Text)
+public sealed partial record Release(string Version, string Name, DateOnly Date, string Description, string Text)
 {
     private const string ResourceFolder = "changelog/";
 
@@ -15,7 +16,11 @@ public sealed partial record Release(Version Version, string Name, DateOnly Date
         .. typeof(Release).Assembly.GetManifestResourceNames()
             .Where(name => name.StartsWith(ResourceFolder, StringComparison.Ordinal))
             .Select(Read)
-            .OrderByDescending(release => release.Version),
+            .OrderByDescending(release => Core(release.Version))
+            // A version comes after its own prereleases, and rc.10 after rc.9.
+            .ThenBy(release => release.Version.Contains('-'))
+            .ThenByDescending(release => release.Date)
+            .ThenByDescending(release => PrereleaseNumber(release.Version)),
     ];
 
     /// <summary>The version and what it's about: "0.10.0 - Blocks".</summary>
@@ -31,6 +36,11 @@ public sealed partial record Release(Version Version, string Name, DateOnly Date
 
     public static Release? Find(string slug) => All.FirstOrDefault(release => release.Slug == slug);
 
+    private static Version Core(string version) => System.Version.Parse(version.Split('-')[0]);
+
+    private static int PrereleaseNumber(string version) =>
+        int.TryParse(version[(version.LastIndexOf('.') + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
+
     private static Release Read(string resource)
     {
         using var stream = typeof(Release).Assembly.GetManifestResourceStream(resource)!;
@@ -41,7 +51,7 @@ public sealed partial record Release(Version Version, string Name, DateOnly Date
             throw new InvalidOperationException($"{resource} doesn't start with its title, date and description.");
         }
         var date = DateOnly.ParseExact(file.Groups["date"].Value, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var version = Version.Parse(Path.GetFileNameWithoutExtension(resource[ResourceFolder.Length..]));
+        var version = resource[ResourceFolder.Length..^".md".Length];
         return new Release(version, file.Groups["title"].Value, date, file.Groups["description"].Value,
             Reference().Replace(file.Groups["text"].Value, "[$0](https://github.com/HGCollier/Blazix/issues/$1)"));
     }

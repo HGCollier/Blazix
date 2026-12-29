@@ -7,6 +7,7 @@
     <InstallationTabs Name="label" />
     <DocsHeading Title="Usage" />
     <CodeFigure Code="@UsageCode" />
+    <p>On .NET 11, use <code>HtmlFor</code> rather than <code>for</code>. .NET 11 has a <code>Label</code> of its own for forms, and where <code>_Imports.razor</code> imports <code>Microsoft.AspNetCore.Components.Forms</code>, as new apps do, the compiler takes <code>for</code> as its <code>For</code>. <code>FieldLabel</code> takes either.</p>
     <DocsHeading Title="Label in Field" />
     <p>For form fields, use the <a href="/docs/components/field">Field</a> component which includes built-in <code>FieldLabel</code>, <code>FieldDescription</code>, and <code>FieldError</code> components.</p>
     <CodeFigure Code="@LabelInFieldCode" />
@@ -20,7 +21,7 @@
 
 @code {
     private const string UsageCode = """
-        <Label for="email">Your email address</Label>
+        <Label HtmlFor="email">Your email address</Label>
         """;
 
     private const string LabelInFieldCode = """

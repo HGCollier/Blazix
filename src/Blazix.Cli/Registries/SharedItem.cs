@@ -21,15 +21,21 @@ internal sealed record SharedFile(string Path, string Type, string? Target, stri
 /// </summary>
 /// <param name="Namespace">The namespace its code is written in, which add changes to the app's components' namespace.</param>
 /// <param name="Services">Services its components inject, which the app registers in Program.cs.</param>
+/// <param name="Font">A registry:font's font.</param>
+/// <param name="Config">A registry:base's settings for a new project.</param>
 internal sealed partial record SharedItem(string Name, string Type, string? Namespace, string[] Dependencies, string[] RegistryDependencies,
-    string[] Services, SharedFile[] Files, JsonObject? CssVars, JsonObject? Css, Dictionary<string, string> EnvVars, string? Docs)
+    string[] Services, SharedFile[] Files, JsonObject? CssVars, JsonObject? Css, Dictionary<string, string> EnvVars, string? Docs,
+    SharedFont? Font = null, string? Title = null, SharedConfig? Config = null)
 {
     public const string ItemSchema = "https://blazix-ui.com/schema/registry-item.json";
 
     /// <summary>Types whose files have their own place in the app, so they need no target.</summary>
     private static readonly string[] PlacedTypes = ["registry:ui", "registry:component", "registry:block", "registry:lib", "registry:page"];
 
-    private static readonly string[] ItemTypes = [.. PlacedTypes, "registry:file", "registry:theme", "registry:item"];
+    private static readonly string[] ItemTypes = [.. PlacedTypes, "registry:file", "registry:theme", "registry:style", "registry:base", "registry:font", "registry:item"];
+
+    /// <summary>The types an item can have.</summary>
+    public static IReadOnlyList<string> Types => ItemTypes;
 
     private static readonly string[] FileTypes = [.. PlacedTypes, "registry:file", "registry:item"];
 
@@ -40,6 +46,9 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
 
     /// <summary>A registry's JSON. It throws <see cref="JsonException"/> for a key given twice too.</summary>
     public static JsonNode? Parse(string text) => JsonNode.Parse(text, documentOptions: NoDuplicates);
+
+    /// <summary>Whether its cssVars are new values for the variables of the project's theme.</summary>
+    public bool IsTheme => Type is "registry:theme" or "registry:style" or "registry:base";
 
     /// <summary>
     /// Whether it's only files with a target of their own (an .editorconfig, AGENTS.md), which go into any folder: no
@@ -70,7 +79,7 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
         {
             Fail("\"name\" is missing", "Give the item a name: people add it by that.");
         }
-        else if (!ItemName.IsMatch(name))
+        else if (!IsName(name))
         {
             Fail($"\"{name}\" can't be a name", "Use letters, digits, dots, dashes and underscores, with / between folders.");
         }
@@ -104,6 +113,14 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
         var files = ReadFiles(json, name, Fail);
         if (authoring)
         {
+            if (json["font"] is not null && type != "registry:font")
+            {
+                Fail("\"font\" is for a registry:font", "Make the font an item of its own, and list it in registryDependencies.");
+            }
+            if (json["config"] is not null && type != "registry:base")
+            {
+                Fail("\"config\" is for a registry:base", "Make the item a registry:base, or leave it out.");
+            }
             ReportReactFields(json, Fail);
         }
         var env = new Dictionary<string, string>();
@@ -120,9 +137,11 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
         }
         var cssVars = Object(json, "cssVars", Fail);
         var css = Object(json, "css", Fail);
+        var font = type == "registry:font" ? SharedFont.Read(json["font"], name, Fail) : null;
+        var config = type == "registry:base" && Object(json, "config", Fail) is { } settings ? SharedConfig.Read(settings, Fail) : null;
         SharedCss.Check(cssVars, css, Fail);
         var item = new SharedItem(name ?? "", type ?? "", ns, dependencies, Texts(json, "registryDependencies", Fail), Texts(json, "services", fail: null),
-            files, cssVars, css, env, Text(json, "docs", Fail));
+            files, cssVars, css, env, Text(json, "docs", Fail), font, Text(json, "title", Fail), config);
         CheckNamespaces(item, Fail);
         return broken ? null : item;
 
@@ -235,9 +254,11 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
     private static string TypeFix(string? type, string[] allowed) => type switch
     {
         "registry:hook" => "Blazor has no hooks. For a C# class, use registry:lib.",
-        "registry:base" or "registry:style" or "registry:font" => "Blazix doesn't have design systems, styles and fonts from registries yet.",
         _ => $"Use one of {string.Join(", ", allowed)}.",
     };
+
+    /// <summary>Whether an item can have this name.</summary>
+    public static bool IsName(string text) => ItemName.IsMatch(text);
 
     public static string FileName(string path) => path[(path.LastIndexOf('/') + 1)..];
 

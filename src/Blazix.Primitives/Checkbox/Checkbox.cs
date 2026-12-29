@@ -99,7 +99,7 @@ public class CheckboxRoot : CheckableRoot<CheckboxRenderProps>
     protected override async Task ToggleAsync(bool? checkedByInput)
     {
         var next = checkedByInput ?? !(IsChecked && !IsIndeterminate);
-        var args = new ValueChangeEventArgs<bool>(next, "none");
+        var args = new ValueChangeEventArgs<bool>(next, ValueChangeReason.None);
         await OnCheckedChange.InvokeAsync(args);
         if (args.Canceled)
         {

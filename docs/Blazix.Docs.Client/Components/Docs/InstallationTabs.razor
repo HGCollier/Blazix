@@ -29,11 +29,11 @@
                     <Step>Install the following packages:</Step>
                     @if (item.UsesPrimitives)
                     {
-                        <CliCommandRaw Command="dotnet add package Blazix.Primitives" />
+                        <CliCommandRaw Command="@DocsConfig.AddPackage("Blazix.Primitives")" />
                     }
                     @if (UsesIcons(item))
                     {
-                        <CliCommandRaw Command="dotnet add package Blazix.Icons.Lucide" />
+                        <CliCommandRaw Command="@DocsConfig.AddPackage("Blazix.Icons.Lucide")" />
                     }
                     @foreach (var package in item.Packages)
                     {
@@ -93,7 +93,7 @@
 
     /// <summary>The command that adds a package, pinned to the version after its @ (Markdig@1.6.0) when it has one.</summary>
     private static string AddPackage(string package) =>
-        package.Split('@') is [var id, var version] ? $"dotnet add package {id} --version {version}" : $"dotnet add package {package}";
+        package.Split('@') is [var id, var version] ? $"dotnet add package {id} --version {version}" : DocsConfig.AddPackage(package);
 
     /// <summary>Whether the item's copies draw icons, which the Lucide package (the default set's) provides.</summary>
     private static bool UsesIcons(RegistryItem item) =>

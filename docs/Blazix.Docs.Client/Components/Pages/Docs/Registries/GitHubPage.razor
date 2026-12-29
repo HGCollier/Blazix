@@ -1,7 +1,7 @@
 @page "/docs/registry/github"
 
 <DocsPage Title="GitHub Registries" Description="Use a GitHub repository as a registry.">
-    <p>Any public GitHub repository can be a registry. Add a <code>registry.json</code> to its root, and people can add its items. There&apos;s nothing to build or host: the CLI reads the source files from the repository.</p>
+    <p>Any GitHub repository can be a registry, public or <a href="#private-repositories">private</a>. Add a <code>registry.json</code> to its root, and people can add its items. There&apos;s nothing to build or host: the CLI reads the source files from the repository.</p>
     <CliCommand Args="add <owner>/<repo>/<item>" />
 
     <DocsHeading Title="Add registry.json" />
@@ -26,9 +26,15 @@
     <p>In <code>registryDependencies</code>, a plain name such as <code>button</code> always means Blazix&apos;s. For an item of the same repository, give its whole address. It doesn&apos;t take the version of the item that needs it, so pin it too if that matters.</p>
     <CodeFigure Code="@DependencyCode" Language="json" Title="registry.json" />
 
+    <DocsHeading Title="Private repositories" />
+    <p>If you can read a repository, you can add from it. Sign in once with the <a href="https://cli.github.com">GitHub CLI</a>, and use the same addresses:</p>
+    <CodeFigure Code="gh auth login" Language="bash" />
+    <p>Where there&apos;s no <code>gh</code>, as in CI, set <code>GH_TOKEN</code> or <code>GITHUB_TOKEN</code> to a token. A fine-grained token for that repository, with read-only access to its contents, is enough. A token that&apos;s set is used instead of <code>gh</code>.</p>
+    <p>The CLI tries a repository without a key first, and uses yours only when it isn&apos;t public. It sends a token to <code>api.github.com</code> alone. With <code>gh</code>, it never sees the token. GitHub gives the same answer for a private repository you can&apos;t read as for one that doesn&apos;t exist, so the CLI can&apos;t tell you which it is.</p>
+
     <DocsHeading Title="Limits" />
     <ul>
-        <li>The repository has to be public, and on <code>github.com</code>.</li>
+        <li>The repository has to be on <code>github.com</code>, not GitHub Enterprise Server.</li>
         <li>Each file has to be a text file of 5 MB or less.</li>
         <li>GitHub limits how often you can ask it for a branch&apos;s latest commit. Past the limit, the CLI still reads the files, from the branch itself.</li>
     </ul>

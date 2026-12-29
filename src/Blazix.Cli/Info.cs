@@ -15,7 +15,7 @@ internal static partial class Commands
     private const string DocsSite = "https://blazix-ui.com";
 
     // An agent reads the output as text: apostrophes and angle brackets stay as they are, not \u0027 and \u003C.
-    private static readonly JsonSerializerOptions InfoJson = new()
+    internal static readonly JsonSerializerOptions InfoJson = new()
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -31,6 +31,7 @@ internal static partial class Commands
         ("installation", "/docs/installation", "Set up a new or existing Blazor app"),
         ("cli", "/docs/cli", "The CLI's commands and options"),
         ("blazix-json", "/docs/blazix-json", "The project's configuration file"),
+        ("class-library", "/docs/class-library", "Sharing components between apps with a Razor class library"),
         ("theming", "/docs/theming", "Theme tokens (CSS variables), radius, adding tokens, contrast"),
         ("dark-mode", "/docs/dark-mode", "The .dark class, without a flash on load, and a toggle"),
         ("icons", "/docs/icons", "Icon libraries, <Icon>, labels, migrate icons"),
@@ -39,11 +40,17 @@ internal static partial class Commands
         ("forms", "/docs/forms", "Forms with EditForm and Field"),
         ("data-annotations", "/docs/forms/data-annotations", "Forms validated with data annotations"),
         ("fluent-validation", "/docs/forms/fluent-validation", "Forms validated with FluentValidation"),
+        ("scripted-chat", "/docs/helpers/scripted-chat", "Blazix.Helpers: script a conversation to build, demo and test a chat without a model"),
         ("scroll-fade", "/docs/utils/scroll-fade", "The scroll-fade utility"),
         ("shimmer", "/docs/utils/shimmer", "The shimmer utility"),
         ("skills", "/docs/skills", "The Blazix skill for AI coding agents"),
+        ("mcp", "/docs/mcp", "The MCP server, which lets AI tools find and add components"),
         ("registry", "/docs/registry", "Registries: adding from other people's, and running your own"),
         ("registry/getting-started", "/docs/registry/getting-started", "Building a registry of your own"),
+        ("registry/namespaces", "/docs/registry/namespaces", "Names for registries: @acme/button"),
+        ("registry/directory", "/docs/registry/directory", "The public list of registries"),
+        ("registry/authentication", "/docs/registry/authentication", "Private registries, and the keys to them"),
+        ("registry/dynamic-search", "/docs/registry/dynamic-search", "Searching a large registry on its server"),
         ("registry/github", "/docs/registry/github", "A GitHub repository as a registry"),
         ("registry/examples", "/docs/registry/examples", "Registry items to start from"),
         ("registry/registry-json", "/docs/registry/registry-json", "registry.json's fields"),
@@ -118,23 +125,27 @@ internal static partial class Commands
         return 0;
     }
 
-    private static JsonObject ProjectInfo(Options options, string version)
+    internal static JsonObject ProjectInfo(Options options, string version)
     {
-        var project = ComponentsProject(options);
-        var (_, styles) = Layout(project);
+        var workspace = Workspace.Of(ComponentsProject(options));
+        var (components, styles, project, server) = workspace;
         // The server project: the styles project of a Web App, or none for a standalone WebAssembly app.
-        var host = styles != project ? styles : null;
-        var configPath = Path.Combine(project.Directory, ConfigFile);
-        var config = File.Exists(configPath) ? JsonNode.Parse(File.ReadAllText(configPath)) as JsonObject : null;
+        var host = server != project ? server : null;
+        var config = components.ReadConfig();
 
         var dir = (string?)config?["componentsDir"] ?? "Components/UI";
         var iconLibrary = Icons.Library((string?)config?["iconLibrary"]);
         var iconSet = RegistryIcons.Sets[iconLibrary];
         var standalone = project.IsWebAssembly && host is null;
-        var server = host ?? project;
 
         var programs = new[] { project, host }.OfType<Project>().Select(p => p.ProgramFile).OfType<string>().Distinct().ToList();
         var programText = string.Concat(programs.Select(File.ReadAllText));
+
+        var framework = standalone ? "blazor-webassembly" : "blazor-web-app";
+        if (workspace.IsLibraryAlone)
+        {
+            framework = "class-library";
+        }
 
         return new JsonObject
         {
@@ -147,7 +158,9 @@ internal static partial class Commands
                 ["rootNamespace"] = project.RootNamespace,
             },
             ["host"] = host is null ? null : new JsonObject { ["name"] = host.Name, ["path"] = host.FilePath },
-            ["framework"] = standalone ? "blazor-webassembly" : "blazor-web-app",
+            // The class library with the components and the theme, when apps share one: project is then the app.
+            ["library"] = !workspace.IsShared ? null : new JsonObject { ["name"] = components.Name, ["path"] = components.FilePath },
+            ["framework"] = framework,
             ["interactivity"] = new JsonObject
             {
                 ["server"] = !standalone && programText.Contains("AddInteractiveServerComponents", StringComparison.Ordinal),
@@ -172,13 +185,16 @@ internal static partial class Commands
                 ["namespace"] = iconSet.Namespace,
                 ["className"] = iconSet.ClassName,
             },
-            ["installed"] = config?["installed"]?.DeepClone() ?? new JsonObject(),
+            // Their URLs alone: a header could hold a key, and an agent reads this.
+            ["registries"] = new JsonObject((config?["registries"] as JsonObject ?? []).Select(entry =>
+                KeyValuePair.Create(entry.Key, (entry.Value is JsonObject registry ? registry["url"] : entry.Value)?.DeepClone()))),
+            ["installed"] = Installed(workspace),
             ["resolvedPaths"] = new JsonObject
             {
-                ["blazixJson"] = configPath,
-                ["components"] = Path.GetFullPath(Path.Combine(project.Directory, dir)),
+                ["blazixJson"] = components.FullPath(ConfigFile),
+                ["components"] = components.FullPath(dir),
                 ["imports"] = project.ImportsFile,
-                ["appCss"] = Path.Combine(styles.Directory, "Styles", "app.css"),
+                ["appCss"] = Path.Combine(server.Directory, "Styles", "app.css"),
                 ["themeCss"] = Path.Combine(styles.Directory, "Styles", "theme.css"),
                 ["programs"] = new JsonArray([.. programs.Select(p => (JsonNode)p)]),
             },
@@ -219,12 +235,22 @@ internal static partial class Commands
         {
             Console.WriteLine($"  Host          {host["name"]}, which serves the CSS and runs Tailwind");
         }
-        Console.WriteLine($"  Framework     {((string)info["framework"]! == "blazor-webassembly" ? "Blazor WebAssembly (standalone)" : "Blazor Web App")}");
+        if (info["library"] is { } library)
+        {
+            Console.WriteLine($"  Library       {library["name"]}, which has the components and the theme ({library["path"]})");
+        }
+        var framework = (string)info["framework"]! switch
+        {
+            "blazor-webassembly" => "Blazor WebAssembly (standalone)",
+            "class-library" => "Razor class library, for apps to share",
+            _ => "Blazor Web App",
+        };
+        Console.WriteLine($"  Framework     {framework}");
         Console.WriteLine($"  Render modes  {(modes.Count == 0 ? "none (static server rendering only)" : string.Join(", ", modes))}"
             + (global is null ? "; pages set their own" : $"; {global} everywhere"));
         if (!(bool)info["initialized"]!)
         {
-            Console.WriteLine($"\n  No {ConfigFile} yet. Set the project up with: dnx Blazix.Cli init");
+            Console.WriteLine($"\n  No {ConfigFile} yet. Set the project up with: dnx {Dnx.Tool} init");
             return;
         }
         Console.WriteLine($"  Namespace     {info["namespace"]}");
@@ -232,9 +258,13 @@ internal static partial class Commands
         Console.WriteLine($"  Style         {info["style"]}, {info["menuColor"]} menus");
         Console.WriteLine($"  Icons         {info["iconLibrary"]} ({info["icons"]!["package"]}): <Icon Data=\"{info["icons"]!["className"]}.Name\" />");
         Console.WriteLine($"  RTL           {((bool)info["rtl"]! ? "yes" : "no")}");
+        if (info["registries"] is JsonObject { Count: > 0 } registries)
+        {
+            Console.WriteLine($"  Registries    {string.Join(", ", registries.Select(entry => entry.Key))}");
+        }
         Console.WriteLine($"  Theme         {paths["themeCss"]} (base color {info["baseColor"]}, menu accent {info["menuAccent"]})");
-        Console.WriteLine($"  Preset        {info["preset"]!["code"]} (dnx Blazix.Cli preset resolve lists what it picks)");
-        Console.WriteLine("\n  For an agent, or a script: dnx Blazix.Cli info --json");
+        Console.WriteLine($"  Preset        {info["preset"]!["code"]} (dnx {Dnx.Tool} preset resolve lists what it picks)");
+        Console.WriteLine($"\n  For an agent, or a script: dnx {Dnx.Tool} info --json");
     }
 
     public static int Docs(Options options)
@@ -243,18 +273,8 @@ internal static partial class Commands
         {
             throw new CliException("--md prints the pages and --json their URLs: pass one");
         }
-        var components = Registry.All().Where(item => item.Name != "utils" && !item.IsBlock)
-            .Select(item => (item.Name, Path: $"/docs/components/{item.Name}", Title: item.Description))
-            .ToList();
-        var pages = components.Concat(GuidePages).ToDictionary(page => page.Name, StringComparer.OrdinalIgnoreCase);
-
         // With no names, the guides: what to read beyond a component's own page.
-        var wanted = options.Items.Count == 0
-            ? [.. GuidePages]
-            : options.Items.Select(name => pages.TryGetValue(name, out var page)
-                ? page
-                : throw new CliException($"no docs page '{name}'. Components: {string.Join(", ", components.Select(c => c.Name))}. "
-                    + $"Guides: {string.Join(", ", GuidePages.Select(g => g.Name))}.")).ToList();
+        var wanted = options.Items.Count == 0 ? [.. GuidePages] : FindPages(options.Items);
 
         if (options.Markdown)
         {
@@ -274,7 +294,7 @@ internal static partial class Commands
 
         if (options.Items.Count == 0)
         {
-            Console.WriteLine("Guides (for a component's page: dnx Blazix.Cli docs <component>):\n");
+            Console.WriteLine($"Guides (for a component's page: dnx {Dnx.Tool} docs <component>):\n");
         }
         var width = wanted.Max(page => page.Name.Length);
         foreach (var page in wanted)
@@ -288,42 +308,70 @@ internal static partial class Commands
         return 0;
     }
 
-    /// <summary>
-    /// Prints docs pages as Markdown, which the docs site saves beside each page (button.md beside button): every example's
-    /// whole source and the API reference, where a page fetched as HTML shows only the first lines of each example. The
-    /// site documents the latest version, as the URLs do.
-    /// </summary>
+    /// <summary>The docs pages of the components and guides named.</summary>
+    private static List<(string Name, string Path, string Title)> FindPages(IEnumerable<string> names)
+    {
+        var components = Registry.All().Where(item => item.Name != "utils" && !item.IsBlock)
+            .Select(item => (item.Name, Path: $"/docs/components/{item.Name}", Title: item.Description))
+            .ToList();
+        var pages = components.Concat(GuidePages).ToDictionary(page => page.Name, StringComparer.OrdinalIgnoreCase);
+        return [.. names.Select(name => pages.TryGetValue(name, out var page)
+            ? page
+            : throw new CliException($"no docs page '{name}'. Components: {string.Join(", ", components.Select(c => c.Name))}. "
+                + $"Guides: {string.Join(", ", GuidePages.Select(g => g.Name))}."))];
+    }
+
+    /// <summary>Docs pages as Markdown for the MCP server: the ones named, or a list of the guides.</summary>
+    internal static string DocsMarkdown(string[] names) => names.Length == 0
+        ? string.Join('\n', GuidePages.Select(page => $"- {page.Name}: {page.Title}"))
+        : string.Join("\n\n---\n\n", FindPages(names).Select(page => FetchMarkdown(page.Path + ".md")));
+
+    /// <summary>Prints docs pages as Markdown. See <see cref="FetchMarkdown"/>.</summary>
     private static int PrintMarkdown(List<string> paths)
     {
-        using var http = new HttpClient();
-        http.Timeout = TimeSpan.FromSeconds(30);
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Blazix.Cli");
         var failed = 0;
         for (var i = 0; i < paths.Count; i++)
         {
-            var url = DocsSite + paths[i];
             try
             {
-                using var response = http.GetAsync(url).GetAwaiter().GetResult();
-                if (!response.IsSuccessStatusCode)
-                {
-                    Console.Error.WriteLine($"error: {url} answered {(int)response.StatusCode}");
-                    failed++;
-                    continue;
-                }
+                var page = FetchMarkdown(paths[i]);
                 if (i > 0)
                 {
                     Console.WriteLine("\n---\n");
                 }
-                Console.Write(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                Console.Write(page);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            catch (CliException ex)
             {
-                Console.Error.WriteLine($"error: couldn't fetch {url}: {ex.Message}");
+                Console.Error.WriteLine($"error: {ex.Message}");
                 failed++;
             }
         }
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// A docs page as Markdown, which the docs site saves beside each page (button.md beside button): every example's
+    /// whole source and the API reference, where a page fetched as HTML shows only the first lines of each example. The
+    /// site documents the latest version, as the URLs do.
+    /// </summary>
+    private static string FetchMarkdown(string path)
+    {
+        var url = DocsSite + path;
+        using var http = new HttpClient();
+        http.Timeout = TimeSpan.FromSeconds(30);
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Blazix.Cli");
+        try
+        {
+            using var response = http.GetAsync(url).GetAwaiter().GetResult();
+            return response.IsSuccessStatusCode
+                ? response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+                : throw new CliException($"{url} answered {(int)response.StatusCode}");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new CliException($"couldn't fetch {url}: {ex.Message}");
+        }
     }
 
     [GeneratedRegex("""

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
@@ -82,7 +83,7 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
 
     [Parameter] public EventCallback<IReadOnlyList<double>?> ValuesChanged { get; set; }
 
-    /// <summary>Runs before the value changes (reason "drag", "track-press" or "keyboard"); call <c>Cancel()</c> to keep it.</summary>
+    /// <summary>Runs before the value changes (by drag, keyboard or input); call <c>Cancel()</c> to keep it.</summary>
     [Parameter] public EventCallback<ValueChangeEventArgs<IReadOnlyList<double>>> OnValueChange { get; set; }
 
     /// <summary>Runs when a drag ends or a key changes the value: for work too heavy to do on every move.</summary>
@@ -218,9 +219,10 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
             ["thumbAlignment"] = ThumbAlignment == SliderThumbAlignment.Edge ? "edge" : "center",
             ["disabled"] = IsDisabled,
             ["readOnly"] = ReadOnly,
-            ["values"] = _values.Value,
+            // Not the list of doubles itself, which JS interop can't convert under Native AOT.
+            ["values"] = _values.Value.Cast<object>().ToArray(),
         };
-        var key = string.Join(',', options.Values.Select(v => v is IEnumerable<double> list ? string.Join(';', list) : v?.ToString()));
+        var key = string.Join(',', options.Values.Select(v => v is object[] list ? string.Join(';', list) : v?.ToString()));
         if (_js is null)
         {
             _js = new JsController(JsRuntime, "slider.js", "createSlider");
@@ -249,7 +251,7 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
         return Task.CompletedTask;
     }
 
-    internal async Task ChangeAsync(IReadOnlyList<double> values, bool commit, string reason)
+    internal async Task ChangeAsync(IReadOnlyList<double> values, bool commit, ValueChangeReason reason)
     {
         if (IsDisabled || ReadOnly)
         {
@@ -293,7 +295,7 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
         {
             next[index] = Math.Clamp(value, Min, Max);
         }
-        return ChangeAsync(next, commit: true, "input-change");
+        return ChangeAsync(next, commit: true, ValueChangeReason.InputChange);
     }
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) => Cascade(builder, _context, BuildPart);
@@ -325,7 +327,8 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
 internal sealed class SliderInterop(SliderRoot root)
 {
     [JSInvokable]
-    public Task Change(double[] values, bool commit) => root.Dispatch(() => root.ChangeAsync(values, commit, commit ? "keyboard" : "drag"));
+    public Task Change(JsonArray values, bool commit) =>
+        root.Dispatch(() => root.ChangeAsync([.. values.Select(value => value!.GetValue<double>())], commit, commit ? ValueChangeReason.Keyboard : ValueChangeReason.Drag));
 
     [JSInvokable]
     public Task DragStart(int index) => root.Dispatch(() => root.DragStartAsync(index));

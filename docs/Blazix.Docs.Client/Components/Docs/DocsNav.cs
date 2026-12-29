@@ -46,7 +46,9 @@ internal static class DocsNav
         new("Installation", "/docs/installation"),
         new("Components", "/docs/components"),
         new("AI Elements", "/docs/ai-elements", IsNew: true),
+        new("Scripted Chat", "/docs/helpers/scripted-chat", IsNew: true),
         new("blazix.json", "/docs/blazix-json"),
+        new("Class Library", "/docs/class-library", IsNew: true),
         new("Theming", "/docs/theming"),
         new("Icons", "/docs/icons"),
         new("Typeset", "/docs/typeset"),
@@ -54,6 +56,7 @@ internal static class DocsNav
         new("RTL", "/docs/rtl"),
         new("CLI", "/docs/cli"),
         new("Skills", "/docs/skills", IsNew: true),
+        new("MCP Server", "/docs/mcp", IsNew: true),
         new("Changelog", "/docs/changelog"),
     ];
 
@@ -63,6 +66,10 @@ internal static class DocsNav
         new("Introduction", "/docs/registry"),
         new("Getting Started", "/docs/registry/getting-started"),
         new("GitHub", "/docs/registry/github"),
+        new("Namespaces", "/docs/registry/namespaces"),
+        new("Directory", "/docs/registry/directory"),
+        new("Authentication", "/docs/registry/authentication"),
+        new("Dynamic Search", "/docs/registry/dynamic-search"),
         new("Examples", "/docs/registry/examples"),
         new("registry.json", "/docs/registry/registry-json"),
         new("registry-item.json", "/docs/registry/registry-item-json"),

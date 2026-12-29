@@ -19,6 +19,20 @@
     <p>New values for the variables in <code>Styles/theme.css</code>. The ones you leave out stay as they are.</p>
     <CodeFigure Code="@ThemeCode" Language="json" Title="registry.json" LineNumbers="true" />
 
+    <DocsHeading Title="Style" />
+    <p>A theme with what goes with it: Blazix&apos;s components by name, your own items, and CSS.</p>
+    <CodeFigure Code="@StyleCode" Language="json" Title="registry-item.json" />
+
+    <DocsHeading Title="Design system" />
+    <p>A <code>registry:base</code> has the settings for a new project too, in <code>config</code>. People start a project with all of it in one command:</p>
+    <CliCommand Args="init acme/ui/acme" />
+    <CodeFigure Code="@BaseCode" Language="json" Title="registry-item.json" />
+    <p>The components come in the style and with the icons <code>config</code> names. In a project that&apos;s set up already, <code>add</code> adds the same components, theme and CSS, and leaves the project&apos;s settings as they are.</p>
+
+    <DocsHeading Title="Font" />
+    <p>A font for the app&apos;s text. <code>add</code> copies its files into the project, and changes <code>Styles/theme.css</code> to use it. The package is <code>@@fontsource-variable/lora</code>, from the item&apos;s name.</p>
+    <CodeFigure Code="@FontCode" Language="json" Title="registry-item.json" />
+
     <DocsHeading Title="Utility and animation" />
     <p>CSS alone, with no files. This adds <code>content-auto</code> and <code>animate-wiggle</code>.</p>
     <CodeFigure Code="@CssCode" Language="json" Title="registry.json" LineNumbers="true" />
@@ -106,6 +120,67 @@
               "primary": "oklch(0.72 0.12 230)",
               "primary-foreground": "oklch(0.2 0.03 230)"
             }
+          }
+        }
+        """;
+
+    private const string StyleCode = """
+        {
+          "name": "soft",
+          "type": "registry:style",
+          "title": "Soft",
+          "registryDependencies": ["button", "card", "acme/ui/font-lora"],
+          "cssVars": {
+            "light": {
+              "primary": "oklch(0.52 0.13 230)",
+              "primary-foreground": "oklch(0.98 0.01 230)",
+              "radius": "1rem"
+            },
+            "dark": {
+              "primary": "oklch(0.72 0.12 230)",
+              "primary-foreground": "oklch(0.2 0.03 230)"
+            }
+          },
+          "css": {
+            "@layer base": {
+              "a": { "text-underline-offset": "4px" }
+            }
+          }
+        }
+        """;
+
+    private const string BaseCode = """
+        {
+          "name": "acme",
+          "type": "registry:base",
+          "title": "Acme",
+          "config": {
+            "style": "lyra",
+            "iconLibrary": "tabler",
+            "baseColor": "stone"
+          },
+          "registryDependencies": ["button", "card", "input", "acme/ui/font-lora"],
+          "cssVars": {
+            "light": {
+              "primary": "oklch(0.55 0.2 300)",
+              "primary-foreground": "oklch(0.98 0 0)"
+            },
+            "dark": {
+              "primary": "oklch(0.7 0.2 300)",
+              "primary-foreground": "oklch(0.1 0 0)"
+            }
+          }
+        }
+        """;
+
+    private const string FontCode = """
+        {
+          "name": "font-lora",
+          "type": "registry:font",
+          "title": "Lora",
+          "font": {
+            "family": "'Lora Variable', serif",
+            "variable": "--font-serif"
           }
         }
         """;

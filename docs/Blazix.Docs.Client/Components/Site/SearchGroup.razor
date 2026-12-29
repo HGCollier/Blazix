@@ -4,7 +4,7 @@
     {
         <a href="@link.Href" id="@($"search-{Slug(Prefix)}-{Slug(link.Title)}")" role="option" tabindex="-1" aria-selected="false" data-selected="false"
            data-search-item data-value="@($"{Prefix} {link.Title}")" data-keywords="@(Components ? "component" : null)"
-           data-copy="@(Components ? $"dnx Blazix.Cli add {link.Href[(link.Href.LastIndexOf('/') + 1)..]}" : null)"
+           data-copy="@(Components ? $"dnx {DocsConfig.Tool} add {link.Href[(link.Href.LastIndexOf('/') + 1)..]}" : null)"
            class="@("relative flex h-9 cursor-default items-center gap-2 rounded-md border border-transparent px-3 text-sm font-medium outline-hidden select-none data-[selected=true]:border-input data-[selected=true]:bg-input/10 dark:data-[selected=true]:bg-input/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4")">
             @if (Components)
             {

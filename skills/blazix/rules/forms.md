@@ -224,6 +224,7 @@ FluentValidation. The full pattern, with every control type, resetting and array
     private void Submit()
     {
         _submitted = true;
+        // On .NET 11, await _editContext.ValidateAsync(): Validate() is obsolete there.
         if (_editContext.Validate())
         {
             // Use _model.
