@@ -14,6 +14,15 @@ internal abstract class RegistryFiles
 
     protected abstract string? ReadFile(string path);
 
+    /// <summary>Lets every file be read again.</summary>
+    protected void Forget()
+    {
+        lock (_read)
+        {
+            _read.Clear();
+        }
+    }
+
     /// <summary>The file's text, or null when there's no such file. Read once.</summary>
     public string? Read(string path)
     {
@@ -53,54 +62,89 @@ internal sealed class LocalRegistryFiles(string root) : RegistryFiles
     }
 }
 
+/// <summary>
+/// A GitHub repository's files: from raw.githubusercontent.com when anyone can read them, and otherwise from GitHub's API with
+/// the access this computer has (<see cref="GitHubAccess"/>).
+/// </summary>
 internal sealed class GitHubRegistryFiles : RegistryFiles
 {
+    private const string CommitType = "application/vnd.github.sha";
+
     private readonly GitHubSource _source;
-    private readonly string _at;
+    private readonly GitHubAccess? _access;
 
     public GitHubRegistryFiles(GitHubSource source)
     {
         _source = source;
-        Commit = FindCommit(source);
-        _at = Commit ?? source.Ref ?? "HEAD";
+        (Commit, var isMissing) = FindCommit();
+        if (!isMissing && Read(RegistrySource.FileName) is not null)
+        {
+            return;
+        }
+        // GitHub says the same of a private repository as of one that isn't there. Keys are only for what isn't public.
+        if (GitHubAccess.Find() is { } access)
+        {
+            Commit = Sha(access.Get(CommitPath, CommitType)) ?? throw NotFound("");
+            _access = access;
+            Forget();
+        }
+        else if (isMissing)
+        {
+            throw NotFound(". For a private repository, sign in with 'gh auth login', or set GH_TOKEN");
+        }
     }
 
     /// <summary>The commit it's read at. Null when GitHub's API wouldn't say: without signing in, it answers 60 requests an hour.</summary>
     public string? Commit { get; }
 
+    private string CommitPath => $"repos/{_source.Owner}/{_source.Repo}/commits/{Escape(_source.Ref ?? "HEAD")}";
+
     public override string Name(string path) => $"{_source}: {path}";
 
     // Every file from one commit, so a push halfway through can't mix two versions of an item.
-    private static string? FindCommit(GitHubSource source)
+    private (string? Commit, bool IsMissing) FindCommit()
     {
-        var reference = string.Join('/', (source.Ref ?? "HEAD").Split('/').Select(Uri.EscapeDataString));
         try
         {
-            var sha = RegistryHttp.Get(new Uri($"https://api.github.com/repos/{source.Owner}/{source.Repo}/commits/{reference}"), "application/vnd.github.sha").Trim();
-            return sha.Length == 40 && sha.All(char.IsAsciiHexDigit) ? sha : null;
+            return (Sha(RegistryHttp.Get(new Uri($"https://api.github.com/{CommitPath}"), CommitType)), false);
         }
-        catch (RegistryHttpException ex) when (ex.Status is HttpStatusCode.NotFound or HttpStatusCode.UnprocessableEntity)
+        catch (RegistryHttpException ex) when (ex.Status == HttpStatusCode.NotFound)
         {
-            throw new CliException($"couldn't find {source} on GitHub: check the owner{(source.Ref is null ? " and the repository" : ", the repository, and the branch, tag or commit")}. Private repositories don't work yet");
+            return (null, true);
+        }
+        catch (RegistryHttpException ex) when (ex.Status == HttpStatusCode.UnprocessableEntity)
+        {
+            // The repository is there, and the branch, tag or commit isn't.
+            throw NotFound("");
         }
         catch (RegistryHttpException)
         {
-            return null;
+            return (null, false);
         }
     }
 
+    private static string? Sha(string? text) => text?.Trim() is { Length: 40 } sha && sha.All(char.IsAsciiHexDigit) ? sha : null;
+
+    private CliException NotFound(string hint) =>
+        new($"couldn't find {_source} on GitHub: check the owner{(_source.Ref is null ? " and the repository" : ", the repository, and the branch, tag or commit")}{hint}");
+
     protected override string? ReadFile(string path)
     {
-        var url = string.Join('/', _at.Split('/').Concat(path.Split('/')).Select(Uri.EscapeDataString));
+        if (_access is not null)
+        {
+            return _access.Get($"repos/{_source.Owner}/{_source.Repo}/contents/{Escape(path)}?ref={Commit}", "application/vnd.github.raw+json");
+        }
         try
         {
-            return RegistryHttp.Get(new Uri($"https://raw.githubusercontent.com/{_source.Owner}/{_source.Repo}/{url}"), "text/plain, */*");
+            return RegistryHttp.Get(new Uri($"https://raw.githubusercontent.com/{_source.Owner}/{_source.Repo}/{Escape(Commit ?? _source.Ref ?? "HEAD")}/{Escape(path)}"), "text/plain, */*");
         }
         catch (RegistryHttpException ex) when (ex.Status == HttpStatusCode.NotFound)
         {
             return null;
         }
     }
+
+    private static string Escape(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
 }
 
 /// <summary>
@@ -109,7 +153,7 @@ internal sealed class GitHubRegistryFiles : RegistryFiles
 /// </summary>
 internal sealed class RegistrySource
 {
-    private const string FileName = "registry.json";
+    public const string FileName = "registry.json";
     private const int MaxIncludes = 32;
 
     /// <param name="Item">The item, with its files' contents.</param>

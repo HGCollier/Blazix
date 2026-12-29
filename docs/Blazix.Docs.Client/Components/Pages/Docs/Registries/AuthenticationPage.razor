@@ -1,0 +1,97 @@
+@page "/docs/registry/authentication"
+
+<DocsPage Title="Authentication" Description="Use private registries, and run your own.">
+    <p>A private registry checks a key before it answers. Give it a <a href="/docs/registry/namespaces">name</a> in <code>blazix.json</code>, with the key it needs, and <code>add</code>, <code>search</code> and <code>view</code> work as they do with a public one.</p>
+    <p>For a private GitHub repository, you don&apos;t need any of this: see <a href="/docs/registry/github#private-repositories">GitHub</a>.</p>
+
+    <DocsHeading Title="Give a registry a key" />
+    <p>In place of a URL alone, write an object with the <code>url</code> and the <code>headers</code> to send:</p>
+    <CodeFigure Code="@HeadersCode" Language="json" Title="blazix.json" LineNumbers="true" />
+    <p><code>${ACME_TOKEN}</code> is the value of the environment variable <code>ACME_TOKEN</code>. Set it, then add an item:</p>
+    <CodeFigure Code="@EnvironmentCode" Language="bash" />
+    <p>When a variable isn&apos;t set, the CLI says which, and sends nothing.</p>
+
+    <DocsHeading Title="Other kinds of keys" />
+    <p>Some registries take the key in a header of their own, or in the URL. <code>params</code> are added to the URL&apos;s query, and you can use variables in the <code>url</code> too.</p>
+    <CodeFigure Code="@KindsCode" Language="json" Title="blazix.json" LineNumbers="true" />
+
+    <DocsHeading Title="Keep keys safe" />
+    <ul>
+        <li>Never write a key into <code>blazix.json</code>, which you commit. Write the variable&apos;s name.</li>
+        <li>The CLI reads variables from the environment only, not from <code>.env</code> files or .NET&apos;s user secrets.</li>
+        <li>Prefer a header to a parameter. Servers often log URLs.</li>
+        <li>The CLI sends headers to the registry&apos;s own server alone. If that redirects to another server, they aren&apos;t sent there.</li>
+        <li>The CLI doesn&apos;t print the values, or write them to <code>blazix.json</code>.</li>
+    </ul>
+
+    <DocsHeading Title="Run a private registry" />
+    <p>Serve the files <code>build</code> writes from an endpoint that checks the key. Build them outside <code>wwwroot</code>, which anyone can read:</p>
+    <CliCommand Args="build --output registry" />
+    <CodeFigure Code="@ServerCode" Title="Program.cs" LineNumbers="true" />
+    <p>Answer <code>401</code> to a wrong key. The CLI prints the <code>message</code> of a JSON answer, so you can say what to do about it.</p>
+</DocsPage>
+
+@code {
+    private const string HeadersCode = """
+        {
+          "registries": {
+            "@acme": {
+              "url": "https://acme.com/r/{name}.json",
+              "headers": {
+                "Authorization": "Bearer ${ACME_TOKEN}"
+              }
+            }
+          }
+        }
+        """;
+
+    private const string EnvironmentCode = """
+        export ACME_TOKEN=...          # PowerShell: $env:ACME_TOKEN = "..."
+        dnx Blazix.Cli -- add @acme/date-field
+        """;
+
+    private const string KindsCode = """
+        {
+          "registries": {
+            "@studio": {
+              "url": "https://studio.example/r/{name}.json",
+              "headers": {
+                "X-API-Key": "${STUDIO_KEY}",
+                "X-Workspace": "web"
+              }
+            },
+            "@internal": {
+              "url": "https://registry.example/{name}.json",
+              "params": {
+                "token": "${INTERNAL_TOKEN}"
+              }
+            }
+          }
+        }
+        """;
+
+    private const string ServerCode = """
+        using System.Security.Cryptography;
+        using System.Text;
+
+        var builder = WebApplication.CreateBuilder(args);
+        var app = builder.Build();
+
+        var expected = Encoding.UTF8.GetBytes($"Bearer {app.Configuration["RegistryToken"] ?? throw new InvalidOperationException("Set RegistryToken")}");
+        var folder = Path.Combine(app.Environment.ContentRootPath, "registry");
+
+        app.MapGet("/r/{name}.json", (string name, HttpRequest request) =>
+        {
+            var given = Encoding.UTF8.GetBytes(request.Headers.Authorization.ToString());
+            if (!CryptographicOperations.FixedTimeEquals(given, expected))
+            {
+                return Results.Json(new { message = "Ask the web team for a token." }, statusCode: 401);
+            }
+            // Only the name of a file in the folder.
+            var file = Path.Combine(folder, Path.GetFileName(name) + ".json");
+            return File.Exists(file) ? Results.File(file, "application/json") : Results.NotFound();
+        });
+
+        app.Run();
+        """;
+}

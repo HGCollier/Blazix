@@ -101,11 +101,11 @@ internal static class RegistrySearch
         if (registry.StartsWith('@') && NamedRegistry.IsName(registry))
         {
             // shadcn's convention: a named registry's list is where an item called registry would be.
-            return ReadList(registry, names.Find(registry).ItemUrl("registry", names.Style), query, name => $"{registry}/{name}");
+            return ReadList(registry, names.Find(registry).Item("registry", names.Style), query, name => $"{registry}/{name}");
         }
         if (registry.Contains("://", StringComparison.Ordinal) && ItemAddress.Parse(registry) is ItemAddress.Url url)
         {
-            return ReadList(url.ToString(), url.Address, query, ItemBeside(url));
+            return ReadList(url.ToString(), RegistryRequest.For(url.Address), query, ItemBeside(url));
         }
         if (GitHubSource.Parse(registry) is { } github)
         {
@@ -127,9 +127,9 @@ internal static class RegistrySearch
             : throw new CliException($"{list} isn't a registry's list. Its URL ends in /registry.json");
     }
 
-    private static Catalog ReadList(string registry, Uri url, SearchQuery query, Func<string, string> address)
+    private static Catalog ReadList(string registry, RegistryRequest request, SearchQuery query, Func<string, string> address)
     {
-        var text = RegistryHttp.Get(WithQuery(url, query), "application/json");
+        var text = RegistryHttp.Get(request with { Url = WithQuery(request.Url, query) }, "application/json");
         JsonObject? json;
         try
         {

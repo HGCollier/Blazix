@@ -44,6 +44,9 @@ serves them itself. It never overwrites an existing `theme.css`. See https://bla
 dnx Blazix.Cli init --base-color stone --theme blue --font inter --radius large
 ```
 
+Registries can be private: `blazix.json` gives one headers or parameters, with keys from environment variables, and a private
+GitHub repository takes the GitHub CLI's sign-in or `GH_TOKEN`. See https://blazix-ui.com/docs/registry/authentication.
+
 `dnx Blazix.Cli diff` previews what `add --overwrite` would change, before you run it. With no items, it says whether each
 component you've added still matches this version's copy. With items (and their dependencies), it shows the changes to their
 files as a unified diff, where `-` lines are yours and `+` lines are this version's. It keeps no record of what was copied,
