@@ -130,7 +130,7 @@ public sealed class FieldContext
     /// <summary>The id the control renders (a Field.Label's <c>for</c> points at it).</summary>
     public string ControlId { get; private set; }
 
-    public string LabelId { get; }
+    public string LabelId { get; private set; }
 
     internal bool HasLabel { get; private set; }
 
@@ -164,11 +164,13 @@ public sealed class FieldContext
         _root.ControlRegistered(changed);
     }
 
-    internal void RegisterLabel()
+    /// <param name="id">The label's own id, when the author gave it one.</param>
+    internal void RegisterLabel(string id)
     {
-        if (!HasLabel)
+        if (!HasLabel || LabelId != id)
         {
             HasLabel = true;
+            LabelId = id;
             _root.RequestRender();
         }
     }
@@ -206,7 +208,7 @@ public sealed class FieldContext
     internal Task ValueChangedAsync(object? value) => _root.ValueChangedAsync(value);
 
     /// <summary>Runs validation now, as a submit would.</summary>
-    public Task ValidateAsync() => _root.ValidateAsync(force: true);
+    public Task ValidateAsync() => _root.RunValidationAsync(force: true);
 
     /// <summary>Field state as data attributes: data-disabled, data-valid, data-invalid, data-touched, data-dirty, data-filled, data-focused.</summary>
     internal void AddStateAttributes(AttributeBuilder attributes)

@@ -241,9 +241,9 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
 
     internal int PixelSensitivity { get; set; } = 2;
 
-    private async Task<bool> SetValueAsync(double? value, string reason, bool commit)
+    private async Task<bool> SetValueAsync(double? value, ValueChangeReason reason, bool commit)
     {
-        if (value is { } v && (!AllowOutOfRange || reason != "input-change"))
+        if (value is { } v && (!AllowOutOfRange || reason != ValueChangeReason.InputChange))
         {
             value = Clamp(v);
         }
@@ -301,13 +301,13 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
             var start = direction > 0 ? Min ?? 0 : Max ?? 0;
             current = _value.Value ?? start - direction * step;
         }
-        return SetValueAsync(RoundToStep(current + direction * step, step), direction > 0 ? "increment-press" : "decrement-press", commit: true);
+        return SetValueAsync(RoundToStep(current + direction * step, step), direction > 0 ? ValueChangeReason.IncrementPress : ValueChangeReason.DecrementPress, commit: true);
     }
 
     internal Task EdgeAsync(string edge)
     {
         var target = edge == "min" ? Min : Max;
-        return target is null ? Task.CompletedTask : SetValueAsync(target, "keyboard", commit: true);
+        return target is null ? Task.CompletedTask : SetValueAsync(target, ValueChangeReason.Keyboard, commit: true);
     }
 
     internal async Task InputAsync(string text)
@@ -319,7 +319,7 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
             StateHasChanged();
             return;
         }
-        await SetValueAsync(parsed, "input-change", commit: false);
+        await SetValueAsync(parsed, ValueChangeReason.InputChange, commit: false);
         _text = text;
     }
 
@@ -330,7 +330,7 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
         {
             parsed = _value.Value;
         }
-        await SetValueAsync(parsed, "input-blur", commit: true);
+        await SetValueAsync(parsed, ValueChangeReason.InputBlur, commit: true);
     }
 
     internal Task SetScrubbingAsync(bool scrubbing)

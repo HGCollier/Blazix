@@ -282,7 +282,7 @@ public class MenuRoot : PopupRootBase
 
     private protected override Task OnExitCompleteAsync() =>
         // The query clears once the menu has closed, so items don't reappear during the exit animation.
-        Filter?.SetValueAsync("", "close") ?? Task.CompletedTask;
+        Filter?.SetValueAsync("", ValueChangeReason.Close) ?? Task.CompletedTask;
 
     public override ValueTask DisposeAsync()
     {
@@ -579,7 +579,7 @@ public class MenuCheckboxItem : MenuItemPart<MenuCheckboxItemRenderProps>
     protected override async Task ActivateAsync(MouseEventArgs e)
     {
         var next = !_checked.Value;
-        var args = new ValueChangeEventArgs<bool>(next, "item-press");
+        var args = new ValueChangeEventArgs<bool>(next, ValueChangeReason.ItemPress);
         await OnCheckedChange.InvokeAsync(args);
         if (args.Canceled)
         {
@@ -661,7 +661,7 @@ public class MenuRadioGroup : PrimitivePart<MenuGroupRenderProps>
         {
             return true;
         }
-        var args = new ValueChangeEventArgs<string?>(value, "item-press");
+        var args = new ValueChangeEventArgs<string?>(value, ValueChangeReason.ItemPress);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
         {

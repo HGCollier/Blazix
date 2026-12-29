@@ -85,7 +85,7 @@ public class FormRoot : PrimitivePart<PartRenderProps>
         var valid = true;
         foreach (var field in _context.Fields.Where(field => name is null || field.Name == name).ToList())
         {
-            valid &= await field.ValidateAsync(force: true);
+            valid &= await field.RunValidationAsync(force: true);
         }
         return valid;
     }

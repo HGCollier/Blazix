@@ -41,7 +41,7 @@ public sealed class MenuFilterContext
     internal void Unsubscribe(Action listener) => _listeners.Remove(listener);
 
     /// <summary>The query changed: from typing (the input already shows it) or not (Clear, closing).</summary>
-    internal async Task SetValueAsync(string value, string reason)
+    internal async Task SetValueAsync(string value, ValueChangeReason reason)
     {
         if (value == Value)
         {
@@ -90,7 +90,7 @@ public class MenuFilterProvider : ComponentBase
 
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
 
-    /// <summary>Called whenever the query changes, with the reason ("input-change", "clear-press", "close").</summary>
+    /// <summary>Called whenever the query changes, with the reason: typing, the clear button, or the menu closing.</summary>
     [Parameter] public EventCallback<ValueChangeEventArgs<string>> OnValueChange { get; set; }
 
     /// <summary>The query the menu starts with, when uncontrolled.</summary>
@@ -120,7 +120,7 @@ public class MenuFilterProvider : ComponentBase
         }
     }
 
-    internal async Task ValueChangedAsync(string value, string reason)
+    internal async Task ValueChangedAsync(string value, ValueChangeReason reason)
     {
         await ValueChanged.InvokeAsync(value);
         await OnValueChange.InvokeAsync(new ValueChangeEventArgs<string>(value, reason));
@@ -189,7 +189,7 @@ public class MenuInput : PrimitivePart<PartRenderProps>
         _typing = true;
         try
         {
-            await Filter.SetValueAsync(e.Value?.ToString() ?? "", "input-change");
+            await Filter.SetValueAsync(e.Value?.ToString() ?? "", ValueChangeReason.InputChange);
         }
         finally
         {
@@ -319,7 +319,7 @@ public class MenuClear : PrimitivePart<PartRenderProps>
         {
             return;
         }
-        await Filter.SetValueAsync("", "clear-press");
+        await Filter.SetValueAsync("", ValueChangeReason.ClearPress);
         if (Filter.InputId is { } input)
         {
             await JsModules.InvokeAsync<object>(JsRuntime, JsModules.Util, "focusElement", input);
