@@ -210,7 +210,7 @@ internal sealed partial class Project
         }
         if (File.Exists(full) && !overwrite)
         {
-            Console.WriteLine($"  kept {OutputPrefix}{relative} (already exists{(relative.EndsWith(".css") ? "" : "; --overwrite to replace, or dnx {Dnx.Tool} diff to compare")})");
+            Console.WriteLine($"  kept {OutputPrefix}{relative} (already exists{(relative.EndsWith(".css") ? "" : $"; --overwrite to replace, or dnx {Dnx.Tool} diff to compare")})");
             return;
         }
         System.IO.Directory.CreateDirectory(Path.GetDirectoryName(full)!);

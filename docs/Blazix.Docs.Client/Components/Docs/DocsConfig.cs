@@ -73,7 +73,7 @@ internal sealed class DocsConfig
 
     /// <summary>
     /// A CLI command ("add button") as the chosen runner writes it. dnx takes an argument that starts with an @ for a file of
-    /// arguments, unless the command comes after --.
+    /// arguments, and one with a dash for an option of its own, unless the command comes after --.
     /// </summary>
     public static string Command(string runner, string args)
     {
@@ -81,7 +81,7 @@ internal sealed class DocsConfig
         {
             return $"dotnet blazix {args}";
         }
-        var separator = args.Contains(" @", StringComparison.Ordinal) ? "-- " : "";
+        var separator = args.StartsWith('-') || args.Contains(" @", StringComparison.Ordinal) ? "-- " : "";
         return $"dnx {Tool} {separator}{args}";
     }
 }
