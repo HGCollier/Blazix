@@ -41,7 +41,7 @@ internal static partial class Commands
             {
                 file.Remove("content");
             }
-            catalog.Add(listed);
+            catalog.Add((JsonNode)listed);
         }
         var registry = source.Root.DeepClone().AsObject();
         registry.Remove("include");
