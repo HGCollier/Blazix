@@ -55,6 +55,7 @@ internal static class DocsNav
         new("RTL", "/docs/rtl"),
         new("CLI", "/docs/cli"),
         new("Skills", "/docs/skills", IsNew: true),
+        new("MCP Server", "/docs/mcp", IsNew: true),
         new("Changelog", "/docs/changelog"),
     ];
 

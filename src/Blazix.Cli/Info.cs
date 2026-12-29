@@ -15,7 +15,7 @@ internal static partial class Commands
     private const string DocsSite = "https://blazix-ui.com";
 
     // An agent reads the output as text: apostrophes and angle brackets stay as they are, not \u0027 and \u003C.
-    private static readonly JsonSerializerOptions InfoJson = new()
+    internal static readonly JsonSerializerOptions InfoJson = new()
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -43,6 +43,7 @@ internal static partial class Commands
         ("scroll-fade", "/docs/utils/scroll-fade", "The scroll-fade utility"),
         ("shimmer", "/docs/utils/shimmer", "The shimmer utility"),
         ("skills", "/docs/skills", "The Blazix skill for AI coding agents"),
+        ("mcp", "/docs/mcp", "The MCP server, which lets AI tools find and add components"),
         ("registry", "/docs/registry", "Registries: adding from other people's, and running your own"),
         ("registry/getting-started", "/docs/registry/getting-started", "Building a registry of your own"),
         ("registry/namespaces", "/docs/registry/namespaces", "Names for registries: @acme/button"),
@@ -123,7 +124,7 @@ internal static partial class Commands
         return 0;
     }
 
-    private static JsonObject ProjectInfo(Options options, string version)
+    internal static JsonObject ProjectInfo(Options options, string version)
     {
         var project = ComponentsProject(options);
         var (_, styles) = Layout(project);
@@ -255,18 +256,8 @@ internal static partial class Commands
         {
             throw new CliException("--md prints the pages and --json their URLs: pass one");
         }
-        var components = Registry.All().Where(item => item.Name != "utils" && !item.IsBlock)
-            .Select(item => (item.Name, Path: $"/docs/components/{item.Name}", Title: item.Description))
-            .ToList();
-        var pages = components.Concat(GuidePages).ToDictionary(page => page.Name, StringComparer.OrdinalIgnoreCase);
-
         // With no names, the guides: what to read beyond a component's own page.
-        var wanted = options.Items.Count == 0
-            ? [.. GuidePages]
-            : options.Items.Select(name => pages.TryGetValue(name, out var page)
-                ? page
-                : throw new CliException($"no docs page '{name}'. Components: {string.Join(", ", components.Select(c => c.Name))}. "
-                    + $"Guides: {string.Join(", ", GuidePages.Select(g => g.Name))}.")).ToList();
+        var wanted = options.Items.Count == 0 ? [.. GuidePages] : FindPages(options.Items);
 
         if (options.Markdown)
         {
@@ -300,42 +291,70 @@ internal static partial class Commands
         return 0;
     }
 
-    /// <summary>
-    /// Prints docs pages as Markdown, which the docs site saves beside each page (button.md beside button): every example's
-    /// whole source and the API reference, where a page fetched as HTML shows only the first lines of each example. The
-    /// site documents the latest version, as the URLs do.
-    /// </summary>
+    /// <summary>The docs pages of the components and guides named.</summary>
+    private static List<(string Name, string Path, string Title)> FindPages(IEnumerable<string> names)
+    {
+        var components = Registry.All().Where(item => item.Name != "utils" && !item.IsBlock)
+            .Select(item => (item.Name, Path: $"/docs/components/{item.Name}", Title: item.Description))
+            .ToList();
+        var pages = components.Concat(GuidePages).ToDictionary(page => page.Name, StringComparer.OrdinalIgnoreCase);
+        return [.. names.Select(name => pages.TryGetValue(name, out var page)
+            ? page
+            : throw new CliException($"no docs page '{name}'. Components: {string.Join(", ", components.Select(c => c.Name))}. "
+                + $"Guides: {string.Join(", ", GuidePages.Select(g => g.Name))}."))];
+    }
+
+    /// <summary>Docs pages as Markdown for the MCP server: the ones named, or a list of the guides.</summary>
+    internal static string DocsMarkdown(string[] names) => names.Length == 0
+        ? string.Join('\n', GuidePages.Select(page => $"- {page.Name}: {page.Title}"))
+        : string.Join("\n\n---\n\n", FindPages(names).Select(page => FetchMarkdown(page.Path + ".md")));
+
+    /// <summary>Prints docs pages as Markdown. See <see cref="FetchMarkdown"/>.</summary>
     private static int PrintMarkdown(List<string> paths)
     {
-        using var http = new HttpClient();
-        http.Timeout = TimeSpan.FromSeconds(30);
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Blazix.Cli");
         var failed = 0;
         for (var i = 0; i < paths.Count; i++)
         {
-            var url = DocsSite + paths[i];
             try
             {
-                using var response = http.GetAsync(url).GetAwaiter().GetResult();
-                if (!response.IsSuccessStatusCode)
-                {
-                    Console.Error.WriteLine($"error: {url} answered {(int)response.StatusCode}");
-                    failed++;
-                    continue;
-                }
+                var page = FetchMarkdown(paths[i]);
                 if (i > 0)
                 {
                     Console.WriteLine("\n---\n");
                 }
-                Console.Write(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                Console.Write(page);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            catch (CliException ex)
             {
-                Console.Error.WriteLine($"error: couldn't fetch {url}: {ex.Message}");
+                Console.Error.WriteLine($"error: {ex.Message}");
                 failed++;
             }
         }
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// A docs page as Markdown, which the docs site saves beside each page (button.md beside button): every example's
+    /// whole source and the API reference, where a page fetched as HTML shows only the first lines of each example. The
+    /// site documents the latest version, as the URLs do.
+    /// </summary>
+    private static string FetchMarkdown(string path)
+    {
+        var url = DocsSite + path;
+        using var http = new HttpClient();
+        http.Timeout = TimeSpan.FromSeconds(30);
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Blazix.Cli");
+        try
+        {
+            using var response = http.GetAsync(url).GetAwaiter().GetResult();
+            return response.IsSuccessStatusCode
+                ? response.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+                : throw new CliException($"{url} answered {(int)response.StatusCode}");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new CliException($"couldn't fetch {url}: {ex.Message}");
+        }
     }
 
     [GeneratedRegex("""

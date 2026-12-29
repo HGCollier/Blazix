@@ -72,6 +72,12 @@
     <CodeFigure Code="@DiffOptionsCode" Language="text" />
     <p>It keeps no record of what was copied, so a line you edited shows as a change, just as an upstream change does. Read the diff before you overwrite.</p>
 
+    <DocsHeading Title="mcp init" />
+    <p>Use <code>mcp init</code> to let your AI tool find and add components for you. It sets the tool up to start <code>mcp</code>, the CLI&apos;s MCP server. See <a href="/docs/mcp">MCP Server</a>.</p>
+    <CliCommand Args="mcp init" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@McpInitOptionsCode" Language="text" />
+
     <DocsHeading Title="build" />
     <p>Use the <code>build</code> command to make a registry of your own. It reads a <code>registry.json</code> and writes a JSON file for each item, which any static host can serve. See <a href="/docs/registry/getting-started">Getting Started</a>.</p>
     <CliCommand Args="build" />
@@ -170,6 +176,15 @@
         dotnet new tool-manifest
         dotnet tool install Blazix.Cli
         dotnet blazix add button
+        """;
+
+    private const string McpInitOptionsCode = """
+        Usage: blazix mcp init [options]
+
+        Options:
+          --client <name>        the AI tool to set up (it asks without this)
+                                 claude, cursor, vscode, codex, opencode
+          -p, --project <path>   the project the server answers for, when this folder has none or several
         """;
 
     private const string InitOptionsCode = """

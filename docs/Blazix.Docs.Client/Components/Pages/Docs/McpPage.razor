@@ -1,0 +1,129 @@
+@page "/docs/mcp"
+
+<DocsPage Title="MCP Server" Description="Let your AI tool find, read about and add components for you.">
+    <p>The Blazix MCP server connects AI tools to registries. Ask for a login page in plain words, and the tool finds the right block, reads how it works and adds it to your project. It works with Blazix&apos;s own registry and any other you <a href="/docs/registry/namespaces">name</a>.</p>
+    <p><a href="https://modelcontextprotocol.io" target="_blank" rel="noopener">Model Context Protocol</a> (MCP) is a standard way for AI tools to use other programs. The server is part of the CLI, so there&apos;s nothing else to install.</p>
+
+    <DocsHeading Title="Quick Start" />
+    <p>Run this in the folder you open in your AI tool, usually the root of your repository. It asks which tool you use.</p>
+    <CliCommand Args="mcp init" />
+    <p>Restart the tool, and ask it for something:</p>
+    <ul>
+        <li><em>&quot;Show me the login blocks.&quot;</em></li>
+        <li><em>&quot;Add the button, dialog and card components.&quot;</em></li>
+        <li><em>&quot;Build a contact form with components from the acme registry.&quot;</em></li>
+    </ul>
+    <p>If your project isn&apos;t in that folder, or it has several, say which one to use:</p>
+    <CliCommand Args="mcp init --project src/MyApp" />
+
+    <DocsHeading Title="Configuration" />
+    <p><code>mcp init</code> adds the server to your tool&apos;s own file and leaves the rest of the file alone. Commit the file, and everyone on the project gets the server. You can also write it by hand.</p>
+
+    <DocsHeading Level="3" Title="Claude Code" />
+    <CliCommand Args="mcp init --client claude" />
+    <CodeFigure Code="@ServersCode" Language="json" Title=".mcp.json" />
+    <p>Restart Claude Code and approve the server. <code>/mcp</code> shows whether it&apos;s connected.</p>
+
+    <DocsHeading Level="3" Title="Cursor" />
+    <CliCommand Args="mcp init --client cursor" />
+    <CodeFigure Code="@ServersCode" Language="json" Title=".cursor/mcp.json" />
+    <p>Turn on the <code>blazix</code> server in Cursor&apos;s MCP settings.</p>
+
+    <DocsHeading Level="3" Title="VS Code and Visual Studio" />
+    <CliCommand Args="mcp init --client vscode" />
+    <CodeFigure Code="@VsCodeCode" Language="json" Title=".vscode/mcp.json" />
+    <p>Open the file in VS Code and click <strong>Start</strong> above the server. Visual Studio reads the same file from your solution&apos;s folder.</p>
+
+    <DocsHeading Level="3" Title="Codex" />
+    <CliCommand Args="mcp init --client codex" />
+    <CodeFigure Code="@CodexCode" Language="text" Title=".codex/config.toml" />
+    <p>Codex reads this file only in projects you&apos;ve trusted. For every project, put the same lines in <code>~/.codex/config.toml</code>.</p>
+
+    <DocsHeading Level="3" Title="OpenCode" />
+    <CliCommand Args="mcp init --client opencode" />
+    <CodeFigure Code="@OpenCodeCode" Language="json" Title="opencode.json" />
+
+    <DocsHeading Title="Tools" />
+    <p>What your AI tool can ask the server. None of them write to your project.</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Tool</th><th>What it gives</th></tr></thead>
+            <tbody>
+                <tr><td><code>get_project_info</code></td><td>Your project&apos;s namespace, icons, render modes and added components, as <a href="/docs/cli#info"><code>info</code></a> does.</td></tr>
+                <tr><td><code>get_project_registries</code></td><td>The registries your <code>blazix.json</code> names.</td></tr>
+                <tr><td><code>list_items_in_registries</code></td><td>Every item in them.</td></tr>
+                <tr><td><code>search_items_in_registries</code></td><td>The items that match some words.</td></tr>
+                <tr><td><code>view_items_in_registries</code></td><td>An item&apos;s code, before it&apos;s added.</td></tr>
+                <tr><td><code>get_docs</code></td><td>A component&apos;s docs page, with its examples and API reference.</td></tr>
+                <tr><td><code>get_add_command_for_items</code></td><td>The command that adds items.</td></tr>
+                <tr><td><code>get_audit_checklist</code></td><td>What to check once it&apos;s done.</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+    <p>To add something, your AI tool runs the CLI&apos;s <code>add</code> command itself, so it asks you first if that&apos;s how you&apos;ve set it up.</p>
+
+    <DocsHeading Title="Other Registries" />
+    <p>Name a registry in <code>blazix.json</code>, and the server searches it along with Blazix&apos;s own. You don&apos;t need to restart anything.</p>
+    <CliCommand Args="@RegistryAddCode" />
+    <p>Your AI tool can also look in a public GitHub repository you name, such as <em>&quot;find a date field in acme/ui&quot;</em>.</p>
+    <Callout>
+        An item from another registry is someone else&apos;s code, and it runs in your app. Add only from registries you trust, and review what was added.
+    </Callout>
+
+    <DocsHeading Title="With the Skill" />
+    <p>The <a href="/docs/skills">Blazix skill</a> teaches an AI tool how to write good Razor with the components. The server helps it find and add them. They work well together, and neither needs the other.</p>
+
+    <DocsHeading Title="Troubleshooting" />
+    <ul>
+        <li><strong>The server doesn&apos;t start.</strong> It needs the .NET 10 SDK. Run <code>dotnet dnx -y Blazix.Cli mcp</code> in a terminal: it should wait without an error. The first start downloads the CLI, so try again if your tool gave up waiting.</li>
+        <li><strong>It can&apos;t find your project.</strong> Run <code>mcp init</code> again with <code>--project</code>.</li>
+        <li><strong>A registry is skipped.</strong> Try <code>search</code> with its name to see why.</li>
+    </ul>
+</DocsPage>
+
+@code {
+    // A constant: SDKs before 10.0.4xx reject an escaped at sign in a component's attribute.
+    private const string RegistryAddCode = "registry add @acme=https://acme.com/r/{name}.json";
+
+    private const string ServersCode = """
+        {
+          "mcpServers": {
+            "blazix": {
+              "command": "dotnet",
+              "args": ["dnx", "-y", "Blazix.Cli", "mcp"]
+            }
+          }
+        }
+        """;
+
+    private const string VsCodeCode = """
+        {
+          "servers": {
+            "blazix": {
+              "command": "dotnet",
+              "args": ["dnx", "-y", "Blazix.Cli", "mcp"]
+            }
+          }
+        }
+        """;
+
+    private const string CodexCode = """
+        [mcp_servers.blazix]
+        command = "dotnet"
+        args = ["dnx", "-y", "Blazix.Cli", "mcp"]
+        startup_timeout_sec = 60
+        """;
+
+    private const string OpenCodeCode = """
+        {
+          "$schema": "https://opencode.ai/config.json",
+          "mcp": {
+            "blazix": {
+              "type": "local",
+              "command": ["dotnet", "dnx", "-y", "Blazix.Cli", "mcp"],
+              "enabled": true
+            }
+          }
+        }
+        """;
+}

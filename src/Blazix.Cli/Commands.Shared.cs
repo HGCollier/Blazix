@@ -10,7 +10,7 @@ namespace Blazix.Cli;
 internal static partial class Commands
 {
     // The components' markup and C# as they are, rather than with < and " escaped: people read these files too.
-    private static readonly JsonSerializerOptions RegistryJson = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonSerializerOptions RegistryJson = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
     /// shadcn's build: a JSON file for each item of a registry.json, with its files' contents, which add reads from any static
@@ -139,7 +139,7 @@ internal static partial class Commands
     /// The registries the project's blazix.json names, none without one, and the ones on the public list that the command was
     /// given. Not the ones that items depend on: what names those is someone else's.
     /// </summary>
-    private static RegistryNames NamedRegistries(Options options)
+    internal static RegistryNames NamedRegistries(Options options)
     {
         var names = FindConfig(options) is { } path ? RegistryNames.Read(JsonNode.Parse(File.ReadAllText(path))!.AsObject()) : RegistryNames.None;
         return names.WithListed(options.Items);

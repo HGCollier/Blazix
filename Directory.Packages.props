@@ -17,6 +17,8 @@
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <!-- docs/Prerender.cs: reads the prerendered pages to save them as Markdown. -->
     <PackageVersion Include="AngleSharp" Version="1.10.5" />
+    <!-- The CLI's MCP server. Core: the server and its stdio transport, without the hosting packages. -->
+    <PackageVersion Include="ModelContextProtocol.Core" Version="2.5.0" />
     <!-- Analyzers (every project, via Directory.Build.props). -->
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.36.0.15337" />
   </ItemGroup>

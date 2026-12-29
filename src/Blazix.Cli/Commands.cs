@@ -28,6 +28,8 @@ internal static partial class Commands
           blazix fonts [font...] [--project <path>]
           blazix info [--json] [--project <path>]
           blazix docs [item...] [--md | --json]
+          blazix mcp [--project <path>]
+          blazix mcp init [--client <name>] [--project <path>]
           blazix build [registry.json] [--output wwwroot/r]
           blazix registry add <@name | @name=url...> [--project <path>]
           blazix registry validate [registry.json | owner/repo]
@@ -128,6 +130,10 @@ internal static partial class Commands
 
         docs prints the URL of the docs page of each component (with its examples and API reference) or guide you name,
         and with no names, the guides. --md prints the pages themselves, as Markdown with each example's whole source.
+
+        mcp is a Model Context Protocol server, which lets AI tools find Blazix's components and other registries' items, read
+        their docs and add them. An AI tool starts it, not you: mcp init sets one up for the folder you run it in.
+        --client: claude, cursor, vscode, codex, opencode.
 
         Run without installing:  dnx Blazix.Cli <command>
         """;
