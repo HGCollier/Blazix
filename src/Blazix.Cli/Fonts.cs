@@ -38,10 +38,11 @@ internal static partial class Fonts
     /// <summary>
     /// Downloads the font's package and takes what the app serves from it: the font files its index.css (the variable
     /// font at normal style, every subset, as importing the package gives you) uses, as WOFF2 only, and the license.
-    /// <paramref name="importedBy"/> says in the CSS's header comment what imports it. With <paramref name="weights"/>, a font
-    /// that isn't variable comes in those rather than index.css's 400.
+    /// <paramref name="importedBy"/> says in the CSS's header comment what imports it.
+    /// <paramref name="assetPath"/> is where the browser finds the project's wwwroot (<see cref="Project.AssetPath"/>).
+    /// With <paramref name="weights"/>, a font that isn't variable comes in those rather than index.css's 400.
     /// </summary>
-    public static Files Download(Font font, HttpClient http, string importedBy, params string[] weights)
+    public static Files Download(Font font, HttpClient http, string importedBy, string assetPath, params string[] weights)
     {
         var url = $"https://registry.npmjs.org/{font.Package}/-/{font.Package[(font.Package.IndexOf('/') + 1)..]}-{font.Version}.tgz";
         byte[] tarball;
@@ -93,8 +94,8 @@ internal static partial class Fonts
                 throw new CliException($"the {font.Title} font's package ({font.Package} {font.Version}) has no files/{file}");
             }
             assets[$"wwwroot/fonts/{font.Name}/{file}"] = bytes;
-            // Relative to wwwroot/app.css, which Tailwind compiles this into: it leaves url()s as they are.
-            return $"url(fonts/{font.Name}/{file})";
+            // Relative to the app's wwwroot/app.css, which Tailwind compiles this into: it leaves url()s as they are.
+            return $"url({assetPath}fonts/{font.Name}/{file})";
         });
         if (entries.TryGetValue("package/LICENSE", out var license))
         {

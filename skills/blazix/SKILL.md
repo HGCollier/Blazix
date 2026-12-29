@@ -165,6 +165,7 @@ The injected project context contains these fields:
 
 - **`namespace`** → the components' namespace. `_Imports.razor` (`resolvedPaths.imports`) has its `@using` once a component is added; use it in `.cs` files.
 - **`project` / `host`** → where components live and where Tailwind runs. In a Web App with a `.Client`, components and the pages that use them go in the `.Client` project (`project`); the server project (`host`) serves the CSS.
+- **`library`** → when set, several apps share this class library: components and the theme are in it, and a change to them reaches every app. Pages, and components only this app uses, go in the app (`project`).
 - **`interactivity`** → `server` / `webAssembly`: the render modes Program.cs enables. `global`: the mode `App.razor` gives every page, or `null` when pages set their own. See [blazor.md](./rules/blazor.md#render-modes).
 - **`installed`** → components already added. Only use these; add the rest with the CLI.
 - **`iconLibrary`** and **`icons`** → `icons.className` (e.g. `LucideIcons`, `TablerIcons`) is what `Data=` names; `icons.namespace` is its `@using`; `icons.package` is its NuGet package.

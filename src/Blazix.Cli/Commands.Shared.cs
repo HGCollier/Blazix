@@ -119,15 +119,18 @@ internal static partial class Commands
         File.WriteAllText(path, json.ToJsonString(RegistryJson) + "\n");
     }
 
-    private static bool HasConfig(Options options) => FindConfig(options) is not null;
+    private static bool HasConfig(Options options) => FindConfigured(options) is not null;
 
-    /// <summary>The project's blazix.json, or null when there's no project or init hasn't set it up. It prints nothing: the command says which project it uses.</summary>
-    private static string? FindConfig(Options options)
+    /// <summary>
+    /// The project whose blazix.json has the settings, which is the library when apps share one, or null when there's no project
+    /// or init hasn't set it up. It prints nothing: the command says which project it uses.
+    /// </summary>
+    private static Workspace? FindConfigured(Options options)
     {
         try
         {
-            var path = Path.Combine(ComponentsProject(options, quiet: true).Directory, ConfigFile);
-            return File.Exists(path) ? path : null;
+            var workspace = Workspace.Of(ComponentsProject(options, quiet: true));
+            return workspace.Components.Exists(ConfigFile) ? workspace : null;
         }
         catch (CliException)
         {
@@ -139,11 +142,11 @@ internal static partial class Commands
     /// The registries the project's blazix.json names, none without one, and the ones on the public list that the command was
     /// given. Not the ones that items depend on: what names those is someone else's.
     /// </summary>
-    internal static RegistryNames NamedRegistries(Options options)
-    {
-        var names = FindConfig(options) is { } path ? RegistryNames.Read(JsonNode.Parse(File.ReadAllText(path))!.AsObject()) : RegistryNames.None;
-        return names.WithListed(options.Items);
-    }
+    internal static RegistryNames NamedRegistries(Options options) =>
+        NamedRegistries(FindConfigured(options)?.Components.ReadConfig(), options);
+
+    private static RegistryNames NamedRegistries(JsonObject? config, Options options) =>
+        (config is null ? RegistryNames.None : RegistryNames.Read(config)).WithListed(options.Items);
 
     /// <summary>shadcn's registry add: names registries in blazix.json, so add takes their items as @acme/button.</summary>
     public static int AddRegistries(Options options)
@@ -152,8 +155,9 @@ internal static partial class Commands
         {
             throw new CliException($"say which: 'blazix registry add @acme' for one on the public list ({RegistryDirectory.Page}), or 'blazix registry add @acme=https://acme.com/r/{{name}}.json'");
         }
-        var path = FindConfig(options) ?? throw new CliException($"no {ConfigFile} found. Run 'blazix init' first.");
-        var config = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        // With a library, its blazix.json: every app that shares it can add from the registry.
+        var (workspace, config) = Configured(options);
+        var file = workspace.Components.OutputPrefix + ConfigFile;
         // What's there is checked first, so an edit by hand that went wrong is said now.
         var names = RegistryNames.Read(config).WithListed(options.Items.Where(item => !item.Contains('=', StringComparison.Ordinal)));
         var added = options.Items.Select(item => ReadRegistry(item, names)).ToList();
@@ -163,17 +167,17 @@ internal static partial class Commands
         {
             if (registries.ContainsKey(registry.Name))
             {
-                Console.WriteLine($"  kept {registry.Name} (already in {ConfigFile}; edit it there to change it)");
+                Console.WriteLine($"  kept {registry.Name} (already in {file}; edit it there to change it)");
                 continue;
             }
             registries[registry.Name] = registry.Url;
             changed = true;
-            Console.WriteLine($"  added {registry.Name} to {ConfigFile}. Add its items with: {Dnx.Command($"add {registry.Name}/<item>")}");
+            Console.WriteLine($"  added {registry.Name} to {file}. Add its items with: {Dnx.Command($"add {registry.Name}/<item>")}");
         }
         if (changed)
         {
             config["registries"] = registries;
-            WriteConfig(path, config);
+            WriteConfig(workspace.Components, config);
         }
         return 0;
     }
@@ -249,29 +253,42 @@ internal static partial class Commands
         var item = addition.Item;
         foreach (var file in files)
         {
-            target.Project.WriteFile(file.Relative, file.Content, options.Overwrite);
+            file.Project.WriteFile(file.Relative, file.Content, options.Overwrite);
         }
-        if (target.Usings(files).ToArray() is { Length: > 0 } usings)
+        var workspace = target.Workspace;
+        foreach (var ns in target.Usings(files))
         {
-            AddComponentUsings(target.Project, target.Styles, usings);
+            if (ns == target.Namespace)
+            {
+                AddComponentUsings(workspace, ns);
+            }
+            else
+            {
+                AddPartUsings(workspace, ns);
+            }
         }
         if (font is not null)
         {
-            addition = addition with { Item = WriteSharedFont(target.Styles, item, item.Font!, font) };
+            addition = addition with { Item = WriteSharedFont(workspace.Styles, item, item.Font!, font) };
         }
-        WriteSharedCss(target.Styles, addition, boldAccent, options.Overwrite);
-        WriteSettings(target.Styles, item);
+        WriteSharedCss(workspace, addition, boldAccent, options.Overwrite);
+        WriteSettings(workspace, item);
+        // An app has its library's packages too.
+        var project = target.Projects(files)[0];
         foreach (var (id, packageVersion) in item.Dependencies.Select(SharedPackage))
         {
             if (!options.SkipPackage)
             {
                 // Blazix's packages are released together, so one without a version is the CLI's.
-                target.Project.EnsurePackage(id, packageVersion ?? (id.StartsWith("Blazix.", StringComparison.OrdinalIgnoreCase) ? version : null));
+                project.EnsurePackage(id, packageVersion ?? (id.StartsWith("Blazix.", StringComparison.OrdinalIgnoreCase) ? version : null));
             }
             // The author's icons, whichever set the app's own components use.
             if (Icons.Libraries.FirstOrDefault(library => string.Equals(Icons.Package(library), id, StringComparison.OrdinalIgnoreCase)) is { } icons)
             {
-                AddComponentUsings(target.Project, target.Styles, "Blazix.Icons", Icons.Namespace(icons));
+                foreach (var each in workspace.Projects.Where(each => each != workspace.Components || project == each))
+                {
+                    each.AddRazorUsings("Blazix.Icons", Icons.Namespace(icons));
+                }
             }
         }
         return [.. files.Where(file => file.IsPage).Select(file => file.Relative)];
@@ -280,7 +297,7 @@ internal static partial class Commands
     private sealed record SharedFontFiles(Font Font, Fonts.Files Files);
 
     /// <summary>The fonts of the registry:font items, downloaded: a failed download leaves the project as it was.</summary>
-    private static Dictionary<SharedAddition, SharedFontFiles> DownloadSharedFonts(SharedPlan shared, Options options)
+    private static Dictionary<SharedAddition, SharedFontFiles> DownloadSharedFonts(SharedPlan shared, Options options, string assetPath)
     {
         var fonts = new Dictionary<SharedAddition, SharedFontFiles>();
         using var http = new HttpClient();
@@ -296,7 +313,7 @@ internal static partial class Commands
             {
                 Console.WriteLine($"  downloading {title} ({font.Package} {font.Version})");
             }
-            fonts[addition] = new SharedFontFiles(font, Fonts.Download(font, http, "your stylesheets import it", wanted.Weights));
+            fonts[addition] = new SharedFontFiles(font, Fonts.Download(font, http, "your stylesheets import it", assetPath, wanted.Weights));
         }
         return fonts;
     }
@@ -361,13 +378,15 @@ internal static partial class Commands
     private static (string Id, string? Version) SharedPackage(string package) =>
         package.Split('@') is [var id, var version] ? (id, version) : (package, null);
 
-    private static void WriteSharedCss(Project styles, SharedAddition addition, bool boldAccent, bool overwrite)
+    private static void WriteSharedCss(Workspace workspace, SharedAddition addition, bool boldAccent, bool overwrite)
     {
         var item = addition.Item;
         if (item.CssVars is null && item.Css is null)
         {
             return;
         }
+        // With a library, the CSS goes beside its theme, and its own app.css imports it, so every app has it.
+        var styles = workspace.Styles;
         const string themeFile = "Styles/theme.css";
         const string appFile = "Styles/app.css";
         var theme = styles.Exists(themeFile) ? styles.ReadText(themeFile) : "";
@@ -454,10 +473,16 @@ internal static partial class Commands
         }
     }
 
-    private static void WriteSettings(Project server, SharedItem item)
+    private static void WriteSettings(Workspace workspace, SharedItem item)
     {
         if (item.EnvVars.Count == 0)
         {
+            return;
+        }
+        var server = workspace.Host;
+        if (workspace.IsLibraryAlone)
+        {
+            Console.WriteLine($"  ! add these to appsettings.Development.json in each app that uses {server.Name}: {Terminal.Clean(string.Join(", ", item.EnvVars.Keys))}");
             return;
         }
         // A standalone WebAssembly app reads its settings from wwwroot.
@@ -488,12 +513,11 @@ internal static partial class Commands
 
     private static void DiffShared(Upstream upstream, SharedPlan shared)
     {
-        var target = new SharedTarget(upstream.Project, Layout(upstream.Project).Styles, upstream.Dir, upstream.Namespace, PartsDirectory(upstream.Dir),
-            PartsNamespace(upstream.Project, upstream.Dir), PagesDirectory(upstream.Project, upstream.Dir), upstream.Rtl, upstream.Paths);
+        var target = SharedTargetOf(upstream.Workspace, upstream.Dir, upstream.Namespace, upstream.Rtl, upstream.Paths);
         foreach (var item in shared.Items)
         {
-            var files = target.Files(item).Select(file => new FileCheck(file.Relative, upstream.Project.Exists(file.Relative)
-                ? LineDiff.Compare(upstream.Project.ReadText(file.Relative), file.Content, $"{file.Relative} (yours)", $"{file.Relative} ({item.Address})")
+            var files = target.Files(item).Select(file => new FileCheck(file.Shown, file.Project.Exists(file.Relative)
+                ? LineDiff.Compare(file.Project.ReadText(file.Relative), file.Content, $"{file.Shown} (yours)", $"{file.Shown} ({item.Address})")
                 : null)).ToList();
             if (files.Count == 0)
             {

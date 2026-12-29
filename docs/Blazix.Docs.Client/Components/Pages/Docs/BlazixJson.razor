@@ -53,6 +53,10 @@
     <DocsHeading Title="paths" />
     <p>The folders <code>add --path</code> put items in, relative to the project. An item that isn&apos;t here is in its usual place. If you move a component yourself, add its folder here, so the CLI finds its files.</p>
     <CodeFigure Code="@PathsCode" Language="json" Title="blazix.json" />
+
+    <DocsHeading Title="library" />
+    <p>In an app that shares its components with others: the class library they&apos;re in, relative to the app. The library&apos;s own <code>blazix.json</code> then has the settings above, and the app&apos;s has only <code>library</code>, <code>version</code> and <code>installed</code>, which lists the app&apos;s blocks, and <code>paths</code> if you moved any. Set it with <code>init --library</code>. See <a href="/docs/class-library">Class Library</a>.</p>
+    <CodeFigure Code="@LibraryCode" Language="json" Title="blazix.json" />
 </DocsPage>
 
 @code {
@@ -135,6 +139,12 @@
           "registries": {
             "@acme": "https://acme.com/r/{name}.json"
           }
+        }
+        """;
+
+    private const string LibraryCode = """
+        {
+          "library": "../Acme.UI/Acme.UI.csproj"
         }
         """;
 

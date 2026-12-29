@@ -25,14 +25,10 @@ internal static partial class Commands
         var code = PresetCode.Resolve(preset) ?? throw NotAPreset(preset);
         var only = ApplyOnly(options.Only);
 
-        var project = ComponentsProject(options);
-        var configPath = Path.Combine(project.Directory, ConfigFile);
-        if (!File.Exists(configPath))
-        {
-            throw new CliException($"no {ConfigFile} found: apply changes a project init set up. Run 'dnx Blazix.Cli init --preset {code}' first.");
-        }
-        var config = JsonNode.Parse(File.ReadAllText(configPath))!.AsObject();
-        var (_, styles) = Layout(project);
+        var workspace = Workspace.Of(ComponentsProject(options));
+        var (project, styles, _, _) = workspace;
+        var config = project.ReadConfig()
+            ?? throw new CliException($"no {ConfigFile} found: apply changes a project init set up. Run 'dnx Blazix.Cli init --preset {code}' first.");
         var presetOptions = WithPreset(new Options([], null, null, false, false, false, false, Preset: code));
         var style = Styles.Pick(presetOptions.Style);
         var menuColor = Styles.PickMenuColor(presetOptions.MenuColor);
@@ -68,6 +64,10 @@ internal static partial class Commands
             {
                 Console.WriteLine($"  It adds again: {string.Join(", ", reinstall)}");
             }
+            if (project.IsSharedLibrary)
+            {
+                Console.WriteLine($"  They're in {project.Name}, so every app that uses it changes.");
+            }
             Console.WriteLine("  Commit or stash your changes first, so you can go back.");
             if (!Confirm("Apply the preset?"))
             {
@@ -76,7 +76,7 @@ internal static partial class Commands
         }
 
         // The fonts first: a failed download leaves the project as it was. --only theme keeps the fonts, and their files.
-        WriteTheme(styles, theme, themeStyle, only is null || only.Contains("font") ? DownloadFonts(theme) : []);
+        WriteTheme(styles, theme, themeStyle, only is null || only.Contains("font") ? DownloadFonts(theme, styles.AssetPath) : []);
         if (only is null || only.Contains("theme"))
         {
             config["baseColor"] = theme.BaseColor;
@@ -89,8 +89,8 @@ internal static partial class Commands
             config["iconLibrary"] = Icons.Library(presetOptions.IconLibrary);
             config["menuColor"] = menuColor;
         }
-        WriteConfig(configPath, config);
-        Console.WriteLine($"  wrote {ConfigFile}");
+        WriteConfig(project, config);
+        Console.WriteLine($"  wrote {project.OutputPrefix}{ConfigFile}");
 
         if (only is null)
         {
@@ -105,7 +105,8 @@ internal static partial class Commands
             }
             if (previousLibrary != iconLibrary)
             {
-                Console.WriteLine($"{project.Name} still references {Icons.Package(previousLibrary)}: remove it once nothing of yours draws its icons.");
+                Console.WriteLine($"{project.Name} still references {Icons.Package(previousLibrary)}: remove it once nothing of yours draws its icons"
+                    + (project.IsSharedLibrary ? ", in any app that uses it: their blocks keep the icons they came with." : "."));
             }
         }
         // The fonts the theme had and no longer has. They stay: the app's own styles may use them (blazix fonts installs there too).
@@ -113,7 +114,7 @@ internal static partial class Commands
             .Except([theme.Font, theme.FontHeading, "inherit"]).Distinct().ToList();
         foreach (var font in dropped)
         {
-            Console.WriteLine($"Styles/Fonts/{font}.css and wwwroot/fonts/{font} aren't the theme's now: delete them unless your own styles use {Fonts.Get(font).Title}.");
+            Console.WriteLine($"{styles.OutputPrefix}Styles/Fonts/{font}.css and wwwroot/fonts/{font} aren't the theme's now: delete them unless your own styles use {Fonts.Get(font).Title}.");
         }
         Console.WriteLine($"\nApplied preset {code}.");
         return 0;
@@ -196,7 +197,7 @@ internal static partial class Commands
             + string.Join(", ", PresetCode.Named.Keys));
 
     /// <summary>The theme's fonts, downloaded.</summary>
-    private static List<(Font Font, Fonts.Files Files)> DownloadFonts(ThemeChoices theme)
+    private static List<(Font Font, Fonts.Files Files)> DownloadFonts(ThemeChoices theme, string assetPath)
     {
         using var http = new HttpClient();
         var fonts = new List<(Font Font, Fonts.Files Files)>();
@@ -204,7 +205,7 @@ internal static partial class Commands
         {
             var font = Fonts.Get(name);
             Console.WriteLine($"  downloading {font.Title} ({font.Package} {font.Version})");
-            fonts.Add((font, Fonts.Download(font, http, "Styles/theme.css imports it")));
+            fonts.Add((font, Fonts.Download(font, http, "Styles/theme.css imports it", assetPath)));
         }
         return fonts;
     }
@@ -227,7 +228,7 @@ internal static partial class Commands
         }
         if (styles.Preview is null)
         {
-            Console.WriteLine($"  wrote wwwroot/fonts/{font.Name} ({files.Assets.Count} files)");
+            Console.WriteLine($"  wrote {styles.OutputPrefix}wwwroot/fonts/{font.Name} ({files.Assets.Count} files)");
         }
         styles.WriteFile($"Styles/Fonts/{font.Name}.css", files.Css);
     }

@@ -71,13 +71,21 @@
   <Target Name="TailwindDownload"
           Condition="'$(TailwindEnabled)' != 'false' and '$(_TailwindDownload)' == 'true' and !Exists('$(TailwindExecutable)')">
     <Message Importance="high" Text="Downloading Tailwind CSS $(TailwindVersion) standalone CLI (one time, no Node.js needed)..." />
+    <!-- A name of its own: a solution's first build can have several projects downloading at once. -->
+    <PropertyGroup>
+      <_TailwindPartial>$(_TailwindAsset).$([System.Guid]::NewGuid().ToString('N')).partial</_TailwindPartial>
+    </PropertyGroup>
     <DownloadFile SourceUrl="https://github.com/tailwindlabs/tailwindcss/releases/download/v$(TailwindVersion)/$(_TailwindAsset)"
                   DestinationFolder="$(_TailwindCacheDir)"
-                  DestinationFileName="$(_TailwindAsset).partial"
+                  DestinationFileName="$(_TailwindPartial)"
                   Retries="2" />
-    <!-- Rename only after a complete download, so an interrupted build can't leave a broken binary. -->
-    <Move SourceFiles="$(TailwindExecutable).partial" DestinationFiles="$(TailwindExecutable)" />
-    <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))" Command="chmod +x &quot;$(TailwindExecutable)&quot;" />
+    <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))" Command="chmod +x &quot;$(_TailwindCacheDir)/$(_TailwindPartial)&quot;" />
+    <!-- Rename only once it's complete and can run, so neither an interrupted build nor another project finds a broken binary.
+         If another project got there first, its copy is the one used. -->
+    <Move Condition="!Exists('$(TailwindExecutable)')" ContinueOnError="true"
+          SourceFiles="$(_TailwindCacheDir)/$(_TailwindPartial)" DestinationFiles="$(TailwindExecutable)" />
+    <Delete Files="$(_TailwindCacheDir)/$(_TailwindPartial)" />
+    <Error Condition="!Exists('$(TailwindExecutable)')" Text="Couldn't save the Tailwind CLI as $(TailwindExecutable)." />
   </Target>
 
   <!-- Changes only when settings change (e.g. Debug -> Release turns on minification), so that rebuilds too. -->

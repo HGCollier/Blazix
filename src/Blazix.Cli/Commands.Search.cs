@@ -106,8 +106,9 @@ internal static partial class Commands
     /// <summary>The items' JSON, Blazix's own as add would write them into the project. It prints nothing.</summary>
     public static JsonArray ViewItems(Options options, string version)
     {
-        var config = FindConfig(options) is { } path ? JsonNode.Parse(File.ReadAllText(path))!.AsObject() : [];
-        var headingFont = FindConfig(options) is not null && Theme.HasHeadingFont(Layout(ComponentsProject(options, quiet: true)).Styles);
+        var workspace = FindConfigured(options);
+        var config = workspace?.Components.ReadConfig() ?? [];
+        var headingFont = workspace is not null && Theme.HasHeadingFont(workspace.Styles);
         return new JsonArray([.. SharedPlan.Read(options.Items, Directory.GetCurrentDirectory(), NamedRegistries(options), name => BuiltInJson(name, config, headingFont, version))]);
     }
 

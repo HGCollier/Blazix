@@ -18,6 +18,8 @@
     <CliCommand Args="init --preset b2fA" />
     <p>To start from someone else&apos;s design system, give <code>init</code> its address. It sets the project up with the design system&apos;s style, icons and colors, then adds its components, theme and fonts. It takes any other item too, and an option you pass wins over the design system&apos;s settings. In a new project, a name such as <code>@@acme/base</code> works only for a registry on the <a href="/docs/registry/directory">public list</a>. For any other, use the design system&apos;s URL or GitHub address. See <a href="/docs/registry/examples#design-system">Examples</a> to make one.</p>
     <CliCommand Args="init acme/ui/acme" />
+    <p>With several apps, <code>--library</code> puts the components and the theme in a class library they share. See <a href="/docs/class-library">Class Library</a>.</p>
+    <CliCommand Args="init --library ../Acme.UI" />
     <p>Running <code>init</code> again updates the build files and the vendored CSS. It never overwrites <code>Styles/theme.css</code> or <code>Styles/app.css</code>, which are yours, so it refuses the theme options once <code>Styles/theme.css</code> exists. To pick again, run <code>apply</code>, or delete <code>Styles/theme.css</code> and <code>Styles/Fonts</code> first.</p>
 
     <DocsHeading Title="apply" />
@@ -195,7 +197,9 @@
 
         Options:
           -p, --project <path>   the project to set up, when the folder has more than one
-          --dir <folder>         where components go (default: "Components/UI")
+          --library <path>       share components between apps: the Razor class library to put them
+                                 in, or a new folder to create one in
+          --dir <folder>         where components go (default: "Components/UI", or "Components" in a library)
           --preset <preset>      a code from the create page, its URL, or a style's name (see below)
           --style <name>         the components' style (default: nova)
                                  nova, vega, maia, lyra, mira, luma, rhea, sera

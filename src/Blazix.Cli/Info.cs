@@ -31,6 +31,7 @@ internal static partial class Commands
         ("installation", "/docs/installation", "Set up a new or existing Blazor app"),
         ("cli", "/docs/cli", "The CLI's commands and options"),
         ("blazix-json", "/docs/blazix-json", "The project's configuration file"),
+        ("class-library", "/docs/class-library", "Sharing components between apps with a Razor class library"),
         ("theming", "/docs/theming", "Theme tokens (CSS variables), radius, adding tokens, contrast"),
         ("dark-mode", "/docs/dark-mode", "The .dark class, without a flash on load, and a toggle"),
         ("icons", "/docs/icons", "Icon libraries, <Icon>, labels, migrate icons"),
@@ -126,21 +127,25 @@ internal static partial class Commands
 
     internal static JsonObject ProjectInfo(Options options, string version)
     {
-        var project = ComponentsProject(options);
-        var (_, styles) = Layout(project);
+        var workspace = Workspace.Of(ComponentsProject(options));
+        var (components, styles, project, server) = workspace;
         // The server project: the styles project of a Web App, or none for a standalone WebAssembly app.
-        var host = styles != project ? styles : null;
-        var configPath = Path.Combine(project.Directory, ConfigFile);
-        var config = File.Exists(configPath) ? JsonNode.Parse(File.ReadAllText(configPath)) as JsonObject : null;
+        var host = server != project ? server : null;
+        var config = components.ReadConfig();
 
         var dir = (string?)config?["componentsDir"] ?? "Components/UI";
         var iconLibrary = Icons.Library((string?)config?["iconLibrary"]);
         var iconSet = RegistryIcons.Sets[iconLibrary];
         var standalone = project.IsWebAssembly && host is null;
-        var server = host ?? project;
 
         var programs = new[] { project, host }.OfType<Project>().Select(p => p.ProgramFile).OfType<string>().Distinct().ToList();
         var programText = string.Concat(programs.Select(File.ReadAllText));
+
+        var framework = standalone ? "blazor-webassembly" : "blazor-web-app";
+        if (workspace.IsLibraryAlone)
+        {
+            framework = "class-library";
+        }
 
         return new JsonObject
         {
@@ -153,7 +158,9 @@ internal static partial class Commands
                 ["rootNamespace"] = project.RootNamespace,
             },
             ["host"] = host is null ? null : new JsonObject { ["name"] = host.Name, ["path"] = host.FilePath },
-            ["framework"] = standalone ? "blazor-webassembly" : "blazor-web-app",
+            // The class library with the components and the theme, when apps share one: project is then the app.
+            ["library"] = !workspace.IsShared ? null : new JsonObject { ["name"] = components.Name, ["path"] = components.FilePath },
+            ["framework"] = framework,
             ["interactivity"] = new JsonObject
             {
                 ["server"] = !standalone && programText.Contains("AddInteractiveServerComponents", StringComparison.Ordinal),
@@ -181,13 +188,13 @@ internal static partial class Commands
             // Their URLs alone: a header could hold a key, and an agent reads this.
             ["registries"] = new JsonObject((config?["registries"] as JsonObject ?? []).Select(entry =>
                 KeyValuePair.Create(entry.Key, (entry.Value is JsonObject registry ? registry["url"] : entry.Value)?.DeepClone()))),
-            ["installed"] = config?["installed"]?.DeepClone() ?? new JsonObject(),
+            ["installed"] = Installed(workspace),
             ["resolvedPaths"] = new JsonObject
             {
-                ["blazixJson"] = configPath,
-                ["components"] = Path.GetFullPath(Path.Combine(project.Directory, dir)),
+                ["blazixJson"] = components.FullPath(ConfigFile),
+                ["components"] = components.FullPath(dir),
                 ["imports"] = project.ImportsFile,
-                ["appCss"] = Path.Combine(styles.Directory, "Styles", "app.css"),
+                ["appCss"] = Path.Combine(server.Directory, "Styles", "app.css"),
                 ["themeCss"] = Path.Combine(styles.Directory, "Styles", "theme.css"),
                 ["programs"] = new JsonArray([.. programs.Select(p => (JsonNode)p)]),
             },
@@ -228,7 +235,17 @@ internal static partial class Commands
         {
             Console.WriteLine($"  Host          {host["name"]}, which serves the CSS and runs Tailwind");
         }
-        Console.WriteLine($"  Framework     {((string)info["framework"]! == "blazor-webassembly" ? "Blazor WebAssembly (standalone)" : "Blazor Web App")}");
+        if (info["library"] is { } library)
+        {
+            Console.WriteLine($"  Library       {library["name"]}, which has the components and the theme ({library["path"]})");
+        }
+        var framework = (string)info["framework"]! switch
+        {
+            "blazor-webassembly" => "Blazor WebAssembly (standalone)",
+            "class-library" => "Razor class library, for apps to share",
+            _ => "Blazor Web App",
+        };
+        Console.WriteLine($"  Framework     {framework}");
         Console.WriteLine($"  Render modes  {(modes.Count == 0 ? "none (static server rendering only)" : string.Join(", ", modes))}"
             + (global is null ? "; pages set their own" : $"; {global} everywhere"));
         if (!(bool)info["initialized"]!)

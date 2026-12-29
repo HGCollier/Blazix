@@ -48,6 +48,7 @@ internal static class DocsNav
         new("AI Elements", "/docs/ai-elements", IsNew: true),
         new("Scripted Chat", "/docs/helpers/scripted-chat", IsNew: true),
         new("blazix.json", "/docs/blazix-json"),
+        new("Class Library", "/docs/class-library", IsNew: true),
         new("Theming", "/docs/theming"),
         new("Icons", "/docs/icons"),
         new("Typeset", "/docs/typeset"),
