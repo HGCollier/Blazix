@@ -45,9 +45,9 @@
         }
         """;
 
-    private const string EnvironmentCode = """
+    private static readonly string EnvironmentCode = $"""
         export ACME_TOKEN=...          # PowerShell: $env:ACME_TOKEN = "..."
-        dnx Blazix.Cli -- add @acme/date-field
+        dnx {DocsConfig.Tool} -- add @acme/date-field
         """;
 
     private const string KindsCode = """

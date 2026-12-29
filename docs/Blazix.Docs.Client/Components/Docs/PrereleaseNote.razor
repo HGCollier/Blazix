@@ -1,0 +1,8 @@
+@if (DocsConfig.IsPrerelease)
+{
+    <Callout Title="This is a release candidate">
+        These docs are for Blazix @DocsConfig.Version. NuGet installs the last stable version unless you ask for this one, so the
+        commands here name it: <code>dnx @DocsConfig.Tool</code>. To pin it in a repository, run <code>@DocsConfig.InstallTool</code>,
+        then use <code>dotnet blazix</code>. See what&apos;s new in the <a href="/docs/changelog">changelog</a>.
+    </Callout>
+}

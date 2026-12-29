@@ -20,7 +20,7 @@
     <CodeFigure Code="@StreamingCode" LineNumbers="true" />
     <p><code>ToChatResponse</code> joins the updates into messages: text and reasoning that stream without a break become one content each. A reply that calls a tool is several messages. The call is in the assistant's message, its result comes back in a <code>ChatRole.Tool</code> message, and the model answers it in a new assistant message.</p>
     <p>The examples on these pages stream from a <a href="/docs/helpers/scripted-chat">scripted chat</a>, through the same <code>FunctionInvokingChatClient</code> that calls your tools. Their messages are the ones a real model's reply would have. To run an example as it is, add its package:</p>
-    <CliCommandRaw Command="dotnet add package Blazix.Helpers" />
+    <CliCommandRaw Command="@DocsConfig.AddPackage("Blazix.Helpers")" />
     <DocsHeading Title="Get Started" />
     <Steps>
         <Step>Add the components</Step>

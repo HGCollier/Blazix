@@ -7,7 +7,7 @@ namespace Blazix.Cli;
 
 internal static partial class Commands
 {
-    public const string Usage = """
+    public static string Usage { get; } = $$"""
         blazix — copy Blazix components into your Blazor project as source you own.
 
         Usage:
@@ -110,7 +110,7 @@ internal static partial class Commands
         {style} in the URL is the project's style. @blazix is Blazix's own. For a private registry, give it headers or params in
         blazix.json, with keys from environment variables: "Authorization": "Bearer ${ACME_TOKEN}". A private GitHub repository
         takes what 'gh auth login' stored, or GH_TOKEN. See https://blazix-ui.com/docs/registry/authentication
-        With dnx, put -- before a command with an @: dnx Blazix.Cli -- add @acme/date-field
+        With dnx, put -- before a command with an @: dnx {{Dnx.Tool}} -- add @acme/date-field
 
         search finds items by their names, titles and descriptions, in Blazix's own registry and the ones blazix.json names, or
         in the ones given: @acme, acme/ui for a GitHub repository, or the URL of a registry.json. What it lists is what add
@@ -144,7 +144,7 @@ internal static partial class Commands
         their docs and add them. An AI tool starts it, not you: mcp init sets one up for the folder you run it in.
         --client: claude, cursor, vscode, codex, opencode.
 
-        Run without installing:  dnx Blazix.Cli <command>
+        Run without installing:  dnx {{Dnx.Tool}} <command>
         """;
 
     private const string ConfigFile = "blazix.json";
@@ -378,7 +378,7 @@ internal static partial class Commands
         var previousStyle = settings is null ? null : Styles.Pick((string?)settings["style"]);
         if (previousStyle is not null && previousStyle != style && ComponentSources(project, dir).Count > 0)
         {
-            Console.WriteLine($"  Components you've already added keep the {previousStyle} style. To restyle them: dnx Blazix.Cli add <item...> --overwrite");
+            Console.WriteLine($"  Components you've already added keep the {previousStyle} style. To restyle them: dnx {Dnx.Tool} add <item...> --overwrite");
         }
 
         // A blazix.json without iconLibrary is Lucide, which is what earlier versions drew with.
@@ -388,7 +388,7 @@ internal static partial class Commands
             var sources = ComponentSources(project, dir);
             if (sources.Any(source => Icons.UsesLibrary(source, previousLibrary)))
             {
-                Console.WriteLine($"  Icons you've already added keep their {previousLibrary} icons. To switch them: dnx Blazix.Cli migrate icons --from {previousLibrary} --to {iconLibrary}");
+                Console.WriteLine($"  Icons you've already added keep their {previousLibrary} icons. To switch them: dnx {Dnx.Tool} migrate icons --from {previousLibrary} --to {iconLibrary}");
             }
             if (sources.Any(source => source.Contains("<svg", StringComparison.Ordinal)))
             {
@@ -409,7 +409,7 @@ internal static partial class Commands
             Console.WriteLine($"""
 
                 Done. Next, in each app that shares {project.Name}:
-                  dnx Blazix.Cli init --library {Path.GetFileName(project.Directory)}   (its path from where you run it)
+                  dnx {Dnx.Tool} init --library {Path.GetFileName(project.Directory)}   (its path from where you run it)
                 """);
             return 0;
         }
@@ -418,7 +418,7 @@ internal static partial class Commands
         Console.WriteLine($"""
 
             Done. Next:
-              dnx Blazix.Cli add dropdown-menu
+              dnx {Dnx.Tool} add dropdown-menu
               dotnet watch
 
             {output} is now generated on build; you can add it to .gitignore.
@@ -630,7 +630,7 @@ internal static partial class Commands
             return;
         }
         Console.WriteLine($"  removed the Bootstrap stylesheet's <link> from {string.Join(" and ", removed)}: its !important utilities override Tailwind's");
-        Console.WriteLine("    The template's layout (MainLayout, NavMenu) uses Bootstrap's classes: replace it with Sidebar (dnx Blazix.Cli add sidebar),");
+        Console.WriteLine($"    The template's layout (MainLayout, NavMenu) uses Bootstrap's classes: replace it with Sidebar (dnx {Dnx.Tool} add sidebar),");
         Console.WriteLine("    then delete wwwroot/lib/bootstrap. To keep Bootstrap, run init with --keep-bootstrap and add the <link> back.");
     }
 
@@ -1287,7 +1287,7 @@ internal static partial class Commands
         if (checks.Any(check => check.Differs))
         {
             Console.WriteLine($"\n- lines are yours and + lines are blazix {upstream.Version}'s. To replace yours with blazix's, run:\n"
-                + $"  dnx Blazix.Cli add {string.Join(' ', names)} --overwrite");
+                + $"  dnx {Dnx.Tool} add {string.Join(' ', names)} --overwrite");
         }
         else if (checks.All(check => check.Matches))
         {
@@ -1303,7 +1303,7 @@ internal static partial class Commands
         var unknown = installed.Select(entry => entry.Key).Where(name => registry.All(item => item.Name != name)).ToList();
         if (added.Count == 0 && unknown.Count == 0)
         {
-            Console.WriteLine("Nothing added yet. Add components with: dnx Blazix.Cli add <item>");
+            Console.WriteLine($"Nothing added yet. Add components with: dnx {Dnx.Tool} add <item>");
             return;
         }
 
@@ -1318,7 +1318,7 @@ internal static partial class Commands
         }
         if (added.Any(check => !check.Matches))
         {
-            Console.WriteLine("\nSee a component's changes with: dnx Blazix.Cli diff <item>");
+            Console.WriteLine($"\nSee a component's changes with: dnx {Dnx.Tool} diff <item>");
         }
         else if (added.Count > 0)
         {
@@ -1513,7 +1513,7 @@ internal static partial class Commands
     {
         if (workspace.Components.IsSharedLibrary && options.Items.Count == 0)
         {
-            Console.WriteLine($"This didn't touch the {(workspace.IsShared ? "other " : "")}apps that use {workspace.Components.Name}. For the blocks in one, run there: dnx Blazix.Cli {command}");
+            Console.WriteLine($"This didn't touch the {(workspace.IsShared ? "other " : "")}apps that use {workspace.Components.Name}. For the blocks in one, run there: dnx {Dnx.Tool} {command}");
         }
     }
 

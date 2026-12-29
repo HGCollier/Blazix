@@ -75,7 +75,7 @@
 
     <DocsHeading Title="Troubleshooting" />
     <ul>
-        <li><strong>The server doesn&apos;t start.</strong> It needs the .NET 10 SDK. Run <code>dotnet dnx -y Blazix.Cli mcp</code> in a terminal: it should wait without an error. The first start downloads the CLI, so try again if your tool gave up waiting.</li>
+        <li><strong>The server doesn&apos;t start.</strong> It needs the .NET 10 SDK. Run <code>dotnet dnx -y @DocsConfig.Tool mcp</code> in a terminal: it should wait without an error. The first start downloads the CLI, so try again if your tool gave up waiting.</li>
         <li><strong>It can&apos;t find your project.</strong> Run <code>mcp init</code> again with <code>--project</code>.</li>
         <li><strong>A registry is skipped.</strong> Try <code>search</code> with its name to see why.</li>
     </ul>
@@ -85,42 +85,42 @@
     // A constant: SDKs before 10.0.4xx reject an escaped at sign in a component's attribute.
     private const string RegistryAddCode = "registry add @acme=https://acme.com/r/{name}.json";
 
-    private const string ServersCode = """
+    private static readonly string ServersCode = $$"""
         {
           "mcpServers": {
             "blazix": {
               "command": "dotnet",
-              "args": ["dnx", "-y", "Blazix.Cli", "mcp"]
+              "args": ["dnx", "-y", "{{DocsConfig.Tool}}", "mcp"]
             }
           }
         }
         """;
 
-    private const string VsCodeCode = """
+    private static readonly string VsCodeCode = $$"""
         {
           "servers": {
             "blazix": {
               "command": "dotnet",
-              "args": ["dnx", "-y", "Blazix.Cli", "mcp"]
+              "args": ["dnx", "-y", "{{DocsConfig.Tool}}", "mcp"]
             }
           }
         }
         """;
 
-    private const string CodexCode = """
+    private static readonly string CodexCode = $$"""
         [mcp_servers.blazix]
         command = "dotnet"
-        args = ["dnx", "-y", "Blazix.Cli", "mcp"]
+        args = ["dnx", "-y", "{{DocsConfig.Tool}}", "mcp"]
         startup_timeout_sec = 60
         """;
 
-    private const string OpenCodeCode = """
+    private static readonly string OpenCodeCode = $$"""
         {
           "$schema": "https://opencode.ai/config.json",
           "mcp": {
             "blazix": {
               "type": "local",
-              "command": ["dotnet", "dnx", "-y", "Blazix.Cli", "mcp"],
+              "command": ["dotnet", "dnx", "-y", "{{DocsConfig.Tool}}", "mcp"],
               "enabled": true
             }
           }

@@ -250,7 +250,7 @@ internal static partial class Commands
             + (global is null ? "; pages set their own" : $"; {global} everywhere"));
         if (!(bool)info["initialized"]!)
         {
-            Console.WriteLine($"\n  No {ConfigFile} yet. Set the project up with: dnx Blazix.Cli init");
+            Console.WriteLine($"\n  No {ConfigFile} yet. Set the project up with: dnx {Dnx.Tool} init");
             return;
         }
         Console.WriteLine($"  Namespace     {info["namespace"]}");
@@ -263,8 +263,8 @@ internal static partial class Commands
             Console.WriteLine($"  Registries    {string.Join(", ", registries.Select(entry => entry.Key))}");
         }
         Console.WriteLine($"  Theme         {paths["themeCss"]} (base color {info["baseColor"]}, menu accent {info["menuAccent"]})");
-        Console.WriteLine($"  Preset        {info["preset"]!["code"]} (dnx Blazix.Cli preset resolve lists what it picks)");
-        Console.WriteLine("\n  For an agent, or a script: dnx Blazix.Cli info --json");
+        Console.WriteLine($"  Preset        {info["preset"]!["code"]} (dnx {Dnx.Tool} preset resolve lists what it picks)");
+        Console.WriteLine($"\n  For an agent, or a script: dnx {Dnx.Tool} info --json");
     }
 
     public static int Docs(Options options)
@@ -294,7 +294,7 @@ internal static partial class Commands
 
         if (options.Items.Count == 0)
         {
-            Console.WriteLine("Guides (for a component's page: dnx Blazix.Cli docs <component>):\n");
+            Console.WriteLine($"Guides (for a component's page: dnx {Dnx.Tool} docs <component>):\n");
         }
         var width = wanted.Max(page => page.Name.Length);
         foreach (var page in wanted)

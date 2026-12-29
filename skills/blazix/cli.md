@@ -5,6 +5,7 @@ download prompt). A repo that pins a version has it in `.config/dotnet-tools.jso
 With an argument that starts with `@`, `dnx` needs `--` before the command (`dnx -y Blazix.Cli -- add @acme/date-field`), and
 `dotnet blazix` must not have it. In PowerShell, quote it too: `'@acme/date-field'`.
 Every command takes `-p, --project <path>` for a folder with several projects. Full docs: https://blazix-ui.com/docs/cli
+For the 1.0 release candidate, which these commands are for, write `Blazix.Cli@1.0.0-rc.1` for `Blazix.Cli`.
 
 ## Contents
 

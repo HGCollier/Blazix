@@ -92,7 +92,7 @@ internal static partial class Commands
 
             Created {name}. Next:
               cd {name}
-              dnx Blazix.Cli add dropdown-menu
+              dnx {Dnx.Tool} add dropdown-menu
               {watch}
             """);
         return 0;

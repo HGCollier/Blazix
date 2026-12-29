@@ -28,7 +28,7 @@ internal static partial class Commands
         }
         if (!Console.IsInputRedirected)
         {
-            Console.Error.WriteLine("This is an MCP server, which an AI tool starts and talks to. To set one up: dnx Blazix.Cli mcp init. Ctrl+C stops this one.");
+            Console.Error.WriteLine($"This is an MCP server, which an AI tool starts and talks to. To set one up: dnx {Dnx.Tool} mcp init. Ctrl+C stops this one.");
         }
 
         // Standard output is the protocol's, which the transport writes to by itself. Anything else printed would break it.

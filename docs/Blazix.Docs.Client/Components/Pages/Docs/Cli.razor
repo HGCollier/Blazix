@@ -1,6 +1,7 @@
 @page "/docs/cli"
 
 <DocsPage Title="CLI" Description="Use the CLI to add components to your project.">
+    <PrereleaseNote />
     <p>The CLI is a .NET tool on NuGet. <code>dnx</code>, which comes with the .NET 10 SDK, runs it without installing it, the way <code>npx</code> does for npm packages.</p>
     <CliCommand Args="--version" />
     <p>To pin a version for a repository instead, install it as a local tool. Then run it as <code>dotnet blazix</code>:</p>
@@ -177,9 +178,9 @@
     private const string SearchCode = "search @acme acme/ui --query date";
     private const string RegistryAddCode = "registry add @acme=https://acme.com/r/{name}.json";
 
-    private const string ToolCode = """
+    private static readonly string ToolCode = $"""
         dotnet new tool-manifest
-        dotnet tool install Blazix.Cli
+        {DocsConfig.InstallTool}
         dotnet blazix add button
         """;
 

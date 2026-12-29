@@ -2,7 +2,7 @@
 name: blazix
 description: Builds Blazor UI with Blazix components, adding, finding, fixing, debugging, styling and composing them in Razor, including forms, overlays, dashboards and chat interfaces. Provides project context (installed components, icon set, render modes, paths) and component docs. Applies when working in a Blazor project with a blazix.json file, with Blazix or Blazix.Primitives, or when the user asks for "blazix init", "blazix add", or shadcn/ui-style components in Blazor.
 user-invocable: false
-allowed-tools: Bash(dnx -y Blazix.Cli *), Bash(dnx Blazix.Cli *), Bash(dnx.cmd -y Blazix.Cli *), Bash(dnx.cmd Blazix.Cli *), Bash(dotnet blazix *), PowerShell(dnx -y Blazix.Cli *), PowerShell(dnx Blazix.Cli *), PowerShell(dotnet blazix *)
+allowed-tools: Bash(dnx -y Blazix.Cli *), Bash(dnx Blazix.Cli *), Bash(dnx -y Blazix.Cli@*), Bash(dnx Blazix.Cli@*), Bash(dnx.cmd -y Blazix.Cli *), Bash(dnx.cmd Blazix.Cli *), Bash(dnx.cmd -y Blazix.Cli@*), Bash(dnx.cmd Blazix.Cli@*), Bash(dotnet blazix *), PowerShell(dnx -y Blazix.Cli *), PowerShell(dnx Blazix.Cli *), PowerShell(dnx -y Blazix.Cli@*), PowerShell(dnx Blazix.Cli@*), PowerShell(dotnet blazix *)
 ---
 
 # Blazix
@@ -14,6 +14,10 @@ written as Razor: `<Button Variant="ButtonVariant.Outline">`, not `<Button varia
 > Run the CLI with `dnx -y Blazix.Cli <command>` (ships with the .NET 10 SDK). On Windows, Git Bash finds it only as
 > `dnx.cmd -y Blazix.Cli <command>`; PowerShell and cmd find `dnx`. If the repo has a tool manifest
 > (`.config/dotnet-tools.json` listing `blazix.cli`), use `dotnet blazix <command>` so the pinned version runs.
+
+> While 1.0 is a release candidate, this skill describes 1.0.0-rc.1, and `Blazix.Cli` alone runs 0.13.0. If the project's
+> `version` is a prerelease, or the user wants the release candidate, write `Blazix.Cli@1.0.0-rc.1` for `Blazix.Cli` in every
+> command here. Otherwise, a command that 0.13.0 doesn't have prints the CLI's usage: say it needs the release candidate.
 
 ## Current Project Context
 

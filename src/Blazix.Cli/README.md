@@ -2,6 +2,8 @@
 
 Copies Blazix's styled Blazor components into your project as source you own. No Node.js needed.
 
+For a prerelease, name its version in these commands, such as `dnx Blazix.Cli@1.0.0-rc.1`. `dnx` runs the latest stable version otherwise.
+
 ```bash
 dnx Blazix.Cli init --name MyApp   # a new Blazor app, set up (--template server, webassembly, auto or standalone)
 dnx Blazix.Cli init                # once: Tailwind (standalone binary), theme tokens, usings, Blazix.Primitives

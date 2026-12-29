@@ -43,7 +43,7 @@ internal sealed partial class McpTools(Options options, string version)
     {
         var names = Commands.NamedRegistries(options);
         var lines = names.All.Select(registry => $"- {registry.Name}: {registry.Url}").Prepend($"- {NamedRegistry.BuiltIn}: Blazix's own components and blocks");
-        return $"{string.Join('\n', lines)}\n\nTo name another in blazix.json: dnx -y Blazix.Cli -- registry add \"@acme=https://acme.com/r/{{name}}.json\"";
+        return $"{string.Join('\n', lines)}\n\nTo name another in blazix.json: dnx -y {Dnx.Tool} -- registry add \"@acme=https://acme.com/r/{{name}}.json\"";
     });
 
     [McpServerTool(Name = "list_items_in_registries", Title = "List items", ReadOnly = true)]
@@ -140,11 +140,11 @@ internal sealed partial class McpTools(Options options, string version)
         var project = options.Project is null ? "" : $" --project {Argument(options.Project)}";
         // Without the --, dnx reads an argument that starts with @ as the name of a file with more arguments in it.
         var separator = items.Append(options.Project).Any(text => text?.StartsWith('@') is true) ? "-- " : "";
-        var command = $"dnx -y Blazix.Cli {separator}add {string.Join(' ', items.Select(Argument))}{project}";
+        var command = $"dnx -y {Dnx.Tool} {separator}add {string.Join(' ', items.Select(Argument))}{project}";
         var info = Commands.ProjectInfo(options, version);
         if (!(bool)info["initialized"]!)
         {
-            return $"The project isn't set up yet. First run, from the app's folder:\n\ndnx -y Blazix.Cli {separator}init{project}\n\nThen:\n\n{command}";
+            return $"The project isn't set up yet. First run, from the app's folder:\n\ndnx -y {Dnx.Tool} {separator}init{project}\n\nThen:\n\n{command}";
         }
         var installed = (JsonObject)info["installed"]!;
         var added = addresses.Select(address => address.ToString()).Where(installed.ContainsKey).ToList();

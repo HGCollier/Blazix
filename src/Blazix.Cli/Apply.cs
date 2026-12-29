@@ -19,7 +19,7 @@ internal static partial class Commands
         var preset = PresetArgument(options);
         if (preset is null)
         {
-            Console.WriteLine($"Pick a preset at {CreateUrl}, then run: dnx Blazix.Cli apply --preset <code>");
+            Console.WriteLine($"Pick a preset at {CreateUrl}, then run: dnx {Dnx.Tool} apply --preset <code>");
             return 0;
         }
         var code = PresetCode.Resolve(preset) ?? throw NotAPreset(preset);
@@ -28,7 +28,7 @@ internal static partial class Commands
         var workspace = Workspace.Of(ComponentsProject(options));
         var (project, styles, _, _) = workspace;
         var config = project.ReadConfig()
-            ?? throw new CliException($"no {ConfigFile} found: apply changes a project init set up. Run 'dnx Blazix.Cli init --preset {code}' first.");
+            ?? throw new CliException($"no {ConfigFile} found: apply changes a project init set up. Run 'dnx {Dnx.Tool} init --preset {code}' first.");
         var presetOptions = WithPreset(new Options([], null, null, false, false, false, false, Preset: code));
         var style = Styles.Pick(presetOptions.Style);
         var menuColor = Styles.PickMenuColor(presetOptions.MenuColor);

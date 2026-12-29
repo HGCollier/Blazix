@@ -90,7 +90,7 @@ internal static partial class Commands
         }
         else if (preset is null)
         {
-            Console.WriteLine($"No {ConfigFile} found. Set the project up with: dnx Blazix.Cli init");
+            Console.WriteLine($"No {ConfigFile} found. Set the project up with: dnx {Dnx.Tool} init");
         }
         else
         {

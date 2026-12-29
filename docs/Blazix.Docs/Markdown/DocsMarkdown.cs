@@ -1,3 +1,4 @@
+using Blazix.Docs.Components.Docs;
 using System.Text;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
@@ -69,14 +70,14 @@ internal static partial class DocsMarkdown
     /// <summary>llms.txt (https://llmstxt.org): the site in brief, then a link to each page, by section.</summary>
     public static string Index(IEnumerable<MarkdownPage> pages)
     {
-        var text = new StringBuilder("""
+        var text = new StringBuilder($"""
             # Blazix
 
             > shadcn/ui for Blazor: styled components that a CLI copies into your project as Razor source you own, built on
             > the headless Blazix.Primitives package and Tailwind CSS v4, with no Node.js. Each page below is Markdown, with
             > every example's whole source and the API reference.
 
-            Run the CLI with `dnx -y Blazix.Cli <command>`: `info --json` describes the project, `add <component>` copies
+            Run the CLI with `dnx -y {DocsConfig.Tool} <command>`: `info --json` describes the project, `add <component>` copies
             components in, and `docs <component> --md` prints a page below.
 
             """);

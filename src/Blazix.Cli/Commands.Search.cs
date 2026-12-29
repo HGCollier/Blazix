@@ -126,7 +126,7 @@ internal static partial class Commands
             var content = Render(file, ns, Styles.Pick((string?)config["style"]), Styles.PickMenuColor((string?)config["menuColor"]), iconLibrary,
                 (bool?)config["rtl"] ?? false, headingFont, out var fileUsesIcons);
             usesIcons |= fileUsesIcons;
-            files.Add(new JsonObject { ["path"] = file, ["type"] = FileType(item, file), ["content"] = content });
+            files.Add((JsonNode)new JsonObject { ["path"] = file, ["type"] = FileType(item, file), ["content"] = content });
         }
         var packages = new List<string>();
         if (item.UsesPrimitives)

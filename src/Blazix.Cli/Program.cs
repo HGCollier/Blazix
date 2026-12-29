@@ -1,4 +1,3 @@
-using System.Reflection;
 using Blazix.Cli;
 
 // blazix: copies styled components into a Blazor project.
@@ -26,8 +25,7 @@ using Blazix.Cli;
 //   migrate base-color   change the grays in Styles/theme.css to another base color's
 //   migrate --list       the migrations
 
-var version = typeof(Registry).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
-    .InformationalVersion.Split('+')[0];
+var version = Dnx.Version;
 
 try
 {

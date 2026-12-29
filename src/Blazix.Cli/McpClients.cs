@@ -18,7 +18,7 @@ internal sealed record McpClient(string Name, string Label, string ConfigPath, s
     /// </summary>
     private const string Command = "dotnet";
 
-    private static readonly string[] Arguments = ["dnx", "-y", "Blazix.Cli", "mcp"];
+    private static readonly string[] Arguments = ["dnx", "-y", Dnx.Tool, "mcp"];
 
     public static IReadOnlyList<McpClient> All { get; } =
     [
@@ -106,7 +106,7 @@ internal sealed record McpClient(string Name, string Label, string ConfigPath, s
         var table = $"""
             [mcp_servers.{ServerName}]
             command = "{Command}"
-            args = [{string.Join(", ", args.Select(arg => JsonSerializer.Serialize(arg, Commands.RegistryJson)))}]
+            args = [{string.Join(", ", args.Select(arg => JsonValue.Create(arg).ToJsonString(Commands.RegistryJson)))}]
             startup_timeout_sec = 60
 
             """.ReplaceLineEndings("\n");
