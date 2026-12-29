@@ -1,11 +1,11 @@
 # Blazix CLI
 
-`Blazix.Cli` is a .NET tool. `dnx -y Blazix.Cli <command>` runs the latest without installing it (`-y` skips the
+`Blazix.Cli` is a .NET tool. `dnx -y Blazix.Cli@1.0.0-rc.1 <command>` runs that version without installing it (`-y` skips the
 download prompt). A repo that pins a version has it in `.config/dotnet-tools.json`: run `dotnet blazix <command>` there.
-With an argument that starts with `@`, `dnx` needs `--` before the command (`dnx -y Blazix.Cli -- add @acme/date-field`), and
+With an argument that starts with `@`, `dnx` needs `--` before the command (`dnx -y Blazix.Cli@1.0.0-rc.1 -- add @acme/date-field`), and
 `dotnet blazix` must not have it. In PowerShell, quote it too: `'@acme/date-field'`.
 Every command takes `-p, --project <path>` for a folder with several projects. Full docs: https://blazix-ui.com/docs/cli
-For the 1.0 release candidate, which these commands are for, write `Blazix.Cli@1.0.0-rc.1` for `Blazix.Cli`.
+These commands are for the 1.0 release candidate. For a project on a stable version, write `Blazix.Cli@0.13.0`.
 
 ## Contents
 
@@ -32,7 +32,7 @@ For the 1.0 release candidate, which these commands are for, write `Blazix.Cli@1
 Sets up a Blazor project: Tailwind (the standalone CLI, no Node.js), theme tokens, usings, packages and `blazix.json`.
 
 ```bash
-dnx -y Blazix.Cli init [--name <name> [--template <kind>]] [--library <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <set>] [--skip-package]
+dnx -y Blazix.Cli@1.0.0-rc.1 init [--name <name> [--template <kind>]] [--library <path>] [--dir Components/UI] [--preset <code>] [--style <name>] [--rtl] [--icon-library <set>] [--skip-package]
     [--keep-bootstrap] [--base-color <name>] [--theme <name>] [--chart-color <name>] [--radius <name>] [--font <name>]
     [--font-heading <name>] [--menu-accent subtle|bold] [--menu-color <name>] [--pointer]
 ```
@@ -60,14 +60,16 @@ dnx -y Blazix.Cli init [--name <name> [--template <kind>]] [--library <path>] [-
   `taupe`), `--theme` (the primary color: the base color's own, or `amber`, `blue`, `cyan`, `emerald`, `fuchsia`, `green`,
   `indigo`, `lime`, `orange`, `pink`, `purple`, `red`, `rose`, `sky`, `teal`, `violet`, `yellow`), `--chart-color` (the
   theme's, or one of those), `--radius` (`default`, `none`, `small`, `medium`, `large`), `--font` and `--font-heading`
-  (`geist` default; the list is in `dnx -y Blazix.Cli docs theming`), `--menu-accent bold` (highlighted menu items in the
+  (`geist` default; the list is in `dnx -y Blazix.Cli@1.0.0-rc.1 docs theming`), `--menu-accent bold` (highlighted menu items in the
   primary color) and `--pointer` (a pointer cursor on buttons). Only while there's no `theme.css`: init never overwrites it
   (`apply` does). Lyra and Sera get radius `none`, Rhea has no `large`, and translucent menus take the subtle accent.
 
-What it changes, all plain files the user owns:
+Tell the user about these changes before running it on a project they already have, unless they asked for it. They're all in the
+project's folder, in plain files the user owns, so git shows and undoes them. The first build
+also downloads the Tailwind CLI, at a fixed version, from Tailwind's GitHub releases to the user's cache folder. The changes:
 
 - `Tailwind.targets`, imported in the .csproj: Tailwind builds `Styles/app.css` into `wwwroot/app.css` on each build.
-- `TailwindWatcher.cs` and a line in Program.cs: recompiles during `dotnet watch` (not in a standalone WebAssembly app).
+- `TailwindWatcher.cs` and a line in Program.cs: rebuilds the CSS while the app runs in development, and stops with the app (not in a standalone WebAssembly app).
 - `Styles/app.css` (entry point), `Styles/theme.css` (tokens), `Styles/Vendor/*` (animations, variants), and the font: its files in `wwwroot/fonts/<font>`, downloaded from npm, and its `@font-face` rules in `Styles/Fonts/<font>.css`. An existing `wwwroot/app.css` moves to `Styles/site.css` and is imported.
 - The template's Bootstrap: removes the `<link>` to it from `App.razor` or `index.html`, and the template `app.css`'s rules for links, `.btn-*`, `.form-*` and validation outlines. The template's `MainLayout` and `NavMenu` use Bootstrap's classes: replace them with `Sidebar`, then the user can delete `wwwroot/lib/bootstrap`.
 - A global using for `Blazix.Primitives`; the components' `@using` goes in `_Imports.razor` with the first component, and `Blazix.Icons` and the icon set's with the first component that has icons.
@@ -91,7 +93,7 @@ sets `style`, `iconLibrary` and `menuColor` in `blazix.json`, and adds every add
 the new style, icons and menus. Blocks are left alone.
 
 ```bash
-dnx -y Blazix.Cli apply <preset> [--only theme,font] [--yes] [--skip-package]
+dnx -y Blazix.Cli@1.0.0-rc.1 apply <preset> [--only theme,font] [--yes] [--skip-package]
 ```
 
 - `<preset>` (or `--preset`): a code from the create page, its URL, or a style's name.
@@ -105,10 +107,10 @@ dnx -y Blazix.Cli apply <preset> [--only theme,font] [--yes] [--skip-package]
 ## preset
 
 ```bash
-dnx -y Blazix.Cli preset decode <code> [--json]   # what a code picks: style, colors, fonts, radius, icons, menus
-dnx -y Blazix.Cli preset resolve [--json]         # the code for the look the project has now
-dnx -y Blazix.Cli preset url <code>               # the create page's URL for a code
-dnx -y Blazix.Cli preset open <code>              # opens it in the browser
+dnx -y Blazix.Cli@1.0.0-rc.1 preset decode <code> [--json]   # what a code picks: style, colors, fonts, radius, icons, menus
+dnx -y Blazix.Cli@1.0.0-rc.1 preset resolve [--json]         # the code for the look the project has now
+dnx -y Blazix.Cli@1.0.0-rc.1 preset url <code>               # the create page's URL for a code
+dnx -y Blazix.Cli@1.0.0-rc.1 preset open <code>              # opens it in the browser
 ```
 
 `<code>` is what `init --preset` takes: a code, the create page's URL, or a style's name. `resolve` reads `blazix.json` and
@@ -120,9 +122,9 @@ dnx -y Blazix.Cli preset open <code>              # opens it in the browser
 ## add
 
 ```bash
-dnx -y Blazix.Cli add <component...> [--overwrite] [--skip-package] [--path <folder>]
-dnx -y Blazix.Cli add <component...> --dry-run | --diff [file] | --view [file]   # shows it, and writes nothing
-dnx -y Blazix.Cli add --all
+dnx -y Blazix.Cli@1.0.0-rc.1 add <component...> [--overwrite] [--skip-package] [--path <folder>]
+dnx -y Blazix.Cli@1.0.0-rc.1 add <component...> --dry-run | --diff [file] | --view [file]   # shows it, and writes nothing
+dnx -y Blazix.Cli@1.0.0-rc.1 add --all
 ```
 
 - `--dry-run` lists every file with what would happen to it (`create`, `update`, `overwrite`, `keep`, `unchanged`) and the
@@ -143,10 +145,10 @@ An existing file is kept unless `--overwrite` is passed, which replaces the user
 ### From other registries
 
 ```bash
-dnx -y Blazix.Cli add acme/ui/date-field#v1.0.0            # a GitHub repository with a registry.json, at a tag, branch or commit
-dnx -y Blazix.Cli add https://acme.com/r/date-field.json   # a URL
-dnx -y Blazix.Cli add ./date-field.json                    # a file
-dnx -y Blazix.Cli -- add @acme/date-field                     # a registry named in blazix.json's "registries"
+dnx -y Blazix.Cli@1.0.0-rc.1 add acme/ui/date-field#v1.0.0            # a GitHub repository with a registry.json, at a tag, branch or commit
+dnx -y Blazix.Cli@1.0.0-rc.1 add https://acme.com/r/date-field.json   # a URL
+dnx -y Blazix.Cli@1.0.0-rc.1 add ./date-field.json                    # a file
+dnx -y Blazix.Cli@1.0.0-rc.1 -- add @acme/date-field   # a registry named in blazix.json's "registries"
 ```
 
 A name that isn't in `blazix.json` is looked up on the public list (`docs registry/directory`), and `add` writes it into
@@ -164,9 +166,9 @@ what it wrote. `diff` takes the same addresses. shadcn's own and other React reg
 ## build, registry add, registry validate
 
 ```bash
-dnx -y Blazix.Cli -- registry add @acme=https://acme.com/r/{name}.json   # name a registry in blazix.json: add @acme/date-field
-dnx -y Blazix.Cli registry validate [registry.json | owner/repo]   # every problem at once; exits 1 if there are any
-dnx -y Blazix.Cli build [registry.json] [--output wwwroot/r]       # a JSON file per item, for a static host
+dnx -y Blazix.Cli@1.0.0-rc.1 -- registry add @acme=https://acme.com/r/{name}.json   # name a registry in blazix.json: add @acme/date-field
+dnx -y Blazix.Cli@1.0.0-rc.1 registry validate [registry.json | owner/repo]   # every problem at once; exits 1 if there are any
+dnx -y Blazix.Cli@1.0.0-rc.1 build [registry.json] [--output wwwroot/r]       # a JSON file per item, for a static host
 ```
 
 For a registry of the user's own. Read `docs registry/registry-item-json --md` for the fields before writing a `registry.json`:
@@ -179,8 +181,8 @@ they're shadcn's, but `dependencies` are NuGet packages, and `namespace` has to 
 ## diff
 
 ```bash
-dnx -y Blazix.Cli diff               # which added components differ from this version's copy
-dnx -y Blazix.Cli diff <component>   # the changes, as a unified diff: - lines are the user's, + lines are Blazix's
+dnx -y Blazix.Cli@1.0.0-rc.1 diff               # which added components differ from this version's copy
+dnx -y Blazix.Cli@1.0.0-rc.1 diff <component>   # the changes, as a unified diff: - lines are the user's, + lines are Blazix's
 ```
 
 It keeps no record of what was copied, so the user's edits and upstream changes both show as differences.
@@ -190,7 +192,7 @@ It keeps no record of what was copied, so the user's edits and upstream changes 
 ## list
 
 ```bash
-dnx -y Blazix.Cli list
+dnx -y Blazix.Cli@1.0.0-rc.1 list
 ```
 
 Every component with a one-line description; the added ones are marked `✓`. Works outside a project too.
@@ -200,9 +202,9 @@ Every component with a one-line description; the added ones are marked `✓`. Wo
 ## search, view
 
 ```bash
-dnx -y Blazix.Cli search --query login --json            # Blazix's items, and those of the registries blazix.json names
-dnx -y Blazix.Cli -- search @acme acme/ui --query date      # only these: names, GitHub repositories, URLs of a registry.json
-dnx -y Blazix.Cli -- view button @acme/date-field           # the items as JSON, with their files' code
+dnx -y Blazix.Cli@1.0.0-rc.1 search --query login --json            # Blazix's items, and those of the registries blazix.json names
+dnx -y Blazix.Cli@1.0.0-rc.1 -- search @acme acme/ui --query date   # only these: names, GitHub repositories, URLs of a registry.json
+dnx -y Blazix.Cli@1.0.0-rc.1 -- view button @acme/date-field   # the items as JSON, with their files' code
 ```
 
 `search` takes `--type ui,block`, `--limit` (100) and `--offset`. Each result's `addCommandArgument` is what `add` and `view`
@@ -213,7 +215,7 @@ take. `view` an item from another registry before adding it: what's in it is som
 ## fonts
 
 ```bash
-dnx -y Blazix.Cli fonts inter lora geist-mono
+dnx -y Blazix.Cli@1.0.0-rc.1 fonts inter lora geist-mono
 ```
 
 Self-hosts fonts for the app's own styles, such as the body, heading and code fonts of a typeset (https://blazix-ui.com/typeset
@@ -226,12 +228,12 @@ font's family. With no fonts, it lists them (the same as `init --font`'s). Needs
 ## mcp
 
 ```bash
-dnx -y Blazix.Cli mcp init --client <name> [--project <path>]   # claude, cursor, vscode, codex, opencode
+dnx -y Blazix.Cli@1.0.0-rc.1 mcp init --client <name> [--project <path>]   # claude, cursor, vscode, codex, opencode
 ```
 
 Sets up an AI tool to start the CLI's MCP server (`mcp`), which searches registries, reads items and docs, and gives the `add`
 command. Run it in the folder the tool opens, and always pass `--client`: without it, it asks. It edits the tool's own file in
-that folder. The user restarts the tool afterwards. If the `blazix` MCP tools are already there, use them to search other
+that folder, so run it only when the user asks for the MCP server. The user restarts the tool afterwards. If the `blazix` MCP tools are already there, use them to search other
 registries.
 
 ---
@@ -239,8 +241,8 @@ registries.
 ## info
 
 ```bash
-dnx -y Blazix.Cli info           # readable
-dnx -y Blazix.Cli info --json    # for agents and scripts
+dnx -y Blazix.Cli@1.0.0-rc.1 info           # readable
+dnx -y Blazix.Cli@1.0.0-rc.1 info --json    # for agents and scripts
 ```
 
 With `--json` it always prints JSON and exits 0; a problem finding the project is in `error`.
@@ -276,11 +278,11 @@ With `--json` it always prints JSON and exits 0; a problem finding the project i
 ## docs
 
 ```bash
-dnx -y Blazix.Cli docs button dialog --md   # the pages as Markdown: examples with their whole code, and the API reference
-dnx -y Blazix.Cli docs --md                 # llms.txt: every page, with a line on each
-dnx -y Blazix.Cli docs button dialog        # their URLs
-dnx -y Blazix.Cli docs                      # the guides' URLs
-dnx -y Blazix.Cli docs field --json
+dnx -y Blazix.Cli@1.0.0-rc.1 docs button dialog --md   # the pages as Markdown: examples with their whole code, and the API reference
+dnx -y Blazix.Cli@1.0.0-rc.1 docs --md                 # llms.txt: every page, with a line on each
+dnx -y Blazix.Cli@1.0.0-rc.1 docs button dialog        # their URLs
+dnx -y Blazix.Cli@1.0.0-rc.1 docs                      # the guides' URLs
+dnx -y Blazix.Cli@1.0.0-rc.1 docs field --json
 ```
 
 Accepts component names and guides: `installation`, `cli`, `blazix-json`, `class-library`, `theming`, `dark-mode`, `icons`, `rtl`,
@@ -298,7 +300,7 @@ document the latest version. Each is also at its URL plus `.md`.
 ## migrate icons
 
 ```bash
-dnx -y Blazix.Cli migrate icons --to <set> [--from <set>] [--yes] [path]
+dnx -y Blazix.Cli@1.0.0-rc.1 migrate icons --to <set> [--from <set>] [--yes] [path]
 ```
 
 Moves the added components' `<Icon>`s to another set, installs its package and sets `iconLibrary`. Lists icons with no
@@ -310,7 +312,7 @@ equivalent and leaves them. Asks for confirmation unless `--yes`. With a path, m
 ## migrate rtl
 
 ```bash
-dnx -y Blazix.Cli migrate rtl [path] [--yes]
+dnx -y Blazix.Cli@1.0.0-rc.1 migrate rtl [path] [--yes]
 ```
 
 Converts added components to logical classes and sets `"rtl": true`. Run it once: `--yes` runs it again when `rtl` is already true.
@@ -320,8 +322,8 @@ Converts added components to logical classes and sets `"rtl": true`. Run it once
 ## migrate base-color
 
 ```bash
-dnx -y Blazix.Cli migrate base-color --to <name> [--from <name>] [--yes]
-dnx -y Blazix.Cli migrate --list   # the migrations
+dnx -y Blazix.Cli@1.0.0-rc.1 migrate base-color --to <name> [--from <name>] [--yes]
+dnx -y Blazix.Cli@1.0.0-rc.1 migrate --list   # the migrations
 ```
 
 Changes the grays in `Styles/theme.css` to another base color's (`neutral`, `stone`, `zinc`, `mauve`, `olive`, `mist`, `taupe`)

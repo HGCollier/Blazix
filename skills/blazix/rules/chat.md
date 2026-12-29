@@ -3,7 +3,7 @@
 Conversation UIs compose the chat components: `MessageScroller` (the scrolling conversation), `Message` (a row),
 `Bubble` (a message surface), `Markdown` (a reply's text), `Attachment` (a file), `Marker` (a system note or divider)
 and `Trace` (assistant activity). Add them with
-`dnx -y Blazix.Cli add message-scroller message bubble markdown attachment marker trace`, and read each page
+`dnx -y Blazix.Cli@1.0.0-rc.1 add message-scroller message bubble markdown attachment marker trace`, and read each page
 (`docs message-scroller` ...) before building: they cover streaming, history loading and animation. For an agent's
 chat, the AI Elements compose them into patterns that render Microsoft.Extensions.AI messages, such as
 `ai-elements/chat`, `ai-elements/message` and `ai-elements/tool`: `docs ai-elements --md` lists them.

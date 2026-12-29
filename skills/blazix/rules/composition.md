@@ -277,7 +277,7 @@ class, which nothing styles. Render the link through `Render`, compare the URL, 
 }
 ```
 
-The full example: `dnx -y Blazix.Cli docs sidebar --md`, under Active Link.
+The full example: `dnx -y Blazix.Cli@1.0.0-rc.1 docs sidebar --md`, under Active Link.
 
 ---
 
