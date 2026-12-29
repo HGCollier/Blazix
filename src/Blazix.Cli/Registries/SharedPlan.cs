@@ -37,6 +37,9 @@ internal sealed class SharedPlan
     /// <summary>Whether it's all files with a target of their own, which any folder can take.</summary>
     public bool IsUniversal => BuiltIns.Count == 0 && Items.Count > 0 && Items.TrueForAll(item => item.Item.IsUniversal);
 
+    /// <summary>The settings of its bases, a later one's over the ones it depends on. Null without any.</summary>
+    public SharedConfig? Config => Items.Select(item => item.Item.Config).OfType<SharedConfig>().Aggregate((SharedConfig?)null, (all, one) => all?.With(one) ?? one);
+
     /// <param name="names">What add was given.</param>
     /// <param name="directory">The folder a file's path is from.</param>
     /// <param name="registries">The registries the project names.</param>

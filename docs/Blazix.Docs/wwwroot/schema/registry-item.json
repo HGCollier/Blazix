@@ -27,6 +27,8 @@
         "registry:page",
         "registry:file",
         "registry:theme",
+        "registry:style",
+        "registry:base",
         "registry:font",
         "registry:item"
       ]
@@ -143,6 +145,36 @@
           "additionalProperties": {
             "type": "string"
           }
+        }
+      }
+    },
+    "config": {
+      "type": "object",
+      "description": "The settings of a registry:base, which init writes into a new project's blazix.json.",
+      "additionalProperties": false,
+      "properties": {
+        "style": {
+          "type": "string",
+          "enum": ["nova", "vega", "maia", "lyra", "mira", "luma", "rhea", "sera"]
+        },
+        "iconLibrary": {
+          "type": "string",
+          "enum": ["lucide", "tabler", "hugeicons", "phosphor", "remixicon", "fontawesome"]
+        },
+        "baseColor": {
+          "type": "string",
+          "enum": ["neutral", "stone", "zinc", "mauve", "olive", "mist", "taupe"]
+        },
+        "menuColor": {
+          "type": "string",
+          "enum": ["default", "inverted", "default-translucent", "inverted-translucent"]
+        },
+        "menuAccent": {
+          "type": "string",
+          "enum": ["subtle", "bold"]
+        },
+        "rtl": {
+          "type": "boolean"
         }
       }
     },

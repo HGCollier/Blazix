@@ -244,7 +244,7 @@ internal static partial class Commands
     }
 
     /// <summary>Writes one item of another registry, with its CSS, settings and packages. Returns its pages.</summary>
-    private static List<string> WriteShared(SharedTarget target, SharedAddition addition, List<SharedTarget.Placed> files, SharedFontFiles? font, Options options, string version)
+    private static List<string> WriteShared(SharedTarget target, SharedAddition addition, List<SharedTarget.Placed> files, SharedFontFiles? font, bool boldAccent, Options options, string version)
     {
         var item = addition.Item;
         foreach (var file in files)
@@ -259,7 +259,7 @@ internal static partial class Commands
         {
             addition = addition with { Item = WriteSharedFont(target.Styles, item, item.Font!, font) };
         }
-        WriteSharedCss(target.Styles, addition, options.Overwrite);
+        WriteSharedCss(target.Styles, addition, boldAccent, options.Overwrite);
         WriteSettings(target.Styles, item);
         foreach (var (id, packageVersion) in item.Dependencies.Select(SharedPackage))
         {
@@ -361,7 +361,7 @@ internal static partial class Commands
     private static (string Id, string? Version) SharedPackage(string package) =>
         package.Split('@') is [var id, var version] ? (id, version) : (package, null);
 
-    private static void WriteSharedCss(Project styles, SharedAddition addition, bool overwrite)
+    private static void WriteSharedCss(Project styles, SharedAddition addition, bool boldAccent, bool overwrite)
     {
         var item = addition.Item;
         if (item.CssVars is null && item.Css is null)
@@ -371,10 +371,10 @@ internal static partial class Commands
         const string themeFile = "Styles/theme.css";
         const string appFile = "Styles/app.css";
         var theme = styles.Exists(themeFile) ? styles.ReadText(themeFile) : "";
-        if (item.Type == "registry:theme")
+        if (item.IsTheme)
         {
             // A theme is new values for the variables there are, so they go where apply and init put theirs.
-            var themed = Theme.WithValues(theme, SharedCss.Variables(item.CssVars, "theme"), SharedCss.Variables(item.CssVars, "light"), SharedCss.Variables(item.CssVars, "dark"));
+            var themed = Theme.WithValues(theme, SharedCss.Variables(item.CssVars, "theme"), Colors("light"), Colors("dark"));
             if (themed != theme)
             {
                 styles.UpdateFile(themeFile, themed);
@@ -404,6 +404,53 @@ internal static partial class Commands
         if (imported != app)
         {
             styles.UpdateFile(appFile, imported);
+        }
+
+        // A bold menu accent is the primary color (see Theme.Css), the theme's new one too, unless it has an accent of its own.
+        List<(string Name, string Value)> Colors(string mode)
+        {
+            var values = SharedCss.Variables(item.CssVars, mode).ToList();
+            var accent = values.Where(v => boldAccent && v.Name is "primary" or "primary-foreground")
+                .Select(v => (Name: v.Name.Replace("primary", "accent", StringComparison.Ordinal), v.Value))
+                .Where(v => !values.Exists(own => own.Name == v.Name)).ToList();
+            return [.. values, .. accent];
+        }
+    }
+
+    /// <summary>
+    /// init's options with the settings of the bases it was given, for the ones not given as options. A project with a theme.css
+    /// keeps it, so not the base color and menu accent then, which are said.
+    /// </summary>
+    private static Options WithBase(Options options, SharedConfig config, bool hasTheme)
+    {
+        if (hasTheme)
+        {
+            if ((config.BaseColor ?? config.MenuAccent) is not null)
+            {
+                Console.WriteLine("  Styles/theme.css exists, so its base color and menu accent stay. To start from the base's, delete it and Styles/Fonts first.");
+            }
+            config = config with { BaseColor = null, MenuAccent = null };
+        }
+        return options with
+        {
+            Style = options.Style ?? config.Style,
+            IconLibrary = options.IconLibrary ?? config.IconLibrary,
+            BaseColor = options.BaseColor ?? config.BaseColor,
+            MenuColor = options.MenuColor ?? config.MenuColor,
+            MenuAccent = options.MenuAccent ?? config.MenuAccent,
+            Rtl = options.Rtl || config.Rtl == true,
+        };
+    }
+
+    /// <summary>Says which settings of the bases the project doesn't have: they're a new project's, so add leaves them to init.</summary>
+    private static void PrintBaseSettings(SharedPlan shared, JsonObject config)
+    {
+        foreach (var item in shared.Items)
+        {
+            if (item.Item.Config?.Differences(config) is { Count: > 0 } settings)
+            {
+                Console.WriteLine($"{item.Address} is made for {string.Join(", ", settings)}, and add doesn't change your {ConfigFile}. To change it: {Dnx.Command($"init {item.Address}")}");
+            }
         }
     }
 

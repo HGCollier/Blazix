@@ -43,6 +43,8 @@ dnx -y Blazix.Cli init [--dir Components/UI] [--preset <code>] [--style <name>] 
 - `--menu-color`: the components' menus: `default`, `inverted` (dark menus, in a light app too), `default-translucent`,
   `inverted-translucent` (blurred, see-through).
 - `--rtl`: copy components right-to-left ready (`"rtl": true`).
+- `init <address>` starts from someone else's design system, a `registry:base` such as `acme/ui/acme`: its style, icons and
+  colors, then its components, theme and fonts. An option given as well wins. `add` of one leaves `blazix.json` as it is.
 - `--icon-library`: `lucide` (default), `tabler`, `hugeicons`, `phosphor`, `remixicon`, `fontawesome`.
 - `--skip-package`: don't add package references.
 - `--keep-bootstrap`: leave the Bootstrap that `dotnet new`'s Blazor templates come with.

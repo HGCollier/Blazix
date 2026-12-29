@@ -46,7 +46,7 @@ internal static partial class Theme
         var radius = Pick(options.Radius ?? defaults.Radius, Radii.Select(kv => kv.Key), "radius");
         var font = Pick(options.Font ?? defaults.Font, Fonts.Names, "font");
         var fontHeading = Pick(options.FontHeading ?? defaults.FontHeading, ["inherit", .. Fonts.Names], "heading font");
-        var menuAccent = Pick(options.MenuAccent ?? defaults.MenuAccent, MenuAccents, "menu accent");
+        var menuAccent = PickMenuAccent(options.MenuAccent ?? defaults.MenuAccent);
         var choices = new Dictionary<string, string>
         {
             ["style"] = style, ["radius"] = radius, ["menuColor"] = menuColor, ["menuAccent"] = menuAccent, ["font"] = font, ["fontHeading"] = fontHeading,
@@ -301,6 +301,9 @@ internal static partial class Theme
 
     /// <summary>A name <see cref="BaseColorNames"/> has, or an error that lists them.</summary>
     public static string PickBaseColor(string name) => Pick(name, BaseColorNames, "base color");
+
+    /// <summary>A menu accent, or an error that lists them.</summary>
+    public static string PickMenuAccent(string name) => Pick(name, MenuAccents, "menu accent");
 
     /// <summary>
     /// The stylesheet with another body font, in the places init writes one: its token takes the old one's place, html uses it,
