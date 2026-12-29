@@ -45,6 +45,7 @@ internal static partial class Commands
         ("registry", "/docs/registry", "Registries: adding from other people's, and running your own"),
         ("registry/getting-started", "/docs/registry/getting-started", "Building a registry of your own"),
         ("registry/namespaces", "/docs/registry/namespaces", "Names for registries: @acme/button"),
+        ("registry/directory", "/docs/registry/directory", "The public list of registries"),
         ("registry/authentication", "/docs/registry/authentication", "Private registries, and the keys to them"),
         ("registry/dynamic-search", "/docs/registry/dynamic-search", "Searching a large registry on its server"),
         ("registry/github", "/docs/registry/github", "A GitHub repository as a registry"),

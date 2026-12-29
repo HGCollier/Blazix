@@ -73,6 +73,7 @@ internal sealed partial record NamedRegistry(string Name, string Url)
 internal sealed class RegistryNames
 {
     private readonly Dictionary<string, NamedRegistry> _registries;
+    private string _listNote = "";
 
     private RegistryNames(Dictionary<string, NamedRegistry> registries, string style) => (_registries, Style) = (registries, style);
 
@@ -82,6 +83,32 @@ internal sealed class RegistryNames
     public string Style { get; }
 
     public IReadOnlyCollection<NamedRegistry> All => _registries.Values;
+
+    /// <summary>The ones of them that are from the public list rather than blazix.json.</summary>
+    public IReadOnlyList<NamedRegistry> Listed { get; private init; } = [];
+
+    /// <summary>
+    /// These, and the ones of <paramref name="addresses"/> (<c>@acme</c>, <c>@acme/button</c>) that only the public list names.
+    /// It's read when there are any. That it can't be read is a part of the error for the name, in <see cref="Find"/>.
+    /// </summary>
+    public RegistryNames WithListed(IEnumerable<string> addresses)
+    {
+        List<string> unknown = [.. addresses.Select(address => address.Split('/')[0]).Where(name => NamedRegistry.IsName(name) && name != NamedRegistry.BuiltIn && !_registries.ContainsKey(name)).Distinct()];
+        if (unknown.Count == 0)
+        {
+            return this;
+        }
+        try
+        {
+            var listed = RegistryDirectory.Find(unknown);
+            var all = _registries.Values.Concat(listed).ToDictionary(registry => registry.Name);
+            return new RegistryNames(all, Style) { Listed = listed, _listNote = $", and it isn't on the public list ({RegistryDirectory.Page})" };
+        }
+        catch (CliException ex)
+        {
+            return new RegistryNames(_registries, Style) { _listNote = $", and the public list couldn't be read: {ex.Message.TrimEnd('.')}" };
+        }
+    }
 
     /// <param name="config">blazix.json.</param>
     public static RegistryNames Read(JsonObject config)
@@ -146,6 +173,6 @@ internal sealed class RegistryNames
             return registry;
         }
         var why = dependent is null ? "" : $"{dependent} depends on an item of {name}. ";
-        throw new CliException($"{why}blazix.json has no registry {name}. Add it with its URL: {Dnx.Command($"registry add {name}=https://.../{{name}}.json")}");
+        throw new CliException($"{why}blazix.json has no registry {name}{(dependent is null ? _listNote : "")}. Add it with its URL: {Dnx.Command($"registry add {name}=https://.../{{name}}.json")}");
     }
 }
