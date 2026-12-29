@@ -35,16 +35,28 @@
     <CodeFigure Code="@IconLibraryCode" Language="json" Title="blazix.json" />
 
     <DocsHeading Title="baseColor" />
-    <p>The base color <code>init</code> gave <code>Styles/theme.css</code>: <code>neutral</code>, <code>stone</code>, <code>zinc</code>, <code>mauve</code>, <code>olive</code>, <code>mist</code> or <code>taupe</code>. Set it with <code>init --base-color</code> or <code>apply</code>. Defaults to <code>neutral</code>. It records what <code>init</code> wrote, as shadcn&apos;s <code>tailwind.baseColor</code> does: changing it doesn&apos;t change <code>theme.css</code>. See <a href="/docs/theming#base-colors">Theming</a>.</p>
+    <p>The base color <code>init</code> gave <code>Styles/theme.css</code>: <code>neutral</code>, <code>stone</code>, <code>zinc</code>, <code>mauve</code>, <code>olive</code>, <code>mist</code> or <code>taupe</code>. Set it with <code>init --base-color</code>, <code>apply</code> or <code>migrate base-color</code>. Defaults to <code>neutral</code>. It records what <code>init</code> wrote, as shadcn&apos;s <code>tailwind.baseColor</code> does: changing it doesn&apos;t change <code>theme.css</code>. See <a href="/docs/theming#base-colors">Theming</a>.</p>
     <CodeFigure Code="@BaseColorCode" Language="json" Title="blazix.json" />
 
     <DocsHeading Title="menuAccent" />
     <p>How <code>init</code> made the highlighted items of menus and lists: <code>subtle</code>, in the muted accent color, or <code>bold</code>, in the primary color. Set it with <code>init --menu-accent</code> or <code>apply</code>. Defaults to <code>subtle</code>. Like <code>baseColor</code>, it records what <code>init</code> wrote.</p>
     <CodeFigure Code="@MenuAccentCode" Language="json" Title="blazix.json" />
 
+    <DocsHeading Title="registries" />
+    <p>Names for other people&apos;s registries, so <code>add</code> takes their items as <code>@@acme/date-field</code>. Each is an item&apos;s URL, with <code>{name}</code> where the item&apos;s name goes. Set it with <code>registry add</code>. See <a href="/docs/registry/namespaces">Namespaces</a>, and <a href="/docs/registry/authentication">Authentication</a> for one that needs a key.</p>
+    <CodeFigure Code="@RegistriesCode" Language="json" Title="blazix.json" />
+
     <DocsHeading Title="installed" />
     <p>What you&apos;ve added, with the version each came from. <code>list</code> marks these. To pick up a newer version of a component, run <code>add &lt;name&gt; --overwrite</code> and review the diff. An item from <a href="/docs/registry">another registry</a> is listed by its address, with the commit it came from or a hash of its file.</p>
     <CodeFigure Code="@InstalledCode" Language="json" Title="blazix.json" />
+
+    <DocsHeading Title="paths" />
+    <p>The folders <code>add --path</code> put items in, relative to the project. An item that isn&apos;t here is in its usual place. If you move a component yourself, add its folder here, so the CLI finds its files.</p>
+    <CodeFigure Code="@PathsCode" Language="json" Title="blazix.json" />
+
+    <DocsHeading Title="library" />
+    <p>In an app that shares its components with others: the class library they&apos;re in, relative to the app. The library&apos;s own <code>blazix.json</code> then has the settings above, and the app&apos;s has only <code>library</code>, <code>version</code> and <code>installed</code>, which lists the app&apos;s blocks, and <code>paths</code> if you moved any. Set it with <code>init --library</code>. See <a href="/docs/class-library">Class Library</a>.</p>
+    <CodeFigure Code="@LibraryCode" Language="json" Title="blazix.json" />
 </DocsPage>
 
 @code {
@@ -62,6 +74,14 @@
           "installed": {
             "utils": "0.1.0",
             "button": "0.1.0"
+          }
+        }
+        """;
+
+    private const string PathsCode = """
+        {
+          "paths": {
+            "dialog": "Components/Shared"
           }
         }
         """;
@@ -111,6 +131,20 @@
     private const string MenuAccentCode = """
         {
           "menuAccent": "bold"
+        }
+        """;
+
+    private const string RegistriesCode = """
+        {
+          "registries": {
+            "@acme": "https://acme.com/r/{name}.json"
+          }
+        }
+        """;
+
+    private const string LibraryCode = """
+        {
+          "library": "../Acme.UI/Acme.UI.csproj"
         }
         """;
 

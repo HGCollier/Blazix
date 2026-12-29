@@ -91,7 +91,7 @@ public class ToggleRoot : ButtonPart<ToggleRenderProps>
         }
 
         var next = !IsPressed;
-        var args = new ValueChangeEventArgs<bool>(next, "none");
+        var args = new ValueChangeEventArgs<bool>(next, ValueChangeReason.None);
         await OnPressedChange.InvokeAsync(args);
         if (args.Canceled)
         {

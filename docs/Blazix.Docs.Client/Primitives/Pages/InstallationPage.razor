@@ -3,11 +3,11 @@
 <DocsPage Title="Installation" Description="Add Blazix.Primitives to your Blazor app and set it up.">
     <DocsHeading Title="Install the library" />
     <p>Add the package to your Blazor app:</p>
-    <CodeFigure Code="dotnet add package Blazix.Primitives" Language="bash" />
+    <CodeFigure Code="@Blazix.Docs.Components.Docs.DocsConfig.AddPackage("Blazix.Primitives")" Language="bash" />
     <p>
         All the primitives are in this one package. You don't add a <code>&lt;script&gt;</code> tag: each primitive's
         JavaScript module ships inside the package and is imported the first time the primitive is used. If you use the
-        styled components, <code>dnx Blazix.Cli init</code> has already added it.
+        styled components, <code>dnx @Blazix.Docs.Components.Docs.DocsConfig.Tool init</code> has already added it.
     </p>
 
     <DocsHeading Title="Set up" />

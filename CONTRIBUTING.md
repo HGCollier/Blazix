@@ -4,7 +4,7 @@ Thanks for helping out. This guide covers running the repo, how it's laid out, h
 
 ## Getting started
 
-You need the .NET 10 SDK. There's no Node.js, npm or `package.json` anywhere in the repo.
+You need the .NET 10 SDK, which builds the packages for .NET 10 and later. There's no Node.js, npm or `package.json` anywhere in the repo.
 
 ```bash
 dotnet watch --project docs/Blazix.Docs
@@ -30,6 +30,7 @@ src/
     wwwroot/charts.js        measures text and containers, tracks the pointer and keyboard, places the tooltip
   Blazix.Cli/                → NuGet tool (`dnx Blazix.Cli ...`): init / add / list / diff, embeds Blazix.Registry/;
                                Registries/ has what adds from and builds other people's
+  Blazix.Helpers/            → NuGet library: scripted chats for Microsoft.Extensions.AI, which the AI Elements examples play
   Blazix.Registry/           source of truth for what the CLI copies (never packed)
     registry.json            items, files, dependencies
     Components/              ← what `add` copies: styled components (Tailwind classes), a folder per item
@@ -128,19 +129,17 @@ dnx Blazix.Cli init && dnx Blazix.Cli add dropdown-menu
 
 ## Releasing
 
-The packages (Blazix.Primitives, Blazix.Charts, Blazix.Cli, Blazix.Icons and the six set packages) share one version (`<Version>` in `Directory.Build.props`), and they release together.
+The packages (Blazix.Primitives, Blazix.Charts, Blazix.Cli, Blazix.Helpers, Blazix.Icons and the six set packages) share one version (`<Version>` in `Directory.Build.props`), and they release together.
 CLI `0.3.0` adds `Blazix.Primitives 0.3.0` and copies components written against exactly that version. It adds the other packages at its own version too, so `add` installs a fix to any package only once the CLI is released too, and the CLI needs every package at its version. That's why 0.6.2, a fix to Blazix.Charts alone, released all ten.
 
 From 1.0.0 the versions follow [SemVer](https://semver.org): a breaking change needs a new major version. These are public API: the packages' public C#, the primitives' data attributes and CSS variables, the CLI's commands and options, and the formats of `blazix.json` and the registry files. The styled components aren't, since people own their copies, but a component has to keep working with any later 1.x of the packages.
 To change a public name in 1.x, add the new one and mark the old one `[Obsolete]`.
 
-Push a tag like `v0.2.0` and [`.github/workflows/release.yml`](.github/workflows/release.yml) packs the packages at that version and pushes them to NuGet with Trusted Publishing, so there's no API key to store. It fails if no package is at the tag's version, or if the CLI is and another package isn't.
+Merging a pull request that changes `<Version>` releases it. [`.github/workflows/release.yml`](.github/workflows/release.yml) runs on every push to `main`, and when the version has no tag yet it packs the packages, pushes them to NuGet with Trusted Publishing, so there's no API key to store, then creates the tag and the GitHub release. It fails if the CLI is at the version and another package isn't. If it fails partway, run it again: packages already on NuGet are skipped. The docs go live on the same merge.
 
-Each release's notes are a file in `docs/Blazix.Docs.Client/Changelog`, named after the version, which the [changelog](https://blazix-ui.com/docs/changelog) and its RSS feed read. Add it in the pull request that changes the version, then give the GitHub release the same notes, without the first lines (the title, date and description):
+A prerelease is a version with a dash, such as `1.0.0-rc.1`. NuGet and `dnx` pick the latest stable version unless one is named, so the docs and the CLI's messages write `Blazix.Cli@1.0.0-rc.1` by themselves for one. The notes in `README.md`, `src/Blazix.Cli/README.md` and `skills/blazix` say it by hand: change or remove them with the version.
 
-```bash
-tail -n +7 docs/Blazix.Docs.Client/Changelog/0.13.0.md | gh release create v0.13.0 --verify-tag --title v0.13.0 --notes-file -
-```
+Each release's notes are a file in `docs/Blazix.Docs.Client/Changelog`, named after the version, which the [changelog](https://blazix-ui.com/docs/changelog) and its RSS feed read. Add it in the pull request that changes the version: without it, nothing is published. The GitHub release gets the same notes, without the first lines (the title, date and description).
 
 ## Not done yet
 

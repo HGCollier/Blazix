@@ -148,9 +148,7 @@
           -p, --project <path>   the project, when the folder has more than one
         """;
 
-    private const string PackageCode = """
-        dotnet add package Blazix.Icons.Lucide
-        """;
+    private static readonly string PackageCode = DocsConfig.AddPackage("Blazix.Icons.Lucide");
 
     private const string UsageCode = """
         @using Blazix.Icons

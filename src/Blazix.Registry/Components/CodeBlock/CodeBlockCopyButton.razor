@@ -58,7 +58,6 @@
         {
             await Task.Delay(2000, token);
             _copied = false;
-            StateHasChanged();
         }
         catch (TaskCanceledException)
         {

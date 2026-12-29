@@ -1,0 +1,72 @@
+@page "/docs/registry/dynamic-search"
+
+<DocsPage Title="Dynamic Search" Description="Search a large registry on your server.">
+    <p><code>search</code> downloads a registry&apos;s <code>registry.json</code> and looks through it. That&apos;s fine for hundreds of items. For thousands, your server can do the searching, and send only what matches.</p>
+    <p>You don&apos;t need this for a static registry. It works as shadcn&apos;s does, so a server for one works for the other.</p>
+
+    <DocsHeading Title="The request" />
+    <p>The CLI adds these to the URL of <code>registry.json</code>. A static host ignores them.</p>
+    <DocsTable>
+        <table>
+            <thead><tr><th>Parameter</th><th>What it is</th></tr></thead>
+            <tbody>
+                <tr><td><code>q</code></td><td>The text to find. Left out when there&apos;s none</td></tr>
+                <tr><td><code>type</code></td><td>The types of items, with commas: <code>registry:ui,registry:block</code>. Left out for every type</td></tr>
+                <tr><td><code>limit</code></td><td>How many items to return</td></tr>
+                <tr><td><code>offset</code></td><td>How many to skip first</td></tr>
+            </tbody>
+        </table>
+    </DocsTable>
+
+    <DocsHeading Title="The response" />
+    <p>Answer with a <code>registry.json</code> that has only the items that match, and <code>pagination</code>. That tells the CLI you did the searching, so it shows your items as they are, in your order.</p>
+    <CodeFigure Code="@ResponseCode" Language="json" LineNumbers="true" />
+    <p>An item only needs its <code>name</code>, <code>type</code> and <code>description</code> here. Without the parameters, return the first page.</p>
+
+    <DocsHeading Title="Example" />
+    <p>An endpoint in a .NET app that searches items it has in memory:</p>
+    <CodeFigure Code="@EndpointCode" Title="Program.cs" LineNumbers="true" />
+
+    <DocsHeading Title="Several registries" />
+    <p>When a search covers several registries, the CLI asks each for its first items, up to the end of the page it&apos;s showing, with an <code>offset</code> of 0. If you limit how many you return, allow a few hundred.</p>
+</DocsPage>
+
+@code {
+    private const string ResponseCode = """
+        {
+          "name": "acme",
+          "homepage": "https://acme.com",
+          "items": [
+            {
+              "name": "date-field",
+              "type": "registry:ui",
+              "description": "A field for typing a date."
+            }
+          ],
+          "pagination": {
+            "total": 41,
+            "offset": 0,
+            "limit": 1,
+            "hasMore": true
+          }
+        }
+        """;
+
+    private const string EndpointCode = """
+        app.MapGet("/r/registry.json", (string? q, string? type, int limit = 100, int offset = 0) =>
+        {
+            var types = type?.Split(',') ?? [];
+            var matches = catalog
+                .Where(item => q is null || item.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
+                .Where(item => types.Length == 0 || types.Contains(item.Type))
+                .ToList();
+            return new
+            {
+                name = "acme",
+                homepage = "https://acme.com",
+                items = matches.Skip(offset).Take(limit),
+                pagination = new { total = matches.Count, offset, limit, hasMore = offset + limit < matches.Count },
+            };
+        });
+        """;
+}

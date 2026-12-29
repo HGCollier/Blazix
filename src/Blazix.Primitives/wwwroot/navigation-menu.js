@@ -3,7 +3,8 @@
 // The browser side of Navigation Menu, on the shared popup layer. One popup (with its viewport)
 // shows the active item's content, anchored to that item's trigger. Resting the pointer on a
 // trigger opens its item after a delay, and moves straight to another item once one is open;
-// leaving the menu and the popup closes it after a delay. Tab moves from an open trigger into its
+// leaving the menu and the popup closes it after a delay. Opening it with the keyboard moves focus into the
+// content, where the arrow keys move between the links (core/roving.js). Tab moves from an open trigger into its
 // content, and on past it to the next trigger. Blazor owns which item is open.
 
 import { byId, call, isRTL, on } from './core/dom.js';
@@ -22,6 +23,7 @@ export function createNavigationMenu(dotnet, triggerId, initial) {
   let id = triggerId;
   let options = initial;
   let open = false;
+  /** The item whose content the popup last showed. @type {string | null} */ let shown = null;
   /** @type {ReturnType<typeof setTimeout> | undefined} */ let openTimer;
   /** @type {ReturnType<typeof setTimeout> | undefined} */ let closeTimer;
 
@@ -32,6 +34,11 @@ export function createNavigationMenu(dotnet, triggerId, initial) {
   const inMenu = (/** @type {Node | null} */ node) => !!node && (!!root()?.contains(node) || !!host()?.contains(node));
   const triggerOf = (/** @type {EventTarget | null} */ target) =>
     /** @type {HTMLElement | null} */ ((/** @type {Element} */ (target))?.closest?.('[data-blazix-nav-trigger]') ?? null);
+
+  function focusContent() {
+    const content = popup.popup?.querySelector('[data-blazix-nav-viewport] > :not([data-blazix-nav-exiting])') ?? popup.popup;
+    if (content) tabbables(content)[0]?.focus();
+  }
 
   /** The size the popup is moving to, or null before it has one (so the first size doesn't animate). */
   /** @type {{ width: number, height: number } | null} */ let target = null;
@@ -122,7 +129,8 @@ export function createNavigationMenu(dotnet, triggerId, initial) {
       const opener = options.orientation === 'vertical' ? (isRTL(t) ? 'ArrowLeft' : 'ArrowRight') : 'ArrowDown';
       if (event.key === opener) {
         event.preventDefault();
-        call(dotnet, 'RequestOpen', 'list-navigation', t.dataset.value ?? '');
+        if (open && t.id === id) focusContent();
+        else call(dotnet, 'RequestOpen', 'list-navigation', t.dataset.value ?? '');
         return;
       }
       // Tab from the open item's trigger goes into its content, as if it followed the trigger.
@@ -149,11 +157,14 @@ export function createNavigationMenu(dotnet, triggerId, initial) {
       // Opening takes the content's size at once; an update while open animates to it.
       if (wasOpen) scheduleMeasure();
       else measure(false);
-      if (!wasOpen && next.initialFocus === 'first' && popup.popup) tabbables(popup.popup)[0]?.focus();
+      const value = trigger()?.dataset.value ?? null;
+      if (next.initialFocus === 'first' && value !== shown) focusContent();
+      shown = value;
     },
     /** @param {boolean} restore */
     hide(restore) {
       open = false;
+      shown = null;
       target = null;
       clearTimers();
       contentChanges.disconnect();

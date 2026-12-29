@@ -13,8 +13,8 @@
         <li>
             <code>Reason</code> is what caused the change, so you can run side effects for some causes only. For popups it's an
             <code>OpenChangeReason</code> (<code>TriggerPress</code>, <code>OutsidePress</code>, <code>EscapeKey</code>...);
-            for values it's a string such as <code>"trigger-press"</code>, <code>"item-press"</code> or
-            <code>"keyboard"</code>.
+            for values it's a <code>ValueChangeReason</code> (<code>TriggerPress</code>, <code>ItemPress</code>,
+            <code>Keyboard</code>...).
         </li>
         <li><code>Cancel()</code> keeps the part's current state.</li>
         <li><code>Canceled</code> says whether a handler has canceled the change.</li>

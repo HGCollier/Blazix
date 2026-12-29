@@ -44,7 +44,7 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
     [Parameter] public Func<object?, string?>? Validate { get; set; }
 
     /// <summary>Asynchronous custom validation (e.g. a server check). Runs after <see cref="Validate"/>.</summary>
-    [Parameter] public Func<object?, Task<string?>>? ValidateAsyncFunc { get; set; }
+    [Parameter] public Func<object?, Task<string?>>? ValidateAsync { get; set; }
 
     /// <summary>When to validate. Defaults to the form's mode, else <see cref="ValidationMode.OnSubmit"/>.</summary>
     [Parameter] public ValidationMode? ValidationMode { get; set; }
@@ -124,7 +124,7 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
             _touched = true;
             if (Mode == Primitives.ValidationMode.OnBlur)
             {
-                await ValidateAsync(force: true);
+                await RunValidationAsync(force: true);
                 return;
             }
         }
@@ -157,7 +157,7 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
             await DebouncedValidateAsync();
             return;
         }
-        await ValidateAsync(force: true);
+        await RunValidationAsync(force: true);
     }
 
     private async Task DebouncedValidateAsync()
@@ -177,11 +177,11 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
         {
             return;
         }
-        await ValidateAsync(force: true);
+        await RunValidationAsync(force: true);
     }
 
     /// <summary>Validates the control: native constraints plus <see cref="Validate"/>. Returns whether it's valid.</summary>
-    internal async Task<bool> ValidateAsync(bool force)
+    internal async Task<bool> RunValidationAsync(bool force)
     {
         var control = _context?.Control;
         if (control is null || (!force && _validated))
@@ -191,9 +191,9 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
 
         var value = control.GetValue();
         var message = Validate?.Invoke(value);
-        if (message is null && ValidateAsyncFunc is not null)
+        if (message is null && ValidateAsync is not null)
         {
-            message = await ValidateAsyncFunc(value);
+            message = await ValidateAsync(value);
         }
 
         FieldValidityState state;
@@ -276,7 +276,7 @@ public class FieldLabel : FieldPart
 {
     protected override string Tag => "label";
 
-    protected override void OnParametersSet() => Field?.RegisterLabel();
+    protected override void OnParametersSet() => Field?.RegisterLabel(ElementAttributes.IdOr(AdditionalAttributes, () => Field.LabelId));
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
@@ -454,7 +454,7 @@ public class FieldControl : PrimitivePart<FieldRenderProps>
     private async Task HandleInputAsync(ChangeEventArgs e)
     {
         var next = e.Value?.ToString();
-        var args = new ValueChangeEventArgs<string?>(next, "input-change");
+        var args = new ValueChangeEventArgs<string?>(next, ValueChangeReason.InputChange);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
         {

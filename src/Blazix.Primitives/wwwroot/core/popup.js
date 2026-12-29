@@ -121,6 +121,8 @@ export function createPopup(config) {
   let closeWatch = null;
   /** @type {HTMLElement | null} */
   let focusedBefore = null;
+  /** @type {HTMLElement | null} */
+  let handedTo = null;
   let open = false;
   let layerOrder = 0;
   /** @type {ResizeObserver | null} */
@@ -183,6 +185,27 @@ export function createPopup(config) {
     popLayer = null;
     releaseInert?.();
     releaseInert = null;
+  }
+
+  /** Focus goes back to `target`, if it was in the popup or lost. @param {HTMLElement | null} target */
+  function handBack(target) {
+    const el = popup() ?? hosts[0] ?? null;
+    const wasInside = !!el?.contains(activeElement());
+    returnFocus(el, target, focusedBefore);
+    if (wasInside) handedTo = /** @type {HTMLElement | null} */ (activeElement());
+  }
+
+  /**
+   * A press outside closes the popup before the browser handles the press. When it lands on something that can't take
+   * focus, the browser then drops the focus just handed back: hand it back once more.
+   */
+  function keepHandedFocus() {
+    handedTo = null;
+    window.addEventListener('mousedown', () => setTimeout(() => {
+      const active = activeElement();
+      if (!open && handedTo?.isConnected && (!active || active === document.body)) focus(handedTo);
+      handedTo = null;
+    }), { capture: true, once: true });
   }
 
   function stopPositioning() {
@@ -313,7 +336,9 @@ export function createPopup(config) {
         shield: next.shield ?? false,
         onEscape: (event) => config.requestClose('escape-key', event),
         onOutsidePress: (event) => {
-          if (next.dismissible !== false) config.requestClose('outside-press', event);
+          if (next.dismissible === false) return;
+          if (event.type === 'pointerdown' && !event.defaultPrevented) keepHandedFocus();
+          config.requestClose('outside-press', event);
         },
         onBlur: next.closeOnBlur ? (event) => config.requestClose('focus-out', event) : undefined,
       };
@@ -395,14 +420,14 @@ export function createPopup(config) {
       closeWatch?.disconnect();
       closeWatch = null;
       detach();
-      if (restore && wasOpen) returnFocus(popup() ?? hosts[0] ?? null, byId(finalFocusId) ?? config.trigger(), focusedBefore);
+      if (restore && wasOpen) handBack(byId(finalFocusId) ?? config.trigger());
       // Usually the exit started when the closed state rendered (watchClose); join it.
       return exit ? exitDone : startExit();
     },
 
     /** Moves focus back to the trigger if it's inside the popup or was lost. */
     restoreFocus() {
-      returnFocus(popup() ?? hosts[0] ?? null, config.trigger(), focusedBefore);
+      handBack(config.trigger());
     },
 
     dispose() {

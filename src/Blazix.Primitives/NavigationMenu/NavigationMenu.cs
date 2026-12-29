@@ -142,7 +142,7 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
         {
             return;
         }
-        var args = new ValueChangeEventArgs<string?>(value, reason == OpenChangeReason.TriggerHover ? "trigger-hover" : "trigger-press");
+        var args = new ValueChangeEventArgs<string?>(value, reason == OpenChangeReason.TriggerHover ? ValueChangeReason.TriggerHover : ValueChangeReason.TriggerPress);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
         {
@@ -162,14 +162,15 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
         StateHasChanged();
     }
 
-    internal Task ToggleAsync(NavigationMenuItem item)
+    /// <summary>Opens the item, or closes it if it's open. With the keyboard, focus moves into the content.</summary>
+    internal Task ToggleAsync(NavigationMenuItem item, bool keyboard)
     {
         // A press right after the pointer opened it would close it again: keep it open instead.
         if (_value.Value == item.ItemValue && DateTime.UtcNow - _hoverOpenedAt < TimeSpan.FromMilliseconds(500))
         {
             return Task.CompletedTask;
         }
-        PendingFocus = "none";
+        PendingFocus = keyboard ? "first" : "none";
         return SetValueAsync(_value.Value == item.ItemValue ? null : item.ItemValue, OpenChangeReason.TriggerPress);
     }
 
@@ -250,7 +251,7 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
     }
 }
 
-/// <summary>Contains the menu's items. Renders a &lt;ul&gt;; arrow keys move between triggers.</summary>
+/// <summary>Contains the menu's items. Renders a &lt;ul&gt;; arrow keys move between its triggers and links.</summary>
 public class NavigationMenuList : PrimitivePart<NavigationMenuRenderProps>
 {
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
@@ -325,7 +326,7 @@ public class NavigationMenuTrigger : ButtonPart<NavigationMenuItemRenderProps>
     protected override string IdPrefix => "navigation-menu-trigger";
 
     protected override void OnInitialized() =>
-        _onClick = EventCallback.Factory.Create<MouseEventArgs>(this, () => Disabled ? Task.CompletedTask : Item.Menu.ToggleAsync(Item));
+        _onClick = EventCallback.Factory.Create<MouseEventArgs>(this, e => Disabled ? Task.CompletedTask : Item.Menu.ToggleAsync(Item, keyboard: e.Detail == 0));
 
     protected override void OnParametersSet()
     {
@@ -373,7 +374,7 @@ public class NavigationMenuIcon : PrimitivePart<NavigationMenuItemRenderProps>
 }
 
 /// <summary>
-/// An item's content. Write it inside its item; it shows in
+/// An item's content. The arrow keys move between its links. Write it inside its item; it shows in
 /// the popup's <see cref="NavigationMenuViewport"/> while the item is open, marked with
 /// <c>data-activation-direction</c> for transitions between items.
 /// </summary>
@@ -407,7 +408,7 @@ public sealed class NavigationMenuContent : ComponentBase, IDisposable
     internal void RenderInto(RenderTreeBuilder builder, NavigationMenuRoot root, ContentPhase phase)
     {
         var current = phase != ContentPhase.Exiting;
-        var attributes = new AttributeBuilder(AdditionalAttributes)
+        var parts = new AttributeBuilder(AdditionalAttributes)
             .Set("data-activation-direction", root.ActivationDirection)
             .Flag("data-open", current)
             .Flag("data-closed", !current)
@@ -416,8 +417,9 @@ public sealed class NavigationMenuContent : ComponentBase, IDisposable
             // Fading out, it leaves the flow so the popup takes the new content's size.
             .Flag("data-blazix-nav-exiting", phase == ContentPhase.Exiting)
             .Flag("inert", phase == ContentPhase.Exiting)
-            .Set("style", phase == ContentPhase.Exiting ? "position:absolute;top:0;left:0" : null)
-            .Build();
+            .Set("style", phase == ContentPhase.Exiting ? "position:absolute;top:0;left:0" : null);
+        RovingGroup.AddGroupAttributes(parts, "both", loop: true);
+        var attributes = parts.Build();
         if (Render is not null)
         {
             builder.AddContent(0, Render(new NavigationMenuItemRenderProps(attributes, current, false)));
@@ -528,6 +530,7 @@ public class NavigationMenuLink : PrimitivePart<NavigationMenuItemRenderProps>
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("aria-current", Active ? "page" : null)
         .Flag("data-active", Active)
+        .Set("data-blazix-roving-item", "")
         .Set("onclick", _onClick);
 
     protected override NavigationMenuItemRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>

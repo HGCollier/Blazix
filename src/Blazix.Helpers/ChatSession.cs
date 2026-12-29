@@ -1,6 +1,6 @@
 using Microsoft.Extensions.AI;
 
-namespace Blazix.Docs.RheaExamples;
+namespace Blazix.Helpers;
 
 /// <summary>Where a chat is, like <c>useChat</c>'s status.</summary>
 public enum ChatStatus
@@ -19,14 +19,15 @@ public enum ChatStatus
 }
 
 /// <summary>
-/// Plays a <see cref="ScriptedChat"/> the way an app plays a model, like <c>useChat</c> with the script's transport:
-/// sending adds the message to the conversation and streams the reply from
+/// A conversation with an <see cref="IChatClient"/>, like <c>useChat</c>. It plays a <see cref="ScriptedChat"/> while you
+/// build the page, and a real model once you have one, with the same members: sending adds the message to the conversation and streams the reply from
 /// <see cref="IChatClient.GetStreamingResponseAsync"/>, then adds the reply's messages once it ends.
 /// </summary>
 public sealed class ChatSession : IDisposable
 {
-    private readonly ScriptedChat _chat;
-    private readonly int _initialTurns;
+    private readonly ScriptedChat? _chat;
+    private readonly bool _ownsClient;
+    private readonly IReadOnlyList<ChatMessage> _initial;
     private readonly IChatClient _client;
     private readonly Dictionary<string, object?> _progress = [];
     private List<ChatMessage> _history = [];
@@ -34,14 +35,26 @@ public sealed class ChatSession : IDisposable
     private Func<Task>? _changed;
 
     /// <summary>
-    /// A session that starts with the script's first <paramref name="initialTurns"/> turns. The reply streams a word
+    /// A session that plays <paramref name="chat"/>, starting with its first <paramref name="initialTurns"/> turns. The reply streams a word
     /// every <paramref name="delayMs"/>, and once the script runs out, the reply is <paramref name="fallback"/>.
     /// </summary>
-    public ChatSession(ScriptedChat chat, int initialTurns, int delayMs = 50, string? fallback = null)
+    public ChatSession(ScriptedChat chat, int initialTurns = 0, int delayMs = 50, string? fallback = null)
     {
         _chat = chat;
-        _initialTurns = initialTurns;
-        _client = chat.Client(delayMs, fallback, ReportAsync);
+        _initial = chat.Get(initialTurns);
+        _client = chat.Client(delayMs, fallback, ReportProgressAsync);
+        _ownsClient = true;
+        Reset();
+    }
+
+    /// <summary>
+    /// A session with a client of your own, such as a real model's, starting with <paramref name="messages"/>. The client
+    /// stays yours to dispose.
+    /// </summary>
+    public ChatSession(IChatClient client, IEnumerable<ChatMessage>? messages = null)
+    {
+        _client = client;
+        _initial = [.. messages ?? []];
         Reset();
     }
 
@@ -51,30 +64,38 @@ public sealed class ChatSession : IDisposable
     /// <summary>The conversation by turn: each message the person wrote, with the reply to it.</summary>
     public IReadOnlyList<ChatTurn> Turns { get; private set; } = [];
 
+    /// <summary>Where the chat is.</summary>
     public ChatStatus Status { get; private set; }
+
+    /// <summary>What the last reply failed with, while <see cref="Status"/> is <see cref="ChatStatus.Error"/>.</summary>
+    public Exception? Error { get; private set; }
 
     /// <summary>Whether a reply is on its way: <see cref="ChatStatus.Submitted"/> or <see cref="ChatStatus.Streaming"/>.</summary>
     public bool IsBusy => Status is ChatStatus.Submitted or ChatStatus.Streaming;
 
-    /// <summary>The script's next message from the person, or null at the end.</summary>
-    public ChatMessage? NextMessage => _chat.Next(Messages);
+    /// <summary>The script's next message from the person, or null at the end, and with a client of your own.</summary>
+    public ChatMessage? NextMessage => _chat?.Next(Messages);
 
     /// <summary>
     /// The latest progress each tool has reported while it works, by the call's id. Microsoft.Extensions.AI has no
-    /// way for a function to stream it, so the script's tools call back into the session.
+    /// way for a function to stream it, so the script's tools call back into the session, and yours can with
+    /// <see cref="ReportProgressAsync"/>.
     /// </summary>
     public IReadOnlyDictionary<string, object?> Progress => _progress;
 
-    /// <summary>Goes back to the script's first turns, stopping any reply that's streaming.</summary>
-    public void Reset() => Reset(_initialTurns);
+    /// <summary>Goes back to the messages the session started with, stopping any reply that's streaming.</summary>
+    public void Reset() => Reset(_initial);
 
     /// <summary>Goes back to the script's first <paramref name="turns"/> turns, stopping any reply that's streaming.</summary>
-    public void Reset(int turns)
+    public void Reset(int turns) => Reset(_chat?.Get(turns)
+        ?? throw new InvalidOperationException("Only a session that plays a ScriptedChat has turns to go back to. Use Restore to go back to a message."));
+
+    private void Reset(IReadOnlyList<ChatMessage> messages)
     {
         Stop();
-        _history = [.. _chat.Get(turns)];
+        _history = [.. messages];
         _progress.Clear();
-        Status = ChatStatus.Ready;
+        Settle(ChatStatus.Ready);
         Show([]);
     }
 
@@ -91,7 +112,7 @@ public sealed class ChatSession : IDisposable
         }
         Stop();
         _history.RemoveRange(index + 1, _history.Count - index - 1);
-        Status = ChatStatus.Ready;
+        Settle(ChatStatus.Ready);
         Show([]);
     }
 
@@ -109,34 +130,38 @@ public sealed class ChatSession : IDisposable
         using var stream = _stream = new CancellationTokenSource();
         _changed = changed;
         _history.Add(message);
-        Status = ChatStatus.Submitted;
+        Settle(ChatStatus.Submitted);
         Show([]);
         await changed();
 
         var updates = new List<ChatResponseUpdate>();
         try
         {
-            await foreach (var update in _client.GetStreamingResponseAsync(_history, cancellationToken: stream.Token))
+            await foreach (var update in _client.GetStreamingResponseAsync([.. _history], cancellationToken: stream.Token))
             {
+                if (_stream != stream)
+                {
+                    return;
+                }
                 updates.Add(update);
                 Status = ChatStatus.Streaming;
                 Show(updates);
                 await changed();
             }
+            if (_stream != stream)
+            {
+                return;
+            }
             Status = ChatStatus.Ready;
         }
-        catch (OperationCanceledException) when (stream.IsCancellationRequested)
+        catch (Exception) when (_stream != stream)
         {
-            // Reset, or the page went away: the session no longer shows this reply.
+            // Reset, or the page went away: the session no longer shows this reply, however it ended.
             return;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Status = ChatStatus.Error;
-        }
-        if (_stream != stream)
-        {
-            return;
+            Settle(ChatStatus.Error, ex);
         }
         _history.AddMessages(updates);
         _stream = null;
@@ -148,8 +173,28 @@ public sealed class ChatSession : IDisposable
     public Task RespondAsync(ToolApprovalResponseContent response, Func<Task> changed) =>
         SendAsync(new ChatMessage(ChatRole.User, [response]), changed);
 
+    /// <summary>
+    /// Shows the latest <paramref name="progress"/> of the call <paramref name="callId"/>. Call it from a function of
+    /// yours, with the id from <see cref="FunctionInvokingChatClient.CurrentContext"/>.
+    /// </summary>
+    public async Task ReportProgressAsync(string callId, object? progress)
+    {
+        _progress[callId] = progress;
+        if (_changed is { } changed)
+        {
+            await changed();
+        }
+    }
+
     /// <summary>Stops the reply that's streaming, if there is one.</summary>
-    public void Dispose() => Stop();
+    public void Dispose()
+    {
+        Stop();
+        if (_ownsClient)
+        {
+            _client.Dispose();
+        }
+    }
 
     private void Stop()
     {
@@ -157,13 +202,10 @@ public sealed class ChatSession : IDisposable
         _stream = null;
     }
 
-    private async Task ReportAsync(string callId, object? progress)
+    private void Settle(ChatStatus status, Exception? error = null)
     {
-        _progress[callId] = progress;
-        if (_changed is { } changed)
-        {
-            await changed();
-        }
+        Status = status;
+        Error = error;
     }
 
     /// <summary>Shows the conversation with the updates of the reply that's streaming.</summary>

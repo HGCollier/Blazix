@@ -17,6 +17,19 @@ namespace Blazix.Cli;
 internal sealed record RegistryItem(string Name, string Description, string[] Files, string[] Dependencies, bool UsesPrimitives, string[] Services, string[] Packages, string? Page = null)
 {
     public bool IsBlock => Page is not null;
+
+    /// <summary>What it is in the registry format's words: a block, C# alone (utils), or a component.</summary>
+    public string Type
+    {
+        get
+        {
+            if (IsBlock)
+            {
+                return "registry:block";
+            }
+            return Array.TrueForAll(Files, file => file.EndsWith(".cs", StringComparison.Ordinal)) ? "registry:lib" : "registry:ui";
+        }
+    }
 }
 
 internal static partial class Registry

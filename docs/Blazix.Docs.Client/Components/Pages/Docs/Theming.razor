@@ -58,6 +58,8 @@
     </p>
     <p>The available base colors are: <strong>Neutral</strong>, <strong>Stone</strong>, <strong>Zinc</strong>, <strong>Mauve</strong>, <strong>Olive</strong>, <strong>Mist</strong>, and <strong>Taupe</strong>.</p>
     <CliCommand Args="init --base-color stone" />
+    <p>To change it later, run <code>migrate base-color</code>. It leaves the values you&apos;ve edited alone.</p>
+    <CliCommand Args="migrate base-color --to stone" />
 
     <DocsHeading Title="Themes" />
     <p>
@@ -109,6 +111,7 @@
             </tbody>
         </table>
     </DocsTable>
+    <p>For any other Fontsource font, write a <a href="/docs/registry/examples#font">font item</a>, and <code>add</code> it.</p>
 
     <DocsHeading Title="Menu Accent" />
     <p>

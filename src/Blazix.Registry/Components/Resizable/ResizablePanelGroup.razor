@@ -1,5 +1,6 @@
 @namespace Blazix.Registry
 @using System.Globalization
+@using System.Text.Json.Nodes
 @using Microsoft.JSInterop
 @using Blazix.Primitives
 @using static Blazix.Registry.ClassNames
@@ -71,7 +72,7 @@
             ["orientation"] = Orientation == Orientation.Horizontal ? "horizontal" : "vertical",
             ["disabled"] = Disabled,
             ["disableCursor"] = DisableCursor,
-            ["defaultLayout"] = DefaultLayout,
+            ["defaultLayout"] = DefaultLayout is null ? null : ToJs(DefaultLayout),
             ["notifyChange"] = OnLayoutChange.HasDelegate,
             ["notifyChanged"] = OnLayoutChanged.HasDelegate,
         };
@@ -82,27 +83,34 @@
             return;
 
         _optionsKey = key;
-        if (_controller is null)
+        try
         {
-            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/resizable.js");
-            // Removed while the module loaded. The first import can take a while (in Firefox especially), long
-            // enough to navigate away: the element is gone, and DisposeAsync ran before there was a module.
-            if (_disposed)
+            if (_controller is null)
             {
-                await DisposeJsAsync();
-                return;
+                _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/resizable.js");
+                // Removed while the module loaded. The first import can take a while (in Firefox especially), long
+                // enough to navigate away: the element is gone, and DisposeAsync ran before there was a module.
+                if (_disposed)
+                {
+                    await DisposeJsAsync();
+                    return;
+                }
+                _interop = DotNetObjectReference.Create(new Interop(this));
+                _controller = await _module.InvokeAsync<IJSObjectReference>("createGroup", _element, _interop, options);
+                if (_disposed)
+                {
+                    // ...or while the group started: stop it too, or its document listeners stay.
+                    await DisposeJsAsync();
+                }
             }
-            _interop = DotNetObjectReference.Create(new Interop(this));
-            _controller = await _module.InvokeAsync<IJSObjectReference>("createGroup", _element, _interop, options);
-            if (_disposed)
+            else
             {
-                // ...or while the group started: stop it too, or its document listeners stay.
-                await DisposeJsAsync();
+                await _controller.InvokeVoidAsync("update", options);
             }
         }
-        else
+        catch (JSDisconnectedException)
         {
-            await _controller.InvokeVoidAsync("update", options);
+            // The circuit is gone, and the page with it.
         }
     }
 
@@ -113,11 +121,25 @@
     /// </summary>
     public async Task SetLayoutAsync(IReadOnlyDictionary<string, double> layout)
     {
-        if (_controller is not null)
+        try
         {
-            await _controller.InvokeVoidAsync("setLayout", layout);
+            if (_controller is not null)
+            {
+                await _controller.InvokeVoidAsync("setLayout", ToJs(layout));
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone, and the page with it.
         }
     }
+
+    // JS interop can't convert a dictionary of doubles under Native AOT, so layouts travel as objects, both ways.
+    private static Dictionary<string, object?> ToJs(IReadOnlyDictionary<string, double> layout) =>
+        layout.ToDictionary(p => p.Key, p => (object?)p.Value, StringComparer.Ordinal);
+
+    private static Dictionary<string, double> FromJs(JsonObject layout) =>
+        layout.ToDictionary(p => p.Key, p => p.Value!.GetValue<double>(), StringComparer.Ordinal);
 
     public async ValueTask DisposeAsync()
     {
@@ -152,9 +174,9 @@
     private sealed class Interop(ResizablePanelGroup owner)
     {
         [JSInvokable]
-        public Task LayoutChange(Dictionary<string, double> layout) => owner.OnLayoutChange.InvokeAsync(layout);
+        public Task LayoutChange(JsonObject layout) => owner.OnLayoutChange.InvokeAsync(FromJs(layout));
 
         [JSInvokable]
-        public Task LayoutChanged(Dictionary<string, double> layout) => owner.OnLayoutChanged.InvokeAsync(layout);
+        public Task LayoutChanged(JsonObject layout) => owner.OnLayoutChanged.InvokeAsync(FromJs(layout));
     }
 }

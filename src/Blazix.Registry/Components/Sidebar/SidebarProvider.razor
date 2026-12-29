@@ -86,11 +86,7 @@
         return Task.CompletedTask;
     }
 
-    private void OnMobileChangedAsync(bool mobile)
-    {
-        _context.IsMobile = mobile;
-        StateHasChanged();
-    }
+    private void OnMobileChangedAsync(bool mobile) => _context.IsMobile = mobile;
 
     // Renders the page under the provider again only when the provider was given parameters (its parent re-rendered),
     // not when the sidebar's own state changed. Then just the components that take the sidebar's context re-render,

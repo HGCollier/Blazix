@@ -2,7 +2,7 @@
 name: blazix
 description: Builds Blazor UI with Blazix components, adding, finding, fixing, debugging, styling and composing them in Razor, including forms, overlays, dashboards and chat interfaces. Provides project context (installed components, icon set, render modes, paths) and component docs. Applies when working in a Blazor project with a blazix.json file, with Blazix or Blazix.Primitives, or when the user asks for "blazix init", "blazix add", or shadcn/ui-style components in Blazor.
 user-invocable: false
-allowed-tools: Bash(dnx -y Blazix.Cli *), Bash(dnx Blazix.Cli *), Bash(dnx.cmd -y Blazix.Cli *), Bash(dnx.cmd Blazix.Cli *), Bash(dotnet blazix *), PowerShell(dnx -y Blazix.Cli *), PowerShell(dnx Blazix.Cli *), PowerShell(dotnet blazix *)
+allowed-tools: Bash(dnx -y Blazix.Cli *), Bash(dnx Blazix.Cli *), Bash(dnx -y Blazix.Cli@*), Bash(dnx Blazix.Cli@*), Bash(dnx.cmd -y Blazix.Cli *), Bash(dnx.cmd Blazix.Cli *), Bash(dnx.cmd -y Blazix.Cli@*), Bash(dnx.cmd Blazix.Cli@*), Bash(dotnet blazix *), PowerShell(dnx -y Blazix.Cli *), PowerShell(dnx Blazix.Cli *), PowerShell(dnx -y Blazix.Cli@*), PowerShell(dnx Blazix.Cli@*), PowerShell(dotnet blazix *)
 ---
 
 # Blazix
@@ -11,9 +11,13 @@ shadcn/ui for Blazor: styled components that the CLI copies into the user's proj
 headless `Blazix.Primitives` package and Tailwind CSS v4 (no Node.js). Component APIs follow shadcn/ui's Base UI variant,
 written as Razor: `<Button Variant="ButtonVariant.Outline">`, not `<Button variant="outline">`.
 
-> Run the CLI with `dnx -y Blazix.Cli <command>` (ships with the .NET 10 SDK). On Windows, Git Bash finds it only as
+> Run the CLI with `dnx -y Blazix.Cli <command>` (ships with the .NET SDK, from version 10). On Windows, Git Bash finds it only as
 > `dnx.cmd -y Blazix.Cli <command>`; PowerShell and cmd find `dnx`. If the repo has a tool manifest
 > (`.config/dotnet-tools.json` listing `blazix.cli`), use `dotnet blazix <command>` so the pinned version runs.
+
+> While 1.0 is a release candidate, this skill describes 1.0.0-rc.1, and `Blazix.Cli` alone runs 0.13.0. If the project's
+> `version` is a prerelease, or the user wants the release candidate, write `Blazix.Cli@1.0.0-rc.1` for `Blazix.Cli` in every
+> command here. Otherwise, a command that 0.13.0 doesn't have prints the CLI's usage: say it needs the release candidate.
 
 ## Current Project Context
 
@@ -165,6 +169,7 @@ The injected project context contains these fields:
 
 - **`namespace`** → the components' namespace. `_Imports.razor` (`resolvedPaths.imports`) has its `@using` once a component is added; use it in `.cs` files.
 - **`project` / `host`** → where components live and where Tailwind runs. In a Web App with a `.Client`, components and the pages that use them go in the `.Client` project (`project`); the server project (`host`) serves the CSS.
+- **`library`** → when set, several apps share this class library: components and the theme are in it, and a change to them reaches every app. Pages, and components only this app uses, go in the app (`project`).
 - **`interactivity`** → `server` / `webAssembly`: the render modes Program.cs enables. `global`: the mode `App.razor` gives every page, or `null` when pages set their own. See [blazor.md](./rules/blazor.md#render-modes).
 - **`installed`** → components already added. Only use these; add the rest with the CLI.
 - **`iconLibrary`** and **`icons`** → `icons.className` (e.g. `LucideIcons`, `TablerIcons`) is what `Data=` names; `icons.namespace` is its `@using`; `icons.package` is its NuGet package.
@@ -219,6 +224,9 @@ Never fetch component source from GitHub by hand: the CLI rewrites namespaces, i
 ## Quick Reference
 
 ```bash
+# Create an app, set up (--template server, webassembly, auto or standalone).
+dnx -y Blazix.Cli init --name MyApp
+
 # Set up a project (from the app folder, or the solution folder of a Web App with a .Client).
 dnx -y Blazix.Cli init
 dnx -y Blazix.Cli init --icon-library tabler --rtl --dir Components/UI

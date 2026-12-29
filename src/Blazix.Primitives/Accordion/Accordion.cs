@@ -38,7 +38,7 @@ public sealed class AccordionContext
 
 /// <summary>
 /// A set of collapsible panels with headings. Its value is the list
-/// of open items' values; with <see cref="Multiple"/> false at most one is open. Arrow keys move
+/// of open items' values; with <see cref="Multiple"/> false at most one is open. Tab moves
 /// between the triggers.
 /// </summary>
 public class AccordionRoot : PrimitivePart<AccordionRenderProps>
@@ -47,8 +47,6 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
     private readonly AccordionContext _context;
 
     public AccordionRoot() => _context = new AccordionContext(this);
-
-    [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
     /// <summary>The values of the open items. Use <c>@bind-Value</c>, or set it once for an uncontrolled accordion.</summary>
     [Parameter] public IReadOnlyList<string>? Value { get; set; }
@@ -65,7 +63,7 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
 
     [Parameter] public Orientation Orientation { get; set; } = Orientation.Vertical;
 
-    /// <summary>Whether arrow keys wrap from the last trigger to the first. Defaults to true.</summary>
+    /// <summary>Has no effect: Tab moves between the triggers, not the arrow keys, as WAI-ARIA now advises.</summary>
     [Parameter] public bool LoopFocus { get; set; } = true;
 
     /// <summary>Keep closed panels in the DOM. Defaults to false.</summary>
@@ -98,14 +96,6 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
         }
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await RovingGroup.EnsureScriptAsync(JsRuntime);
-        }
-    }
-
     private async Task PrepareClosingAsync(IReadOnlyList<string> next)
     {
         foreach (var item in _context.Items.Where(item => item.Disclosure.IsOpen && !next.Contains(item.ItemValue)))
@@ -127,7 +117,7 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
             next = Multiple ? [.. current.Where(v => v != item.ItemValue), item.ItemValue] : [item.ItemValue];
         }
 
-        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, "trigger-press");
+        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, ValueChangeReason.TriggerPress);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
         {
@@ -143,13 +133,9 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) => Cascade(builder, _context, BuildPart);
 
-    protected override void BuildAttributes(AttributeBuilder attributes)
-    {
-        attributes
-            .Set("data-orientation", Js.Orientation(Orientation))
-            .Flag("data-disabled", Disabled);
-        RovingGroup.AddGroupAttributes(attributes, Js.Orientation(Orientation), LoopFocus);
-    }
+    protected override void BuildAttributes(AttributeBuilder attributes) => attributes
+        .Set("data-orientation", Js.Orientation(Orientation))
+        .Flag("data-disabled", Disabled);
 
     protected override AccordionRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, _value.Value, Disabled, Orientation);
@@ -266,14 +252,13 @@ public class AccordionTrigger : ButtonPart<AccordionItemRenderProps>
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
         var disclosure = Item.Disclosure;
-        AddButtonAttributes(attributes, Item.IsDisabled);
+        AddButtonAttributes(attributes, Item.IsDisabled, focusableWhenDisabled: true);
         attributes
             .Set("aria-expanded", disclosure.IsOpen ? "true" : "false")
             .Set("aria-controls", disclosure is { IsOpen: true, HasPanel: true } ? disclosure.PanelId : null)
             .Set("data-index", Item.Index)
             .Flag("data-panel-open", disclosure.IsOpen)
             .Flag("data-disabled", Item.IsDisabled)
-            .Set("data-blazix-roving-item", "")
             .Set("onclick", _onClick);
     }
 

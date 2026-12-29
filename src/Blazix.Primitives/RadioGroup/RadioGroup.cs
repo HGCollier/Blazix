@@ -134,7 +134,7 @@ public class RadioGroupRoot : PrimitivePart<RadioGroupRenderProps>
         {
             return;
         }
-        var args = new ValueChangeEventArgs<string?>(value, "none");
+        var args = new ValueChangeEventArgs<string?>(value, ValueChangeReason.None);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
         {

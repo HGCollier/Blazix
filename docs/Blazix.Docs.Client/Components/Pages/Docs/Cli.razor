@@ -1,7 +1,8 @@
 @page "/docs/cli"
 
 <DocsPage Title="CLI" Description="Use the CLI to add components to your project.">
-    <p>The CLI is a .NET tool on NuGet. <code>dnx</code>, which comes with the .NET 10 SDK, runs it without installing it, the way <code>npx</code> does for npm packages.</p>
+    <PrereleaseNote />
+    <p>The CLI is a .NET tool on NuGet. <code>dnx</code>, which comes with the .NET SDK from version 10, runs it without installing it, the way <code>npx</code> does for npm packages.</p>
     <CliCommand Args="--version" />
     <p>To pin a version for a repository instead, install it as a local tool. Then run it as <code>dotnet blazix</code>:</p>
     <CodeFigure Code="@ToolCode" Language="bash" />
@@ -16,6 +17,13 @@
     <CliCommand Args="init --base-color stone --theme blue --font inter --radius large" />
     <p>Or pick them all on the <a href="/create">create</a> page, and pass its preset code. A code from <a href="https://ui.shadcn.com/create">shadcn/create</a> works too. So does a style&apos;s name, such as <code>lyra</code>, which comes with that style&apos;s icons and fonts, as in shadcn&apos;s. An option you pass as well wins over the preset&apos;s choice.</p>
     <CliCommand Args="init --preset b2fA" />
+    <p>To start from someone else&apos;s design system, give <code>init</code> its address. It sets the project up with the design system&apos;s style, icons and colors, then adds its components, theme and fonts. It takes any other item too, and an option you pass wins over the design system&apos;s settings. In a new project, a name such as <code>@@acme/base</code> works only for a registry on the <a href="/docs/registry/directory">public list</a>. For any other, use the design system&apos;s URL or GitHub address. See <a href="/docs/registry/examples#design-system">Examples</a> to make one.</p>
+    <CliCommand Args="init acme/ui/acme" />
+    <p>With several apps, <code>--library</code> puts the components and the theme in a class library they share. See <a href="/docs/class-library">Class Library</a>.</p>
+    <CliCommand Args="init --library ../Acme.UI" />
+    <p>To create an app, pass <code>--name</code>, with <code>--template</code> for its kind. <code>create</code> is another name for <code>init</code>, as in shadcn&apos;s CLI.</p>
+    <CliCommand Args="init --name MyApp --template auto" />
+    <p>It runs <code>dotnet new</code> in the current folder, sets the app up, and adds the <code>Button</code>. Every page is interactive. It adds the app to the folder&apos;s solution, if there is one.</p>
     <p>Running <code>init</code> again updates the build files and the vendored CSS. It never overwrites <code>Styles/theme.css</code> or <code>Styles/app.css</code>, which are yours, so it refuses the theme options once <code>Styles/theme.css</code> exists. To pick again, run <code>apply</code>, or delete <code>Styles/theme.css</code> and <code>Styles/Fonts</code> first.</p>
 
     <DocsHeading Title="apply" />
@@ -57,6 +65,11 @@
     <p>A file you already have is kept, unless you pass <code>--overwrite</code>. Run <code>diff</code> first to see what it would change. A copy from an earlier version draws its icons inline, as SVG: <code>add --overwrite</code> replaces it with one that uses <code>&lt;Icon&gt;</code>s from your <code>iconLibrary</code>. To add every component, pass <code>--all</code>, as shadcn&apos;s <code>add --all</code> does.</p>
     <p><code>add</code> also takes items from other people&apos;s registries, by GitHub repository, URL or file. See <a href="/docs/registry#adding-from-a-registry">Registry</a>.</p>
     <CliCommand Args="add acme/ui/date-field" />
+    <p>To see what <code>add</code> would do first, pass <code>--dry-run</code>. It lists each file and whether it would be created, updated, overwritten or kept, and the packages, and writes nothing. <code>--diff</code> shows the changes to the files, and <code>--view</code> the files themselves. Both take part of a file&apos;s path, to show only that one.</p>
+    <CliCommand Args="add card --dry-run" />
+    <CliCommand Args="add card --diff Card.razor" />
+    <p><code>--path</code> puts the components you name in another folder of the project. The components they depend on go in <code>componentsDir</code> as always. The folder has to be one your <code>_Imports.razor</code> reaches: in <code>Components</code>, unless you&apos;ve moved it to the project&apos;s folder. <code>blazix.json</code> records it in <a href="/docs/blazix-json#paths"><code>paths</code></a>, so <code>diff</code>, <code>apply</code> and the migrations find the files.</p>
+    <CliCommand Args="add dialog --path Components/Shared" />
 
     <DocsHeading Title="diff" />
     <p>Use the <code>diff</code> command to see what <code>add --overwrite</code> would change before you run it. With no components, it says whether each one you&apos;ve added still matches this version&apos;s. With components, it shows the changes to their files as a diff, where <code>-</code> lines are yours and <code>+</code> lines are the version&apos;s.</p>
@@ -65,11 +78,21 @@
     <CodeFigure Code="@DiffOptionsCode" Language="text" />
     <p>It keeps no record of what was copied, so a line you edited shows as a change, just as an upstream change does. Read the diff before you overwrite.</p>
 
+    <DocsHeading Title="mcp init" />
+    <p>Use <code>mcp init</code> to let your AI tool find and add components for you. It sets the tool up to start <code>mcp</code>, the CLI&apos;s MCP server. See <a href="/docs/mcp">MCP Server</a>.</p>
+    <CliCommand Args="mcp init" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@McpInitOptionsCode" Language="text" />
+
     <DocsHeading Title="build" />
     <p>Use the <code>build</code> command to make a registry of your own. It reads a <code>registry.json</code> and writes a JSON file for each item, which any static host can serve. See <a href="/docs/registry/getting-started">Getting Started</a>.</p>
     <CliCommand Args="build" />
     <p><strong>Options</strong></p>
     <CodeFigure Code="@BuildOptionsCode" Language="text" />
+
+    <DocsHeading Title="registry add" />
+    <p>Use <code>registry add</code> to give a registry a name in <code>blazix.json</code>. Its items then have short addresses, such as <code>@@acme/date-field</code>. See <a href="/docs/registry/namespaces">Namespaces</a>.</p>
+    <CliCommand Args="@RegistryAddCode" />
 
     <DocsHeading Title="registry validate" />
     <p>Use <code>registry validate</code> to check a registry. It lists every problem at once, and exits with 1 if there are any.</p>
@@ -96,6 +119,32 @@
         draws its icons inline, as SVG, and is not changed: add the component again with <code>--overwrite</code>. Without a path,
         it migrates the files in <code>componentsDir</code>; with one, it leaves <code>blazix.json</code> alone.
     </p>
+
+    <DocsHeading Title="migrate base-color" />
+    <p>Use <code>migrate base-color</code> to change the grays in <code>Styles/theme.css</code> to another base color&apos;s, and set <code>baseColor</code>. See <a href="/docs/theming#base-colors">Theming</a>.</p>
+    <CliCommand Args="migrate base-color --to stone" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@MigrateBaseColorOptionsCode" Language="text" />
+    <p>It changes only the values that are still the old base color&apos;s, so your own edits, your theme&apos;s primary color, the radius and the fonts stay. It lists each variable it skipped because you&apos;d changed it.</p>
+
+    <DocsHeading Title="migrate --list" />
+    <p>Use <code>migrate --list</code> to see the migrations.</p>
+    <CliCommand Args="migrate --list" />
+
+    <DocsHeading Title="search" />
+    <p>Use the <code>search</code> command to find items by their names, titles and descriptions. It looks in Blazix&apos;s own registry and the ones your <code>blazix.json</code> <a href="/docs/registry/namespaces">names</a>. What it lists is what <code>add</code> takes.</p>
+    <CliCommand Args="search --query login" />
+    <p>To look in others, give their names, GitHub repositories, or the URLs of their <code>registry.json</code>:</p>
+    <CliCommand Args="@SearchCode" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@SearchOptionsCode" Language="text" />
+
+    <DocsHeading Title="view" />
+    <p>Use the <code>view</code> command to read an item before you add it. It prints the item as JSON, with the code of its files. It takes the names and addresses <code>add</code> does.</p>
+    <CliCommand Args="view button" />
+    <CliCommand Args="view acme/ui/date-field" />
+    <p><strong>Options</strong></p>
+    <CodeFigure Code="@ViewOptionsCode" Language="text" />
 
     <DocsHeading Title="list" />
     <p>Use the <code>list</code> command to see the components you can add. The ones you&apos;ve added are marked.</p>
@@ -125,18 +174,39 @@
 </DocsPage>
 
 @code {
-    private const string ToolCode = """
+    // A constant: SDKs before 10.0.4xx reject an escaped at sign in a component's attribute.
+    private const string SearchCode = "search @acme acme/ui --query date";
+    private const string RegistryAddCode = "registry add @acme=https://acme.com/r/{name}.json";
+
+    private static readonly string ToolCode = $"""
         dotnet new tool-manifest
-        dotnet tool install Blazix.Cli
+        {DocsConfig.InstallTool}
         dotnet blazix add button
         """;
 
+    private const string McpInitOptionsCode = """
+        Usage: blazix mcp init [options]
+
+        Options:
+          --client <name>        the AI tool to set up (it asks without this)
+                                 claude, cursor, vscode, codex, opencode
+          -p, --project <path>   the project the server answers for, when this folder has none or several
+        """;
+
     private const string InitOptionsCode = """
-        Usage: blazix init [options]
+        Usage: blazix init [options] [item...]
+
+        Arguments:
+          item                   items to add once the project is set up, such as a design system from a registry
 
         Options:
           -p, --project <path>   the project to set up, when the folder has more than one
-          --dir <folder>         where components go (default: "Components/UI")
+          -n, --name <name>      create an app with this name, in a folder of its own
+          -t, --template <name>  the kind of app to create (default: server)
+                                 server, webassembly, auto, or standalone (WebAssembly with no server)
+          --library <path>       share components between apps: the Razor class library to put them
+                                 in, or a new folder to create one in
+          --dir <folder>         where components go (default: "Components/UI", or "Components" in a library)
           --preset <preset>      a code from the create page, its URL, or a style's name (see below)
           --style <name>         the components' style (default: nova)
                                  nova, vega, maia, lyra, mira, luma, rhea, sera
@@ -205,6 +275,23 @@
           -o, --output <path>    where to write the files (default: wwwroot/r)
         """;
 
+    private const string SearchOptionsCode = """
+        Usage: blazix search [registry...] [options]
+
+        -q, --query <text>    words to find; without them, it lists every item
+        -t, --type <types>    only these types of items: ui, block, component, lib, page, theme...
+        -l, --limit <number>  how many to show (default: 100)
+        --offset <number>     how many to skip first (default: 0)
+        --json                print JSON
+        -p, --project <path>  the project, when a folder has several
+        """;
+
+    private const string ViewOptionsCode = """
+        Usage: blazix view <item...> [options]
+
+        -p, --project <path>  the project, when a folder has several
+        """;
+
     private const string ValidateOptionsCode = """
         Usage: blazix registry validate [registry]
 
@@ -237,6 +324,17 @@
           -p, --project <path>   the project, when the folder has more than one
         """;
 
+    private const string MigrateBaseColorOptionsCode = """
+        Usage: blazix migrate base-color [options]
+
+        Options:
+          --from <name>          the base color to migrate from (default: baseColor)
+          --to <name>            the base color to migrate to (asked for when omitted)
+                                 neutral, stone, zinc, mauve, olive, mist, taupe
+          -y, --yes              migrate without the confirmation
+          -p, --project <path>   the project, when the folder has more than one
+        """;
+
     private const string AddOptionsCode = """
         Usage: blazix add <component...> | --all [options]
 
@@ -249,6 +347,10 @@
           -p, --project <path>   the project to add to, when the folder has more than one
           -a, --all              add every component, with the dependencies they need
           --overwrite            replace files you already have
+          --path <folder>        put the items you name in this folder instead
+          --dry-run              list what would be written, and write nothing
+          --diff [file]          show the changes, or one file's, and write nothing
+          --view [file]          show the files, or one of them, and write nothing
           --skip-package         don't add the Blazix.Primitives or icon package
         """;
 

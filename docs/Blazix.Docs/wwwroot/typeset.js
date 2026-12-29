@@ -5,6 +5,7 @@
 
 const PARAMS_MESSAGE = 'typeset-params';
 const COMMAND_MESSAGE = 'typeset-command';
+const READY_MESSAGE = 'typeset-ready';
 
 // How long the pointer must rest on an item before it previews, as shadcn's: moving on re-arms it. Clearing is at once.
 const PREVIEW_DELAY_MS = 50;
@@ -103,8 +104,10 @@ export function connect(frame, dotnet, initial) {
   };
   /** @param {MessageEvent} e */
   const onMessage = (e) => {
-    if (e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== COMMAND_MESSAGE) return;
-    run(String(e.data.command));
+    if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+    if (e.data?.type === COMMAND_MESSAGE) run(String(e.data.command));
+    // The create page's frame listens only once WebAssembly runs it, after its load event: what was sent before is lost.
+    if (e.data?.type === READY_MESSAGE) send(true);
   };
   document.addEventListener('keydown', onKey);
   addEventListener('message', onMessage);

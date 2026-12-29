@@ -48,12 +48,12 @@
             }
             <form class="flex flex-col gap-4">
                 <div class="flex flex-col gap-3">
-                    <Label for="header">Header</Label>
+                    <Label HtmlFor="header">Header</Label>
                     <Input id="header" Value="@Item.Header" />
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div class="flex flex-col gap-3">
-                        <Label for="type">Type</Label>
+                        <Label HtmlFor="type">Type</Label>
                         <Select Value="@Item.Type" Items="Types">
                             <SelectTrigger id="type" Class="w-full">
                                 <SelectValue Placeholder="Select a type" />
@@ -71,7 +71,7 @@
                         </Select>
                     </div>
                     <div class="flex flex-col gap-3">
-                        <Label for="status">Status</Label>
+                        <Label HtmlFor="status">Status</Label>
                         <Select Value="@Item.Status" Items="Statuses">
                             <SelectTrigger id="status" Class="w-full">
                                 <SelectValue Placeholder="Select a status" />
@@ -88,16 +88,16 @@
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div class="flex flex-col gap-3">
-                        <Label for="target">Target</Label>
+                        <Label HtmlFor="target">Target</Label>
                         <Input id="target" Value="@Item.Target" />
                     </div>
                     <div class="flex flex-col gap-3">
-                        <Label for="limit">Limit</Label>
+                        <Label HtmlFor="limit">Limit</Label>
                         <Input id="limit" Value="@Item.Limit" />
                     </div>
                 </div>
                 <div class="flex flex-col gap-3">
-                    <Label for="reviewer">Reviewer</Label>
+                    <Label HtmlFor="reviewer">Reviewer</Label>
                     <Select Value="@Item.Reviewer" Items="Reviewers">
                         <SelectTrigger id="reviewer" Class="w-full">
                             <SelectValue Placeholder="Select a reviewer" />

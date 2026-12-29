@@ -158,7 +158,7 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
         }
     }
 
-    internal async Task SetValueAsync(string value, string reason)
+    internal async Task SetValueAsync(string value, ValueChangeReason reason)
     {
         var next = Sanitize(value);
         var wasComplete = _value.Value.Length == Length;
@@ -179,7 +179,7 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
             }
         }
         StateHasChanged();
-        if (next.Length == Length && (!wasComplete || reason == "input-paste"))
+        if (next.Length == Length && (!wasComplete || reason == ValueChangeReason.InputPaste))
         {
             await OnValueComplete.InvokeAsync(next);
             if (AutoSubmit && _js is not null)
@@ -229,7 +229,13 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
 internal sealed class OtpFieldInterop(OtpFieldRoot root)
 {
     [JSInvokable]
-    public Task SetValue(string value, string reason) => root.Dispatch(() => root.SetValueAsync(value, reason));
+    public Task SetValue(string value, string reason) => root.Dispatch(() => root.SetValueAsync(value, reason switch
+    {
+        "input-change" => ValueChangeReason.InputChange,
+        "input-paste" => ValueChangeReason.InputPaste,
+        "input-clear" => ValueChangeReason.InputClear,
+        _ => ValueChangeReason.None,
+    }));
 }
 
 /// <summary>One box of the code. Renders an &lt;input&gt; holding one character.</summary>

@@ -6,10 +6,16 @@
 // keys and by hovering. Enter chooses it. Every move is reported, so C# knows the highlight.
 // Pressing an option doesn't take focus from the input.
 //
+// With the input inside the popup, the trigger button is the form control: the popup opens with focus in the input, and
+// hands it back to the trigger as it closes.
+//
+// Chips (a multiple combobox): the left arrow at the start of the input moves focus to the last chip, the arrows move
+// between chips and back to the input, and Backspace or Delete removes the focused one.
+//
 // Inline autocomplete (Autocomplete's "both" and "inline" modes): while the keyboard moves the
 // highlight, the input previews that option's text; what was typed comes back when it moves off.
 
-import { byId, call, isDisabled, labelOf, lastPointer, on } from './core/dom.js';
+import { byId, call, contains, focus, isComposing, isDisabled, isRTL, labelOf, lastPointer, on } from './core/dom.js';
 import { createPopup } from './core/popup.js';
 
 // Options, or cells of a grid list (Combobox.Row, with Grid on the root).
@@ -20,6 +26,7 @@ const OPTION = '[role="option"],[role="gridcell"]';
  *   loopFocus?: boolean, autoHighlight?: boolean, highlightItemOnHover?: boolean,
  *   openOnInputClick?: boolean, inlinePreview?: boolean, triggerId?: string | null,
  *   readOnly?: boolean, disabled?: boolean,
+ *   inputInPopup?: boolean, multiple?: boolean, chipsId?: string | null, valueId?: string | null,
  *   grid?: boolean,
  * }} ComboboxOptions
  */
@@ -40,7 +47,7 @@ export function createCombobox(dotnet, inputId, initial) {
   /** @type {MutationObserver | null} */ let observer = null;
 
   const input = () => /** @type {HTMLInputElement | null} */ (byId(id));
-  const popup = createPopup({ trigger: input, anchor: () => byId(options.triggerId), requestClose: (reason) => call(dotnet, 'RequestClose', reason) });
+  const popup = createPopup({ trigger: () => (options.inputInPopup ? byId(options.triggerId) : input()), anchor: () => byId(options.triggerId), requestClose: (reason) => call(dotnet, 'RequestClose', reason) });
   const popupEl = () => popup.popup;
   const items = () => /** @type {HTMLElement[]} */ ([...(popupEl()?.querySelectorAll(OPTION) ?? [])]).filter((el) => !isDisabled(el));
 
@@ -134,6 +141,50 @@ export function createCombobox(dotnet, inputId, initial) {
     return true;
   }
 
+  /** Whether this is the combobox's clear button: pressing it leaves focus in the input. @param {Node} target */
+  const clearButton = (target) => {
+    const button = (/** @type {Element} */ (target)).closest?.('[data-blazix-clear]');
+    return button?.getAttribute('data-blazix-clear') === id && !isDisabled(/** @type {HTMLElement} */ (button));
+  };
+
+  const chips = () => /** @type {HTMLElement[]} */ ([...(byId(options.chipsId)?.querySelectorAll('[data-blazix-chip]') ?? [])]);
+
+  /** Moves between the chips and the input. @param {KeyboardEvent} event @param {HTMLElement} chip */
+  function chipKey(event, chip) {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const list = chips();
+    const index = list.indexOf(chip);
+    const [previous, next] = isRTL(chip) ? ['ArrowRight', 'ArrowLeft'] : ['ArrowLeft', 'ArrowRight'];
+    switch (event.key) {
+      case previous:
+      case next:
+        event.preventDefault();
+        focus(list[index + (event.key === next ? 1 : -1)] ?? input());
+        return;
+      case 'Backspace':
+      case 'Delete':
+        event.preventDefault();
+        // The chip that takes its place, the one before the last, or the input when none is left.
+        focus(list[index + 1] ?? list[index - 1] ?? input());
+        call(dotnet, 'Notify', 'remove-chip', chip.getAttribute('data-value'));
+        return;
+      case 'ArrowDown':
+      case 'ArrowUp':
+        event.preventDefault();
+        focus(input());
+        call(dotnet, 'RequestOpen', 'list-navigation', event.key === 'ArrowDown' ? 'first' : 'last');
+        return;
+      case 'Enter':
+      case ' ':
+        event.preventDefault();
+        focus(input());
+        return;
+      default:
+        // A typed character goes into the input.
+        if (event.key.length === 1) focus(input());
+    }
+  }
+
   // Typing goes to .NET, which filters and patches the list. Keys pressed before that patch lands
   // (ArrowDown, Enter right after typing) wait for it, so they act on the filtered list.
   /** @type {(() => void)[]} */
@@ -172,13 +223,43 @@ export function createCombobox(dotnet, inputId, initial) {
       const el = input();
       if (!open || !el || event.target !== el || popupEl()?.getAttribute('data-blazix-query') == null) return;
       expected = el.value;
+      // Typing goes back to the text: the highlight returns with the arrow keys.
+      if (!options.autoHighlight) highlight(null);
       clearTimeout(filterWait);
       // In case the patch never says so (a filter of your own that ignores the text): stop waiting.
       filterWait = setTimeout(filtered, 600);
     }),
+    // Escape while closed clears the value. Captured, so that a dialog around the combobox sees it was used.
     on(document, 'keydown', (/** @type {KeyboardEvent} */ event) => {
       const el = input();
-      if (!el || event.target !== el || event.defaultPrevented || options.disabled) return;
+      if (event.key !== 'Escape' || open || !el || event.target !== el || options.inputInPopup || options.disabled || options.readOnly) return;
+      if (event.defaultPrevented || isComposing(event) || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
+      const value = /** @type {HTMLInputElement | null} */ (byId(options.valueId))?.value;
+      if (!value && !el.value) return;
+      // An autocomplete, or text with no value: the dialog may still close.
+      if (value) event.preventDefault();
+      call(dotnet, 'Notify', 'clear', null);
+    }, { capture: true }),
+    on(document, 'keydown', (/** @type {KeyboardEvent} */ event) => {
+      const el = input();
+      if (event.defaultPrevented || options.disabled) return;
+      if (options.inputInPopup && !open && event.target === byId(options.triggerId)) {
+        if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || options.readOnly) return;
+        event.preventDefault();
+        call(dotnet, 'RequestOpen', 'list-navigation', event.key === 'ArrowDown' ? 'first' : 'last');
+        return;
+      }
+      if (options.chipsId && !options.readOnly) {
+        const chip = chips().find((candidate) => candidate === event.target);
+        if (chip) return chipKey(event, chip);
+        if (el && event.target === el && event.key === (isRTL(el) ? 'ArrowRight' : 'ArrowLeft') && el.selectionStart === 0 && el.selectionEnd === 0
+          && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey && chips().length > 0) {
+          event.preventDefault();
+          focus(chips().at(-1));
+          return;
+        }
+      }
+      if (!el || event.target !== el) return;
       if (filtering() && open && ['ArrowDown', 'ArrowUp', 'Enter', 'Home', 'End'].includes(event.key)) {
         // Replay the key once the filtered list is in.
         event.preventDefault();
@@ -223,6 +304,10 @@ export function createCombobox(dotnet, inputId, initial) {
     }),
     on(document, 'click', (/** @type {MouseEvent} */ event) => {
       const el = input();
+      if (clearButton(/** @type {Element} */ (event.target))) {
+        focus(options.inputInPopup && !open ? byId(options.triggerId) : el);
+        return;
+      }
       if (!el || event.target !== el || open || !options.openOnInputClick || options.disabled || options.readOnly) return;
       call(dotnet, 'RequestOpen', 'trigger-press', 'none');
     }),
@@ -241,6 +326,16 @@ export function createCombobox(dotnet, inputId, initial) {
       if ((pop?.contains(target) && !(/** @type {Element} */ (target)).closest('input,textarea,select')) || trigger?.contains(target)) {
         if (document.activeElement === input()) event.preventDefault();
       }
+      if (clearButton(target)) event.preventDefault();
+      // Pressing around the chips is pressing the input, and removing one leaves focus in the input.
+      const around = byId(options.chipsId);
+      const el = input();
+      if (event.button !== 0 || !el || el.contains(target) || !contains(around, target) || options.disabled || options.readOnly) return;
+      const button = (/** @type {Element} */ (target)).closest('button,a,input,select,textarea,[role="button"]');
+      if (button && !button.closest('[data-blazix-chip]')) return;
+      event.preventDefault();
+      focus(el);
+      if (!button && !open && options.openOnInputClick) call(dotnet, 'RequestOpen', 'trigger-press', 'none');
     }, { capture: true }),
   ];
 
@@ -257,7 +352,13 @@ export function createCombobox(dotnet, inputId, initial) {
       const wasOpen = open;
       open = true;
       detach();
-      popup.show({ ...next, initialFocus: 'none', tab: 'native', insideIds: [id, ...(options.triggerId ? [options.triggerId] : [])] });
+      popup.show({
+        ...next,
+        initialFocus: options.inputInPopup ? next.initialFocus ?? `#${CSS.escape(id)}` : 'none',
+        tab: options.inputInPopup ? 'flow' : 'native',
+        closeOnFocusOut: !!options.inputInPopup,
+        insideIds: /** @type {string[]} */ ([id, options.triggerId, options.chipsId].filter(Boolean)),
+      });
       const host = byId(next.hosts.at(-1));
       if (host) {
         openOffs.push(on(host, 'pointermove', (/** @type {PointerEvent} */ event) => {
@@ -274,10 +375,11 @@ export function createCombobox(dotnet, inputId, initial) {
       if (!wasOpen) {
         const list = items();
         const selected = list.find((item) => item.getAttribute('aria-selected') === 'true');
-        if (next.focus === 'first') highlight(list[0] ?? null);
+        // The selected item, unless the popup opened for what was typed.
+        if (selected && !options.multiple && next.focus !== 'typed') highlight(selected);
+        else if (next.focus === 'first') highlight(list[0] ?? null);
         else if (next.focus === 'last') highlight(list.at(-1) ?? null);
         else if (options.autoHighlight) highlight(list[0] ?? null);
-        else if (selected && next.focus !== 'none') highlight(selected);
       }
     },
     /** @param {boolean} restore */
@@ -286,11 +388,12 @@ export function createCombobox(dotnet, inputId, initial) {
       detach();
       highlight(null);
       typed = null;
+      if (options.inputInPopup) return popup.hide(restore);
       // Focus is in the input already; there's nothing to hand back.
       return popup.hide(restore && document.activeElement !== input(), popup.options?.finalFocusId ?? null);
     },
     restoreFocus() {
-      if (document.activeElement !== input()) popup.restoreFocus();
+      if (options.inputInPopup || document.activeElement !== input()) popup.restoreFocus();
     },
     /** @param {'first' | 'last'} which */
     highlightEdge(which) {
