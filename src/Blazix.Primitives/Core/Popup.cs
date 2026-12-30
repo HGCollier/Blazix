@@ -281,6 +281,40 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
         return switching ? Task.CompletedTask : OnRequestOpenAsync(reason, detail);
     }
 
+    private string? _pressedTriggerId;
+
+    /// <summary>
+    /// A press or a click on a trigger: opens the popup against it, or closes it. When it's open against another
+    /// trigger, the popup moves here instead.
+    /// </summary>
+    internal Task ToggleFromAsync(string triggerId, bool keyboard = false)
+    {
+        var elsewhere = IsOpen && TriggerId != triggerId;
+        Activate(triggerId);
+        return elsewhere ? Task.CompletedTask : ToggleFromTriggerAsync(keyboard);
+    }
+
+    private protected virtual Task ToggleFromTriggerAsync(bool keyboard) =>
+        RequestOpenChangeAsync(!IsOpen, OpenChangeReason.TriggerPress);
+
+    /// <summary>The mouse went down on a trigger (core/press.js), and its click is still to come.</summary>
+    internal Task OnPressTriggerAsync(string triggerId)
+    {
+        _pressedTriggerId = triggerId;
+        return IsDisabled ? Task.CompletedTask : ToggleFromAsync(triggerId);
+    }
+
+    /// <summary>The press ended off the trigger, so no click follows.</summary>
+    internal void OnReleaseTrigger() => _pressedTriggerId = null;
+
+    /// <summary>Whether a click only ends a press that was already handled. A click from the keyboard has no detail.</summary>
+    internal bool EndsPress(string triggerId, MouseEventArgs e)
+    {
+        var ends = _pressedTriggerId == triggerId && e.Detail > 0;
+        _pressedTriggerId = null;
+        return ends;
+    }
+
     internal virtual Task OnRequestCloseAsync(string reason) =>
         RequestOpenChangeAsync(false, PopupState.ParseReason(reason));
 
@@ -342,6 +376,16 @@ internal sealed class PopupInterop(PopupRootBase root)
     [JSInvokable]
     public Task RequestOpenFrom(string reason, string? detail, string triggerId) =>
         root.Dispatch(() => root.OnRequestOpenFromAsync(reason, detail, triggerId));
+
+    [JSInvokable]
+    public Task PressTrigger(string triggerId) => root.Dispatch(() => root.OnPressTriggerAsync(triggerId));
+
+    [JSInvokable]
+    public Task ReleaseTrigger() => root.Dispatch(() =>
+    {
+        root.OnReleaseTrigger();
+        return Task.CompletedTask;
+    });
 
     [JSInvokable]
     public Task RequestClose(string reason) => root.Dispatch(() => root.OnRequestCloseAsync(reason));
@@ -640,14 +684,11 @@ public abstract class PopupTriggerPart<TRoot> : ButtonPart<PopupTriggerRenderPro
 
     protected virtual Task HandleClickAsync(MouseEventArgs e)
     {
-        if (IsDisabled || !TogglesOnPress || !HasRoot)
+        if (IsDisabled || !TogglesOnPress || !HasRoot || Root.EndsPress(ButtonId, e))
         {
             return Task.CompletedTask;
         }
-        // Open against another trigger: move the popup here rather than closing it.
-        var elsewhere = Root.IsOpen && Root.TriggerId != ButtonId;
-        Root.Activate(ButtonId);
-        return elsewhere ? Task.CompletedTask : Root.RequestOpenChangeAsync(!Root.IsOpen, OpenChangeReason.TriggerPress);
+        return Root.ToggleFromAsync(ButtonId);
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes)

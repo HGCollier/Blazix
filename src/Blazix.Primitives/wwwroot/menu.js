@@ -17,10 +17,16 @@
 
 import { byId, call, focus, isDisabled, isRTL, labelOf, lastPointer, on, usingKeyboard } from './core/dom.js';
 import { createPopup } from './core/popup.js';
+import { bindPress, openingPress } from './core/press.js';
 import { createTypeahead } from './core/typeahead.js';
 
 const ITEM = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
 const REST_MS = 300;
+// How long a press that opened a menu is held before its release chooses an item.
+const RELEASE_DELAY = 200;
+// How long a right press is held before its release outside the context menu closes it.
+const CONTEXT_RELEASE_DELAY = 500;
+const IS_MAC = /mac/i.test(navigator.platform);
 
 /**
  * @typedef {{
@@ -278,6 +284,48 @@ export function createMenu(dotnet, triggerId, initial) {
     };
   }
 
+  // ---- Press, drag to an item and release -----------------------------------------------------
+
+  /** Chooses the item under the pointer, in this menu or its submenus. Submenu triggers and disabled items stay. */
+  function chooseReleased(/** @type {MouseEvent} */ event) {
+    const item = event.target instanceof Element ? /** @type {HTMLElement | null} */ (event.target.closest(ITEM)) : null;
+    if (item && popupEl()?.contains(item) && !isDisabled(item) && item.getAttribute('aria-haspopup') !== 'menu') item.click();
+  }
+
+  /** The release of the press that opened this menu, or the menubar menu it switched from. @param {MouseEvent} event */
+  function onMouseUp(event) {
+    const press = openingPress();
+    const target = /** @type {Node} */ (event.target);
+    if (!press || event.button !== 0) return;
+    if (popupEl()?.contains(target)) {
+      if (press.held >= RELEASE_DELAY) chooseReleased(event);
+    } else if (options.menubar && !press.trigger.contains(target)) {
+      call(dotnet, 'RequestClose', 'cancel-open');
+    }
+  }
+
+  /** @type {(() => void) | null} */ let offContextUp = null;
+
+  /**
+   * The release of a right press. Only on a Mac does it choose an item: elsewhere it's the end of the right click
+   * that opened the menu.
+   * @param {MouseEvent} opened
+   */
+  function watchContextRelease(opened) {
+    const at = performance.now();
+    offContextUp?.();
+    offContextUp = on(window, 'mouseup', (/** @type {MouseEvent} */ event) => {
+      offContextUp?.();
+      offContextUp = null;
+      if (popupEl()?.contains(/** @type {Node} */ (event.target))) {
+        const moved = Math.abs(event.clientX - opened.clientX) > 1 || Math.abs(event.clientY - opened.clientY) > 1;
+        if (IS_MAC && event.button === 2 && moved) chooseReleased(event);
+      } else if (performance.now() - at >= CONTEXT_RELEASE_DELAY) {
+        call(dotnet, 'RequestClose', 'cancel-open');
+      }
+    }, { capture: true });
+  }
+
   // ---- Trigger listeners (delegated, so Render can swap the trigger element) ------------------
 
   function bindTrigger() {
@@ -339,6 +387,7 @@ export function createMenu(dotnet, triggerId, initial) {
         event.preventDefault();
         contextPoint = { x: event.clientX, y: event.clientY };
         call(dotnet, 'RequestOpen', 'trigger-press', `${event.clientX},${event.clientY}`);
+        watchContextRelease(event);
       }));
       /** @type {ReturnType<typeof setTimeout> | undefined} */
       let longPress;
@@ -370,6 +419,16 @@ export function createMenu(dotnet, triggerId, initial) {
     }
   }
   bindTrigger();
+
+  // Bound once: opening can bind the trigger again while the press is still down.
+  const offPress = options.submenu || options.context ? null : bindPress({
+    dotnet,
+    triggerOf,
+    isOpen: (el) => open && el.id === id,
+    // An open menubar menu closes on click, as its press may have only switched to it.
+    ignore: (el) => !!options.menubar && open && el.id === id,
+    contains: (node) => !!popupEl()?.contains(node),
+  });
 
   // ---- Popup listeners ------------------------------------------------------------------------
 
@@ -593,6 +652,7 @@ export function createMenu(dotnet, triggerId, initial) {
         observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-disabled', 'role', 'id'] });
       }
       if (options.submenu) openOffs.push(on(document, 'focusin', onParentFocusIn));
+      else if (!options.context) openOffs.push(on(document, 'mouseup', onMouseUp));
       const input = filterInput();
       if (!wasOpen && input) {
         // A filterable menu opens with focus in its input.
@@ -654,6 +714,8 @@ export function createMenu(dotnet, triggerId, initial) {
       detachPopup();
       for (const off of triggerOffs) off();
       triggerOffs = [];
+      offPress?.();
+      offContextUp?.();
       popup.dispose();
     },
   };
