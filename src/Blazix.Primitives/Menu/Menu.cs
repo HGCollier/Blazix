@@ -249,7 +249,7 @@ public class MenuRoot : PopupRootBase
     }
 
     /// <summary>Opens the menu from the trigger: keyboard presses focus the first item, pointer presses the menu itself.</summary>
-    internal Task ToggleFromTriggerAsync(bool keyboard)
+    private protected override Task ToggleFromTriggerAsync(bool keyboard)
     {
         PendingFocus = keyboard ? "first" : "popup";
         return RequestOpenChangeAsync(!IsOpen, OpenChangeReason.TriggerPress);
@@ -368,14 +368,11 @@ public class MenuTrigger : ButtonPart<MenuTriggerRenderProps>
     // Pointer users get focus on the menu itself, with nothing highlighted yet.
     private Task HandleClickAsync(MouseEventArgs e)
     {
-        if (IsDisabled)
+        if (IsDisabled || Root.EndsPress(ButtonId, e))
         {
             return Task.CompletedTask;
         }
-        // Open against another trigger: move the menu here rather than closing it.
-        var elsewhere = Root.IsOpen && Root.TriggerId != ButtonId;
-        Root.Activate(ButtonId);
-        return elsewhere ? Task.CompletedTask : Root.ToggleFromTriggerAsync(e.Detail == 0);
+        return Root.ToggleFromAsync(ButtonId, keyboard: e.Detail == 0);
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes)

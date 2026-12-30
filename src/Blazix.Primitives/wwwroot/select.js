@@ -10,12 +10,16 @@
 
 import { byId, call, focus, isDisabled, labelOf, lastPointer, on, usingKeyboard } from './core/dom.js';
 import { createPopup } from './core/popup.js';
+import { bindPress } from './core/press.js';
 import { createTypeahead } from './core/typeahead.js';
 
 const OPTION = '[role="option"]';
 const PADDING = 5;
+// Releasing the mouse on an option chooses it once the list has been open this long, or after a drag this far over the options.
+const RELEASE_DELAY = 400;
+const RELEASE_DRAG = 8;
 
-/** @typedef {{ loopFocus?: boolean, highlightItemOnHover?: boolean, alignItemWithTrigger?: boolean }} SelectOptions */
+/** @typedef {{ loopFocus?: boolean, highlightItemOnHover?: boolean, alignItemWithTrigger?: boolean, triggerIds?: string[] }} SelectOptions */
 
 /**
  * @param {import('./core/dom.js').DotNetRef} dotnet
@@ -179,14 +183,52 @@ export function createSelect(dotnet, triggerId, initial) {
     }
   }
 
+  let openedAt = 0;
+  /** @type {number | null} */ let dragFrom = null;
+  let dragged = false;
+  /** @type {Element | null} */ let pressedOption = null;
+
+  const optionOf = (/** @type {EventTarget | null} */ target) =>
+    /** @type {HTMLElement | null} */ (target instanceof Element ? target.closest(OPTION) : null);
+
+  /** @param {PointerEvent} event */
+  function onPointerDown(event) {
+    pressedOption = optionOf(event.target);
+    dragFrom = null;
+  }
+
+  /**
+   * A press that started on the trigger, or on another option, chooses the option it's released on. Opening can place
+   * an option under the pointer, so not right away; and the selected one takes a longer hold, not a drag.
+   * @param {MouseEvent} event
+   */
+  function onMouseUp(event) {
+    const option = optionOf(event.target);
+    const pressed = pressedOption;
+    pressedOption = null;
+    dragFrom = null;
+    // Pressed and released on the same option: its click chooses it.
+    if (!option || option === pressed || isDisabled(option) || lastPointer().type === 'touch') return;
+    const held = performance.now() - openedAt >= RELEASE_DELAY;
+    if (held || (dragged && option.getAttribute('aria-selected') !== 'true')) option.click();
+  }
+
   /** @param {PointerEvent} event */
   function onPointerMove(event) {
+    if (event.pointerType === 'mouse' && event.buttons === 1 && optionOf(event.target)) {
+      dragFrom ??= event.clientY;
+      if (Math.abs(event.clientY - dragFrom) >= RELEASE_DRAG) dragged = true;
+    }
     if (event.pointerType === 'touch' || !lastPointer().moved || options.highlightItemOnHover === false) return;
     const item = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest(OPTION));
     if (item && !isDisabled(item) && document.activeElement !== item) item.focus({ preventScroll: true });
   }
 
+  const triggerOf = (/** @type {EventTarget | null} */ target) =>
+    (options.triggerIds?.length ? options.triggerIds : [id]).map(byId).find((el) => target instanceof Node && el?.contains(target)) ?? null;
+
   const triggerOffs = [
+    bindPress({ dotnet, triggerOf, isOpen: (el) => open && el.id === id, contains: popup.contains }),
     on(document, 'keydown', (/** @type {KeyboardEvent} */ event) => {
       const t = trigger();
       if (!t || event.target !== t || event.defaultPrevented || isDisabled(t) || open) return;
@@ -226,6 +268,8 @@ export function createSelect(dotnet, triggerId, initial) {
       if (host) {
         openOffs.push(on(host, 'keydown', onKeyDown));
         openOffs.push(on(host, 'pointermove', onPointerMove));
+        openOffs.push(on(host, 'pointerdown', onPointerDown));
+        openOffs.push(on(host, 'mouseup', onMouseUp));
         openOffs.push(on(host, 'focusin', syncHighlight));
         openOffs.push(on(host, 'scroll', updateScrollArrows, { capture: true, passive: true }));
         // Hovering a scroll arrow scrolls the list.
@@ -247,6 +291,10 @@ export function createSelect(dotnet, triggerId, initial) {
         observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-disabled', 'aria-selected'] });
       }
       if (!wasOpen) {
+        openedAt = performance.now();
+        dragFrom = null;
+        dragged = false;
+        pressedOption = null;
         const list = options_();
         const target = next.focus === 'last' ? list.at(-1)
           : next.focus === 'first' ? list[0]
