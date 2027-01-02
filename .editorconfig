@@ -30,15 +30,6 @@ resharper_blank_lines_around_local_method = 0
 # Tailwind's arbitrary variants ([&_svg]:size-4) aren't HTML entities.
 resharper_asp_entity_highlighting = none
 
-[src/Blazix.Primitives/**.{cs,razor}]
-# Blazix.Primitives' public members (enum values, render-prop properties) are API for
-# consuming apps, whose code isn't in this solution. Don't report them as unused.
-resharper_unused_member_global_highlighting = none
-resharper_not_accessed_positional_property_global_highlighting = none
-# Everything is in one namespace (Blazix.Primitives) so consumers need a single @using;
-# the Menu folder is for organisation only.
-resharper_check_namespace_highlighting = none
-
 [src/Blazix.Charts/**.{cs,razor}]
 # A port of recharts and d3, kept line for line with its source so fixes port both ways (see the NoWarn in
 # Blazix.Charts.csproj): its geometry compares floats exactly, and the refactorings below would restructure the
@@ -79,11 +70,6 @@ resharper_check_namespace_highlighting = none
 [docs/Blazix.Docs.Client/{Examples,RtlExamples}/Chart*.razor]
 # The examples' data records are read by property name (DataKey="month"), through reflection.
 resharper_not_accessed_positional_property_local_highlighting = none
-
-[src/Blazix.Registry/Components/**.{cs,razor}]
-# The registry's public API (the records passed to render fragments) is for the apps that copy it, and the docs render
-# the copy docs/Blazix.Registry.Nova makes, so nothing in this solution reads it. Don't report it as unused.
-resharper_not_accessed_positional_property_global_highlighting = none
 
 [docs/Blazix.Registry.Nova/Components/**.{cs,razor}]
 # The CLI's copy of the registry, written on every build, is in one namespace (Blazix.Registry.Nova), whatever its
