@@ -166,8 +166,10 @@ internal static partial class SharedCss
             return null;
         }
         const string endMark = "/* blazix: end */";
-        var end = sheet.IndexOf(endMark, from, StringComparison.Ordinal);
-        var after = end < 0 ? "" : sheet[(end + endMark.Length)..].Trim();
+        // Up to its end, or the next section when someone deleted that.
+        var end = sheet.IndexOf("/* blazix: ", from + start.Length, StringComparison.Ordinal);
+        var after = end < 0 ? "" : sheet[end..].Trim();
+        after = after.StartsWith(endMark, StringComparison.Ordinal) ? after[endMark.Length..].TrimStart() : after;
         return $"{sheet[..from].TrimEnd()}\n\n{section}{(after.Length == 0 ? "" : $"\n{after}\n")}";
     }
 

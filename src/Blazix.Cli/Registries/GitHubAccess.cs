@@ -112,12 +112,17 @@ internal abstract partial class GitHubAccess
         private static string Read(Process process, string path)
         {
             process.StandardInput.Close();
-            using var timer = new Timer(_ => Stop(process), null, Timeout, System.Threading.Timeout.InfiniteTimeSpan);
+            var timedOut = false;
+            using var timer = new Timer(_ =>
+            {
+                timedOut = true;
+                Stop(process);
+            }, null, Timeout, System.Threading.Timeout.InfiniteTimeSpan);
             var errors = process.StandardError.ReadToEndAsync();
             byte[] output;
             try
             {
-                output = RegistryHttp.ReadAtMost(process.StandardOutput.BaseStream, $"{path} on GitHub");
+                output = RegistryHttp.ReadAtMost(process.StandardOutput.BaseStream, $"{path} on GitHub", System.Threading.Timeout.InfiniteTimeSpan);
             }
             catch (CliException)
             {
@@ -127,7 +132,7 @@ internal abstract partial class GitHubAccess
             process.WaitForExit();
             if (process.ExitCode != 0)
             {
-                throw Failure(errors.GetAwaiter().GetResult());
+                throw timedOut ? new CliException("GitHub took too long to answer gh. Check your connection, then try again") : Failure(errors.GetAwaiter().GetResult());
             }
             try
             {

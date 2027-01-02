@@ -54,7 +54,7 @@ internal static partial class Commands
     /// <summary>shadcn's registry validate: every problem of a registry.json and the ones it includes, or of a GitHub repository's.</summary>
     public static int ValidateRegistry(Options options)
     {
-        var github = options.Items is [var name] && !File.Exists(name) && !name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && !name.StartsWith('.')
+        var github = options.Items is [var name] && !Path.Exists(name) && !name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && !name.StartsWith('.')
             ? GitHubSource.Parse(name)
             : null;
         var source = github is null ? LoadLocalRegistry(options).Source : RegistrySource.Load(new GitHubRegistryFiles(github), authoring: true);

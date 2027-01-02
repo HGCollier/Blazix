@@ -120,7 +120,10 @@ internal static class Terminal
 {
     /// <summary>The text without control characters, which could move the cursor or rewrite lines already printed. Line breaks stay.</summary>
     public static string Clean(string text) =>
-        string.Concat(text.Where(c => c == '\n' || !(char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format)));
+        string.Concat(text.EnumerateRunes().Where(rune => !IsHidden(rune)));
+
+    private static bool IsHidden(Rune rune) =>
+        rune.Value != '\n' && (Rune.IsControl(rune) || Rune.GetUnicodeCategory(rune) == System.Globalization.UnicodeCategory.Format);
 
     /// <summary>
     /// JSON with the characters <see cref="Clean"/> takes out written as escapes, so the code in it reads as what it is. In JSON
@@ -131,7 +134,7 @@ internal static class Terminal
         var text = new StringBuilder(json.Length);
         foreach (var rune in json.EnumerateRunes())
         {
-            if (rune.Value != '\n' && (Rune.IsControl(rune) || Rune.GetUnicodeCategory(rune) == System.Globalization.UnicodeCategory.Format))
+            if (IsHidden(rune))
             {
                 foreach (var c in rune.ToString())
                 {

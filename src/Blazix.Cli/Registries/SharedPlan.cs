@@ -5,12 +5,13 @@ using System.Text.Json.Nodes;
 
 namespace Blazix.Cli.Registries;
 
-/// <param name="Address">What add was given for it, as blazix.json's installed records it.</param>
+/// <param name="Address">What add was given for it, as blazix.json's installed records it with the suffix.</param>
 /// <param name="Stamp">Which version it is: the repository's commit, or a hash of the item's JSON.</param>
-internal sealed record SharedAddition(string Address, string Stamp, SharedItem Item)
+/// <param name="Suffix">What tells it from the other items of its address, when a URL's query, which the address leaves out, chose it.</param>
+internal sealed record SharedAddition(string Address, string Stamp, SharedItem Item, string Suffix = "")
 {
     /// <summary>The address without its branch, tag or commit.</summary>
-    public string Key => Address.Split('#')[0];
+    public string Key => Address.Split('#')[0] + Suffix;
 }
 
 /// <summary>
@@ -110,7 +111,9 @@ internal sealed class SharedPlan
         {
             Visit(ItemAddress.Parse(dependency), file is null ? directory : Path.GetDirectoryName(file)!, address);
         }
-        Items.Add(new SharedAddition(address.ToString(), stamp, item));
+        // Not when the path names it, as in button.json?token=...
+        var isChosenByQuery = address is ItemAddress.Url { Address: { Query.Length: > 1 } chosen } && !chosen.AbsolutePath.EndsWith($"/{item.Name}.json", StringComparison.Ordinal);
+        Items.Add(new SharedAddition(address.ToString(), stamp, item, isChosenByQuery ? $" ({item.Name})" : ""));
     }
 
     private (SharedItem Item, string Stamp) FromGitHub(ItemAddress.GitHub address)

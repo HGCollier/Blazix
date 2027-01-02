@@ -20,7 +20,13 @@ internal static partial class SharedCode
     public static string Move(string path, string source, string? from, string to, string? missing)
     {
         // Not Acme.Components.UIKit, or Other.Acme.Components.UI.
-        var moved = from is null ? source : Regex.Replace(source, $@"(?<![\w.]){Regex.Escape(from)}(?!\w)", to.Replace("$", "$$"), RegexOptions.None, TimeSpan.FromSeconds(1));
+        var name = $@"(?<![\w.]){Regex.Escape(from ?? "")}(?!\w)";
+        if (from?.Contains('.') == false)
+        {
+            // One word can be a word of the page's text too, so only where code has a namespace: a directive's, or before a type's name.
+            name += @"(?:(?=\.[\p{Lu}_])|(?<=^\s*(?:@|global\s+)?(?:namespace|using)\s+\w+)(?=\s*[;{]|[ \t]*\r?$))";
+        }
+        var moved = from is null ? source : Regex.Replace(source, name, to.Replace("$", "$$"), RegexOptions.Multiline, TimeSpan.FromSeconds(1));
         if (missing is null || !IsRazor(path) || RazorNamespace.IsMatch(moved))
         {
             return moved;
