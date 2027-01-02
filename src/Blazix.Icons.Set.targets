@@ -49,6 +49,8 @@
   <Target Name="GenerateIconSet" BeforeTargets="CoreCompile" DependsOnTargets="_ResolveIconGenerator"
           Inputs="$(_IconGeneratorPath)" Outputs="$(_IconGenerated);$(_IconLicense)">
     <Exec Command="dotnet &quot;$(_IconGeneratorPath)&quot; set $(IconSet) &quot;$(_IconCache)&quot; &quot;$(_IconGenerated)&quot;" />
+    <!-- The generator leaves a file alone when its content is the same, and it would stay older than the generator. -->
+    <Touch Files="$(_IconGenerated);$(_IconLicense)" />
   </Target>
 
 </Project>
