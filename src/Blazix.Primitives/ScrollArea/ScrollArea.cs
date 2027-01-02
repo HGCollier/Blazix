@@ -7,14 +7,6 @@ namespace Blazix.Primitives;
 public sealed record ScrollAreaRenderProps(IReadOnlyDictionary<string, object> Attributes, Orientation? Orientation)
     : RenderProps(Attributes);
 
-/// <summary>Cascaded from <see cref="ScrollAreaRoot"/>.</summary>
-public sealed class ScrollAreaContext
-{
-    internal ScrollAreaContext(ScrollAreaRoot root) => Root = root;
-
-    internal ScrollAreaRoot Root { get; }
-}
-
 /// <summary>
 /// A native scroll container with custom scrollbars. Scrolling,
 /// overflow and hover state are written as data attributes as they change: <c>data-scrolling</c>,
@@ -23,12 +15,9 @@ public sealed class ScrollAreaContext
 /// </summary>
 public class ScrollAreaRoot : PrimitivePart<ScrollAreaRenderProps>, IAsyncDisposable
 {
-    private readonly ScrollAreaContext _context;
     private JsController? _js;
     private string _id = "";
     private int _threshold = -1;
-
-    public ScrollAreaRoot() => _context = new ScrollAreaContext(this);
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -53,8 +42,6 @@ public class ScrollAreaRoot : PrimitivePart<ScrollAreaRenderProps>, IAsyncDispos
             await _js.InvokeVoidAsync("update", options);
         }
     }
-
-    protected override void BuildRenderTree(RenderTreeBuilder builder) => Cascade(builder, _context, BuildPart, isFixed: true);
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("id", _id)
