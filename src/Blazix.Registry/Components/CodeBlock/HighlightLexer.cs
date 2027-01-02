@@ -55,8 +55,6 @@ internal readonly record struct Next(
 {
     public static readonly Next Pop = new(1, null);
 
-    public static readonly Next PopTwo = new(2, null);
-
     public static Next To(string state, Func<string[], string, string?>? param = null) => new(0, state, param);
 
     public static Next To(Func<string[], string, string> choose, Func<string[], string, string?>? param = null) =>
@@ -271,7 +269,7 @@ internal static class HighlightLexer
                 pattern.Append('|');
             }
             pattern.Append("(?<r").Append(i).Append('>').Append(rules[i].Rule.Pattern).Append(')');
-            counts[i] = CountGroups(rules[i].Rule.Pattern);
+            counts[i] = new Regex(rules[i].Rule.Pattern, RegexOptions.CultureInvariant, Timeout).GetGroupNumbers().Length - 1;
         }
         if (rules.Count == 0)
         {
@@ -308,39 +306,5 @@ internal static class HighlightLexer
                     break;
             }
         }
-    }
-
-    /// <summary>Counts a pattern's numbered groups: each opening parenthesis that isn't escaped, in a class, or followed by <c>?</c>.</summary>
-    private static int CountGroups(string pattern)
-    {
-        var count = 0;
-        // Where the class the pattern is in starts, or -1 outside one.
-        var classStart = -1;
-        var escaped = false;
-        for (var i = 0; i < pattern.Length; i++)
-        {
-            if (escaped)
-            {
-                escaped = false;
-                continue;
-            }
-            switch (pattern[i])
-            {
-                case '\\':
-                    escaped = true;
-                    break;
-                case '[' when classStart < 0:
-                    classStart = i;
-                    break;
-                // A ']' first in a class, or right after its '^', is a literal.
-                case ']' when classStart >= 0 && i > classStart + 1 && !(i == classStart + 2 && pattern[i - 1] == '^'):
-                    classStart = -1;
-                    break;
-                case '(' when classStart < 0 && (i + 1 >= pattern.Length || pattern[i + 1] != '?'):
-                    count++;
-                    break;
-            }
-        }
-        return count;
     }
 }

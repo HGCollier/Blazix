@@ -78,7 +78,7 @@ public sealed class HighlightedCode
 
     private const string TokenClass = "text-(--shiki-light) dark:text-(--shiki-dark)";
 
-    private readonly List<Row> _rows = [];
+    private List<Row> _rows = [];
     private string? _language;
 
     /// <summary>
@@ -91,7 +91,7 @@ public sealed class HighlightedCode
         var name = CodeHighlighter.Resolve(language);
         if (name != _language)
         {
-            _rows.Clear();
+            _rows = [];
             _language = name;
         }
 
@@ -101,35 +101,22 @@ public sealed class HighlightedCode
             text = text[..^1];
         }
         var lines = text.Split('\n');
-        var fragments = new RenderFragment[lines.Length];
+        var rows = new List<Row>(lines.Length);
         var state = name is null or "ansi" ? null : new LexState($"{name}.root", null, null);
-        for (var i = 0; i < lines.Length; i++)
+        foreach (var line in lines)
         {
-            if (i < _rows.Count && _rows[i].Text == lines[i] && Equals(_rows[i].Start, state))
+            var row = rows.Count < _rows.Count ? _rows[rows.Count] : null;
+            if (row?.Text != line || !Equals(row.Start, state))
             {
-                fragments[i] = _rows[i].Fragment;
-                state = _rows[i].End;
-                continue;
+                var start = state;
+                var fragment = Read(line, name, ref state);
+                row = new Row(line, start, state, fragment);
             }
-
-            var start = state;
-            var fragment = Read(lines[i], name, ref state);
-            var row = new Row(lines[i], start, state, fragment);
-            if (i < _rows.Count)
-            {
-                _rows[i] = row;
-            }
-            else
-            {
-                _rows.Add(row);
-            }
-            fragments[i] = fragment;
+            state = row.End;
+            rows.Add(row);
         }
-        if (_rows.Count > lines.Length)
-        {
-            _rows.RemoveRange(lines.Length, _rows.Count - lines.Length);
-        }
-        return fragments;
+        _rows = rows;
+        return [.. rows.Select(row => row.Fragment)];
     }
 
     private static RenderFragment Read(string line, string? name, ref LexState? state)
@@ -195,7 +182,7 @@ public sealed class HighlightedCode
 
 /// <summary>
 /// Terminal output: SGR escape codes become colors from the themes' terminal palettes, and other escape codes are
-/// dropped. Each line starts with the default colors, as in Shiki.
+/// dropped. Each line starts with the default colors, as in shadcn/ui, which passes Shiki one line at a time.
 /// </summary>
 internal static partial class HighlightAnsi
 {
