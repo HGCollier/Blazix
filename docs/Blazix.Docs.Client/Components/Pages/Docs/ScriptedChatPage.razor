@@ -38,7 +38,7 @@
     <CodeFigure Code="@ToolCode" Language="csharp" />
 
     <DocsHeading Level="3" Title="Approvals" />
-    <p>With <code>needsApproval</code>, the reply stops at a <code>ToolApprovalRequestContent</code> and waits. Add a second <code>Assistant</code> for what comes after the person answers.</p>
+    <p>With <code>needsApproval</code>, the reply stops at a <code>ToolApprovalRequestContent</code> and waits. Add a second <code>Assistant</code> for what comes after the person answers. It can ask for another approval, and a plain reply works when the answer doesn&apos;t change it.</p>
     <CodeFigure Code="@ApprovalCode" Language="csharp" LineNumbers="true" />
     <p>Send the answer with <code>RespondAsync</code>:</p>
     <CodeFigure Code="@RespondCode" Language="csharp" />
