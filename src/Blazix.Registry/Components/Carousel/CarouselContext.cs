@@ -29,25 +29,36 @@ public sealed class CarouselContext
 
     public Task ScrollNextAsync() => Api?.ScrollNextAsync() ?? Task.CompletedTask;
 
-    private readonly List<object> _items = [];
+    private List<CarouselItem> _items = [];
 
-    /// <summary>Raised when a slide is added or removed, so the slides can number themselves again.</summary>
+    /// <summary>Raised when a slide is added, removed or moved, so the slides can number themselves again.</summary>
     internal event Action? ItemsChanged;
 
-    internal int ItemCount => _items.Count;
+    internal IReadOnlyList<CarouselItem> Items => _items;
 
-    internal int IndexOf(object item) => _items.IndexOf(item);
+    internal int IndexOf(CarouselItem item) => _items.IndexOf(item);
 
-    internal void AddItem(object item)
+    internal void AddItem(CarouselItem item)
     {
         _items.Add(item);
         ItemsChanged?.Invoke();
     }
 
-    internal void RemoveItem(object item)
+    internal void RemoveItem(CarouselItem item)
     {
         if (_items.Remove(item))
         {
+            ItemsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Puts the slides in the order given. One added or removed since that order was read stays so.</summary>
+    internal void SortItems(IReadOnlyList<CarouselItem> order)
+    {
+        List<CarouselItem> sorted = [.. order.Where(_items.Contains), .. _items.Except(order)];
+        if (!sorted.SequenceEqual(_items))
+        {
+            _items = sorted;
             ItemsChanged?.Invoke();
         }
     }

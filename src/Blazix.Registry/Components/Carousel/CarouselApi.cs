@@ -84,7 +84,9 @@ public sealed class CarouselApi
         if (!_handlers.TryGetValue(eventName, out var list))
         {
             _handlers[eventName] = list = [];
-            _ = ListenAsync(eventName);
+            // The Carousel raises init itself, after SetApi.
+            if (eventName != "init")
+                _ = ListenAsync(eventName);
         }
         list.Add((key, run));
         return this;
