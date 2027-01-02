@@ -5,7 +5,7 @@
     {
         var code = block.Code[..Math.Min(block.Code.Length, _length - Offsets[index])];
         var rows = code.Split('\n');
-        var source = Source(block, rows);
+        var source = block.Diff ? string.Join('\n', rows.Select(r => r[Math.Min(1, r.Length)..])) : code;
         <CodeBlock @key="block.Code">
             @if (block.Title is not null)
             {
@@ -78,9 +78,6 @@
 
     private CancellationTokenSource _cancel = new();
     private int _length = Total;
-
-    private static string Source(Block block, string[] rows) =>
-        block.Diff ? string.Join('\n', rows.Select(r => r[Math.Min(1, r.Length)..])) : string.Join('\n', rows);
 
     private static CodeBlockLineVariant VariantOf(Block block, string row, int line) => block.Diff switch
     {
