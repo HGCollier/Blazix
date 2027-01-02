@@ -283,7 +283,7 @@ internal static partial class RemendHandlers
 
     // [\p{L}\p{N}_], per code point
     private static bool IsWordCodePoint(string codePoint) =>
-        codePoint == "_" || (codePoint.Length > 0 && RemendText.IsLetterOrNumber(char.ConvertToUtf32(codePoint, 0)));
+        codePoint == "_" || RemendText.StartsWithLetterOrNumber(codePoint);
 
     // ^(\s*(?:[-*+]|\d+[.)]) +)>(=?\s*[$]?\d), gm: a line starts after any line terminator, and \s is JavaScript's
     [GeneratedRegex(@"(?<=\A|[\n\r\u2028\u2029])(?<prefix>[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*(?:[-*+]|[0-9]+[.)]) +)>(?<suffix>=?[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*[$]?[0-9])", RegexOptions.None, 1000)]
