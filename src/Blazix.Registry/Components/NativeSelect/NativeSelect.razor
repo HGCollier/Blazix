@@ -26,6 +26,9 @@
 
     private async Task OnChangeAsync(ChangeEventArgs e)
     {
+        // The element's own @onchange replaces yours, so yours is called from here, first as on Input.
+        if (AdditionalAttributes?.GetValueOrDefault("onchange") is EventCallback<ChangeEventArgs> onChange)
+            await onChange.InvokeAsync(e);
         Value = e.Value?.ToString();
         await ValueChanged.InvokeAsync(Value);
     }
