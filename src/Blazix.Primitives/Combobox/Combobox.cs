@@ -943,7 +943,6 @@ public class ComboboxClear : ButtonPart<ComboboxRenderProps>
     {
         AddButtonAttributes(attributes, IsDisabled);
         attributes
-            .Flag("data-disabled", IsDisabled)
             .Set("tabindex", "-1")
             .Default("aria-label", "Clear")
             .Set("data-blazix-clear", Root.TriggerId)
