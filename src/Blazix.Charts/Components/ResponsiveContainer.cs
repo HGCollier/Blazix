@@ -12,7 +12,9 @@ namespace Blazix.Charts;
 /// </summary>
 public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
 {
+    // The container's div, or none while the size doesn't depend on it, and the one the browser observes.
     private ElementReference _element;
+    private ElementReference _observed;
     private IJSObjectReference? _module;
     private IJSObjectReference? _observer;
     private DotNetObjectReference<ResponsiveContainer>? _self;
@@ -59,9 +61,15 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
         if (!_initialized)
         {
             _initialized = true;
-            _containerWidth = InitialDimension?.Width ?? -1;
-            _containerHeight = InitialDimension?.Height ?? -1;
+            ResetSize();
         }
+    }
+
+    private void ResetSize()
+    {
+        _measured = false;
+        _containerWidth = InitialDimension?.Width ?? -1;
+        _containerHeight = InitialDimension?.Height ?? -1;
     }
 
     private (double? Width, double? Height) Calculate(double? containerWidth, double? containerHeight)
@@ -93,6 +101,7 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
     {
         if (Parent is { Width: > 0, Height: > 0 })
         {
+            _element = default;
             builder.AddContent(0, ChildContent);
             return;
         }
@@ -101,6 +110,7 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
             var (fixedWidth, fixedHeight) = Calculate(null, null);
             if (fixedWidth is > 0 && fixedHeight is > 0)
             {
+                _element = default;
                 Cascade(builder, 1, fixedWidth.Value, fixedHeight.Value, measured: true);
                 return;
             }
@@ -144,15 +154,39 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || Parent is { Width: > 0, Height: > 0 } || !RendererInfo.IsInteractive || _element.Context is null)
+        var element = _element;
+        if (!RendererInfo.IsInteractive || element.Id == _observed.Id)
         {
             return;
         }
+        _observed = element;
+        if (element.Context is null)
+        {
+            ResetSize();
+        }
         try
         {
-            _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Charts/charts.js");
-            _self = DotNetObjectReference.Create(this);
-            _observer = await _module.InvokeAsync<IJSObjectReference>("observeSize", _element, _self, Debounce);
+            await StopObservingAsync();
+            if (element.Context is null)
+            {
+                return;
+            }
+            _module ??= await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Charts/charts.js");
+            if (_disposed)
+            {
+                await ReleaseAsync();
+                return;
+            }
+            _self ??= DotNetObjectReference.Create(this);
+            var observer = await _module.InvokeAsync<IJSObjectReference>("observeSize", element, _self, Debounce);
+            if (_disposed || element.Id != _observed.Id)
+            {
+                await StopAsync(observer);
+            }
+            else
+            {
+                _observer = observer;
+            }
         }
         catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException or JSException)
         {
@@ -172,7 +206,7 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
     {
         var w = Math.Round(width);
         var h = Math.Round(height);
-        if (_disposed || (_measured && w == _containerWidth && h == _containerHeight))
+        if (_disposed || _element.Context is null || (_measured && w == _containerWidth && h == _containerHeight))
         {
             return;
         }
@@ -187,16 +221,34 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        await ReleaseAsync();
+    }
+
+    private async Task StopObservingAsync()
+    {
+        if (_observer is { } observer)
+        {
+            _observer = null;
+            await StopAsync(observer);
+        }
+    }
+
+    private static async Task StopAsync(IJSObjectReference observer)
+    {
+        await observer.InvokeVoidAsync("dispose");
+        await observer.DisposeAsync();
+    }
+
+    /// <summary>Lets go of the browser side, including what arrives after the container was disposed.</summary>
+    private async Task ReleaseAsync()
+    {
         try
         {
-            if (_observer is not null)
+            await StopObservingAsync();
+            if (_module is { } module)
             {
-                await _observer.InvokeVoidAsync("dispose");
-                await _observer.DisposeAsync();
-            }
-            if (_module is not null)
-            {
-                await _module.DisposeAsync();
+                _module = null;
+                await module.DisposeAsync();
             }
         }
         catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException or JSException)
