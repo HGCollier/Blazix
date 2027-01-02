@@ -2,13 +2,12 @@
 @using Blazix.Primitives
 @using static Blazix.Registry.ClassNames
 
-<ToggleGroupRoot data-slot="toggle-group" @attributes="AdditionalAttributes" Render="@Render"
+<ToggleGroupRoot data-slot="toggle-group" style="@($"--gap: {Spacing}")" @attributes="AdditionalAttributes" Render="@Render"
                  Value="@Value" ValueChanged="@ValueChanged" OnValueChange="@OnValueChange"
                  Multiple="@Multiple" Disabled="@Disabled" Orientation="@Orientation" LoopFocus="@LoopFocus"
                  data-variant="@(Variant is { } variant ? ToggleVariants.Name(variant) : null)"
                  data-size="@(Size is { } size ? ToggleVariants.Name(size) : null)"
                  data-spacing="@Spacing"
-                 style="@($"--gap: {Spacing}")"
                  class="@Cn(
                      "cn-toggle-group group/toggle-group flex w-fit flex-row items-center " +
                      "gap-[--spacing(var(--gap))] data-vertical:flex-col data-vertical:items-stretch",
