@@ -238,7 +238,7 @@
     /// <summary>The reading direction from a <c>DirectionProvider</c>. <c>dir="rtl"</c> on the calendar wins.</summary>
     [CascadingParameter] private TextDirection? Direction { get; set; }
 
-    private CultureInfo Culture => Locale ?? DefaultLocale;
+    private CultureInfo Culture { get; set; } = DefaultLocale;
 
     // react-day-picker's dir prop: Left and Right swap in right-to-left, where the week runs from the right.
     private bool Rtl => AdditionalAttributes?.TryGetValue("dir", out var dir) == true
@@ -253,6 +253,7 @@
 
     protected override void OnParametersSet()
     {
+        Culture = Gregorian(Locale ?? DefaultLocale);
         if (_initialized)
             return;
         _initialized = true;
@@ -465,7 +466,7 @@
         {
             ["Day"] = day,
             ["Modifiers"] = m,
-            ["Locale"] = Culture,
+            ["Locale"] = Locale ?? DefaultLocale,
             ["Disabled"] = m is { Focused: false, Disabled: true },
             ["Class"] = "rdp-day_button",
             ["tabindex"] = day == _focusTarget ? "0" : "-1",
@@ -584,6 +585,16 @@
             _focusPending = true;
             return;
         }
+    }
+
+    // The grid is Gregorian, also for cultures whose own calendar isn't (ar-SA, fa-IR, th-TH).
+    private static CultureInfo Gregorian(CultureInfo culture)
+    {
+        if (culture.DateTimeFormat.Calendar is GregorianCalendar)
+            return culture;
+        var gregorian = (CultureInfo)culture.Clone();
+        gregorian.DateTimeFormat.Calendar = new GregorianCalendar();
+        return gregorian;
     }
 
     private string Caption(DateOnly month) => month.ToString("Y", Culture);
