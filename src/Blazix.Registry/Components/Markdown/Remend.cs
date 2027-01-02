@@ -25,7 +25,10 @@ public sealed record RemendHandler(Func<string, string> Handle, int Priority = 1
 /// A <c>&gt;</c> that's a comparison in a list item, like <c>- &gt; 25</c>, is escaped, so it doesn't start a quote.
 /// </param>
 /// <param name="HtmlTags">An HTML tag still streaming at the end, like <c>text &lt;custom</c>, is dropped.</param>
-/// <param name="Images">An image whose source is still streaming gets a placeholder source.</param>
+/// <param name="Images">
+/// An image whose source is still streaming gets a placeholder source. As in remend, one step completes links and images:
+/// to turn it off, set both this and <paramref name="Links"/> to false.
+/// </param>
 /// <param name="InlineCode"><c>`code</c> becomes <c>`code`</c>.</param>
 /// <param name="InlineKatex">
 /// <c>$equation</c> becomes <c>$equation$</c>. Off by default: a lone <c>$</c> is more often money.
@@ -33,7 +36,10 @@ public sealed record RemendHandler(Func<string, string> Handle, int Priority = 1
 /// <param name="Italic"><c>*text</c> or <c>_text</c> becomes <c>*text*</c> or <c>_text_</c>.</param>
 /// <param name="Katex"><c>$$equation</c> becomes <c>$$equation$$</c>.</param>
 /// <param name="LinkMode">How a link whose URL hasn't arrived is completed.</param>
-/// <param name="Links">A link whose URL is still streaming gets a placeholder URL.</param>
+/// <param name="Links">
+/// A link whose URL is still streaming gets a placeholder URL. Set both this and <paramref name="Images"/> to false to turn
+/// it off.
+/// </param>
 /// <param name="SetextHeadings">
 /// A last line of one or two <c>-</c> or <c>=</c> under text doesn't turn that text into a heading while it streams.
 /// </param>
@@ -68,7 +74,10 @@ public static class Remend
 {
     private static readonly RemendOptions Defaults = new();
 
-    /// <summary>The text, healed. Text that's complete comes back as it is.</summary>
+    /// <summary>
+    /// The text, healed. Text that's complete comes back as it is, unless it looks unfinished: a &lt; before a letter with no
+    /// &gt; after it reads as an HTML tag still streaming, and everything from there is dropped (see HtmlTags).
+    /// </summary>
     public static string Heal(string text, RemendOptions? options = null)
     {
         if (string.IsNullOrEmpty(text))
