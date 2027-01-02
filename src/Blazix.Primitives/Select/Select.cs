@@ -618,7 +618,8 @@ public class SelectGroupLabel : GroupLabelPart<PartRenderProps>
 public class SelectSeparator : SimplePart
 {
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
-        .Set("aria-hidden", "true");
+        .Set("aria-hidden", "true")
+        .Set("data-orientation", "horizontal");
 }
 
 /// <summary>Scrolls the list up while the pointer rests on it. Shown only when the list can scroll up.</summary>

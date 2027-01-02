@@ -567,9 +567,13 @@ public class ComboboxRoot : PopupRootBase
     internal ComboboxRenderProps Props(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, IsOpen, _values.Value, _input.Value, IsDisabled, VisibleCount == 0);
 
+    /// <summary>Nothing is selected. Never true of an autocomplete, which has no selection.</summary>
+    internal bool IsPlaceholder => !IsAutocomplete && _values.Value.Count == 0;
+
     internal void AddState(AttributeBuilder attributes) => attributes
         .FieldState(Field, IsDisabled)
         .Flag("data-popup-open", IsOpen)
+        .Flag("data-pressed", IsOpen)
         .Flag("data-readonly", ReadOnly)
         .Flag("data-required", Required)
         .Flag("data-list-empty", VisibleCount == 0);
@@ -642,7 +646,7 @@ public class ComboboxInputGroup : ComboboxPart
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
         base.BuildAttributes(attributes);
-        attributes.Set("id", _id).Set("role", "group");
+        attributes.Set("id", _id).Set("role", "group").Flag("data-placeholder", Root.IsPlaceholder);
     }
 }
 
@@ -853,6 +857,7 @@ public class ComboboxTrigger : ButtonPart<ComboboxRenderProps>
         Root.AddState(attributes);
         attributes
             .Flag("data-disabled", IsDisabled)
+            .Flag("data-placeholder", Root.IsPlaceholder)
             .Set("aria-expanded", Root.IsOpen ? "true" : "false")
             .Set("onclick", _onClick);
         if (Root.InputInPopup)
@@ -929,6 +934,7 @@ public class ComboboxClear : ButtonPart<ComboboxRenderProps>
             .Set("tabindex", "-1")
             .Default("aria-label", "Clear")
             .Set("data-blazix-clear", Root.TriggerId)
+            .Flag("data-popup-open", Root.IsOpen)
             .Flag("data-visible", HasValue)
             .Set("onclick", _onClick);
     }
@@ -1094,6 +1100,12 @@ public class ComboboxPopup : AnchoredPopupPart<ComboboxRoot, ComboboxRenderProps
             attributes.LabelledBy(Root.ControlLabelIds ?? Root.ButtonTriggerId);
         }
         Root.AddOpenAttributes(attributes);
+    }
+
+    protected override void AddHostAttributes(RenderTreeBuilder builder)
+    {
+        base.AddHostAttributes(builder);
+        builder.AddAttribute(11, "data-empty", Root.IsEmpty ? "" : null);
     }
 
     protected override ComboboxRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => Root.Props(attributes);
