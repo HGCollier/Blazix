@@ -336,7 +336,7 @@ public class QuestionnaireItem : PrimitivePart<QuestionnaireItemRenderProps>
     private string? Authored(string name) =>
         AdditionalAttributes is not null && AdditionalAttributes.TryGetValue(name, out var value) ? value.ToString() : null;
 
-    private static string? Join(IEnumerable<string?> values)
+    internal static string? Join(IEnumerable<string?> values)
     {
         var joined = string.Join(' ', values.Where(value => !string.IsNullOrEmpty(value)));
         return joined.Length > 0 ? joined : null;

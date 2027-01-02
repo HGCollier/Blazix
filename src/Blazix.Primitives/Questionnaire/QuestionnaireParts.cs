@@ -64,7 +64,8 @@ public class QuestionnaireChoices : PrimitivePart<QuestionnaireChoicesRenderProp
 
 /// <summary>
 /// A freeform answer (<c>Questionnaire.Input</c>): an &lt;input&gt; that answers the item once it holds
-/// more than whitespace. In a single-answer item, typing clears the choices and choosing clears the text.
+/// more than whitespace. In a single-answer item, typing clears the choices, and after choosing
+/// one the text stays in the input but isn't submitted.
 /// </summary>
 [PublicAPI]
 public class QuestionnaireInput : PrimitivePart<QuestionnaireInputRenderProps>, IQuestionnaireAnswer
