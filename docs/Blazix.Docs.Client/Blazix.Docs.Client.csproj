@@ -8,7 +8,6 @@
     -->
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
-        <!-- The same namespaces as before the split: Blazix.Docs.Components, Blazix.Docs.Examples... -->
         <RootNamespace>Blazix.Docs</RootNamespace>
         <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
         <StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>
@@ -67,33 +66,26 @@
     -->
     <Target Name="EmbedDocsSources" BeforeTargets="PrepareForBuild" DependsOnTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)' != 'true'">
         <ItemGroup>
-            <!-- Staged in private item types: unqualified %(Filename) inside a target would batch over every EmbeddedResource. -->
-            <_DocsExample Include="Examples\*.razor" Exclude="Examples\_Imports.razor"/>
-            <_DocsPrimitiveExample Include="Primitives\Examples\*.razor"/>
-            <_DocsRtlExample Include="RtlExamples\*.razor" Exclude="RtlExamples\_Imports.razor"/>
-            <_DocsRheaExample Include="RheaExamples\*.razor" Exclude="RheaExamples\_Imports.razor"/>
+            <!-- Staged in a private item type: unqualified %(Filename) inside a target would batch over every EmbeddedResource. -->
+            <_DocsSource Include="Examples\*.razor" Exclude="Examples\_Imports.razor" Prefix="examples/"/>
+            <_DocsSource Include="Primitives\Examples\*.razor" Prefix="primitive-examples/"/>
+            <_DocsSource Include="RtlExamples\*.razor" Exclude="RtlExamples\_Imports.razor" Prefix="rtl-examples/"/>
+            <_DocsSource Include="RheaExamples\*.razor" Exclude="RheaExamples\_Imports.razor" Prefix="rhea-examples/"/>
             <!-- The primitives' plain CSS versions: each .razor with its .css (index.css only imports them into the site's). -->
-            <_DocsPrimitiveCssExample Include="Primitives\Examples\Css\*.razor;Primitives\Examples\Css\*.css" Exclude="Primitives\Examples\Css\index.css"/>
+            <_DocsSource Include="Primitives\Examples\Css\*.razor;Primitives\Examples\Css\*.css" Exclude="Primitives\Examples\Css\index.css" Prefix="primitive-examples/css/"/>
             <!-- The copies Blazix.Registry.Nova made, as `add` writes them: their icons are Icon elements, as in an app's. -->
-            <_DocsRegistryFile Include="$(_RegistryCopy)**\*.razor;$(_RegistryCopy)**\*.cs" Exclude="$(_RegistryCopy)_Imports.razor"/>
-            <!-- By the path registry.json lists, with the component's folder: registry/Button/Button.razor. -->
-            <_DocsRegistryFile>
+            <_DocsSource Include="$(_RegistryCopy)**\*.razor;$(_RegistryCopy)**\*.cs" Exclude="$(_RegistryCopy)_Imports.razor" Prefix="registry/"/>
+            <!-- The rhea copy's, which Blazix.Registry.Rhea made, for the pages shadcn shows in rhea. -->
+            <_DocsSource Include="$(_RheaRegistryCopy)**\*.razor;$(_RheaRegistryCopy)**\*.cs" Exclude="$(_RheaRegistryCopy)_Imports.razor" Prefix="registry-rhea/"/>
+            <!-- The search index ranks results in this order: the components' pages before the primitives'. -->
+            <_DocsSource Include="Components\Pages\Docs\**\*.razor" Prefix="pages/"/>
+            <_DocsSource Include="Primitives\Pages\*.razor" Exclude="Primitives\Pages\_Imports.razor" Prefix="pages/primitives/"/>
+            <!-- With their folder, as registry.json lists a registry file (registry/Button/Button.razor) and as two pages can
+                 share a name (AiElements/MessagePage.razor and Components/MessagePage.razor). -->
+            <_DocsSource>
                 <ResourcePath>$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)</ResourcePath>
-            </_DocsRegistryFile>
-            <!-- The rhea copy's, which Blazix.Registry.Rhea made, for the pages shadcn shows in rhea: registry-rhea/Button/Button.razor. -->
-            <_DocsRheaRegistryFile Include="$(_RheaRegistryCopy)**\*.razor;$(_RheaRegistryCopy)**\*.cs" Exclude="$(_RheaRegistryCopy)_Imports.razor"/>
-            <_DocsRheaRegistryFile>
-                <ResourcePath>$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)</ResourcePath>
-            </_DocsRheaRegistryFile>
-            <_DocsPage Include="Components\Pages\Docs\**\*.razor"/>
-            <_DocsPrimitivePage Include="Primitives\Pages\*.razor" Exclude="Primitives\Pages\_Imports.razor"/>
-            <EmbeddedResource Include="@(_DocsExample)" LogicalName="examples/%(_DocsExample.Filename)%(_DocsExample.Extension)" WithCulture="false"/>
-            <EmbeddedResource Include="@(_DocsPrimitiveExample)" LogicalName="primitive-examples/%(_DocsPrimitiveExample.Filename)%(_DocsPrimitiveExample.Extension)" WithCulture="false"/>
-            <EmbeddedResource Include="@(_DocsRtlExample)" LogicalName="rtl-examples/%(_DocsRtlExample.Filename)%(_DocsRtlExample.Extension)" WithCulture="false"/>
-            <EmbeddedResource Include="@(_DocsRheaExample)" LogicalName="rhea-examples/%(_DocsRheaExample.Filename)%(_DocsRheaExample.Extension)" WithCulture="false"/>
-            <EmbeddedResource Include="@(_DocsPrimitiveCssExample)" LogicalName="primitive-examples/css/%(_DocsPrimitiveCssExample.Filename)%(_DocsPrimitiveCssExample.Extension)" WithCulture="false"/>
-            <EmbeddedResource Include="@(_DocsRegistryFile)" LogicalName="registry/%(_DocsRegistryFile.ResourcePath)" WithCulture="false"/>
-            <EmbeddedResource Include="@(_DocsRheaRegistryFile)" LogicalName="registry-rhea/%(_DocsRheaRegistryFile.ResourcePath)" WithCulture="false"/>
+            </_DocsSource>
+            <EmbeddedResource Include="@(_DocsSource)" LogicalName="%(_DocsSource.Prefix)%(_DocsSource.ResourcePath)" WithCulture="false"/>
             <EmbeddedResource Include="..\..\src\Blazix.Registry\registry.json" LogicalName="registry.json"/>
             <!-- The public list of registries, which the CLI reads from the site. -->
             <EmbeddedResource Include="..\Blazix.Docs\wwwroot\r\registries.json" LogicalName="registries.json"/>
@@ -102,10 +94,6 @@
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\fonts.json" LogicalName="setup/fonts.json"/>
             <!-- The colors and radii the create page offers, as init writes them into the theme. -->
             <EmbeddedResource Include="..\..\src\Blazix.Registry\Setup\themes.json" LogicalName="setup/themes.json"/>
-            <!-- With their folder: AiElements/MessagePage.razor is another page than Components/MessagePage.razor. -->
-            <EmbeddedResource Include="@(_DocsPage)" LogicalName="pages/%(_DocsPage.RecursiveDir)%(_DocsPage.Filename)%(_DocsPage.Extension)" WithCulture="false"/>
-            <!-- Their own folder: Primitives/Pages/AccordionPage.razor is another page than Components/AccordionPage.razor. -->
-            <EmbeddedResource Include="@(_DocsPrimitivePage)" LogicalName="pages/primitives/%(_DocsPrimitivePage.Filename)%(_DocsPrimitivePage.Extension)" WithCulture="false"/>
         </ItemGroup>
     </Target>
 

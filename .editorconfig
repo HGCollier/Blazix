@@ -85,10 +85,14 @@ resharper_not_accessed_positional_property_local_highlighting = none
 # the copy docs/Blazix.Registry.Nova makes, so nothing in this solution reads it. Don't report it as unused.
 resharper_not_accessed_positional_property_global_highlighting = none
 
-[docs/Blazix.Registry.Nova/Components/**.{cs,razor}]
-# The CLI's copy of the registry, written on every build, is in one namespace (Blazix.Registry.Nova), whatever its
-# folders.
+[docs/Blazix.Registry.{Nova,Rhea,Rtl,Luma}/{Components,Generated}/**.{cs,razor}]
+# The CLI's copies of the registry, written on every build, are each in one namespace (Blazix.Registry.Nova), whatever
+# their folders, and the docs use only some of the components, so members that apps use look unused. Not
+# generated_code = true: that also turns off the nullable context, which the copies are written for. Fix anything else in
+# src/Blazix.Registry/Components.
 resharper_check_namespace_highlighting = none
+resharper_unused_auto_property_accessor_global_highlighting = none
+resharper_not_accessed_positional_property_global_highlighting = none
 
 [docs/Blazix.Docs.Client/CreatePreview/Preview02Cards/{CardOverview,ContributionHistory,DividendIncome,PowerUsage,SavingsProgress,StockPerformance}.razor]
 # The chart data records are read by property name (DataKey="value"), through reflection.
