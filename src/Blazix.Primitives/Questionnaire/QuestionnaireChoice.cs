@@ -143,8 +143,6 @@ public class QuestionnaireChoiceInput : PrimitivePart<QuestionnaireChoiceRenderP
     {
         var choice = Owner;
         var isChecked = choice.IsChecked;
-        string?[] shortcuts = [choice.Shortcut, !choice.IsDisabled && isChecked ? "Enter" : null];
-        var keyShortcuts = string.Join(' ', shortcuts.OfType<string>());
         attributes
             .Set("id", choice.AnswerId)
             .Set("type", choice.Type)
@@ -154,7 +152,7 @@ public class QuestionnaireChoiceInput : PrimitivePart<QuestionnaireChoiceRenderP
             .Set("disabled", choice.IsDisabled)
             .Set("required", choice.IsRequired)
             .Set("aria-invalid", choice.IsInvalid ? "true" : null)
-            .Set("aria-keyshortcuts", keyShortcuts.Length > 0 ? keyShortcuts : null)
+            .Set("aria-keyshortcuts", QuestionnaireItem.Join([choice.Shortcut, !choice.IsDisabled && isChecked ? "Enter" : null]))
             .Set("onchange", _onChange);
         choice.AddState(attributes);
     }

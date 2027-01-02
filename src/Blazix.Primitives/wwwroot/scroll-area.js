@@ -5,7 +5,7 @@
 // data-scrolling, data-hovering, overflow attributes and variables, hiding scrollbars without
 // overflow), since a Blazor round trip per scroll event would lag. Blazor renders the structure only.
 
-import { byId, on } from './core/dom.js';
+import { byId, isRTL, on, ownElements } from './core/dom.js';
 
 /** @typedef {{ overflowEdgeThreshold: number }} ScrollAreaOptions */
 
@@ -21,16 +21,21 @@ export function createScrollArea(rootId, initial) {
   let frame = 0;
   /** @type {ReturnType<typeof setTimeout> | undefined} */ let scrollTimer;
   /** @type {{ axis: 'x' | 'y', pointerId: number, start: number, scroll: number, ratio: number } | null} */ let drag = null;
-  /** @type {(() => void)[]} */ let offs = [];
+  /** @type {(() => void)[]} */ const offs = [];
   /** @type {ResizeObserver | null} */ let sizes = null;
   /** @type {MutationObserver | null} */ let changes = null;
 
   const root = () => byId(rootId);
-  const viewport = () => /** @type {HTMLElement | null} */ (root()?.querySelector('[data-blazix-scroll-viewport]') ?? null);
-  const content = () => /** @type {HTMLElement | null} */ (viewport()?.querySelector('[data-blazix-scroll-content]') ?? null);
-  const scrollbar = (/** @type {'x' | 'y'} */ axis) => /** @type {HTMLElement | null} */ (root()?.querySelector(`[data-blazix-scrollbar="${axis === 'y' ? 'vertical' : 'horizontal'}"]`) ?? null);
+  /** The area's own part: not one of a scroll area nested in its content. */
+  const part = (/** @type {string} */ selector) => {
+    const r = root();
+    return r ? ownElements(r, selector, '[data-blazix-scroll-area]')[0] ?? null : null;
+  };
+  const viewport = () => part('[data-blazix-scroll-viewport]');
+  const content = () => part('[data-blazix-scroll-content]');
+  const scrollbar = (/** @type {'x' | 'y'} */ axis) => part(`[data-blazix-scrollbar="${axis === 'y' ? 'vertical' : 'horizontal'}"]`);
   const thumb = (/** @type {HTMLElement | null} */ bar) => /** @type {HTMLElement | null} */ (bar?.querySelector('[data-blazix-scroll-thumb]') ?? null);
-  const corner = () => /** @type {HTMLElement | null} */ (root()?.querySelector('[data-blazix-scroll-corner]') ?? null);
+  const corner = () => part('[data-blazix-scroll-corner]');
   /** The scrollbar's inner length, without padding, which is what the thumb moves along. */
   const trackLength = (/** @type {HTMLElement} */ bar, /** @type {'x' | 'y'} */ axis) => {
     const s = getComputedStyle(bar);
@@ -52,7 +57,7 @@ export function createScrollArea(rootId, initial) {
     const r = root();
     if (!vp || !r) return;
     const t = options.overflowEdgeThreshold;
-    const rtl = getComputedStyle(vp).direction === 'rtl';
+    const rtl = isRTL(vp);
     const maxY = vp.scrollHeight - vp.clientHeight;
     const maxX = vp.scrollWidth - vp.clientWidth;
     const top = vp.scrollTop;
@@ -112,15 +117,9 @@ export function createScrollArea(rootId, initial) {
   };
 
   function bind() {
-    for (const off of offs) off();
-    offs = [];
-    sizes?.disconnect();
-    changes?.disconnect();
     const vp = viewport();
     const r = root();
     if (!vp || !r) return;
-    // Hide the native scrollbars; ours replace them.
-    vp.style.scrollbarWidth = 'none';
 
     offs.push(on(vp, 'scroll', () => {
       schedule();
@@ -155,7 +154,7 @@ export function createScrollArea(rootId, initial) {
         const at = axis === 'y' ? event.clientY - rect.top : event.clientX - rect.left;
         const scrollTo = (at - size / 2) * ratio;
         if (axis === 'y') viewportEl.scrollTop = scrollTo;
-        else viewportEl.scrollLeft = scrollTo;
+        else viewportEl.scrollLeft = isRTL(viewportEl) ? scrollTo - max : scrollTo;
       }
       drag = { axis, pointerId: event.pointerId, start: axis === 'y' ? event.clientY : event.clientX, scroll: axis === 'y' ? viewportEl.scrollTop : viewportEl.scrollLeft, ratio };
       bar.setPointerCapture?.(event.pointerId);
@@ -193,7 +192,7 @@ export function createScrollArea(rootId, initial) {
     /** @param {ScrollAreaOptions} next */
     update(next) {
       options = next;
-      bind();
+      update();
     },
     dispose() {
       cancelAnimationFrame(frame);

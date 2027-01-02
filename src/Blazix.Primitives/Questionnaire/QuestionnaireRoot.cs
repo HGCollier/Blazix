@@ -296,7 +296,6 @@ public class QuestionnaireRoot : PrimitivePart<QuestionnaireRenderProps>, IAsync
             {
                 await SetItemAsync(invalid.Name, focusInvalid: true);
             }
-            Changed();
             return;
         }
 
@@ -323,7 +322,6 @@ public class QuestionnaireRoot : PrimitivePart<QuestionnaireRenderProps>, IAsync
         {
             await SetItemAsync(name);
         }
-        Changed();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -364,20 +362,16 @@ public class QuestionnaireRoot : PrimitivePart<QuestionnaireRenderProps>, IAsync
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) => Cascade(builder, this, BuildPart);
 
-    protected override void BuildAttributes(AttributeBuilder attributes)
-    {
-        var total = Total;
-        attributes
-            .Set("id", _id)
-            .Set("novalidate", NoValidate)
-            .Set("onsubmit", _onSubmit)
-            .Set("onreset", _onReset)
-            .Set("data-shortcuts", QuestionnaireKeys.Name(Shortcuts))
-            .Set("data-current", total > 0 ? Current.ToString(System.Globalization.CultureInfo.InvariantCulture) : "0")
-            .Set("data-total", total.ToString(System.Globalization.CultureInfo.InvariantCulture))
-            .Flag("data-first", First)
-            .Flag("data-last", Last);
-    }
+    protected override void BuildAttributes(AttributeBuilder attributes) => attributes
+        .Set("id", _id)
+        .Set("novalidate", NoValidate)
+        .Set("onsubmit", _onSubmit)
+        .Set("onreset", _onReset)
+        .Set("data-shortcuts", QuestionnaireKeys.Name(Shortcuts))
+        .Set("data-current", Current.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        .Set("data-total", Total.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        .Flag("data-first", First)
+        .Flag("data-last", Last);
 
     protected override QuestionnaireRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Current, Total, First, Last);

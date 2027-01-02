@@ -125,6 +125,7 @@ internal static class EventHandlers
             ?? ChainAs<ClipboardEventArgs>(authored, own)
             ?? ChainAs<TouchEventArgs>(authored, own)
             ?? ChainAs<ProgressEventArgs>(authored, own)
+            ?? ChainAs<Microsoft.AspNetCore.Components.Web.ErrorEventArgs>(authored, own)
             ?? ChainAs<ChangeEventArgs>(authored, own)
             ?? ChainAs<EventArgs>(authored, own);
         if (both is null && TakesNoArgs(authored) && TakesNoArgs(own))

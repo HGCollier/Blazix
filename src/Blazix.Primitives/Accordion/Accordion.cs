@@ -18,6 +18,7 @@ public sealed record AccordionPanelRenderProps(IReadOnlyDictionary<string, objec
 public sealed class AccordionContext
 {
     private readonly AccordionRoot _root;
+    private bool _unsorted;
 
     internal AccordionContext(AccordionRoot root) => _root = root;
 
@@ -31,7 +32,35 @@ public sealed class AccordionContext
 
     internal bool HiddenUntilFound => _root.HiddenUntilFound;
 
-    internal List<AccordionItem> Items { get; } = [];
+    internal List<AccordionItem> Items { get; private set; } = [];
+
+    internal void Add(AccordionItem item)
+    {
+        Items.Add(item);
+        _unsorted = true;
+    }
+
+    /// <summary>Puts the items in the order they have on the page, which numbers them.</summary>
+    internal async Task SortAsync(IJSRuntime js)
+    {
+        if (!_unsorted || Items.Count < 2)
+        {
+            return;
+        }
+        _unsorted = false;
+        var ids = Items.ConvertAll(item => item.Disclosure.TriggerId);
+        var ordered = await JsModules.InvokeAsync<string[]>(js, JsModules.Util, "inDocumentOrder", ids);
+        if (ordered is null)
+        {
+            return;
+        }
+        var sorted = Items.OrderBy(item => Array.IndexOf(ordered, item.Disclosure.TriggerId)).ToList();
+        if (!sorted.SequenceEqual(Items))
+        {
+            Items = sorted;
+            _root.Rerender();
+        }
+    }
 
     internal Task<bool> SetItemOpenAsync(AccordionItem item, bool open) => _root.SetItemOpenAsync(item, open);
 }
@@ -73,6 +102,8 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
     [Parameter] public bool HiddenUntilFound { get; set; }
 
     internal IReadOnlyList<string> CurrentValue => _value.Value;
+
+    internal void Rerender() => StateHasChanged();
 
     public override async Task SetParametersAsync(ParameterView parameters)
     {
@@ -171,8 +202,10 @@ public class AccordionItem : PrimitivePart<AccordionItemRenderProps>
     protected override void OnInitialized()
     {
         _disclosure = new Disclosure(JsRuntime, "accordion", "accordion-panel", RequestAsync);
-        Accordion.Items.Add(this);
+        Accordion.Add(this);
     }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? Accordion.SortAsync(JsRuntime) : Task.CompletedTask;
 
     protected override void OnParametersSet()
     {

@@ -16,6 +16,16 @@ export function imageStatus(id) {
 }
 
 /**
+ * Sorts ids by where their elements are in the document, leaving out those that aren't there.
+ * @param {string[]} ids
+ */
+export function inDocumentOrder(ids) {
+  return ids.map((id) => document.getElementById(id)).filter((el) => el !== null)
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    .map((el) => el.id);
+}
+
+/**
  * Validity of a form control (constraint validation), for Field.
  * @param {string} id
  */

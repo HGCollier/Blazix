@@ -10,11 +10,8 @@ namespace Blazix.Primitives;
 /// </summary>
 public sealed class KeyboardShortcut : ComponentBase, IAsyncDisposable
 {
-    private DotNetObjectReference<KeyboardShortcutInterop>? _interop;
-    private IJSObjectReference? _watch;
+    private JsWatch<KeyboardShortcutInterop>? _watch;
     private string? _watching;
-    private int _setup;
-    private bool _disposed;
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -44,70 +41,16 @@ public sealed class KeyboardShortcut : ComponentBase, IAsyncDisposable
             return;
         }
         _watching = key;
-        var setup = ++_setup;
         // A dictionary, not an anonymous type: JS interop reflects over the argument, and trimming removes an
         // anonymous type's members.
         var options = new Dictionary<string, object?> { ["ctrlOrMeta"] = CtrlOrMeta, ["shift"] = Shift, ["alt"] = Alt, ["preventDefault"] = PreventDefault };
-        var shortcutKey = Key;
-        await StopAsync();
-        var module = await JsModules.EnsureAsync(JsRuntime, JsModules.Util);
-        // Removed, or given another shortcut, while the module loaded. The first import can take a while (in Firefox
-        // especially), long enough to navigate away: the interop reference may be disposed already.
-        if (module is null || _disposed || setup != _setup)
-        {
-            return;
-        }
-        _interop ??= DotNetObjectReference.Create(new KeyboardShortcutInterop(this));
-        try
-        {
-            var watch = await module.InvokeAsync<IJSObjectReference>("watchShortcut", _interop, shortcutKey, options);
-            if (_disposed || setup != _setup)
-            {
-                // ...or while the browser started listening: nothing else will stop this watch.
-                await StopAsync(watch);
-                return;
-            }
-            _watch = watch;
-        }
-        catch (Exception e) when (Js.IsGone(e))
-        {
-            // The circuit went away; nothing to watch.
-        }
+        _watch ??= new JsWatch<KeyboardShortcutInterop>(JsRuntime, new KeyboardShortcutInterop(this));
+        await _watch.StartAsync("watchShortcut", Key, options);
     }
 
     internal Task PressedAsync() => InvokeAsync(() => OnPressed.InvokeAsync());
 
-    // Takes the watch first, so a new shortcut and disposal, both stopping it at once, can't stop it twice.
-    private Task StopAsync()
-    {
-        var watch = _watch;
-        _watch = null;
-        return StopAsync(watch);
-    }
-
-    private static async Task StopAsync(IJSObjectReference? watch)
-    {
-        if (watch is null)
-        {
-            return;
-        }
-        try
-        {
-            await watch.InvokeVoidAsync("dispose");
-            await watch.DisposeAsync();
-        }
-        catch (Exception e) when (Js.IsGone(e))
-        {
-            // Already gone with the circuit.
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        _disposed = true;
-        await StopAsync();
-        _interop?.Dispose();
-    }
+    public ValueTask DisposeAsync() => _watch?.DisposeAsync() ?? ValueTask.CompletedTask;
 }
 
 internal sealed class KeyboardShortcutInterop(KeyboardShortcut owner)

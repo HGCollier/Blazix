@@ -9,6 +9,9 @@
 
 import { contains, isComposing, isRTL, on } from './dom.js';
 
+/** A top layer host that takes no space: a dialog's, and the toast viewport's. */
+export const HOST_STYLE = 'position:fixed;inset:0 auto auto 0;width:0;height:0;margin:0;padding:0;border:0;background:transparent;overflow:visible;color:inherit;';
+
 /**
  * @typedef {object} Layer
  * @property {(target: Node) => boolean} contains Elements that count as inside (popup, trigger).
