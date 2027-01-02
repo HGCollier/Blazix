@@ -18,24 +18,16 @@ if (!(/** @type {any} */ (globalThis)[key])) {
 
   document.addEventListener('keydown', (event) => {
     const el = buttonOf(event);
-    if (!el || event.defaultPrevented || event.repeat && event.key === ' ') return;
+    if (!el || event.defaultPrevented) return;
     const disabled = el.getAttribute('aria-disabled') === 'true';
     const isLink = el instanceof HTMLAnchorElement && el.hasAttribute('href');
     if (event.key === ' ') {
       // Stop the page scrolling; activation happens on keyup.
       event.preventDefault();
-    } else if (event.key === 'Enter' && !isLink) {
+    } else if (event.key === 'Enter' && (disabled || !isLink)) {
       event.preventDefault();
       if (!disabled) el.click();
-    } else if (event.key === 'Enter' && disabled) {
-      event.preventDefault();
     }
-  });
-
-  document.addEventListener('keyup', (event) => {
-    const el = buttonOf(event);
-    if (!el || event.key !== ' ' || event.defaultPrevented) return;
-    if (el.getAttribute('aria-disabled') !== 'true') el.click();
   });
 
   // Checkbox, switch and radio roots (a <span> with a hidden <input> beside it): Space checks, like a
@@ -58,7 +50,7 @@ if (!(/** @type {any} */ (globalThis)[key])) {
     }
   });
   document.addEventListener('keyup', (event) => {
-    const el = checkableOf(event);
+    const el = buttonOf(event) ?? checkableOf(event);
     if (!el || event.key !== ' ' || event.defaultPrevented) return;
     if (el.getAttribute('aria-disabled') !== 'true') el.click();
   });

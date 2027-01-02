@@ -196,7 +196,6 @@ export function createNavigationMenu(dotnet, triggerId, initial) {
       if (!exiting.length) return true;
       return whenAnimationsFinish(exiting).done;
     },
-    measure: () => measure(true),
     dispose() {
       clearTimers();
       contentChanges.disconnect();

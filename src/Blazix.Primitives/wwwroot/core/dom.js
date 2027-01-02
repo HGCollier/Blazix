@@ -140,19 +140,5 @@ export function labelOf(el) {
   return text || (el.getAttribute('aria-label') ?? '');
 }
 
-/**
- * Elements matching `selector` inside `root`, skipping those that belong to a nested `scope`
- * (another instance of the same component inside this one).
- * @param {ParentNode} root
- * @param {string} selector
- * @param {string} [scope] selector of the owning container, e.g. '[role="menu"]'
- * @returns {HTMLElement[]}
- */
-export function ownElements(root, selector, scope) {
-  const all = /** @type {HTMLElement[]} */ ([...root.querySelectorAll(selector)]);
-  if (!scope) return all;
-  return all.filter((el) => el.parentElement?.closest(scope) === root);
-}
-
 /** @param {number} value @param {number} min @param {number} max */
 export const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));

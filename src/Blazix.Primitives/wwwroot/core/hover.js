@@ -9,7 +9,7 @@ import { on } from './dom.js';
 /** @typedef {{ x: number, y: number }} Point */
 
 /** @param {Point} p @param {Point} a @param {Point} b @param {Point} c */
-function inTriangle(p, a, b, c) {
+export function inTriangle(p, a, b, c) {
   const sign = (/** @type {Point} */ p1, /** @type {Point} */ p2, /** @type {Point} */ p3) => (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
   const d1 = sign(p, a, b);
   const d2 = sign(p, b, c);
@@ -133,52 +133,6 @@ export function createHoverIntent(options) {
       stopBridge = on(document, 'pointermove', (/** @type {PointerEvent} */ move) => {
         if (!inside({ x: move.clientX, y: move.clientY })) scheduleClose(move);
       });
-    },
-  };
-}
-
-/**
- * Lets the pointer cross other items on its way to an open submenu without switching to them:
- * moves inside the triangle from where it left the trigger to the popup's near edge are ignored
- * until the pointer rests.
- */
-export function createSafeArea(restTimeout = 300) {
-  /** @type {Point | undefined} */
-  let apex;
-  /** @type {HTMLElement | undefined} */
-  let popup;
-  /** @type {Point | undefined} */
-  let last;
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let restTimer;
-  let expired = false;
-  return {
-    /** @param {Point} point @param {HTMLElement} target */
-    start(point, target) {
-      apex = point;
-      last = point;
-      popup = target;
-      expired = false;
-    },
-    stop() {
-      apex = popup = last = undefined;
-      clearTimeout(restTimer);
-    },
-    /** True when the move should be ignored. `onRest` runs if the pointer stops inside the area. */
-    contains(/** @type {Point} */ point, /** @type {() => void} */ onRest) {
-      if (!apex || !popup || expired || !popup.isConnected) return false;
-      const rect = popup.getBoundingClientRect();
-      const near = rect.left >= apex.x ? rect.left : rect.right;
-      const inside = inTriangle(point, apex, { x: near, y: rect.top - 8 }, { x: near, y: rect.bottom + 8 });
-      const progressing = !last || Math.abs(near - point.x) <= Math.abs(near - last.x) + 1;
-      last = point;
-      clearTimeout(restTimer);
-      if (!inside || !progressing) return false;
-      restTimer = setTimeout(() => {
-        expired = true;
-        onRest();
-      }, restTimeout);
-      return true;
     },
   };
 }

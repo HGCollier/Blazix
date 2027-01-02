@@ -31,7 +31,7 @@
 // one open inside it, --drawer-frontmost-height (the innermost open drawer's height). Blazor rewrites
 // the style attribute when it renders a new one, so these are put back after it does.
 
-import { byId, call, on } from './core/dom.js';
+import { byId, call, clamp, on } from './core/dom.js';
 import { createPopup } from './core/popup.js';
 import { finishTransitions } from './core/presence.js';
 
@@ -76,8 +76,6 @@ const KEYBOARD_INPUTS = new Set(['email', 'number', 'password', 'search', 'tel',
 /** Whether focusing an element brings up a software keyboard. @param {Element | null} el */
 const typesText = (el) => !!el && (/** @type {HTMLElement} */ (el).isContentEditable || el instanceof HTMLTextAreaElement
   || (el instanceof HTMLInputElement && KEYBOARD_INPUTS.has(el.type)));
-
-const clamp = (/** @type {number} */ value, /** @type {number} */ min, /** @type {number} */ max) => Math.min(Math.max(value, min), max);
 
 /** A snap point's height in pixels: a fraction of the viewport (up to 1), pixels, or a px/rem string. */
 function snapHeight(/** @type {number | string} */ point, /** @type {number} */ viewport) {
@@ -523,7 +521,13 @@ export function createDrawer(dotnet, triggerId, initial) {
       el?.setAttribute('data-swipe-dismiss', '');
       el?.removeAttribute('data-swiping');
       backdrop()?.removeAttribute('data-swiping');
-      call(dotnet, 'RequestClose', 'swipe');
+      dotnet.invokeMethodAsync('RequestClose', 'swipe').then(() => {
+        if (!el?.hasAttribute('data-open')) return;
+        // The close was canceled: back to where the drawer rested.
+        el.removeAttribute('data-swipe-dismiss');
+        setVar('--drawer-swipe-strength', '1');
+        reset();
+      }).catch(() => {});
     } else if (d.moved) {
       reset();
     }

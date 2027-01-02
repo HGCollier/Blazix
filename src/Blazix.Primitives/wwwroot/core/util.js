@@ -86,7 +86,7 @@ export function watchMediaQuery(dotnet, query) {
 export function watchShortcut(dotnet, key, options) {
   /** @param {KeyboardEvent} event */
   const onKeyDown = (event) => {
-    if (event.key.toLowerCase() !== key.toLowerCase()) return;
+    if (event.key?.toLowerCase() !== key.toLowerCase()) return;
     if ((options.ctrlOrMeta ?? true) !== (event.ctrlKey || event.metaKey)) return;
     if (!!options.shift !== event.shiftKey || !!options.alt !== event.altKey) return;
     if (options.preventDefault !== false) event.preventDefault();

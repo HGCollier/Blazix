@@ -68,11 +68,10 @@ export function groupItems(/** @type {Element} */ group) {
 
 /**
  * The item a key press moves to, or undefined for keys the group doesn't handle.
- * @param {KeyboardEvent} event @param {HTMLElement} group @param {HTMLElement} from
+ * @param {KeyboardEvent} event @param {HTMLElement} group @param {HTMLElement} from @param {boolean} rtl
  */
-export function rovingTarget(event, group, from) {
+export function rovingTarget(event, group, from, rtl) {
   const orientation = group.getAttribute('data-blazix-roving') || 'horizontal';
-  const rtl = group.closest('[dir]')?.getAttribute('dir') === 'rtl' || isRTL(group);
   const step = stepFor(event.key, orientation, rtl);
   if (step === undefined) return undefined;
   const list = groupItems(group).filter((item) => item === from || canFocus(item));
@@ -99,15 +98,11 @@ if (!installed) {
     if (!group) return;
     const rtl = isRTL(group);
     if (fieldKeepsKey(event, target, rtl)) return;
-    const next = rovingTarget(event, group, from);
+    const next = rovingTarget(event, group, from, rtl);
     if (next === undefined) return;
     event.preventDefault();
     if (!next || next === from) return;
     next.focus();
     if (group.hasAttribute('data-blazix-activate') && canFocus(next) && !next.hasAttribute('data-disabled')) next.click();
   });
-}
-
-export function ready() {
-  return true;
 }

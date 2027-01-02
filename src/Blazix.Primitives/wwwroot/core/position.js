@@ -25,8 +25,7 @@ import { clamp } from './dom.js';
  * @typedef {{
  *   side?: Side, align?: Align, sideOffset?: number, alignOffset?: number,
  *   collisionPadding?: number, arrowPadding?: number, flip?: boolean, sticky?: boolean,
- *   fallbackAxis?: boolean, trackAnchor?: boolean,
- *   anchorId?: string | null
+ *   fallbackAxis?: boolean, anchorId?: string | null
  * }} PositionOptions
  */
 
@@ -64,8 +63,7 @@ function anchorRect(anchor) {
         const range = document.createRange();
         range.selectNodeContents(anchor);
         if (range.getClientRects().length) {
-          const r = range.getBoundingClientRect();
-          return { x: r.x, y: r.y, width: r.width, height: r.height };
+          return range.getBoundingClientRect();
         }
       }
       // A hidden anchor (display: none, e.g. a trigger only shown on small screens) measures as an
@@ -75,8 +73,7 @@ function anchorRect(anchor) {
     }
   }
   if ('getBoundingClientRect' in anchor) {
-    const r = anchor.getBoundingClientRect();
-    return { x: r.x, y: r.y, width: r.width, height: r.height };
+    return anchor.getBoundingClientRect();
   }
   return { x: anchor.x, y: anchor.y, width: 0, height: 0 };
 }
@@ -374,7 +371,7 @@ export function position(getAnchor, el, getOptions, parts = {}) {
       const w = writerOf(arrow);
       w.style('position', 'absolute');
       w.style(along ? 'left' : 'top', `${offset}px`);
-      arrow.style.removeProperty(along ? 'top' : 'left');
+      w.style(along ? 'top' : 'left', '');
       w.attribute('data-side', side);
       w.attribute('data-align', result.align);
       w.attribute('data-uncentered', Math.abs(offset - ideal) > 0.5 ? '' : null);

@@ -16,7 +16,7 @@
 
 import { activeElement, byId, contains, focus, on } from './dom.js';
 import { focusInitial, handleTab, returnFocus } from './focus.js';
-import { findLayer, layerContains, pushLayer } from './layers.js';
+import { findLayer, insideTree, pushLayer } from './layers.js';
 import { inertOutside, lockScroll, scrollLocked } from './modal.js';
 import { position } from './position.js';
 import { animateIn, whenAnimationsFinish } from './presence.js';
@@ -95,7 +95,6 @@ new MutationObserver((records) => {
  *   trigger: () => HTMLElement | null,
  *   anchor?: () => HTMLElement | null,
  *   requestClose: (reason: string, event?: Event) => void,
- *   onShown?: () => void,
  * }} config
  */
 export function createPopup(config) {
@@ -124,7 +123,6 @@ export function createPopup(config) {
   /** @type {HTMLElement | null} */
   let handedTo = null;
   let open = false;
-  let layerOrder = 0;
   /** @type {ResizeObserver | null} */
   let viewportSizes = null;
   /** @type {string} */
@@ -148,9 +146,7 @@ export function createPopup(config) {
       viewport.setAttribute('data-transitioning', '');
       whenAnimationsFinish([el, viewport]).done.then(() => viewport.removeAttribute('data-transitioning'));
     }
-    if (!viewportSizes) {
-      viewportSizes = new ResizeObserver(() => measureViewport());
-    }
+    viewportSizes ??= new ResizeObserver(measureViewport);
     viewportSizes.disconnect();
     viewportSizes.observe(current);
   }
@@ -261,7 +257,6 @@ export function createPopup(config) {
   }
 
   const controller = {
-    get isOpen() { return open; },
     get popup() { return popup(); },
     get options() { return options; },
     /** Whether a node is inside this popup, a child popup of it, or its trigger. */
@@ -287,8 +282,8 @@ export function createPopup(config) {
       }
       const positioner = byId(next.positionerId);
       const entering = hosts.filter((host) => !host.matches(':popover-open'));
-      // A popup that was open on its root's first render (animate: false) appears as it is, as in
-      // No starting style, so enter transitions don't play. Keyframe animations still do.
+      // A popup that was open on its root's first render (animate: false) gets no starting style, so
+      // enter transitions don't play. Keyframe animations still do.
       if (entering.length && !reopening && next.animate !== false) {
         // Each host's first element child is a part the author styles (popup, backdrop, viewport),
         // and a popup inside a viewport enters too. Mark them before the hosts show: showPopover()
@@ -322,7 +317,6 @@ export function createPopup(config) {
       if (!wasOpen && !reopening) {
         const active = activeElement();
         focusedBefore = active && active !== document.body ? active : null;
-        layerOrder += 1;
       }
 
       /** @type {import('./layers.js').Layer} */
@@ -380,7 +374,7 @@ export function createPopup(config) {
         detachers.push(on(host, 'focusout', (/** @type {FocusEvent} */ event) => {
           const to = /** @type {Node | null} */ (event.relatedTarget);
           // Focus vanished (e.g. Blazor removed the element) or moved within this popup or a child popup.
-          if (!to || inside(to) || layerContains(layer, to)) return;
+          if (!to || inside(to) || insideTree(layer, to)) return;
           if (next.closeOnFocusOut !== false && next.tab !== 'native') config.requestClose('focus-out', event);
         }));
       }
@@ -390,9 +384,7 @@ export function createPopup(config) {
       watchClose();
 
       if (!wasOpen && !reopening) {
-        const el2 = popup();
-        if (el2 && next.initialFocus !== 'none' && next.initialFocus != null) focusInitial(el2, next.initialFocus);
-        config.onShown?.();
+        if (next.initialFocus !== 'none' && next.initialFocus != null) focusInitial(el, next.initialFocus);
       }
     },
 
@@ -425,9 +417,9 @@ export function createPopup(config) {
       return exit ? exitDone : startExit();
     },
 
-    /** Moves focus back to the trigger if it's inside the popup or was lost. */
+    /** Moves focus back (to `finalFocusId`, else the trigger) if it's inside the popup or was lost. */
     restoreFocus() {
-      handBack(config.trigger());
+      handBack(byId(options?.finalFocusId) ?? config.trigger());
     },
 
     dispose() {

@@ -5,6 +5,8 @@
 // finite animations and transitions to finish, then Blazor removes it. Infinite animations (a
 // spinner inside) never hold it open, and a timeout from the computed durations is the safety net.
 
+import { byId } from './dom.js';
+
 /**
  * Sets data-starting-style for the first painted frame, so CSS transitions have a start point.
  * Keyframe animations and @starting-style need nothing.
@@ -14,17 +16,19 @@ export function animateIn(elements) {
   const targets = /** @type {HTMLElement[]} */ (elements.filter(Boolean));
   for (const el of targets) el.setAttribute('data-starting-style', '');
   // Two frames: the first paints the starting style, the second removes it.
-  const frame = requestAnimationFrame(() => {
-    inner = requestAnimationFrame(() => {
-      for (const el of targets) el.removeAttribute('data-starting-style');
-    });
-  });
-  let inner = 0;
-  return () => {
-    cancelAnimationFrame(frame);
-    cancelAnimationFrame(inner);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
     for (const el of targets) el.removeAttribute('data-starting-style');
-  };
+  }));
+}
+
+/**
+ * Resolves once a popup that was just shown has finished its enter animation.
+ * @param {string} id
+ */
+export async function whenOpened(id) {
+  const el = byId(id);
+  while (el?.isConnected && el.hasAttribute('data-starting-style')) await new Promise(requestAnimationFrame);
+  return whenAnimationsFinish([el]).done;
 }
 
 /**
@@ -88,58 +92,4 @@ export function whenAnimationsFinish(elements) {
   const timer = setTimeout(() => finish(true), timeout);
   if (animations.length) Promise.allSettled(animations.map((a) => a.finished)).then(() => finish(true));
   return { done, cancel: () => finish(false) };
-}
-
-/**
- * Plays an open/close of an element whose size CSS animates, like a collapsible panel: sets the
- * size variables to the measured size while animating, `auto` once open and `0px` once closed.
- * @param {HTMLElement} el
- * @param {boolean} open
- * @param {(height: string, width: string) => void} size
- * @param {boolean} animate
- * @returns {{ done: Promise<boolean>, cancel: () => void }}
- */
-export function animateSize(el, open, size, animate) {
-  if (!animate) {
-    for (const animation of el.getAnimations()) animation.finish();
-    size(open ? 'auto' : '0px', open ? 'auto' : '0px');
-    return { done: Promise.resolve(true), cancel: () => {} };
-  }
-  if (open) {
-    // Measure at the closed size first, so nothing transitions from a size it never showed.
-    el.setAttribute('data-starting-style', '');
-    size(`${el.scrollHeight}px`, `${el.scrollWidth}px`);
-    /** @type {{ done: Promise<boolean>, cancel: () => void } | null} */
-    let wait = null;
-    let cancelled = false;
-    const frame = requestAnimationFrame(() => {
-      el.removeAttribute('data-starting-style');
-      if (cancelled) return;
-      wait = whenAnimationsFinish([el]);
-      wait.done.then((finished) => {
-        if (finished && !cancelled) size('auto', 'auto');
-      });
-    });
-    return {
-      done: new Promise((resolve) => {
-        const check = () => (wait ? wait.done.then(resolve) : requestAnimationFrame(check));
-        requestAnimationFrame(check);
-      }),
-      cancel: () => {
-        cancelled = true;
-        cancelAnimationFrame(frame);
-        el.removeAttribute('data-starting-style');
-        wait?.cancel();
-      },
-    };
-  }
-  // Closing: from the size it has now, so an interrupted opening animates back from where it is.
-  const style = getComputedStyle(el);
-  size(style.height, style.width);
-  void el.offsetHeight; // commit, so the change to zero animates from it
-  const wait = whenAnimationsFinish([el]);
-  wait.done.then((finished) => {
-    if (finished) size('0px', '0px');
-  });
-  return wait;
 }
