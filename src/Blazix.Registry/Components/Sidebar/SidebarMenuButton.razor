@@ -10,15 +10,7 @@ else
     <Tooltip>
         <Blazix.Primitives.TooltipTrigger>
             <Render Context="trigger">
-                @{ var attributes = MergeProps.Merge(trigger.Attributes, OwnAttributes); }
-                @if (Render is not null)
-                {
-                    @Render(new UseRenderProps(attributes, null))
-                }
-                else
-                {
-                    <button @attributes="attributes">@ChildContent</button>
-                }
+                <UseRender DefaultTagName="button" Render="@Render" @attributes="MergeProps.Merge(trigger.Attributes, OwnAttributes)">@ChildContent</UseRender>
             </Render>
         </Blazix.Primitives.TooltipTrigger>
         <TooltipContent Side="Side.Right" Align="Align.Center" hidden="@(Context.State != SidebarState.Collapsed || Context.IsMobile)">@Tooltip</TooltipContent>
@@ -46,7 +38,7 @@ else
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
-    private Dictionary<string, object> OwnAttributes
+    private IReadOnlyDictionary<string, object> OwnAttributes
     {
         get
         {
@@ -55,18 +47,14 @@ else
                 ["data-slot"] = "sidebar-menu-button",
                 ["data-sidebar"] = "menu-button",
                 ["data-size"] = Size switch { SidebarMenuButtonSize.Sm => "sm", SidebarMenuButtonSize.Lg => "lg", _ => "default" },
+                ["class"] = SidebarMenuButtonVariants.Get(Variant, Size, Class),
             };
             if (IsActive)
             {
                 attributes["data-active"] = "";
                 attributes["aria-current"] = "page";
             }
-            foreach (var (name, value) in AdditionalAttributes ?? new Dictionary<string, object>())
-            {
-                attributes[name] = value;
-            }
-            attributes["class"] = SidebarMenuButtonVariants.Get(Variant, Size, Class);
-            return attributes;
+            return MergeProps.Merge(attributes, AdditionalAttributes);
         }
     }
 }
