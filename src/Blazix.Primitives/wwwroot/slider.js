@@ -18,11 +18,16 @@ import { byId, call, isRTL, on } from './core/dom.js';
  * }} SliderOptions
  */
 
+/** How many decimals a number has, also when it prints as 1e-7. @param {number} value */
+function decimals(value) {
+  const [digits, exponent = '0'] = String(value).split('e');
+  return Math.max(0, (digits.split('.')[1] ?? '').length - Number(exponent));
+}
+
 /** @param {number} value @param {SliderOptions} o */
 function snap(value, o) {
   const steps = Math.round((value - o.min) / o.step);
-  const decimals = (String(o.step).split('.')[1] ?? '').length;
-  const snapped = Number((o.min + steps * o.step).toFixed(decimals));
+  const snapped = Number((o.min + steps * o.step).toFixed(Math.max(decimals(o.step), decimals(o.min))));
   return Math.min(o.max, Math.max(o.min, snapped));
 }
 
@@ -50,11 +55,12 @@ export function moveThumb(values, index, value, o) {
  */
 export function createSlider(dotnet, controlId, initial) {
   let options = initial;
-  /** @type {{ index: number, pointerId: number } | null} */
+  /**
+   * offset: from a pressed thumb's center to the pointer. moved: false until the pointer sets a value.
+   * @type {{ index: number, pointerId: number, offset: number, moved: boolean } | null}
+   */
   let drag = null;
   let frame = 0;
-  /** @type {number[] | null} */
-  let pending = null;
 
   const control = () => byId(controlId);
   const root = () => control()?.closest('[data-blazix-slider]') ?? null;
@@ -80,10 +86,10 @@ export function createSlider(dotnet, controlId, initial) {
 
   // The thumb's size can change with the page's fonts and styles, and Blazor rewrites the root's style attribute when
   // the author's changes, so measure again whenever the control or a thumb resizes, and on every paint.
-  const resizes = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (inset()) thumbSize(); }) : null;
+  const resizes = new ResizeObserver(() => { if (inset()) thumbSize(); });
   const observe = () => {
     const el = root();
-    if (!resizes || !el) return;
+    if (!el) return;
     resizes.disconnect();
     resizes.observe(el);
     for (const thumb of el.querySelectorAll('[data-blazix-slider-thumb]')) resizes.observe(thumb);
@@ -128,27 +134,24 @@ export function createSlider(dotnet, controlId, initial) {
     }
   }
 
-  /** @param {number[]} values */
-  function change(values, commit = false) {
+  /** @param {number[]} values @param {'drag' | 'keyboard'} [reason] */
+  function change(values, commit = false, reason = 'drag') {
     options = { ...options, values };
     paint(values);
-    pending = values;
     if (commit) {
       cancelAnimationFrame(frame);
       frame = 0;
-      call(dotnet, 'Change', values, true);
-      pending = null;
+      call(dotnet, 'Change', values, true, reason);
       return;
     }
     frame ||= requestAnimationFrame(() => {
       frame = 0;
-      if (pending) call(dotnet, 'Change', pending, false);
-      pending = null;
+      call(dotnet, 'Change', options.values, false, reason);
     });
   }
 
-  /** @param {PointerEvent} event */
-  function valueAt(event) {
+  /** @param {PointerEvent} event @param {number} [offset] */
+  function valueAt(event, offset = 0) {
     const el = control();
     if (!el) return options.min;
     const rect = el.getBoundingClientRect();
@@ -157,8 +160,8 @@ export function createSlider(dotnet, controlId, initial) {
     const travel = (vertical() ? rect.height : rect.width) - thumb;
     if (travel <= 0) return options.min;
     let fraction = vertical()
-      ? (rect.bottom - event.clientY - thumb / 2) / travel
-      : (event.clientX - rect.left - thumb / 2) / travel;
+      ? (rect.bottom - event.clientY + offset - thumb / 2) / travel
+      : (event.clientX - offset - rect.left - thumb / 2) / travel;
     if (!vertical() && isRTL(el)) fraction = 1 - fraction;
     return snap(options.min + Math.min(1, Math.max(0, fraction)) * (options.max - options.min), options);
   }
@@ -189,7 +192,12 @@ export function createSlider(dotnet, controlId, initial) {
       const value = valueAt(event);
       const thumb = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest('[data-blazix-slider-thumb]'));
       const index = thumb ? Number(thumb.dataset.index ?? 0) : closestThumb(value);
-      drag = { index, pointerId: event.pointerId };
+      let offset = 0;
+      if (thumb) {
+        const rect = thumb.getBoundingClientRect();
+        offset = vertical() ? event.clientY - (rect.top + rect.bottom) / 2 : event.clientX - (rect.left + rect.right) / 2;
+      }
+      drag = { index, pointerId: event.pointerId, offset, moved: !thumb };
       el.setPointerCapture?.(event.pointerId);
       focusThumb(index);
       call(dotnet, 'DragStart', index);
@@ -198,12 +206,13 @@ export function createSlider(dotnet, controlId, initial) {
     }),
     on(document, 'pointermove', (/** @type {PointerEvent} */ event) => {
       if (!drag || event.pointerId !== drag.pointerId) return;
-      change(moveThumb(options.values, drag.index, valueAt(event), options));
+      drag.moved = true;
+      change(moveThumb(options.values, drag.index, valueAt(event, drag.offset), options));
     }),
     ...['pointerup', 'pointercancel'].map((type) => on(document, type, (/** @type {PointerEvent} */ event) => {
       if (!drag || event.pointerId !== drag.pointerId) return;
+      if (drag.moved) change(options.values, true);
       drag = null;
-      change(options.values, true);
       call(dotnet, 'DragEnd');
     })),
     on(document, 'keydown', (/** @type {KeyboardEvent} */ event) => {
@@ -226,7 +235,7 @@ export function createSlider(dotnet, controlId, initial) {
         default: return;
       }
       event.preventDefault();
-      change(moveThumb(options.values, index, snap(next, options), options), true);
+      change(moveThumb(options.values, index, snap(next, options), options), true, 'keyboard');
     }),
   ];
 
@@ -239,9 +248,18 @@ export function createSlider(dotnet, controlId, initial) {
       observe();
       if (inset()) thumbSize();
     },
+    /** Puts the thumbs back: .NET didn't take the values. @param {number[]} values */
+    restore(values) {
+      options = { ...options, values };
+      paint(values);
+      for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (root()?.querySelectorAll('[data-blazix-slider-input]') ?? [])) {
+        const value = values[Number(input.dataset.index ?? 0)];
+        if (value !== undefined) input.value = String(value);
+      }
+    },
     dispose() {
       cancelAnimationFrame(frame);
-      resizes?.disconnect();
+      resizes.disconnect();
       for (const off of offs) off();
     },
   };

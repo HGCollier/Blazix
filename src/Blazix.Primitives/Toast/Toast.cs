@@ -47,7 +47,7 @@ public sealed class ToastPositionerOptions
 }
 
 /// <summary>What to show in a toast, for <see cref="ToastManager.Add"/> and <see cref="ToastManager.Update"/>.</summary>
-public sealed class ToastOptions
+public sealed record ToastOptions
 {
     /// <summary>An id of your own, to update or close the toast later. Defaults to a generated one.</summary>
     public string? Id { get; init; }
@@ -62,7 +62,8 @@ public sealed class ToastOptions
     /// <summary>How long before it closes, in milliseconds. 0 keeps it open. Defaults to the provider's timeout.</summary>
     public int? Timeout { get; init; }
 
-    public ToastPriority Priority { get; init; } = ToastPriority.Low;
+    /// <summary>How urgently it's announced. Defaults to low.</summary>
+    public ToastPriority? Priority { get; init; }
 
     /// <summary>The label of the toast's action button, when it has one.</summary>
     public string? ActionLabel { get; init; }
@@ -87,7 +88,11 @@ public sealed class ToastOptions
 [PublicAPI]
 public sealed class ToastObject
 {
-    internal ToastObject(string id) => Id = id;
+    internal ToastObject(string id, int defaultTimeout)
+    {
+        Id = id;
+        Timeout = defaultTimeout;
+    }
 
     public string Id { get; }
 
@@ -97,7 +102,7 @@ public sealed class ToastObject
 
     public string? Type { get; private set; }
 
-    public int Timeout { get; internal set; }
+    public int Timeout { get; private set; }
 
     public ToastPriority Priority { get; private set; }
 
@@ -108,6 +113,9 @@ public sealed class ToastObject
     /// <summary>Where an anchored toast appears, for a <see cref="ToastPositioner"/>.</summary>
     public ToastPositionerOptions? Positioner { get; private set; }
 
+    /// <summary>Goes up when the toast's timer starts over, which toast.js watches.</summary>
+    internal int TimerStarts { get; private set; }
+
     /// <summary>Whether the toast is playing its exit animation.</summary>
     public bool Closing { get; internal set; }
 
@@ -117,13 +125,17 @@ public sealed class ToastObject
 
     internal Action<ToastObject>? OnRemove { get; private set; }
 
-    internal void Apply(ToastOptions options, int defaultTimeout)
+    internal void Apply(ToastOptions options, bool restartTimer = false)
     {
+        if (restartTimer || options.Timeout is not null || Type == "loading")
+        {
+            TimerStarts++;
+        }
         Title = options.Title ?? Title;
         Description = options.Description ?? Description;
         Type = options.Type ?? Type;
-        Timeout = options.Timeout ?? (Timeout > 0 ? Timeout : defaultTimeout);
-        Priority = options.Priority;
+        Timeout = options.Timeout ?? Timeout;
+        Priority = options.Priority ?? Priority;
         ActionLabel = options.ActionLabel ?? ActionLabel;
         Data = options.Data ?? Data;
         Positioner = options.Positioner ?? Positioner;
@@ -150,31 +162,40 @@ public sealed class ToastManager
 
     internal int DefaultTimeout { get; set; } = 5000;
 
-    /// <summary>Shows a toast and returns its id.</summary>
+    /// <summary>
+    /// Shows a toast and returns its id. A toast that's already open with the same id is updated where
+    /// it is, and its timer starts over.
+    /// </summary>
     public string Add(ToastOptions options)
     {
-        var toast = new ToastObject(options.Id ?? Ids.Next("toast"));
-        toast.Apply(options, DefaultTimeout);
-        toast.Timeout = options.Timeout ?? DefaultTimeout;
-        _toasts.RemoveAll(existing => existing.Id == toast.Id);
-        _toasts.Insert(0, toast);
+        var toast = _toasts.Find(t => t.Id == options.Id);
+        if (toast is { Closing: false })
+        {
+            toast.Apply(options, restartTimer: true);
+        }
+        else
+        {
+            if (toast is not null)
+            {
+                _toasts.Remove(toast);
+            }
+            toast = new ToastObject(options.Id ?? Ids.Next("toast"), DefaultTimeout);
+            toast.Apply(options);
+            _toasts.Insert(0, toast);
+        }
         Changed?.Invoke();
         return toast.Id;
     }
 
-    /// <summary>Changes a toast that's showing.</summary>
+    /// <summary>Changes a toast that's showing. What the options leave unset stays as it is.</summary>
     public void Update(string id, ToastOptions options)
     {
         var toast = _toasts.Find(t => t.Id == id);
-        if (toast is null)
+        if (toast is not { Closing: false })
         {
             return;
         }
-        toast.Apply(options, DefaultTimeout);
-        if (options.Timeout is { } timeout)
-        {
-            toast.Timeout = timeout;
-        }
+        toast.Apply(options);
         Changed?.Invoke();
     }
 
@@ -191,55 +212,31 @@ public sealed class ToastManager
 
     /// <summary>
     /// Shows a loading toast while <paramref name="task"/> runs, then turns it into a success or an
-    /// error toast. Returns the task's result (or rethrows its exception).
+    /// error toast, which keeps what its own options leave unset. Returns the task's result (or rethrows its exception).
     /// </summary>
     public async Task<T> Promise<T>(Task<T> task, ToastOptions loading, Func<T, ToastOptions> success, Func<Exception, ToastOptions> error)
     {
         ArgumentNullException.ThrowIfNull(task);
-        var id = Add(new ToastOptions
-        {
-            Id = loading.Id,
-            Title = loading.Title,
-            Description = loading.Description,
-            Type = loading.Type ?? "loading",
-            Timeout = 0,
-            Priority = loading.Priority,
-            Data = loading.Data,
-        });
+        var id = Add(loading with { Type = loading.Type ?? "loading", Timeout = 0 });
         try
         {
             var result = await task;
             var options = success(result);
-            Update(id, new ToastOptions
-            {
-                Title = options.Title,
-                Description = options.Description,
-                Type = options.Type ?? "success",
-                Timeout = options.Timeout ?? DefaultTimeout,
-                ActionLabel = options.ActionLabel,
-                OnAction = options.OnAction,
-                Data = options.Data,
-            });
+            Update(id, options with { Type = options.Type ?? "success", Timeout = options.Timeout ?? DefaultTimeout });
             return result;
         }
         catch (Exception e)
         {
             var options = error(e);
-            Update(id, new ToastOptions
-            {
-                Title = options.Title,
-                Description = options.Description,
-                Type = options.Type ?? "error",
-                Timeout = options.Timeout ?? DefaultTimeout,
-                Data = options.Data,
-            });
+            Update(id, options with { Type = options.Type ?? "error", Timeout = options.Timeout ?? DefaultTimeout });
             throw;
         }
     }
 
     internal void Remove(string id)
     {
-        var toast = _toasts.Find(t => t.Id == id);
+        // Not one that was added again under the same id since.
+        var toast = _toasts.Find(t => t.Id == id && t.Closing);
         if (toast is null)
         {
             return;
@@ -288,19 +285,8 @@ public sealed class ToastProvider : ComponentBase, IDisposable
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<ToastProvider>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", (RenderFragment)(inner =>
-        {
-            inner.OpenComponent<CascadingValue<ToastManager>>(0);
-            inner.AddComponentParameter(1, "Value", _manager);
-            inner.AddComponentParameter(2, "ChildContent", ChildContent);
-            inner.CloseComponent();
-        }));
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, inner => Cascading.Add(inner, _manager, ChildContent));
 
     public void Dispose()
     {
@@ -346,22 +332,15 @@ public class ToastViewport : PrimitivePart<ToastViewportRenderProps>, IAsyncDisp
 
     internal Task Dispatch(Func<Task> work) => InvokeAsync(work);
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
+    protected override void BuildRenderTree(RenderTreeBuilder builder) => Cascade(builder, this, inner =>
     {
-        builder.OpenComponent<CascadingValue<ToastViewport>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "IsFixed", true);
-        builder.AddComponentParameter(3, "ChildContent", (RenderFragment)(inner =>
-        {
-            inner.OpenElement(0, "div");
-            inner.AddAttribute(1, "popover", "manual");
-            inner.AddAttribute(2, "id", _hostId);
-            inner.AddAttribute(3, "data-blazix-popup-host", "");
-            inner.AddContent(4, (RenderFragment)BuildPart);
-            inner.CloseElement();
-        }));
-        builder.CloseComponent();
-    }
+        inner.OpenElement(0, "div");
+        inner.AddAttribute(1, "popover", "manual");
+        inner.AddAttribute(2, "id", _hostId);
+        inner.AddAttribute(3, "data-blazix-popup-host", "");
+        inner.AddContent(4, (RenderFragment)BuildPart);
+        inner.CloseElement();
+    }, isFixed: true);
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("tabindex", "-1")
@@ -378,7 +357,8 @@ public class ToastViewport : PrimitivePart<ToastViewportRenderProps>, IAsyncDisp
         {
             foreach (var toast in Manager.Toasts)
             {
-                KeyedContent.Add(builder, 5, toast.Id, Template(toast));
+                // By instance: a toast added again while its old one leaves is a new toast.
+                KeyedContent.Add(builder, 5, toast, Template(toast));
             }
         }
         builder.AddContent(6, ChildContent);
@@ -386,13 +366,9 @@ public class ToastViewport : PrimitivePart<ToastViewportRenderProps>, IAsyncDisp
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
-        {
-            return;
-        }
-        _js = new JsController(JsRuntime, "toast.js", "createToasts");
-        _interop = DotNetObjectReference.Create(new ToastInterop(this));
-        await _js.EnsureAsync(_interop, _hostId, new Dictionary<string, object?> { ["swipeDirections"] = SwipeDirections });
+        _js ??= new JsController(JsRuntime, "toast.js", "createToasts");
+        _interop ??= DotNetObjectReference.Create(new ToastInterop(this));
+        await _js.SyncAsync(new Dictionary<string, object?> { ["swipeDirections"] = SwipeDirections }, _interop, _hostId);
     }
 
     protected override ToastViewportRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Manager.Toasts);
@@ -489,7 +465,9 @@ public class ToastRoot : PrimitivePart<ToastRenderProps>
             .LabelledBy(_context.TitleId)
             .DescribedBy(_context.DescriptionId)
             .Set("data-blazix-toast", Toast.Id)
-            .Set("data-timeout", Toast.Timeout.ToString(CultureInfo.InvariantCulture))
+            // A loading toast stays open until an update gives it another type.
+            .Set("data-timeout", (Toast.Type == "loading" ? 0 : Toast.Timeout).ToString(CultureInfo.InvariantCulture))
+            .Set("data-blazix-timer", Toast.TimerStarts.ToString(CultureInfo.InvariantCulture))
             .Set("data-type", Toast.Type)
             .Flag("data-limited", index >= Viewport.Limit)
             // In the DOM from the first render, so the toast's first style is where its transition
@@ -526,14 +504,15 @@ public class ToastTitle : PrimitivePart<PartRenderProps>
 
     protected override string Tag => "h2";
 
-    protected override bool IsPresent => ChildContent is not null || Toast.Toast.Title is not null;
+    protected override bool IsPresent => ChildContent is not null || !string.IsNullOrEmpty(Toast.Toast.Title);
 
     protected override void OnParametersSet()
     {
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("toast-title"));
-        if (Toast.TitleId != _id)
+        var id = IsPresent ? _id : null;
+        if (Toast.TitleId != id)
         {
-            Toast.TitleId = _id;
+            Toast.TitleId = id;
             Toast.Root.Rerender();
         }
     }
@@ -554,14 +533,15 @@ public class ToastDescription : PrimitivePart<PartRenderProps>
 
     protected override string Tag => "p";
 
-    protected override bool IsPresent => ChildContent is not null || Toast.Toast.Description is not null;
+    protected override bool IsPresent => ChildContent is not null || !string.IsNullOrEmpty(Toast.Toast.Description);
 
     protected override void OnParametersSet()
     {
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("toast-description"));
-        if (Toast.DescriptionId != _id)
+        var id = IsPresent ? _id : null;
+        if (Toast.DescriptionId != id)
         {
-            Toast.DescriptionId = _id;
+            Toast.DescriptionId = id;
             Toast.Root.Rerender();
         }
     }

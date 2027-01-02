@@ -53,8 +53,6 @@ public class CollapsibleRoot : PrimitivePart<CollapsibleRenderProps>
 
     [Parameter] public bool Disabled { get; set; }
 
-    internal Disclosure Disclosure => _disclosure!;
-
     protected override void OnInitialized()
     {
         _disclosure = new Disclosure(JsRuntime, "collapsible", "collapsible-panel", RequestAsync);

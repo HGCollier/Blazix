@@ -61,15 +61,11 @@ public class SwitchRoot : CheckableRoot<SwitchRenderProps>
     protected override async Task ToggleAsync(bool? checkedByInput)
     {
         var next = checkedByInput ?? !_checked.Value;
-        var args = new ValueChangeEventArgs<bool>(next, ValueChangeReason.None);
-        await OnCheckedChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _checked.ChangeAsync(next, ValueChangeReason.None, OnCheckedChange, CheckedChanged))
         {
             StateHasChanged();
             return;
         }
-        _checked.Value = next;
-        await CheckedChanged.InvokeAsync(next);
         await ReportValueAsync(next);
     }
 
@@ -77,14 +73,7 @@ public class SwitchRoot : CheckableRoot<SwitchRenderProps>
     {
         Cascade(builder, _context, BuildPart);
         BuildHiddenInput(builder);
-        if (UncheckedValue is not null && !IsChecked && EffectiveName is not null)
-        {
-            builder.OpenElement(40, "input");
-            builder.AddAttribute(41, "type", "hidden");
-            builder.AddAttribute(42, "name", EffectiveName);
-            builder.AddAttribute(43, "value", UncheckedValue);
-            builder.CloseElement();
-        }
+        BuildUncheckedInput(builder, UncheckedValue);
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes)

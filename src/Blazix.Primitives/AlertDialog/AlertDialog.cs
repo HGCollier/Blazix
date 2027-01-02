@@ -13,7 +13,7 @@ public class AlertDialogRoot() : DialogRoot("alert-dialog")
     private protected override bool PointerDismissible => false;
 }
 
-#pragma warning disable S2094 // Aliases: the AlertDialog parts are Dialog's parts under the AlertDialog name.
+#pragma warning disable S2094 // Aliases: the AlertDialog parts are Dialog's parts under the AlertDialog name, and a typed name for the shared handle.
 /// <summary>A button that opens the alert dialog.</summary>
 public class AlertDialogTrigger : DialogTrigger;
 
@@ -36,13 +36,11 @@ public class AlertDialogDescription : DialogDescription;
 public class AlertDialogClose : DialogClose;
 /// <summary>A portal for the popup.</summary>
 public class AlertDialogPortal : DialogPortal;
-#pragma warning restore S2094
 
 /// <summary>
 /// Connects triggers outside the <see cref="AlertDialogRoot"/> to it:
 /// create one, pass it to the root's and the triggers' <c>Handle</c>,
 /// and open it from code with <see cref="PopupHandle.OpenAsync"/>.
 /// </summary>
-#pragma warning disable S2094 // A typed name for the shared handle.
 public class AlertDialogHandle : PopupHandle;
 #pragma warning restore S2094

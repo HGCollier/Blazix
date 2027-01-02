@@ -1,5 +1,6 @@
 using JetBrains.Annotations;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
@@ -44,17 +45,13 @@ public sealed class NumberFieldContext
 /// </summary>
 public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisposable
 {
-    private const string VisuallyHidden =
-        "clip-path:inset(50%);overflow:hidden;white-space:nowrap;border:0;padding:0;width:1px;height:1px;margin:-1px;position:absolute;pointer-events:none";
-
     private readonly NumberFieldContext _context;
     private readonly Controlled<double?> _value = new(null);
-    private readonly InputValue _display = new(null);
+    private readonly InputValue _display = new("");
     private DotNetObjectReference<NumberFieldInterop>? _interop;
     private JsController? _js;
     private string _id = "";
     private string? _text;
-    private string _optionsKey = "";
 
     public NumberFieldRoot() => _context = new NumberFieldContext(this);
 
@@ -119,21 +116,26 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
 
     internal bool IsDisabled => Disabled || (Field?.Disabled ?? false) || (Fieldset?.Disabled ?? false);
 
-    internal string InputId { get; private set; } = Ids.Next("number-field-input");
+    internal string InputId { get; set; } = Ids.Next("number-field-input");
 
     private string HiddenInputId { get; } = Ids.Next("number-field-value");
 
     private CultureInfo EffectiveCulture => Culture ?? CultureInfo.CurrentCulture;
 
-    private bool IsPercent => Format is { Length: > 0 } f && char.ToUpperInvariant(f[0]) == 'P';
+    /// <summary>A standard format such as "P0", rather than a custom one such as "0.0%".</summary>
+    private bool IsStandardFormat => Format is { Length: > 0 } f && char.IsAsciiLetter(f[0]) && f.AsSpan(1).IndexOfAnyExceptInRange('0', '9') < 0;
+
+    /// <summary>Whether the format multiplies by 100: "P", or a custom one with a % that isn't escaped or quoted.</summary>
+    private bool IsPercent => Format is not null && (IsStandardFormat
+        ? Format[0] is 'P' or 'p'
+        : Regex.Replace(Format, @"\\.|'[^']*'|""[^""]*""", "", RegexOptions.None, TimeSpan.FromSeconds(1)).Contains('%'));
+
+    /// <summary>Whether the format says how many digits to keep: "N2" and "0.0" do, "N" and "C" leave it to the culture.</summary>
+    private bool RoundsToFormat => Format is { Length: > 0 } && (!IsStandardFormat || Format.Length > 1);
 
     internal bool CanIncrement => !IsDisabled && !ReadOnly && (Max is null || (_value.Value ?? double.MinValue) < Max);
 
     internal bool CanDecrement => !IsDisabled && !ReadOnly && (Min is null || (_value.Value ?? double.MaxValue) > Min);
-
-    internal void SetInputId(string id) => InputId = id;
-
-    internal void Refresh() => StateHasChanged();
 
     internal Task Dispatch(Func<Task> work) => InvokeAsync(work);
 
@@ -176,25 +178,68 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
         return Max is { } max && value > max ? max : value;
     }
 
-    private double RoundToStep(double value, double step)
+    /// <summary>The value the format shows, when it says how many digits to keep.</summary>
+    private double RoundToFormat(double value)
     {
-        var decimals = Math.Max(Decimals(step), Decimals(Step));
-        var baseline = Min ?? 0;
-        var snapped = SnapOnStep ? baseline + Math.Round((value - baseline) / step) * step : value;
-        return Math.Round(snapped, Math.Min(15, decimals));
+        if (!RoundsToFormat)
+        {
+            return value;
+        }
+        var text = FormatValue(value);
+        return Parse(text) is { } rounded && FormatValue(rounded) == text ? rounded : value;
     }
 
-    private static int Decimals(double value)
+    /// <summary>
+    /// Moves by a signed step in decimal, so 0.1 + 0.2 is 0.3. With <see cref="SnapOnStep"/> it lands on a multiple
+    /// of the step: the next one in the step's direction, or the nearest for the small step.
+    /// </summary>
+    private double Move(double value, double step, double count, bool nearest)
     {
-        var text = value.ToString("R", CultureInfo.InvariantCulture);
-        var dot = text.IndexOf('.');
-        return dot < 0 ? 0 : text.Length - dot - 1;
+        if (step == 0)
+        {
+            return value;
+        }
+        var largest = Math.Max(Math.Max(Math.Abs(value), Math.Abs(step * count)), Math.Abs(Min ?? 0));
+        if (largest < 1e15 && largest / Math.Abs(step) < 1e15 && ToDecimal(step) is var size && size != 0)
+        {
+            var origin = SnapOnStep ? WithoutNoise(Min ?? 0, size) : 0;
+            var target = WithoutNoise(value, size, SnapOnStep && !nearest ? Math.Max(size.Scale, origin.Scale) : null) + size * ToDecimal(count);
+            if (SnapOnStep)
+            {
+                var half = nearest ? 0.5m : 0;
+                target = origin + Math.Floor((target - origin) / size + half) * size;
+            }
+            return double.Parse(target.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        }
+        var moved = value + step * count;
+        if (!SnapOnStep)
+        {
+            return moved;
+        }
+        var from = Min ?? 0;
+        return from + Math.Floor((moved - from) / step + (nearest ? 0.5 : 1e-10)) * step;
+    }
+
+    private static decimal ToDecimal(double value, string format = "R") =>
+        decimal.Parse(value.ToString(format, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    /// <summary>Reads 0.7000000000000001 as 0.7: a shorter number that differs by no more than floating-point noise.</summary>
+    private static decimal WithoutNoise(double value, decimal step, int? places = null)
+    {
+        var exact = ToDecimal(value);
+        var tolerance = Math.Min(Math.Abs(step), 1) * 1e-10m;
+        // Subtracting can lose several digits, so the number is also compared with one on the grid the step lands on.
+        // Not a cast to decimal: .NET 10 rounds that to 15 digits, .NET 11 makes 0.3 into 0.29999999999999998.
+        var shorter = places is { } digits ? Math.Round(exact, digits, MidpointRounding.AwayFromZero) : ToDecimal(value, "G15");
+        if (places is null)
+        {
+            tolerance = Math.Min(tolerance, Math.Abs(exact) * 2.220446049250313e-16m);
+        }
+        return Math.Abs(shorter - exact) <= tolerance ? shorter : exact;
     }
 
     /// <summary>What the input's value attribute renders: changes only for programmatic changes, never from typing.</summary>
     internal string? DisplayText => _display.Rendered;
-
-    protected override void OnInitialized() => _display.Show(FormatValue(_value.Value));
 
     protected override void OnParametersSet()
     {
@@ -206,7 +251,7 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("number-field"));
         if (Field is { IsItem: false })
         {
-            Field.RegisterControl(new FieldControlRegistration(InputId, HiddenInputId, () => _value.Value, InputId));
+            Field.RegisterControl(new FieldControlRegistration(InputId, HiddenInputId, () => _value.Value, InputId, IsDisabled));
         }
     }
 
@@ -221,20 +266,12 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
             ["allowedChars"] = AllowedChars(),
             ["scrubDirection"] = ScrubDirection,
             ["pixelSensitivity"] = PixelSensitivity,
+            ["hasMin"] = Min is not null,
+            ["hasMax"] = Max is not null,
         };
-        var key = string.Join(',', options.Values);
-        if (_js is null)
-        {
-            _js = new JsController(JsRuntime, "number-field.js", "createNumberField");
-            _interop = DotNetObjectReference.Create(new NumberFieldInterop(this));
-            _optionsKey = key;
-            await _js.EnsureAsync(_interop, _id, options);
-        }
-        else if (key != _optionsKey)
-        {
-            _optionsKey = key;
-            await _js.InvokeVoidAsync("update", options);
-        }
+        _js ??= new JsController(JsRuntime, "number-field.js", "createNumberField");
+        _interop ??= DotNetObjectReference.Create(new NumberFieldInterop(this));
+        await _js.SyncAsync(options, _interop, _id);
     }
 
     internal string ScrubDirection { get; set; } = "horizontal";
@@ -243,25 +280,23 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
 
     private async Task<bool> SetValueAsync(double? value, ValueChangeReason reason, bool commit)
     {
-        if (value is { } v && (!AllowOutOfRange || reason != ValueChangeReason.InputChange))
+        if (value is { } v)
         {
-            value = Clamp(v);
+            value = AllowOutOfRange && reason is ValueChangeReason.InputChange or ValueChangeReason.InputBlur
+                ? RoundToFormat(v)
+                : Clamp(RoundToFormat(Clamp(v)));
         }
         // Exact comparison on purpose: any difference is a change the parent should hear about.
         var changed = !Nullable.Equals(value, _value.Value);
         if (changed)
         {
-            var args = new ValueChangeEventArgs<double?>(value, reason);
-            await OnValueChange.InvokeAsync(args);
-            if (args.Canceled)
+            if (!await _value.ChangeAsync(value, reason, OnValueChange, ValueChanged))
             {
                 _text = null;
                 _display.Show(FormatValue(_value.Value));
                 StateHasChanged();
                 return false;
             }
-            _value.Value = value;
-            await ValueChanged.InvokeAsync(value);
             if (Field is not null)
             {
                 await Field.ValueChangedAsync(value);
@@ -277,7 +312,7 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
         return changed;
     }
 
-    internal Task StepAsync(int direction, string amount, string? typed)
+    internal Task StepAsync(int direction, string amount, double count)
     {
         if (IsDisabled || ReadOnly)
         {
@@ -289,19 +324,11 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
             "small" => SmallStep,
             _ => Step,
         };
-        // Start from what's typed if it parses, else the current value, else the minimum or zero.
-        var parsed = typed is null ? null : Parse(typed);
-        double current;
-        if (parsed is { } p && !double.IsNaN(p))
-        {
-            current = p;
-        }
-        else
-        {
-            var start = direction > 0 ? Min ?? 0 : Max ?? 0;
-            current = _value.Value ?? start - direction * step;
-        }
-        return SetValueAsync(RoundToStep(current + direction * step, step), direction > 0 ? ValueChangeReason.IncrementPress : ValueChangeReason.DecrementPress, commit: true);
+        // Start from what's being typed if it parses, else the current value, else the minimum or zero.
+        var current = _text is not null && Parse(_text) is { } typed && !double.IsNaN(typed) ? typed : _value.Value;
+        var start = (direction > 0 ? Min : Max) ?? 0;
+        var next = current is { } from ? Move(from, direction * step, count, nearest: amount == "small") : start;
+        return SetValueAsync(next, direction > 0 ? ValueChangeReason.IncrementPress : ValueChangeReason.DecrementPress, commit: true);
     }
 
     internal Task EdgeAsync(string edge)
@@ -320,17 +347,26 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
             return;
         }
         await SetValueAsync(parsed, ValueChangeReason.InputChange, commit: false);
-        _text = text;
     }
 
-    internal async Task CommitAsync(string? text = null)
+    internal async Task CommitAsync()
     {
-        var parsed = Parse(text ?? InputText);
-        if (parsed is double.NaN)
+        if (ReadOnly)
         {
-            parsed = _value.Value;
+            return;
         }
-        await SetValueAsync(parsed, ValueChangeReason.InputBlur, commit: true);
+        // Text nobody edited is only how the value is displayed, so the value isn't read back from it.
+        var next = _text is null ? _value.Value : Parse(_text);
+        if (next is double.NaN)
+        {
+            _text = null;
+            _display.Show(FormatValue(_value.Value));
+            StateHasChanged();
+        }
+        else if (_text is not null || (next is { } value && RoundToFormat(value).CompareTo(value) != 0))
+        {
+            await SetValueAsync(next, ValueChangeReason.InputBlur, commit: true);
+        }
     }
 
     internal Task SetScrubbingAsync(bool scrubbing)
@@ -356,7 +392,7 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
         builder.AddAttribute(29, "disabled", IsDisabled);
         builder.AddAttribute(30, "tabindex", "-1");
         builder.AddAttribute(31, "aria-hidden", "true");
-        builder.AddAttribute(32, "style", VisuallyHidden);
+        builder.AddAttribute(32, "style", Js.VisuallyHidden);
         builder.CloseElement();
     }
 
@@ -383,13 +419,13 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
 internal sealed class NumberFieldInterop(NumberFieldRoot root)
 {
     [JSInvokable]
-    public Task Step(int direction, string amount, string typed) => root.Dispatch(() => root.StepAsync(direction, amount, typed));
+    public Task Step(int direction, string amount, double count) => root.Dispatch(() => root.StepAsync(direction, amount, count));
 
     [JSInvokable]
     public Task Edge(string edge) => root.Dispatch(() => root.EdgeAsync(edge));
 
     [JSInvokable]
-    public Task Commit(string text) => root.Dispatch(() => root.CommitAsync(text));
+    public Task Commit() => root.Dispatch(root.CommitAsync);
 
     [JSInvokable]
     public Task Scrub(bool scrubbing) => root.Dispatch(() => root.SetScrubbingAsync(scrubbing));
@@ -441,7 +477,7 @@ public class NumberFieldInput : NumberFieldPart
     }
 
     protected override void OnParametersSet() =>
-        NumberField.Root.SetInputId(ElementAttributes.IdOr(AdditionalAttributes, () => NumberField.Root.Field?.ControlId ?? NumberField.Root.InputId));
+        NumberField.Root.InputId = ElementAttributes.IdOr(AdditionalAttributes, () => NumberField.Root.Field?.ControlId ?? NumberField.Root.InputId);
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
@@ -503,7 +539,7 @@ public class NumberFieldScrubArea : NumberFieldPart
     /// <summary>Which way dragging changes the value. Defaults to horizontal.</summary>
     [Parameter] public Orientation Direction { get; set; } = Orientation.Horizontal;
 
-    /// <summary>How many pixels the pointer moves per step. Defaults to 2.</summary>
+    /// <summary>How many pixels the pointer must move before the value changes. A higher number is less sensitive. Defaults to 2.</summary>
     [Parameter] public int PixelSensitivity { get; set; } = 2;
 
     protected override string Tag => "span";

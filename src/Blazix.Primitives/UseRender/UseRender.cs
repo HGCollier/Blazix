@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 
 namespace Blazix.Primitives;
@@ -25,7 +26,7 @@ public sealed class UseRender : PrimitivePart<UseRenderProps>
     {
         foreach (var (key, value) in State ?? new Dictionary<string, object?>())
         {
-            var name = "data-" + Kebab(key);
+            var name = "data-" + JsonNamingPolicy.KebabCaseLower.ConvertName(key);
             switch (value)
             {
                 case null or false:
@@ -38,20 +39,6 @@ public sealed class UseRender : PrimitivePart<UseRenderProps>
                     break;
             }
         }
-    }
-
-    private static string Kebab(string name)
-    {
-        var result = new System.Text.StringBuilder(name.Length + 4);
-        foreach (var c in name)
-        {
-            if (char.IsUpper(c) && result.Length > 0)
-            {
-                result.Append('-');
-            }
-            result.Append(char.ToLowerInvariant(c));
-        }
-        return result.ToString();
     }
 
     protected override UseRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, State);

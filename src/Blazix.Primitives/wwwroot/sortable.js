@@ -136,8 +136,7 @@ export function create(containerId, describedById, dotnet) {
     });
   };
 
-  const update = (/** @type {Drag} */ d) => {
-    const over = d.mode === 'keyboard' ? d.over : closest(d);
+  const update = (/** @type {Drag} */ d, over = d.mode === 'keyboard' ? d.over : closest(d)) => {
     if (over !== d.over) {
       d.over = over;
       announce(`Draggable item ${d.ids[d.active]} was moved over droppable area ${d.ids[over]}.`);
@@ -208,25 +207,22 @@ export function create(containerId, describedById, dotnet) {
     const overId = d.ids[d.over];
     const before = new Map(d.nodes.map((node) => [node, node.getBoundingClientRect().top]));
     const refocus = d.mode === 'keyboard' ? d.handle : null;
+    announce(drop
+      ? `Draggable item ${activeId} was dropped over droppable area ${overId}`
+      : `Dragging was cancelled. Draggable item ${activeId} was dropped.`);
     if (drop && d.over !== d.active) {
-      announce(`Draggable item ${activeId} was dropped over droppable area ${overId}`);
       // Blazor moves the rows (keyed) once .NET has the new order: settle when they move. Moving a focused
       // row loses its focus, so a keyboard drop puts it back on the handle, as dnd-kit's RestoreFocus does.
-      const reorder = new MutationObserver(() => {
+      const finish = () => {
         reorder.disconnect();
         clearTimeout(fallback);
         settle(d.nodes, before, refocus);
-      });
+      };
+      const reorder = new MutationObserver(finish);
       reorder.observe(d.container, { childList: true });
-      const fallback = setTimeout(() => {
-        reorder.disconnect();
-        settle(d.nodes, before, refocus);
-      }, 1000);
+      const fallback = setTimeout(finish, 1000);
       call(dotnet, 'DragEnd', activeId, overId);
     } else {
-      announce(drop
-        ? `Draggable item ${activeId} was dropped over droppable area ${overId}`
-        : `Dragging was cancelled. Draggable item ${activeId} was dropped.`);
       call(dotnet, 'DragEnd', activeId, null);
       settle(d.nodes, before, refocus);
     }
@@ -265,9 +261,7 @@ export function create(containerId, describedById, dotnet) {
     const activeRect = d.rects[d.active];
     const rect = d.rects[target];
     d.deltaY = (target > d.active ? rect.top + rect.height - activeRect.height : rect.top) - activeRect.top;
-    d.over = target;
-    announce(`Draggable item ${d.ids[d.active]} was moved over droppable area ${d.ids[target]}.`);
-    layout(d);
+    update(d, target);
     d.nodes[d.active].scrollIntoView({ block: 'nearest' });
   };
 
@@ -350,7 +344,8 @@ export function create(containerId, describedById, dotnet) {
       if (handle) start(handle, 'touch', t.identifier, t.clientY);
     }, { passive: true }),
     on(document, 'keydown', (/** @type {KeyboardEvent} */ event) => {
-      if (drag || (event.key !== ' ' && event.key !== 'Enter')) return;
+      // Already handled, e.g. by onDragKey: the key that dropped an item mustn't pick it up again.
+      if (drag || event.defaultPrevented || (event.key !== ' ' && event.key !== 'Enter')) return;
       const handle = handleOf(event);
       if (!handle || handle !== event.target) return;
       event.preventDefault();

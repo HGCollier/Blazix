@@ -51,7 +51,7 @@ public class FormRoot : PrimitivePart<PartRenderProps>
     /// <summary>Errors from outside, typically a server after a submit, keyed by field name.</summary>
     [Parameter] public IReadOnlyDictionary<string, IReadOnlyList<string>>? Errors { get; set; }
 
-    /// <summary>Runs with every named field's value once all fields are valid.</summary>
+    /// <summary>Runs with every named field's value once all fields are valid. Disabled fields are left out.</summary>
     [Parameter] public EventCallback<IReadOnlyDictionary<string, object?>> OnFormSubmit { get; set; }
 
     protected override string Tag => "form";
@@ -85,7 +85,7 @@ public class FormRoot : PrimitivePart<PartRenderProps>
         var valid = true;
         foreach (var field in _context.Fields.Where(field => name is null || field.Name == name).ToList())
         {
-            valid &= await field.RunValidationAsync(force: true);
+            valid &= await field.RunValidationAsync();
         }
         return valid;
     }
@@ -94,7 +94,7 @@ public class FormRoot : PrimitivePart<PartRenderProps>
     {
         SubmitCount++;
         await ValidateAsync();
-        var invalid = _context.Fields.Find(field => field.IsInvalid);
+        var invalid = _context.Fields.Find(field => field is { IsInvalid: true, IsControlDisabled: false });
         if (invalid is not null)
         {
             await JsModules.InvokeAsync<object>(JsRuntime, JsModules.Util, "focusElement", invalid.ControlElementId);
@@ -103,7 +103,7 @@ public class FormRoot : PrimitivePart<PartRenderProps>
         }
 
         var values = new Dictionary<string, object?>();
-        foreach (var field in _context.Fields.Where(field => field.Name is not null))
+        foreach (var field in _context.Fields.Where(field => field is { Name: not null, IsControlDisabled: false }))
         {
             values[field.Name!] = field.CurrentValue;
         }

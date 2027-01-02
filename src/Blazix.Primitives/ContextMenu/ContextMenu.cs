@@ -31,6 +31,7 @@ public class ContextMenuTrigger : PrimitivePart<MenuTriggerRenderProps>
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("id", _id)
         .Flag("data-popup-open", Root.IsOpen)
+        .Flag("data-pressed", Root.IsOpen)
         .Flag("data-disabled", Root.IsDisabled);
 
     protected override MenuTriggerRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>

@@ -91,7 +91,7 @@ public sealed class AttributeBuilder(IReadOnlyDictionary<string, object>? author
     private bool IsAuthored(string name) =>
         authored?.Any(pair => string.Equals(pair.Key, name, StringComparison.OrdinalIgnoreCase) && pair.Value is string { Length: > 0 }) == true;
 
-    /// <summary>Only when the author didn't pass one: e.g. a part's own id.</summary>
+    /// <summary>Whether the attribute is set, by the author or the part.</summary>
     public bool Has(string name) => _values.ContainsKey(name);
 
     public IReadOnlyDictionary<string, object> Build() => _values;
@@ -103,66 +103,61 @@ internal static class ElementAttributes
     public static string IdOr(IReadOnlyDictionary<string, object>? additional, Func<string> generate) =>
         additional is not null && additional.TryGetValue("id", out var id) && id is string { Length: > 0 } s ? s : generate();
 
-    /// <summary>
-    /// The caller's attributes overlaid with the part's own. The part's values win; a null value removes the attribute.
-    /// The author's event handlers still run, before the part's.
-    /// </summary>
-    public static IReadOnlyDictionary<string, object> Merge(
-        IReadOnlyDictionary<string, object>? additional,
-        params (string Name, object? Value)[] own)
-    {
-        var builder = new AttributeBuilder(additional);
-        foreach (var (name, value) in own)
-        {
-            builder.Set(name, value);
-        }
-        return builder.Build();
-    }
+    /// <summary>A string attribute the caller passed, or null when it's missing or empty.</summary>
+    public static string? Authored(IReadOnlyDictionary<string, object>? additional, string name) =>
+        additional is not null && additional.TryGetValue(name, out var value) && value is string { Length: > 0 } text ? text : null;
 }
 
 /// <summary>Runs an author's handler and a part's handler for the same event, author first.</summary>
 internal static class EventHandlers
 {
-    public static bool TryChain(object authored, object own, out object chained)
+    public static bool TryChain(object? authored, object own, out object chained)
     {
         chained = own;
-        if (!IsHandler(authored))
+        if (authored is null || !IsHandler(authored) || !IsHandler(own))
         {
             return false;
         }
 
-        chained = own switch
+        // Blazor's event args, listed so that it's safe to trim and AOT compile; derived types come before their base.
+        object? both = ChainAs<DragEventArgs>(authored, own)
+            ?? ChainAs<WheelEventArgs>(authored, own)
+            ?? ChainAs<PointerEventArgs>(authored, own)
+            ?? ChainAs<MouseEventArgs>(authored, own)
+            ?? ChainAs<KeyboardEventArgs>(authored, own)
+            ?? ChainAs<FocusEventArgs>(authored, own)
+            ?? ChainAs<ClipboardEventArgs>(authored, own)
+            ?? ChainAs<TouchEventArgs>(authored, own)
+            ?? ChainAs<ProgressEventArgs>(authored, own)
+            ?? ChainAs<Microsoft.AspNetCore.Components.Web.ErrorEventArgs>(authored, own)
+            ?? ChainAs<ChangeEventArgs>(authored, own)
+            ?? ChainAs<EventArgs>(authored, own);
+        if (both is null && TakesNoArgs(authored) && TakesNoArgs(own))
         {
-            EventCallback<MouseEventArgs> typed => Chain(authored, typed),
-            EventCallback<KeyboardEventArgs> typed => Chain(authored, typed),
-            EventCallback<FocusEventArgs> typed => Chain(authored, typed),
-            EventCallback<PointerEventArgs> typed => Chain(authored, typed),
-            EventCallback<ChangeEventArgs> typed => Chain(authored, typed),
-            EventCallback<EventArgs> typed => Chain(authored, typed),
-            EventCallback untyped => Chain(authored, untyped),
-            _ => own,
-        };
-        return !ReferenceEquals(chained, own);
+            both = Chain<EventArgs>(authored, own);
+        }
+        chained = both ?? own;
+        return both is not null;
     }
 
     private static bool IsHandler(object value) =>
         value is Delegate || (value.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(EventCallback<>)) || value is EventCallback;
 
-    private static EventCallback<T> Chain<T>(object authored, EventCallback<T> own) =>
+    private static bool TakesNoArgs(object handler) => handler is EventCallback or Action or Func<Task>;
+
+    private static object? ChainAs<T>(object authored, object own) => Takes<T>(authored) || Takes<T>(own) ? Chain<T>(authored, own) : null;
+
+    private static bool Takes<T>(object handler) => handler is EventCallback<T>
+        || (handler.GetType() is var type && (type == typeof(Action<T>) || type == typeof(Func<T, Task>)));
+
+    private static EventCallback<T> Chain<T>(object authored, object own) =>
         EventCallback.Factory.Create<T>(new object(), async args =>
         {
-            await InvokeAuthoredAsync(authored, args);
-            await own.InvokeAsync(args);
+            await InvokeAsync(authored, args);
+            await InvokeAsync(own, args);
         });
 
-    private static EventCallback Chain(object authored, EventCallback own) =>
-        EventCallback.Factory.Create(new object(), async args =>
-        {
-            await InvokeAuthoredAsync(authored, args);
-            await own.InvokeAsync(args);
-        });
-
-    private static Task InvokeAuthoredAsync<T>(object authored, T args) => authored switch
+    private static Task InvokeAsync<T>(object handler, T args) => handler switch
     {
         EventCallback<T> callback => callback.InvokeAsync(args),
         EventCallback callback => callback.InvokeAsync(args),
@@ -171,13 +166,13 @@ internal static class EventHandlers
         Func<Task> func => func(),
         Action action => Invoke(action),
         Delegate other => other.DynamicInvoke(args) as Task ?? Task.CompletedTask,
-        _ => InvokeUntypedCallbackAsync(authored, args),
+        _ => InvokeUntypedCallbackAsync(handler, args),
     };
 
     // An EventCallback of one of the event's base types (e.g. the author typed MouseEventArgs where the part uses
     // PointerEventArgs). Matched by type rather than by reflection, so it's safe to trim and AOT compile; every
     // part's event args derive from MouseEventArgs, EventArgs or object.
-    private static Task InvokeUntypedCallbackAsync<T>(object authored, T args) => (authored, args) switch
+    private static Task InvokeUntypedCallbackAsync<T>(object handler, T args) => (handler, args) switch
     {
         (EventCallback<MouseEventArgs> callback, MouseEventArgs e) => callback.InvokeAsync(e),
         (EventCallback<EventArgs> callback, EventArgs e) => callback.InvokeAsync(e),

@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace Blazix.Primitives;
 
@@ -25,7 +24,6 @@ public class RadioRoot : CheckableRoot<RadioRenderProps>
 {
     private readonly RadioContext _context;
     private RovingItem? _item;
-    private EventCallback<FocusEventArgs> _onRovingFocus;
 
     public RadioRoot() => _context = new RadioContext(this);
 
@@ -33,8 +31,6 @@ public class RadioRoot : CheckableRoot<RadioRenderProps>
 
     /// <summary>Identifies the radio in its group's value.</summary>
     [Parameter, EditorRequired] public string Value { get; set; } = "";
-
-    internal string RadioValue => Value;
 
     internal bool CurrentChecked => IsChecked;
 
@@ -66,16 +62,6 @@ public class RadioRoot : CheckableRoot<RadioRenderProps>
 
     internal bool CurrentDisabled => IsDisabled;
 
-    protected override void OnInitialized()
-    {
-        base.OnInitialized();
-        _onRovingFocus = EventCallback.Factory.Create<FocusEventArgs>(this, async () =>
-        {
-            Group.Roving.Focused(_item!);
-            await Group.FocusAsync();
-        });
-    }
-
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
@@ -86,9 +72,12 @@ public class RadioRoot : CheckableRoot<RadioRenderProps>
     }
 
     protected override void AddTabStop(AttributeBuilder attributes) =>
-        Group.Roving.AddItemAttributes(attributes, _item!, _onRovingFocus);
+        Group.Roving.AddItemAttributes(attributes, _item!, _onFocus);
 
     protected override Task ToggleAsync(bool? checkedByInput) => Group.SelectAsync(Value);
+
+    // Checking this radio unchecked the group's selected one.
+    private protected override Task RestoreInputAsync() => Group.SelectedRadio?.SetInputCheckedAsync(true) ?? SetInputCheckedAsync(false);
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
@@ -105,14 +94,11 @@ public class RadioRoot : CheckableRoot<RadioRenderProps>
     }
 
     protected override RadioRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, IsChecked, IsDisabled, ReadOnly, Required);
+        new(attributes, IsChecked, IsDisabled, IsReadOnly, IsRequired);
 
     protected override void Dispose(bool disposing)
     {
-        if (_item is not null)
-        {
-            Group.Roving.Unregister(_item);
-        }
+        Group.Roving.Unregister(_item);
         Group.Unregister(this);
         base.Dispose(disposing);
     }
@@ -135,7 +121,9 @@ public class RadioIndicator : PrimitivePart<RadioRenderProps>
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .FieldState(Field, Radio.Root.CurrentDisabled)
         .Flag("data-checked", Radio.Checked)
-        .Flag("data-unchecked", !Radio.Checked);
+        .Flag("data-unchecked", !Radio.Checked)
+        .Flag("data-readonly", Radio.Root.CurrentReadOnly)
+        .Flag("data-required", Radio.Root.CurrentRequired);
 
     protected override RadioRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Radio.Checked, Radio.Root.CurrentDisabled, Radio.Root.CurrentReadOnly, Radio.Root.CurrentRequired);

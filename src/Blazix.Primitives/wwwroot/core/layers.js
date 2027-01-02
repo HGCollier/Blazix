@@ -7,7 +7,10 @@
 // closes on Escape without closing the dialog, and pressing inside a child popup never dismisses
 // its parent, wherever the child renders.
 
-import { contains, isComposing, on } from './dom.js';
+import { contains, isComposing, isRTL, on } from './dom.js';
+
+/** A top layer host that takes no space: a dialog's, and the toast viewport's. */
+export const HOST_STYLE = 'position:fixed;inset:0 auto auto 0;width:0;height:0;margin:0;padding:0;border:0;background:transparent;overflow:visible;color:inherit;';
 
 /**
  * @typedef {object} Layer
@@ -22,13 +25,11 @@ import { contains, isComposing, on } from './dom.js';
  * @property {(event: KeyboardEvent) => void} [onEscape]
  * @property {(event: Event) => void} [onOutsidePress]
  * @property {(event: FocusEvent) => void} [onBlur]
- * @property {number} [order]
  */
 
-const realm = /** @type {{ stack: Layer[], pushed: number, persistent: Set<Element>, stop: (() => void) | null }} */ (
+const realm = /** @type {{ stack: Layer[], persistent: Set<Element>, stop: (() => void) | null }} */ (
   /** @type {any} */ (globalThis)[Symbol.for('blazix.primitives.layers')] ??= {
     stack: [],
-    pushed: 0,
     persistent: new Set(),
     stop: null,
   });
@@ -36,7 +37,7 @@ const realm = /** @type {{ stack: Layer[], pushed: number, persistent: Set<Eleme
 const active = () => realm.stack.filter((layer) => layer.active());
 
 /** Whether `target` is inside `layer` or any open layer nested under it. */
-function insideTree(/** @type {Layer} */ layer, /** @type {Node} */ target) {
+export function insideTree(/** @type {Layer} */ layer, /** @type {Node} */ target) {
   if (layer.contains(target)) return true;
   return active().some((other) => other.parent === layer && insideTree(other, target));
 }
@@ -64,7 +65,8 @@ function pressedScrollbar(/** @type {PointerEvent} */ event, /** @type {Node} */
   const el = /** @type {HTMLElement} */ (target);
   const scrollsX = el.scrollWidth > el.clientWidth;
   const scrollsY = el.scrollHeight > el.clientHeight;
-  return (scrollsY && x >= el.clientLeft + el.clientWidth && x < rect.width)
+  // Right-to-left, it's on the left.
+  return (scrollsY && (isRTL(el) ? x < el.clientLeft : x >= el.clientLeft + el.clientWidth && x < rect.width))
     || (scrollsX && y >= el.clientTop + el.clientHeight && y < rect.height);
 }
 
@@ -131,7 +133,8 @@ function listen() {
     if (consume) {
       // Prevents the mousedown that would move focus, and the click.
       event.preventDefault();
-      swallowClick = true;
+      // Only the main button's press is followed by a click.
+      swallowClick = event.button === 0;
     }
     for (const layer of dismissed) layer.onOutsidePress?.(event);
   }, { capture: true });
@@ -201,8 +204,6 @@ function listen() {
  * @param {Layer} layer
  */
 export function pushLayer(layer) {
-  realm.pushed += 1;
-  layer.order = realm.pushed;
   realm.stack.push(layer);
   realm.stop ??= listen();
   let popped = false;
@@ -222,21 +223,6 @@ export function pushLayer(layer) {
 export function findLayer(/** @type {Node | null | undefined} */ target) {
   if (!target) return undefined;
   return active().reverse().find((layer) => layer.contains(target));
-}
-
-/** Whether `layer` or one nested under it contains `target`. */
-export function layerContains(/** @type {Layer} */ layer, /** @type {Node} */ target) {
-  return insideTree(layer, target);
-}
-
-/** Whether a layer opened after `order` is still open (e.g. a dialog opened from a menu item). */
-export function openedSince(/** @type {number} */ order) {
-  return active().some((layer) => (layer.order ?? 0) > order);
-}
-
-/** The open layers, oldest first. */
-export function activeLayers() {
-  return active();
 }
 
 /**

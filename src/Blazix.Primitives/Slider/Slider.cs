@@ -63,7 +63,6 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
     private DotNetObjectReference<SliderInterop>? _interop;
     private JsController? _js;
     private string? _controlId;
-    private string _optionsKey = "";
 
     public SliderRoot() => _context = new SliderContext(this);
 
@@ -134,10 +133,7 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
     internal void SetControl(string id) => _controlId = id;
 
     /// <summary>An attribute the author put on the root, such as its aria-label, which also names the thumbs.</summary>
-    internal string? Authored(string name) =>
-        AdditionalAttributes is not null && AdditionalAttributes.TryGetValue(name, out var value) && value is string { Length: > 0 } text
-            ? text
-            : null;
+    internal string? Authored(string name) => ElementAttributes.Authored(AdditionalAttributes, name);
 
     internal void Refresh() => StateHasChanged();
 
@@ -197,7 +193,7 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
         {
             Field.RegisterControl(new FieldControlRegistration(
                 _context.Thumbs.FirstOrDefault()?.InputId ?? "", _context.Thumbs.FirstOrDefault()?.InputId,
-                () => IsRange ? _values.Value : _values.Value[0]));
+                () => IsRange ? _values.Value : _values.Value[0], Disabled: IsDisabled));
         }
     }
 
@@ -222,31 +218,14 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
             // Not the list of doubles itself, which JS interop can't convert under Native AOT.
             ["values"] = _values.Value.Cast<object>().ToArray(),
         };
-        var key = string.Join(',', options.Values.Select(v => v is object[] list ? string.Join(';', list) : v?.ToString()));
-        if (_js is null)
-        {
-            _js = new JsController(JsRuntime, "slider.js", "createSlider");
-            _interop = DotNetObjectReference.Create(new SliderInterop(this));
-            _optionsKey = key;
-            await _js.EnsureAsync(_interop, _controlId, options);
-        }
-        else if (key != _optionsKey)
-        {
-            _optionsKey = key;
-            await _js.InvokeVoidAsync("update", options);
-        }
+        _js ??= new JsController(JsRuntime, "slider.js", "createSlider");
+        _interop ??= DotNetObjectReference.Create(new SliderInterop(this));
+        await _js.SyncAsync(options, _interop, _controlId);
     }
 
-    internal Task DragStartAsync(int index)
+    internal Task SetActiveThumbAsync(int? index)
     {
         ActiveThumb = index;
-        StateHasChanged();
-        return Task.CompletedTask;
-    }
-
-    internal Task DragEndAsync()
-    {
-        ActiveThumb = null;
         StateHasChanged();
         return Task.CompletedTask;
     }
@@ -264,13 +243,11 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
             if (args.Canceled)
             {
                 StateHasChanged();
+                await RestoreAsync();
                 return;
             }
             _values.Value = values;
-            if (Values is not null || ValuesChanged.HasDelegate)
-            {
-                await ValuesChanged.InvokeAsync(values);
-            }
+            await ValuesChanged.InvokeAsync(values);
             if (values.Count > 0)
             {
                 await ValueChanged.InvokeAsync(values[0]);
@@ -288,15 +265,31 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
     }
 
     /// <summary>An assistive technology changed a thumb's native range input.</summary>
-    internal Task InputChangedAsync(int index, double value)
+    internal async Task InputChangedAsync(int index, double value)
     {
         var next = _values.Value.ToArray();
-        if (index < next.Length)
+        if (index < 0 || index >= next.Length)
         {
-            next[index] = Math.Clamp(value, Min, Max);
+            return;
         }
-        return ChangeAsync(next, commit: true, ValueChangeReason.InputChange);
+        // The thumb stops at its neighbours, and doesn't move when that would leave them too close.
+        var low = index > 0 ? next[index - 1] : Min;
+        var high = index < next.Length - 1 ? next[index + 1] : Max;
+        next[index] = Math.Max(low, Math.Min(high, Math.Clamp(value, Min, Max)));
+        var gap = MinStepsBetweenValues * Step;
+        if (next.Zip(next.Skip(1), (a, b) => Math.Abs(a - b) >= gap).All(apart => apart))
+        {
+            await ChangeAsync(next, commit: true, ValueChangeReason.InputChange);
+        }
+        if (_values.Value.ElementAtOrDefault(index).CompareTo(value) != 0)
+        {
+            await RestoreAsync();
+        }
     }
+
+    /// <summary>The browser moved ahead to values that weren't taken, which a render doesn't undo: it has nothing new to write.</summary>
+    private Task RestoreAsync() =>
+        _js?.InvokeVoidAsync("restore", (object)_values.Value.Cast<object>().ToArray()) ?? Task.CompletedTask;
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) => Cascade(builder, _context, BuildPart);
 
@@ -327,14 +320,14 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
 internal sealed class SliderInterop(SliderRoot root)
 {
     [JSInvokable]
-    public Task Change(JsonArray values, bool commit) =>
-        root.Dispatch(() => root.ChangeAsync([.. values.Select(value => value!.GetValue<double>())], commit, commit ? ValueChangeReason.Keyboard : ValueChangeReason.Drag));
+    public Task Change(JsonArray values, bool commit, string reason) =>
+        root.Dispatch(() => root.ChangeAsync([.. values.Select(value => value!.GetValue<double>())], commit, reason == "keyboard" ? ValueChangeReason.Keyboard : ValueChangeReason.Drag));
 
     [JSInvokable]
-    public Task DragStart(int index) => root.Dispatch(() => root.DragStartAsync(index));
+    public Task DragStart(int index) => root.Dispatch(() => root.SetActiveThumbAsync(index));
 
     [JSInvokable]
-    public Task DragEnd() => root.Dispatch(root.DragEndAsync);
+    public Task DragEnd() => root.Dispatch(() => root.SetActiveThumbAsync(null));
 }
 
 /// <summary>Base for the parts inside a slider.</summary>
@@ -385,15 +378,8 @@ public class SliderValue : SliderPart
             .Set("for", string.Join(' ', Slider.Thumbs.Select(thumb => thumb.InputId)));
     }
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-            return;
-        }
-        builder.AddContent(4, string.Join(" – ", Slider.Values.Select(Slider.Root.FormatValue)));
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) =>
+        AddContentOr(builder, string.Join(" – ", Slider.Values.Select(Slider.Root.FormatValue)));
 }
 
 /// <summary>The clickable, interactive part of the slider. Pressing it moves the closest thumb there.</summary>
@@ -434,7 +420,7 @@ public class SliderIndicator : SliderPart
         var vertical = Slider.Orientation == Orientation.Vertical;
         var range = values.Count > 1;
         var start = range ? Slider.Root.Percent(values[0]) : 0;
-        var end = Slider.Root.Percent(values[^1]);
+        var end = values.Count > 0 ? Slider.Root.Percent(values[^1]) : 0;
         var edge = vertical ? "bottom" : "inset-inline-start";
         var size = vertical ? "height" : "width";
         var cross = vertical ? "width" : "height";
@@ -486,10 +472,7 @@ public class SliderThumb : PrimitivePart<SliderThumbRenderProps>
 
     internal string InputId { get; } = Ids.Next("slider-thumb-input");
 
-    private string? Authored(string name) =>
-        AdditionalAttributes is not null && AdditionalAttributes.TryGetValue(name, out var value) && value is string { Length: > 0 } text
-            ? text
-            : null;
+    private string? Authored(string name) => ElementAttributes.Authored(AdditionalAttributes, name);
 
     private int ThumbIndex => Index ?? Slider.Thumbs.IndexOf(this);
 

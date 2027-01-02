@@ -17,7 +17,15 @@ public sealed class FieldsetContext
 
     internal string? LegendId { get; set; }
 
-    internal void RegisterLegend(string id) => _root.RegisterLegend(id);
+    internal void RegisterLegend(string id) => _root.SetLegend(id);
+
+    internal void UnregisterLegend(string id)
+    {
+        if (LegendId == id)
+        {
+            _root.SetLegend(null);
+        }
+    }
 }
 
 /// <summary>Groups a shared legend with related controls. Renders a &lt;fieldset&gt;.</summary>
@@ -35,7 +43,7 @@ public class FieldsetRoot : PrimitivePart<FieldsetRenderProps>
 
     internal bool IsDisabled => Disabled || (Parent?.Disabled ?? false);
 
-    internal void RegisterLegend(string id)
+    internal void SetLegend(string? id)
     {
         if (_context.LegendId == id)
         {
@@ -73,4 +81,10 @@ public class FieldsetLegend : PrimitivePart<FieldsetRenderProps>
         .Flag("data-disabled", Fieldset.Disabled);
 
     protected override FieldsetRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Fieldset.Disabled);
+
+    protected override void Dispose(bool disposing)
+    {
+        Fieldset.UnregisterLegend(_id);
+        base.Dispose(disposing);
+    }
 }

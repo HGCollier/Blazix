@@ -65,10 +65,7 @@ public class ToggleGroupRoot : PrimitivePart<ToggleGroupRenderProps>
 
     protected override void OnParametersSet()
     {
-        if (Value is not null)
-        {
-            _value.Sync(Value);
-        }
+        _value.Sync(Value ?? []);
         if (ParentRoving is null)
         {
             _roving ??= new RovingGroup(StateHasChanged, () => IsDisabled, remember: false);
@@ -85,26 +82,11 @@ public class ToggleGroupRoot : PrimitivePart<ToggleGroupRenderProps>
 
     internal async Task<bool> SetPressedAsync(string value, bool pressed)
     {
-        var current = _value.Value;
-        IReadOnlyList<string> next;
-        if (!pressed)
-        {
-            next = [.. current.Where(v => v != value)];
-        }
-        else
-        {
-            next = Multiple ? [.. current.Where(v => v != value), value] : [value];
-        }
-
-        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, ValueChangeReason.None);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        var next = ValueList.With(_value.Value, value, pressed, Multiple);
+        if (!await _value.ChangeAsync(next, ValueChangeReason.None, OnValueChange, ValueChanged))
         {
             return false;
         }
-
-        _value.Value = next;
-        await ValueChanged.InvokeAsync(next);
         StateHasChanged();
         return true;
     }

@@ -50,12 +50,6 @@ function isEmptyNavigableInput(/** @type {HTMLElement | undefined} */ answer) {
   );
 }
 
-/** @param {HTMLElement} answer */
-function choose(answer) {
-  answer.focus();
-  if (isChoice(answer)) answer.click();
-}
-
 /**
  * @param {string} formId
  * @param {DotNetRef} dotnet
@@ -152,7 +146,10 @@ export function createQuestionnaire(formId, dotnet) {
     const answer = answersOf(item).find((el) => isChoice(el) && el.dataset.shortcut === key);
     if (!answer) return;
     event.preventDefault();
-    if (!event.repeat) choose(answer);
+    if (!event.repeat) {
+      answer.focus();
+      answer.click();
+    }
   }
 
   // The answers' checked state and text live in .NET, which resets them; the browser's own reset

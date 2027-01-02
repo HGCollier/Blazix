@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.JSInterop;
+using Microsoft.JSInterop.Infrastructure;
 
 namespace Blazix.Primitives;
 
@@ -14,6 +15,7 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
     private IJSObjectReference? _module;
     private IJSObjectReference? _controller;
     private bool _disposed;
+    private string? _optionsKey;
 
     public bool IsCreated => _controller is not null;
 
@@ -33,29 +35,35 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
             }
             return _controller;
         }
-        catch (Exception e) when (IsGone(e))
+        catch (Exception e) when (Js.IsGone(e))
         {
             return null;
         }
     }
 
-    public async Task InvokeVoidAsync(string method, params object?[] args)
+    /// <summary>
+    /// Creates the controller with these arguments and then the options, and after that only passes it the options
+    /// when one of them has changed.
+    /// </summary>
+    public async Task SyncAsync(Dictionary<string, object?> options, params object?[] args)
     {
-        var controller = _creation is null ? null : await _creation;
-        if (controller is null || _disposed)
+        var key = string.Join(',', options.Values.Select(value => value is IEnumerable<object> list ? string.Join(';', list) : value?.ToString()));
+        if (key == _optionsKey)
         {
             return;
         }
-
-        try
+        _optionsKey = key;
+        if (_creation is null)
         {
-            await controller.InvokeVoidAsync(method, args);
+            await EnsureAsync([.. args, options]);
         }
-        catch (Exception e) when (IsGone(e))
+        else
         {
-            // The browser side is gone; nothing left to update.
+            await InvokeVoidAsync("update", options);
         }
     }
+
+    public Task InvokeVoidAsync(string method, params object?[] args) => InvokeAsync<IJSVoidResult>(method, args);
 
     public async Task<T?> InvokeAsync<[DynamicallyAccessedMembers(Js.Deserialized)] T>(string method, params object?[] args)
     {
@@ -69,14 +77,11 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
         {
             return await controller.InvokeAsync<T>(method, args);
         }
-        catch (Exception e) when (IsGone(e))
+        catch (Exception e) when (Js.IsGone(e))
         {
             return default;
         }
     }
-
-    private static bool IsGone(Exception e) =>
-        e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException;
 
     private async Task DisposeRefsAsync()
     {
@@ -92,7 +97,7 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
                 await _module.DisposeAsync();
             }
         }
-        catch (Exception e) when (IsGone(e) || e is JSException)
+        catch (Exception e) when (Js.IsGone(e) || e is JSException)
         {
             // Already gone.
         }
@@ -109,14 +114,7 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
         _disposed = true;
         if (_creation is not null)
         {
-            try
-            {
-                await _creation;
-            }
-            catch (Exception e) when (IsGone(e))
-            {
-                // Never created.
-            }
+            await _creation;
         }
         await DisposeRefsAsync();
     }

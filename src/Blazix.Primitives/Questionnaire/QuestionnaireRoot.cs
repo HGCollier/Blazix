@@ -61,16 +61,10 @@ public class QuestionnaireRoot : PrimitivePart<QuestionnaireRenderProps>, IAsync
 
     protected override string Tag => "form";
 
-    internal QuestionnaireShortcuts? ShortcutMode => Shortcuts;
-
-    internal bool NativeValidation => !NoValidate;
-
-    internal bool HasDefinitions => Items is not null;
-
     /// <summary>The names of the items in the flow: the enabled definitions, else the enabled registered items.</summary>
     private List<string> LogicalNames() => Items is not null
         ? Items.Where(item => !item.Disabled).Select(item => item.Name).ToList()
-        : _registrations.Where(item => !item.IsDisabled).Select(item => item.Name).ToList();
+        : _registrations.Where(item => !item.Disabled).Select(item => item.Name).ToList();
 
     /// <summary>The active item's name; the first item's when the current one isn't in the flow.</summary>
     internal string? ActiveName
@@ -104,7 +98,7 @@ public class QuestionnaireRoot : PrimitivePart<QuestionnaireRenderProps>, IAsync
         get
         {
             var active = ActiveName;
-            return active is null ? null : _registrations.Find(item => !item.IsDisabled && item.Name == active);
+            return active is null ? null : _registrations.Find(item => !item.Disabled && item.Name == active);
         }
     }
 
@@ -130,9 +124,9 @@ public class QuestionnaireRoot : PrimitivePart<QuestionnaireRenderProps>, IAsync
         ? Items.Where(item => !item.Disabled)
             .Select(item => _registrations.Find(registration => registration.Name == item.Name))
             .OfType<QuestionnaireItem>()
-            .Where(item => !item.IsDisabled)
+            .Where(item => !item.Disabled)
             .ToList()
-        : _registrations.Where(item => !item.IsDisabled).ToList();
+        : _registrations.Where(item => !item.Disabled).ToList();
 
     internal Task InvokeOnRendererAsync(Func<Task> work) => InvokeAsync(work);
 
@@ -296,7 +290,6 @@ public class QuestionnaireRoot : PrimitivePart<QuestionnaireRenderProps>, IAsync
             {
                 await SetItemAsync(invalid.Name, focusInvalid: true);
             }
-            Changed();
             return;
         }
 
@@ -318,12 +311,11 @@ public class QuestionnaireRoot : PrimitivePart<QuestionnaireRenderProps>, IAsync
 
         var name = Items is not null
             ? InitialName()
-            : _registrations.Find(item => !item.IsDisabled && item.Name == DefaultItem)?.Name ?? _registrations.Find(item => !item.IsDisabled)?.Name;
+            : _registrations.Find(item => !item.Disabled && item.Name == DefaultItem)?.Name ?? _registrations.Find(item => !item.Disabled)?.Name;
         if (name is not null)
         {
             await SetItemAsync(name);
         }
-        Changed();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -364,20 +356,16 @@ public class QuestionnaireRoot : PrimitivePart<QuestionnaireRenderProps>, IAsync
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) => Cascade(builder, this, BuildPart);
 
-    protected override void BuildAttributes(AttributeBuilder attributes)
-    {
-        var total = Total;
-        attributes
-            .Set("id", _id)
-            .Set("novalidate", NoValidate)
-            .Set("onsubmit", _onSubmit)
-            .Set("onreset", _onReset)
-            .Set("data-shortcuts", QuestionnaireKeys.Name(Shortcuts))
-            .Set("data-current", total > 0 ? Current.ToString(System.Globalization.CultureInfo.InvariantCulture) : "0")
-            .Set("data-total", total.ToString(System.Globalization.CultureInfo.InvariantCulture))
-            .Flag("data-first", First)
-            .Flag("data-last", Last);
-    }
+    protected override void BuildAttributes(AttributeBuilder attributes) => attributes
+        .Set("id", _id)
+        .Set("novalidate", NoValidate)
+        .Set("onsubmit", _onSubmit)
+        .Set("onreset", _onReset)
+        .Set("data-shortcuts", QuestionnaireKeys.Name(Shortcuts))
+        .Set("data-current", Current.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        .Set("data-total", Total.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        .Flag("data-first", First)
+        .Flag("data-last", Last);
 
     protected override QuestionnaireRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Current, Total, First, Last);

@@ -3,43 +3,23 @@ using Microsoft.AspNetCore.Components.Rendering;
 
 namespace Blazix.Primitives;
 
-/// <summary>Placement and positioner attributes a Positioner part hands to the popup inside it.</summary>
-public sealed class PositionerSettings
-{
-    internal PositionerSettings(PopupRootBase root) => Root = root;
-
-    internal PopupRootBase Root { get; }
-
-    public Side? Side { get; internal set; }
-
-    public Align? Align { get; internal set; }
-
-    public int? SideOffset { get; internal set; }
-
-    public int? AlignOffset { get; internal set; }
-
-    public int? CollisionPadding { get; internal set; }
-
-    public int? ArrowPadding { get; internal set; }
-
-    public bool? Sticky { get; internal set; }
-
-    public string? Anchor { get; internal set; }
-
-    public IReadOnlyDictionary<string, object>? Attributes { get; internal set; }
-}
-
 /// <summary>
 /// Positions the popup against its anchor. Put the popup inside
 /// it: its placement parameters and attributes (a z-index class, a data-testid...) apply to the
 /// popup's positioner, the element in the top layer that's moved around. The popup's own placement
 /// parameters, when set, win. It renders no element of its own: the popup renders the positioner.
 /// </summary>
-public abstract class PopupPositionerPart<TRoot> : ComponentBase where TRoot : PopupRootBase
+public abstract class PopupPositionerPart<TRoot> : PopupPositionerPart where TRoot : PopupRootBase
 {
-    private PositionerSettings? _settings;
-
     [CascadingParameter] protected TRoot Root { get; set; } = null!;
+
+    internal override PopupRootBase PopupRoot => Root;
+}
+
+/// <summary>What every Positioner part shares, whichever popup it's for: it cascades itself to the popup inside it.</summary>
+public abstract class PopupPositionerPart : ComponentBase
+{
+    internal abstract PopupRootBase PopupRoot { get; }
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
@@ -70,27 +50,8 @@ public abstract class PopupPositionerPart<TRoot> : ComponentBase where TRoot : P
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
-    protected override void OnParametersSet()
-    {
-        _settings ??= new PositionerSettings(Root);
-        _settings.Side = Side;
-        _settings.Align = Align;
-        _settings.SideOffset = SideOffset;
-        _settings.AlignOffset = AlignOffset;
-        _settings.CollisionPadding = CollisionPadding;
-        _settings.ArrowPadding = ArrowPadding;
-        _settings.Sticky = Sticky;
-        _settings.Anchor = Anchor;
-        _settings.Attributes = AdditionalAttributes;
-    }
-
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<PositionerSettings>>(0);
-        builder.AddComponentParameter(1, "Value", _settings);
-        builder.AddComponentParameter(2, "ChildContent", ChildContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, ChildContent);
 }
 
 /// <summary>What a Portal part hands to the popup and backdrop inside it.</summary>
@@ -110,13 +71,8 @@ public abstract class PopupPortalPart<TRoot> : ComponentBase where TRoot : Popup
     /// <summary>Keep the popup in the DOM while closed. Defaults to false.</summary>
     [Parameter] public bool KeepMounted { get; set; }
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<PortalSettings>>(0);
-        builder.AddComponentParameter(1, "Value", new PortalSettings(Root, KeepMounted));
-        builder.AddComponentParameter(2, "ChildContent", ChildContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, new PortalSettings(Root, KeepMounted), ChildContent);
 }
 
 /// <summary>

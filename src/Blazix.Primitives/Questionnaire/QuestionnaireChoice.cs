@@ -36,7 +36,7 @@ public class QuestionnaireChoice : PrimitivePart<QuestionnaireChoiceRenderProps>
 
     internal string AnswerId => _answerId;
 
-    internal bool IsDisabled => QuestionnaireItem.IsDisabled || Disabled;
+    internal bool IsDisabled => QuestionnaireItem.Disabled || Disabled;
 
     internal bool IsChecked => Checked is { } controlled
         ? QuestionnaireItem.Status != QuestionnaireItemStatus.Skipped && controlled
@@ -143,8 +143,6 @@ public class QuestionnaireChoiceInput : PrimitivePart<QuestionnaireChoiceRenderP
     {
         var choice = Owner;
         var isChecked = choice.IsChecked;
-        string?[] shortcuts = [choice.Shortcut, !choice.IsDisabled && isChecked ? "Enter" : null];
-        var keyShortcuts = string.Join(' ', shortcuts.OfType<string>());
         attributes
             .Set("id", choice.AnswerId)
             .Set("type", choice.Type)
@@ -154,7 +152,7 @@ public class QuestionnaireChoiceInput : PrimitivePart<QuestionnaireChoiceRenderP
             .Set("disabled", choice.IsDisabled)
             .Set("required", choice.IsRequired)
             .Set("aria-invalid", choice.IsInvalid ? "true" : null)
-            .Set("aria-keyshortcuts", keyShortcuts.Length > 0 ? keyShortcuts : null)
+            .Set("aria-keyshortcuts", QuestionnaireItem.Join([choice.Shortcut, !choice.IsDisabled && isChecked ? "Enter" : null]))
             .Set("onchange", _onChange);
         choice.AddState(attributes);
     }
@@ -192,17 +190,7 @@ public class QuestionnaireChoiceShortcut : PrimitivePart<QuestionnaireChoiceShor
         .Set("hidden", Shortcut is null)
         .Set("data-shortcut", Shortcut);
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, Shortcut);
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, Shortcut);
 
     protected override QuestionnaireChoiceShortcutRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Shortcut);
 }

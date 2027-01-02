@@ -34,12 +34,6 @@ export function nextTabbable(/** @type {Node} */ node, /** @type {Element | null
     && !!(node.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
 }
 
-/** The last tabbable element before `node`, skipping anything inside `skip`. */
-export function previousTabbable(/** @type {Node} */ node, /** @type {Element | null} */ skip) {
-  return tabbables(document.body).reverse().find((el) => !el.contains(node) && !skip?.contains(el)
-    && !!(node.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING));
-}
-
 /**
  * Handles Tab inside a popup.
  * - "trap": Tab wraps inside the popup (modal dialogs).
@@ -53,7 +47,6 @@ export function previousTabbable(/** @type {Node} */ node, /** @type {Element | 
  * @returns {'stayed' | 'left-before' | 'left-after' | null} where focus went, when this moved it
  */
 export function handleTab(event, popup, mode, trigger) {
-  if (event.key !== 'Tab' || event.defaultPrevented) return null;
   const list = tabbables(popup);
   const first = list[0];
   const last = list.at(-1);
@@ -89,11 +82,10 @@ export function handleTab(event, popup, mode, trigger) {
  * Moves focus into a popup when it opens.
  * @param {HTMLElement} popup
  * @param {string | null | undefined} target "popup" (the container), "first" (first tabbable),
- *   "none", or a CSS selector inside the popup. Defaults to an element with [autofocus], then the
+ *   or a CSS selector inside the popup. Defaults to an element with [autofocus], then the
  *   first tabbable, then the popup.
  */
 export function focusInitial(popup, target) {
-  if (target === 'none') return;
   if (target === 'popup') {
     focus(popup);
     return;

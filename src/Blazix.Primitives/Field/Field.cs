@@ -19,12 +19,9 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
     private FieldContext? _context;
     private FieldValidityData _validity = new(new FieldValidityState(), [], null);
     private bool _validated;
-    private bool _touched;
-    private bool _dirty;
-    private bool _filled;
-    private bool _focused;
     private object? _initialValue;
     private CancellationTokenSource? _debounce;
+    private int _validationRun;
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -54,17 +51,20 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
 
     internal bool IsDisabled => Disabled || (Fieldset?.Disabled ?? false);
 
-    internal bool IsTouched => _touched;
+    /// <summary>A disabled field or control takes no part in validation or submitting, like a native one.</summary>
+    internal bool IsControlDisabled => IsDisabled || _context?.Control is { Disabled: true };
 
-    internal bool IsDirty => _dirty;
+    internal bool IsTouched { get; private set; }
 
-    internal bool IsFilled => _filled;
+    internal bool IsDirty { get; private set; }
 
-    internal bool IsFocused => _focused;
+    internal bool IsFilled { get; private set; }
+
+    internal bool IsFocused { get; private set; }
 
     private IReadOnlyList<string> FormErrors => Name is not null && Form?.ErrorsFor(Name) is { Count: > 0 } errors ? errors : [];
 
-    internal bool IsInvalid => Invalid || FormErrors.Count > 0 || (_validated && !_validity.State.Valid);
+    internal bool IsInvalid => Invalid || FormErrors.Count > 0 || (!IsControlDisabled && _validated && !_validity.State.Valid);
 
     internal bool? Valid
     {
@@ -74,22 +74,12 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
             {
                 return false;
             }
-            return IsDisabled || !_validated ? null : _validity.State.Valid;
+            return IsControlDisabled || !_validated ? null : _validity.State.Valid;
         }
     }
 
-    internal FieldValidityData ValidityData
-    {
-        get
-        {
-            var formErrors = FormErrors;
-            if (formErrors.Count > 0)
-            {
-                return _validity with { Errors = formErrors };
-            }
-            return _validity;
-        }
-    }
+    internal FieldValidityData ValidityData =>
+        FormErrors is { Count: > 0 } errors ? _validity with { Errors = errors } : _validity;
 
     private ValidationMode Mode => ValidationMode ?? Form?.ValidationMode ?? Primitives.ValidationMode.OnSubmit;
 
@@ -107,24 +97,31 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
 
     internal void ControlRegistered(bool changed)
     {
-        if (!changed)
+        var value = _context!.Control!.GetValue();
+        if (changed)
         {
-            return;
+            _initialValue = Snapshot(value);
         }
-        _initialValue = Snapshot(_context!.Control!.GetValue());
-        _filled = IsFilledValue(_initialValue);
-        StateHasChanged();
+        // Controls register again with every parameter set, so this also sees a value the parent loaded later.
+        var filled = IsFilledValue(value);
+        var dirty = changed ? IsDirty : !ValuesEqual(value, _initialValue);
+        if (changed || filled != IsFilled || dirty != IsDirty)
+        {
+            IsFilled = filled;
+            IsDirty = dirty;
+            StateHasChanged();
+        }
     }
 
     internal async Task SetFocusedAsync(bool focused)
     {
-        _focused = focused;
+        IsFocused = focused;
         if (!focused)
         {
-            _touched = true;
+            IsTouched = true;
             if (Mode == Primitives.ValidationMode.OnBlur)
             {
-                await RunValidationAsync(force: true);
+                await RunValidationAsync();
                 return;
             }
         }
@@ -133,8 +130,9 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
 
     internal async Task ValueChangedAsync(object? value)
     {
-        _dirty = !ValuesEqual(value, _initialValue);
-        _filled = IsFilledValue(value);
+        IsDirty = !ValuesEqual(value, _initialValue);
+        IsFilled = IsFilledValue(value);
+        _validationRun++; // what's still being checked is the old value
         if (Name is not null)
         {
             Form?.ClearErrors(Name);
@@ -143,7 +141,7 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
         var revalidate = Mode switch
         {
             Primitives.ValidationMode.OnChange => true,
-            Primitives.ValidationMode.OnBlur => _touched,
+            Primitives.ValidationMode.OnBlur => IsTouched,
             _ => Form?.Submitted ?? _validated,
         };
         if (!revalidate)
@@ -157,7 +155,7 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
             await DebouncedValidateAsync();
             return;
         }
-        await RunValidationAsync(force: true);
+        await RunValidationAsync();
     }
 
     private async Task DebouncedValidateAsync()
@@ -177,16 +175,21 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
         {
             return;
         }
-        await RunValidationAsync(force: true);
+        await RunValidationAsync();
     }
 
     /// <summary>Validates the control: native constraints plus <see cref="Validate"/>. Returns whether it's valid.</summary>
-    internal async Task<bool> RunValidationAsync(bool force)
+    internal async Task<bool> RunValidationAsync()
     {
+        var run = ++_validationRun;
         var control = _context?.Control;
-        if (control is null || (!force && _validated))
+        if (control is null)
         {
             return !IsInvalid;
+        }
+        if (IsControlDisabled)
+        {
+            return true;
         }
 
         var value = control.GetValue();
@@ -194,18 +197,24 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
         if (message is null && ValidateAsync is not null)
         {
             message = await ValidateAsync(value);
+            if (run != _validationRun)
+            {
+                return !IsInvalid; // the value changed, or a newer run started, during the check
+            }
         }
 
-        FieldValidityState state;
-        if (control.ValidityElementId is { } id && !IsDisabled)
+        FieldValidityState? state = null;
+        if (control.ValidityElementId is { } id)
         {
             await FieldContext.SetCustomValidityAsync(JsRuntime, id, message ?? "");
-            state = await FieldContext.ReadValidityAsync(JsRuntime, id) ?? new FieldValidityState();
+            state = await FieldContext.ReadValidityAsync(JsRuntime, id);
+            if (run != _validationRun)
+            {
+                return !IsInvalid;
+            }
         }
-        else
-        {
-            state = new FieldValidityState { Valid = message is null, CustomError = message is not null, ValidationMessage = message ?? "" };
-        }
+        // Without an element the browser validates (e.g. a contenteditable), only Validate counts.
+        state ??= new FieldValidityState { Valid = message is null, CustomError = message is not null, ValidationMessage = message ?? "" };
 
         IReadOnlyList<string> errors;
         if (message is not null)
@@ -249,7 +258,7 @@ public class FieldRoot : PrimitivePart<FieldRenderProps>
     protected override void BuildAttributes(AttributeBuilder attributes) => _context!.AddStateAttributes(attributes);
 
     protected override FieldRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, IsDisabled, Valid, _touched, _dirty, _filled, _focused);
+        new(attributes, IsDisabled, Valid, IsTouched, IsDirty, IsFilled, IsFocused);
 
     protected override void Dispose(bool disposing)
     {
@@ -274,9 +283,18 @@ public abstract class FieldPart : PrimitivePart<FieldRenderProps>
 /// <summary>An accessible label for the field's control. Renders a &lt;label&gt;.</summary>
 public class FieldLabel : FieldPart
 {
+    private string _id = "";
+
     protected override string Tag => "label";
 
-    protected override void OnParametersSet() => Field?.RegisterLabel(ElementAttributes.IdOr(AdditionalAttributes, () => Field.LabelId));
+    protected override void OnParametersSet()
+    {
+        if (Field is not null)
+        {
+            _id = ElementAttributes.IdOr(AdditionalAttributes, () => Field.LabelId);
+            Field.RegisterLabel(_id);
+        }
+    }
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
@@ -285,6 +303,12 @@ public class FieldLabel : FieldPart
         {
             attributes.Set("id", Field.LabelId).Set("for", Field.ControlId);
         }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        Field?.UnregisterLabel(_id);
+        base.Dispose(disposing);
     }
 }
 
@@ -321,6 +345,7 @@ public class FieldDescription : FieldPart
 public class FieldError : FieldPart
 {
     private string _id = "";
+    private string? _shownId;
 
     /// <summary>Show only when this constraint fails, e.g. <see cref="ValidityKey.ValueMissing"/>.</summary>
     [Parameter] public ValidityKey? Match { get; set; }
@@ -328,28 +353,25 @@ public class FieldError : FieldPart
     /// <summary>Always render, even while the field is valid. Defaults to false.</summary>
     [Parameter] public bool AlwaysShow { get; set; }
 
-    protected override bool IsPresent => Shown;
-
-    private bool Shown
-    {
-        get
-        {
-            if (Field is null)
-            {
-                return AlwaysShow;
-            }
-            if (AlwaysShow)
-            {
-                return true;
-            }
-            return Match is { } key ? Field.Validity.State.Matches(key) : Field.Invalid;
-        }
-    }
+    protected override bool IsPresent =>
+        AlwaysShow || (Field is not null && (Match is { } key ? Field.Validity.State.Matches(key) : Field.Invalid));
 
     protected override void OnParametersSet() =>
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("field-error"));
 
-    protected override void OnAfterRender(bool firstRender) => Field?.SetErrorShown(Shown ? _id : null);
+    protected override void OnAfterRender(bool firstRender)
+    {
+        var shownId = IsPresent ? _id : null;
+        if (_shownId is not null && _shownId != shownId)
+        {
+            Field?.SetErrorShown(_shownId, false);
+        }
+        _shownId = shownId;
+        if (shownId is not null)
+        {
+            Field?.SetErrorShown(shownId, true);
+        }
+    }
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
@@ -357,24 +379,11 @@ public class FieldError : FieldPart
         attributes.Set("id", _id);
     }
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, Field?.Validity.Error);
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, Field?.Validity.Error);
 
     protected override void Dispose(bool disposing)
     {
-        if (Field?.ErrorId == _id)
-        {
-            Field.SetErrorShown(null);
-        }
+        Field?.SetErrorShown(_id, false);
         base.Dispose(disposing);
     }
 }
@@ -446,7 +455,7 @@ public class FieldControl : PrimitivePart<FieldRenderProps>
             _text.Show(_value.Value);
         }
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => Field?.ControlId ?? (_id is { Length: > 0 } ? _id : Ids.Next("input")));
-        Field?.RegisterControl(new FieldControlRegistration(_id, _id, () => _value.Value));
+        Field?.RegisterControl(new FieldControlRegistration(_id, _id, () => _value.Value, Disabled: IsDisabled));
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender) => _text.FlushAsync(JsRuntime, _id);
@@ -454,16 +463,12 @@ public class FieldControl : PrimitivePart<FieldRenderProps>
     private async Task HandleInputAsync(ChangeEventArgs e)
     {
         var next = e.Value?.ToString();
-        var args = new ValueChangeEventArgs<string?>(next, ValueChangeReason.InputChange);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _value.ChangeAsync(next, ValueChangeReason.InputChange, OnValueChange, ValueChanged))
         {
             _text.Show(_value.Value);
             StateHasChanged();
             return;
         }
-        _value.Value = next;
-        await ValueChanged.InvokeAsync(next);
         if (Field is not null)
         {
             await Field.ValueChangedAsync(next);

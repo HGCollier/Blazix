@@ -66,6 +66,9 @@ public class CheckboxRoot : CheckableRoot<CheckboxRenderProps>
 
     protected override bool RegistersWithField => Group is null;
 
+    // A parent checkbox only checks the others: it isn't submitted itself.
+    protected override string? EffectiveName => Parent ? null : base.EffectiveName;
+
     protected override bool IsChecked
     {
         get
@@ -107,11 +110,8 @@ public class CheckboxRoot : CheckableRoot<CheckboxRenderProps>
             return;
         }
 
-        if (Group is not null && Parent)
-        {
-            await Group.SetAllAsync(next);
-        }
-        else if (Group is not null && Value is not null && !await Group.SetCheckedAsync(Value, next))
+        if (Group is not null && (Parent || Value is not null)
+            && !await (Parent ? Group.SetAllAsync(next) : Group.SetCheckedAsync(Value!, next)))
         {
             StateHasChanged();
             return;
@@ -126,15 +126,7 @@ public class CheckboxRoot : CheckableRoot<CheckboxRenderProps>
     {
         Cascade(builder, _context, BuildPart);
         BuildHiddenInput(builder);
-        if (UncheckedValue is not null && !IsChecked && EffectiveName is not null)
-        {
-            // Submits the unchecked value in place of the checkbox, which submits nothing unchecked.
-            builder.OpenElement(40, "input");
-            builder.AddAttribute(41, "type", "hidden");
-            builder.AddAttribute(42, "name", EffectiveName);
-            builder.AddAttribute(43, "value", UncheckedValue);
-            builder.CloseElement();
-        }
+        BuildUncheckedInput(builder, UncheckedValue);
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes)

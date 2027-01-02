@@ -64,7 +64,8 @@ public class QuestionnaireChoices : PrimitivePart<QuestionnaireChoicesRenderProp
 
 /// <summary>
 /// A freeform answer (<c>Questionnaire.Input</c>): an &lt;input&gt; that answers the item once it holds
-/// more than whitespace. In a single-answer item, typing clears the choices and choosing clears the text.
+/// more than whitespace. In a single-answer item, typing clears the choices, and after choosing
+/// one the text stays in the input but isn't submitted.
 /// </summary>
 [PublicAPI]
 public class QuestionnaireInput : PrimitivePart<QuestionnaireInputRenderProps>, IQuestionnaireAnswer
@@ -100,7 +101,7 @@ public class QuestionnaireInput : PrimitivePart<QuestionnaireInputRenderProps>, 
 
     private string? Text => IsControlled ? Value : _text;
 
-    private bool IsDisabled => QuestionnaireItem.IsDisabled || Disabled;
+    private bool IsDisabled => QuestionnaireItem.Disabled || Disabled;
 
     private bool IsFilled => QuestionnaireKeys.HasValue(Text);
 
@@ -230,17 +231,7 @@ public class QuestionnaireError : PrimitivePart<QuestionnaireErrorRenderProps>
         .Set("role", IsInvalid ? "alert" : null)
         .Flag("data-invalid", IsInvalid);
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, Item?.Required == true ? "Choose an answer to continue." : "Choose an answer or skip this question.");
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, Item?.Required == true ? "Choose an answer to continue." : "Choose an answer or skip this question.");
 
     protected override QuestionnaireErrorRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, IsInvalid);
 }
@@ -279,17 +270,7 @@ public class QuestionnaireProgress : PrimitivePart<QuestionnaireRenderProps>
 
     private static string Number(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, Label);
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, Label);
 
     protected override QuestionnaireRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Current, Total, Root?.First ?? false, Root?.Last ?? false);

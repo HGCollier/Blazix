@@ -13,12 +13,9 @@ namespace Blazix.Primitives;
 [PublicAPI]
 public sealed class MediaQuery : ComponentBase, IAsyncDisposable
 {
-    private DotNetObjectReference<MediaQueryInterop>? _interop;
-    private IJSObjectReference? _watch;
+    private JsWatch<MediaQueryInterop>? _watch;
     private string? _watching;
-    private int _setup;
     private bool? _matches;
-    private bool _disposed;
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -45,32 +42,9 @@ public sealed class MediaQuery : ComponentBase, IAsyncDisposable
         {
             return;
         }
-        var query = _watching = Query;
-        var setup = ++_setup;
-        await StopAsync();
-        var module = await JsModules.EnsureAsync(JsRuntime, JsModules.Util);
-        // Removed, or given another query, while the module loaded. The first import can take a while (in Firefox
-        // especially), long enough to navigate away: the interop reference may be disposed already.
-        if (module is null || _disposed || setup != _setup)
-        {
-            return;
-        }
-        _interop ??= DotNetObjectReference.Create(new MediaQueryInterop(this));
-        try
-        {
-            var watch = await module.InvokeAsync<IJSObjectReference>("watchMediaQuery", _interop, query);
-            if (_disposed || setup != _setup)
-            {
-                // ...or while the browser started watching: nothing else will stop this watch.
-                await StopAsync(watch);
-                return;
-            }
-            _watch = watch;
-        }
-        catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
-        {
-            // The circuit went away; nothing to watch.
-        }
+        _watching = Query;
+        _watch ??= new JsWatch<MediaQueryInterop>(JsRuntime, new MediaQueryInterop(this));
+        await _watch.StartAsync("watchMediaQuery", Query);
     }
 
     internal Task ChangedAsync(bool matches) => InvokeAsync(async () =>
@@ -84,37 +58,7 @@ public sealed class MediaQuery : ComponentBase, IAsyncDisposable
         StateHasChanged();
     });
 
-    // Takes the watch first, so a new query and disposal, both stopping it at once, can't stop it twice.
-    private Task StopAsync()
-    {
-        var watch = _watch;
-        _watch = null;
-        return StopAsync(watch);
-    }
-
-    private static async Task StopAsync(IJSObjectReference? watch)
-    {
-        if (watch is null)
-        {
-            return;
-        }
-        try
-        {
-            await watch.InvokeVoidAsync("dispose");
-            await watch.DisposeAsync();
-        }
-        catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
-        {
-            // Already gone with the circuit.
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        _disposed = true;
-        await StopAsync();
-        _interop?.Dispose();
-    }
+    public ValueTask DisposeAsync() => _watch?.DisposeAsync() ?? ValueTask.CompletedTask;
 }
 
 internal sealed class MediaQueryInterop(MediaQuery owner)

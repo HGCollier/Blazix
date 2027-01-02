@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 
 namespace Blazix.Primitives;
 
@@ -120,6 +122,10 @@ public enum ValueChangeReason
 
     /// <summary>The popup closed, which puts the value back to where it starts.</summary>
     Close,
+
+    OutsidePress,
+    FocusOut,
+    ListNavigation,
 }
 
 /// <summary>Passed to <c>OnValueChange</c> callbacks before a value changes. <see cref="Cancel"/> keeps the old value.</summary>
@@ -151,9 +157,17 @@ internal static class Js
 {
     public const string Root = "./_content/Blazix.Primitives/";
 
+    /// <summary>The style of an input that's in the page for forms and validation but not to be seen.</summary>
+    public const string VisuallyHidden =
+        "clip-path:inset(50%);overflow:hidden;white-space:nowrap;border:0;padding:0;width:1px;height:1px;margin:-1px;position:absolute;pointer-events:none";
+
     /// <summary>What JSInterop needs kept on a type it deserializes a result into (its own annotation).</summary>
     public const DynamicallyAccessedMemberTypes Deserialized =
         DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties;
+
+    /// <summary>Whether a call failed because the browser side went away, which leaves nothing to do.</summary>
+    public static bool IsGone(Exception e) =>
+        e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException;
 
     public static string Side(Side side) => side switch
     {
@@ -174,8 +188,6 @@ internal static class Js
 
     public static string Orientation(Orientation orientation) =>
         orientation == Primitives.Orientation.Vertical ? "vertical" : "horizontal";
-
-    public static string Data(Orientation orientation) => Orientation(orientation);
 }
 
 /// <summary>
@@ -208,6 +220,32 @@ internal sealed class Controlled<T>(T initial, IEqualityComparer<T>? comparer = 
         Value = parameter;
         return true;
     }
+
+    /// <summary>Asks the app, which can cancel, then takes the new value and reports it. False when it was canceled.</summary>
+    public async Task<bool> ChangeAsync(T next, ValueChangeReason reason, EventCallback<ValueChangeEventArgs<T>> asking, EventCallback<T?> changed)
+    {
+        var args = new ValueChangeEventArgs<T>(next, reason);
+        await asking.InvokeAsync(args);
+        if (args.Canceled)
+        {
+            return false;
+        }
+        Value = next;
+        await changed.InvokeAsync(next);
+        return true;
+    }
+}
+
+internal static class ValueList
+{
+    /// <summary>The list with a value added at the end, or taken out. With one value at most, adding replaces the list.</summary>
+    public static IReadOnlyList<string> With(IReadOnlyList<string> current, string value, bool on, bool multiple) =>
+        (on, multiple) switch
+        {
+            (false, _) => [.. current.Where(v => v != value)],
+            (true, true) => [.. current.Where(v => v != value), value],
+            _ => [value],
+        };
 }
 
 internal sealed class SequenceComparer<T> : IEqualityComparer<IReadOnlyList<T>>

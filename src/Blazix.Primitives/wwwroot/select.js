@@ -8,7 +8,7 @@
 // alignItemWithTrigger: the popup is placed so the selected option's text sits over the trigger's
 // value text (data-side="none"), falling back to normal placement when there isn't room for that.
 
-import { byId, call, focus, isDisabled, labelOf, lastPointer, on, usingKeyboard } from './core/dom.js';
+import { byId, call, focus, isDisabled, isTypeaheadKey, labelOf, lastPointer, listTarget, on, usingKeyboard } from './core/dom.js';
 import { createPopup } from './core/popup.js';
 import { bindPress } from './core/press.js';
 import { createTypeahead } from './core/typeahead.js';
@@ -18,8 +18,10 @@ const PADDING = 5;
 // Releasing the mouse on an option chooses it once the list has been open this long, or after a drag this far over the options.
 const RELEASE_DELAY = 400;
 const RELEASE_DRAG = 8;
+// Keys typed within this many milliseconds of each other are one search.
+const TYPEAHEAD_RESET = 750;
 
-/** @typedef {{ loopFocus?: boolean, highlightItemOnHover?: boolean, alignItemWithTrigger?: boolean, triggerIds?: string[] }} SelectOptions */
+/** @typedef {{ loopFocus?: boolean, highlightItemOnHover?: boolean, typeahead?: boolean, alignItemWithTrigger?: boolean, triggerIds?: string[] }} SelectOptions */
 
 /**
  * @param {import('./core/dom.js').DotNetRef} dotnet
@@ -32,8 +34,10 @@ export function createSelect(dotnet, triggerId, initial) {
   let open = false;
   /** @type {string | null | undefined} */ let reported;
   /** @type {(() => void)[]} */ let openOffs = [];
-  /** @type {MutationObserver | null} */ let observer = null;
-  const typeahead = createTypeahead();
+  const typeahead = createTypeahead(TYPEAHEAD_RESET);
+  // The search on the closed trigger. .NET has the options, so it does the matching.
+  /** @type {ReturnType<typeof setTimeout> | undefined} */ let typing;
+  let missed = false;
   const trigger = () => byId(id);
   const popup = createPopup({ trigger, requestClose: (reason) => call(dotnet, 'RequestClose', reason) });
   const popupEl = () => popup.popup;
@@ -63,6 +67,8 @@ export function createSelect(dotnet, triggerId, initial) {
     if (!list || !el) return;
     const up = /** @type {HTMLElement | null} */ (el.querySelector('[data-blazix-select-scroll="up"]'));
     const down = /** @type {HTMLElement | null} */ (el.querySelector('[data-blazix-select-scroll="down"]'));
+    const side = el.getAttribute('data-side');
+    for (const arrow of [up, down]) if (side && arrow?.getAttribute('data-side') !== side) arrow?.setAttribute('data-side', side);
     const canUp = list.scrollTop > 1;
     const canDown = list.scrollTop + list.clientHeight < list.scrollHeight - 1;
     if (up) {
@@ -126,48 +132,26 @@ export function createSelect(dotnet, triggerId, initial) {
     if (event.defaultPrevented) return;
     const list = options_();
     const current = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
-    const last = list.length - 1;
-    const loop = options.loopFocus !== false;
-    /** @param {number} index */
-    const move = (index) => {
+    const to = listTarget(event.key, current, list.length - 1, options.loopFocus);
+    if (to !== undefined) {
+      event.preventDefault();
       typeahead.reset();
-      list[index]?.focus();
-      list[index]?.scrollIntoView?.({ block: 'nearest' });
-    };
+      list[to]?.focus();
+      list[to]?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault();
-        move(current < 0 ? 0 : current < last ? current + 1 : loop ? 0 : last);
-        return;
-      case 'ArrowUp':
-        event.preventDefault();
-        move(current < 0 ? last : current > 0 ? current - 1 : loop ? last : 0);
-        return;
-      case 'Home':
-      case 'PageUp':
-        event.preventDefault();
-        move(0);
-        return;
-      case 'End':
-      case 'PageDown':
-        event.preventDefault();
-        move(last);
-        return;
       case ' ':
-        if (typeahead.active()) {
-          event.preventDefault();
-          search(' ', list, current);
-          return;
-        }
         event.preventDefault();
-        if (current >= 0) list[current].click();
+        if (typeahead.active()) search(' ', list, current);
+        else if (current >= 0) list[current].click();
         return;
       case 'Enter':
         event.preventDefault();
         if (current >= 0) list[current].click();
         return;
       default:
-        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (isTypeaheadKey(event)) {
           event.preventDefault();
           search(event.key, list, current);
         }
@@ -179,7 +163,7 @@ export function createSelect(dotnet, triggerId, initial) {
     const index = typeahead(key, list.map(labelOf), current);
     if (index >= 0) {
       list[index].focus();
-      list[index].scrollIntoView?.({ block: 'nearest' });
+      list[index].scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -235,19 +219,28 @@ export function createSelect(dotnet, triggerId, initial) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         call(dotnet, 'RequestOpen', 'list-navigation', event.key === 'ArrowUp' ? 'last' : 'selected');
-      } else if (event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        // Closed, typing picks the matching option, like a native select.
+      } else if (options.typeahead && isTypeaheadKey(event) && (event.key !== ' ' || (typing && !missed))) {
+        // Closed, typing picks the matching option, like a native select. A space opens the list, except in a search.
         event.preventDefault();
-        call(dotnet, 'Notify', 'typeahead', event.key);
+        call(dotnet, 'Notify', typing ? 'typeahead' : 'typeahead-start', event.key);
+        endTyping();
+        typing = setTimeout(endTyping, TYPEAHEAD_RESET);
       }
     }),
+    on(document, 'focusout', (/** @type {FocusEvent} */ event) => {
+      if (event.target === trigger()) endTyping();
+    }),
   ];
+
+  function endTyping() {
+    clearTimeout(typing);
+    typing = undefined;
+    missed = false;
+  }
 
   function detach() {
     for (const off of openOffs) off();
     openOffs = [];
-    observer?.disconnect();
-    observer = null;
   }
 
   return {
@@ -256,6 +249,7 @@ export function createSelect(dotnet, triggerId, initial) {
       const wasOpen = open;
       open = true;
       detach();
+      endTyping();
       reported = undefined;
       // Touch screens get normal placement.
       const align = next.alignItemWithTrigger && lastPointer().type !== 'touch';
@@ -287,8 +281,9 @@ export function createSelect(dotnet, triggerId, initial) {
           }, 16);
         }));
         openOffs.push(() => clearInterval(scrolling));
-        observer = new MutationObserver(() => syncHighlight());
-        observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-disabled', 'aria-selected'] });
+        const observer = new MutationObserver(() => syncHighlight());
+        observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-disabled', 'aria-selected', 'data-side'] });
+        openOffs.push(() => observer.disconnect());
       }
       if (!wasOpen) {
         openedAt = performance.now();
@@ -297,10 +292,9 @@ export function createSelect(dotnet, triggerId, initial) {
         pressedOption = null;
         const list = options_();
         const target = next.focus === 'last' ? list.at(-1)
-          : next.focus === 'first' ? list[0]
-            : selected() ?? (usingKeyboard() ? list[0] : null);
+          : selected() ?? (usingKeyboard() ? list[0] : null);
         focus(target ?? popupEl());
-        target?.scrollIntoView?.({ block: 'nearest' });
+        target?.scrollIntoView({ block: 'nearest' });
         updateScrollArrows();
       }
     },
@@ -311,16 +305,18 @@ export function createSelect(dotnet, triggerId, initial) {
       typeahead.reset();
       return popup.hide(restore, popup.options?.finalFocusId ?? null);
     },
-    restoreFocus() {
-      popup.restoreFocus();
-    },
+    restoreFocus: popup.restoreFocus,
     /** @param {string} triggerIdNext @param {SelectOptions} next */
     setTrigger(triggerIdNext, next) {
       id = triggerIdNext;
       options = next;
     },
+    typeaheadMissed() {
+      missed = true;
+    },
     dispose() {
       detach();
+      endTyping();
       for (const off of triggerOffs) off();
       popup.dispose();
     },

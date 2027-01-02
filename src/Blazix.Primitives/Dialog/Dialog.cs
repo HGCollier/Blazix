@@ -14,8 +14,6 @@ public sealed record DialogPopupRenderProps(IReadOnlyDictionary<string, object> 
 /// </summary>
 public class DialogRoot : PopupRootBase
 {
-    private int _openChildren;
-
     public DialogRoot() : this("dialog")
     {
     }
@@ -43,7 +41,7 @@ public class DialogRoot : PopupRootBase
 
     internal bool IsNested => Parent is not null;
 
-    internal int NestedOpenCount => _openChildren;
+    internal int NestedOpenCount { get; private set; }
 
     internal bool HasViewport { get; set; }
 
@@ -61,6 +59,8 @@ public class DialogRoot : PopupRootBase
             ["keepTrigger"] = modal != PopupModal.True,
         };
     }
+
+    internal override string BehaviorKey => $"{EffectiveModal}|{PointerDismissible}";
 
     internal override async Task<bool> RequestOpenChangeAsync(bool open, OpenChangeReason reason)
     {
@@ -84,17 +84,12 @@ public class DialogRoot : PopupRootBase
 
     private void ChildOpenChanged(bool open)
     {
-        _openChildren = Math.Max(0, _openChildren + (open ? 1 : -1));
+        NestedOpenCount = Math.Max(0, NestedOpenCount + (open ? 1 : -1));
         StateHasChanged();
     }
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<DialogRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, BodyContent);
 
     public override ValueTask DisposeAsync()
     {
@@ -139,8 +134,8 @@ public class DialogBackdrop : PopupBackdropPart<DialogRoot>
 }
 
 /// <summary>
-/// An optional container for the dialog's popup, e.g. to center it and scroll a long dialog
-///. When present, it's what renders in the top layer.
+/// An optional container for the dialog's popup, e.g. to center it and scroll a long dialog.
+/// When present, it's what renders in the top layer.
 /// </summary>
 public class DialogViewport : PopupPartBase<DialogRoot, DialogPopupRenderProps>
 {

@@ -12,7 +12,7 @@
 // Writes on the positioner: left/top, --anchor-width, --anchor-height, --available-width,
 // --available-height, --transform-origin, --positioner-width, --positioner-height.
 // Writes data-side/data-align on the positioner, the popup and the arrow, data-uncentered on the
-// arrow, and data-anchor-hidden on the popup when the anchor has scrolled out of view.
+// arrow, and data-anchor-hidden on the element and the popup when the anchor has scrolled out of view.
 
 import { clamp } from './dom.js';
 
@@ -25,8 +25,7 @@ import { clamp } from './dom.js';
  * @typedef {{
  *   side?: Side, align?: Align, sideOffset?: number, alignOffset?: number,
  *   collisionPadding?: number, arrowPadding?: number, flip?: boolean, sticky?: boolean,
- *   fallbackAxis?: boolean, trackAnchor?: boolean,
- *   anchorId?: string | null
+ *   fallbackAxis?: boolean, anchorId?: string | null
  * }} PositionOptions
  */
 
@@ -64,8 +63,7 @@ function anchorRect(anchor) {
         const range = document.createRange();
         range.selectNodeContents(anchor);
         if (range.getClientRects().length) {
-          const r = range.getBoundingClientRect();
-          return { x: r.x, y: r.y, width: r.width, height: r.height };
+          return range.getBoundingClientRect();
         }
       }
       // A hidden anchor (display: none, e.g. a trigger only shown on small screens) measures as an
@@ -75,8 +73,7 @@ function anchorRect(anchor) {
     }
   }
   if ('getBoundingClientRect' in anchor) {
-    const r = anchor.getBoundingClientRect();
-    return { x: r.x, y: r.y, width: r.width, height: r.height };
+    return anchor.getBoundingClientRect();
   }
   return { x: anchor.x, y: anchor.y, width: 0, height: 0 };
 }
@@ -355,12 +352,13 @@ export function position(getAnchor, el, getOptions, parts = {}) {
     const side = reportedSide(result.side, resolved.side, rtl);
     writer.attribute('data-side', side);
     writer.attribute('data-align', result.align);
+    const hidden = a.y + a.height < view.y || a.y > view.y + view.height || a.x + a.width < view.x || a.x > view.x + view.width;
+    writer.attribute('data-anchor-hidden', hidden ? '' : null);
 
     if (popup) {
       const w = writerOf(popup);
       w.attribute('data-side', side);
       w.attribute('data-align', result.align);
-      const hidden = a.y + a.height < view.y || a.y > view.y + view.height || a.x + a.width < view.x || a.x > view.x + view.width;
       w.attribute('data-anchor-hidden', hidden ? '' : null);
     }
 
@@ -374,7 +372,7 @@ export function position(getAnchor, el, getOptions, parts = {}) {
       const w = writerOf(arrow);
       w.style('position', 'absolute');
       w.style(along ? 'left' : 'top', `${offset}px`);
-      arrow.style.removeProperty(along ? 'top' : 'left');
+      w.style(along ? 'top' : 'left', '');
       w.attribute('data-side', side);
       w.attribute('data-align', result.align);
       w.attribute('data-uncentered', Math.abs(offset - ideal) > 0.5 ? '' : null);

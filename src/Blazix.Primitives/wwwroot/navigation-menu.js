@@ -172,9 +172,7 @@ export function createNavigationMenu(dotnet, triggerId, initial) {
       measureFrame = 0;
       return popup.hide(restore, null);
     },
-    restoreFocus() {
-      popup.restoreFocus();
-    },
+    restoreFocus: popup.restoreFocus,
     /** The active item changed: anchor to its trigger, and measure its content. */
     /** @param {string} triggerIdNext @param {NavigationOptions} next */
     setTrigger(triggerIdNext, next) {
@@ -196,7 +194,6 @@ export function createNavigationMenu(dotnet, triggerId, initial) {
       if (!exiting.length) return true;
       return whenAnimationsFinish(exiting).done;
     },
-    measure: () => measure(true),
     dispose() {
       clearTimers();
       contentChanges.disconnect();

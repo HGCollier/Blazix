@@ -20,9 +20,6 @@ public sealed record ComboboxItemRenderProps(IReadOnlyDictionary<string, object>
 /// </summary>
 public class ComboboxRoot : PopupRootBase
 {
-    private const string VisuallyHidden =
-        "clip-path:inset(50%);overflow:hidden;white-space:nowrap;border:0;padding:0;width:1px;height:1px;margin:-1px;position:absolute;pointer-events:none";
-
     private readonly Controlled<IReadOnlyList<string>> _values = new([], SequenceComparer<string>.Instance);
     private readonly Controlled<string> _input = new("");
     private readonly HashSet<ComboboxItem> _registered = [];
@@ -67,10 +64,10 @@ public class ComboboxRoot : PopupRootBase
 
     [Parameter] public EventCallback<IReadOnlyList<string>?> ValuesChanged { get; set; }
 
-    /// <summary>Runs before the selection changes; call <c>Cancel()</c> to keep it.</summary>
+    /// <summary>Runs before the selection (an autocomplete's text) changes; call <c>Cancel()</c> to keep it.</summary>
     [Parameter] public EventCallback<ValueChangeEventArgs<IReadOnlyList<string>>> OnValueChange { get; set; }
 
-    /// <summary>The input's text. Use <c>@bind-InputValue</c> to read or set it.</summary>
+    /// <summary>The input's text. Use <c>@bind-InputValue</c> to read or set it. An autocomplete's <see cref="Value"/>, when set, wins.</summary>
     [Parameter] public string? InputValue { get; set; }
 
     [Parameter] public EventCallback<string> InputValueChanged { get; set; }
@@ -192,6 +189,11 @@ public class ComboboxRoot : PopupRootBase
     /// <summary>Autocomplete: the value is the input's text, and choosing an item fills it in.</summary>
     internal virtual bool IsAutocomplete => false;
 
+    /// <summary>An autocomplete's input is the form control itself, unless it's inside the popup, which isn't always there.</summary>
+    internal bool InputOwnsFormValue => IsAutocomplete && !InputInPopup;
+
+    internal string? FormName => Name ?? Field?.Name;
+
     /// <summary>Autocomplete's inline and none modes list every item, unfiltered.</summary>
     private protected virtual bool Filters => true;
 
@@ -225,10 +227,10 @@ public class ComboboxRoot : PopupRootBase
         ["modal"] = Modal ? true : null,
         ["tab"] = "native",
         ["closeOnFocusOut"] = false,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
         ["focus"] = _pendingFocus,
     };
+
+    internal override string BehaviorKey => Modal.ToString();
 
     /// <summary>The text shown for a value.</summary>
     public string LabelFor(string value) =>
@@ -296,11 +298,12 @@ public class ComboboxRoot : PopupRootBase
         base.OnParametersSet();
         if (IsAutocomplete)
         {
-            if (_input.Sync(Value ?? ""))
+            if (_input.Sync(Value ?? InputValue ?? ""))
             {
                 InputText.Show(_input.Value);
                 _query = _input.Value;
             }
+            RegisterWithField();
             return;
         }
 
@@ -317,11 +320,19 @@ public class ComboboxRoot : PopupRootBase
             InputText.Show(_input.Value);
             _query = _input.Value;
         }
-        if (Field is { IsItem: false })
+        RegisterWithField();
+    }
+
+    internal void RegisterWithField()
+    {
+        if (Field is not { IsItem: false })
         {
-            var control = InputInPopup && ButtonTriggerId is not null ? ButtonTriggerId : TriggerId;
-            Field.RegisterControl(new FieldControlRegistration(control, HiddenInputId, () => Multiple ? _values.Value : _values.Value.FirstOrDefault(), control));
+            return;
         }
+        var control = InputInPopup && ButtonTriggerId is not null ? ButtonTriggerId : TriggerId;
+        object? Selection() => Multiple ? _values.Value : _values.Value.FirstOrDefault();
+        Field.RegisterControl(new FieldControlRegistration(
+            control, InputOwnsFormValue ? control : HiddenInputId, IsAutocomplete ? () => _input.Value : Selection, control, IsDisabled));
     }
 
     // Programmatic text: shows in the input, and the list shows everything until the user types.
@@ -401,9 +412,8 @@ public class ComboboxRoot : PopupRootBase
             return;
         }
         var selected = _values.Value.FirstOrDefault();
-        if (_input.Value.Length == 0 && selected is not null)
+        if (_input.Value.Length == 0 && selected is not null && await SetValuesAsync([], ValueChangeReason.InputClear))
         {
-            await SetValuesAsync([], ValueChangeReason.InputClear);
             return;
         }
         var label = selected is null ? "" : LabelFor(selected);
@@ -435,16 +445,15 @@ public class ComboboxRoot : PopupRootBase
 
     internal async Task TypedAsync(string text)
     {
-        _input.Value = text;
-        _query = text;
-        await InputValueChanged.InvokeAsync(text);
-        if (IsAutocomplete)
+        if (!IsAutocomplete)
         {
-            await ValueChanged.InvokeAsync(text);
-            if (Field is not null)
-            {
-                await Field.ValueChangedAsync(text);
-            }
+            _input.Value = text;
+            _query = text;
+            await InputValueChanged.InvokeAsync(text);
+        }
+        else if (!await SetTextAsync(text, ValueChangeReason.InputChange))
+        {
+            return;
         }
         if (!IsOpen && !ReadOnly)
         {
@@ -452,6 +461,33 @@ public class ComboboxRoot : PopupRootBase
             await RequestOpenChangeAsync(true, OpenChangeReason.None);
         }
         StateHasChanged();
+    }
+
+    // An autocomplete's value is the input's text.
+    private async Task<bool> SetTextAsync(string text, ValueChangeReason reason)
+    {
+        var args = new ValueChangeEventArgs<IReadOnlyList<string>>([text], reason);
+        await OnValueChange.InvokeAsync(args);
+        if (args.Canceled)
+        {
+            InputText.Show(_input.Value);
+            StateHasChanged();
+            return false;
+        }
+        _input.Value = text;
+        _query = text;
+        if (reason != ValueChangeReason.InputChange)
+        {
+            InputText.Show(text);
+        }
+        await InputValueChanged.InvokeAsync(text);
+        await ValueChanged.InvokeAsync(text);
+        if (Field is not null)
+        {
+            await Field.ValueChangedAsync(text);
+        }
+        StateHasChanged();
+        return true;
     }
 
     internal async Task SelectAsync(string value)
@@ -462,28 +498,14 @@ public class ComboboxRoot : PopupRootBase
         }
         if (IsAutocomplete)
         {
-            var text = LabelFor(value);
-            ShowInput(text);
-            _query = text;
-            await InputValueChanged.InvokeAsync(text);
-            await ValueChanged.InvokeAsync(text);
-            if (Field is not null)
+            if (await SetTextAsync(LabelFor(value), ValueChangeReason.ItemPress))
             {
-                await Field.ValueChangedAsync(text);
+                await RequestOpenChangeAsync(false, OpenChangeReason.ItemPress);
             }
-            await RequestOpenChangeAsync(false, OpenChangeReason.ItemPress);
             return;
         }
 
-        IReadOnlyList<string> next;
-        if (Multiple)
-        {
-            next = _values.Value.Contains(value) ? [.. _values.Value.Where(v => v != value)] : [.. _values.Value, value];
-        }
-        else
-        {
-            next = [value];
-        }
+        var next = ValueList.With(_values.Value, value, !Multiple || !_values.Value.Contains(value), Multiple);
         if (!await SetValuesAsync(next, ValueChangeReason.ItemPress))
         {
             return;
@@ -511,14 +533,10 @@ public class ComboboxRoot : PopupRootBase
         {
             return true;
         }
-        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, reason);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _values.ChangeAsync(next, reason, OnValueChange, ValuesChanged))
         {
             return false;
         }
-        _values.Value = next;
-        await ValuesChanged.InvokeAsync(next);
         await ValueChanged.InvokeAsync(next.FirstOrDefault());
         if (Field is not null)
         {
@@ -530,16 +548,17 @@ public class ComboboxRoot : PopupRootBase
 
     internal async Task ClearAsync(ValueChangeReason reason = ValueChangeReason.ClearPress)
     {
-        if (!IsAutocomplete && !await SetValuesAsync([], reason))
+        if (IsAutocomplete)
+        {
+            await SetTextAsync("", reason);
+            return;
+        }
+        if (!await SetValuesAsync([], reason))
         {
             return;
         }
         ShowInput("");
         await InputValueChanged.InvokeAsync("");
-        if (IsAutocomplete)
-        {
-            await ValueChanged.InvokeAsync("");
-        }
         StateHasChanged();
     }
 
@@ -547,6 +566,9 @@ public class ComboboxRoot : PopupRootBase
 
     internal ComboboxRenderProps Props(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, IsOpen, _values.Value, _input.Value, IsDisabled, VisibleCount == 0);
+
+    /// <summary>Nothing is selected. Never true of an autocomplete, which has no selection.</summary>
+    internal bool IsPlaceholder => !IsAutocomplete && _values.Value.Count == 0;
 
     internal void AddState(AttributeBuilder attributes) => attributes
         .FieldState(Field, IsDisabled)
@@ -557,38 +579,10 @@ public class ComboboxRoot : PopupRootBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        builder.OpenComponent<CascadingValue<ComboboxRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
-        if (IsAutocomplete)
+        Cascading.Add(builder, this, BodyContent);
+        if (!InputOwnsFormValue)
         {
-            return;
-        }
-
-        // Carries the value for forms and the field's validation (required).
-        var name = Name ?? Field?.Name;
-        builder.OpenElement(10, "input");
-        builder.AddAttribute(11, "id", HiddenInputId);
-        builder.AddAttribute(12, "name", Multiple ? null : name);
-        builder.AddAttribute(13, "value", Multiple ? string.Join(',', _values.Value) : _values.Value.FirstOrDefault() ?? "");
-        builder.AddAttribute(14, "required", Required);
-        builder.AddAttribute(15, "disabled", IsDisabled);
-        builder.AddAttribute(16, "tabindex", "-1");
-        builder.AddAttribute(17, "aria-hidden", "true");
-        builder.AddAttribute(18, "style", VisuallyHidden);
-        builder.CloseElement();
-        if (Multiple && name is not null)
-        {
-            foreach (var value in _values.Value)
-            {
-                builder.OpenElement(20, "input");
-                builder.SetKey(value);
-                builder.AddAttribute(21, "type", "hidden");
-                builder.AddAttribute(22, "name", name);
-                builder.AddAttribute(23, "value", value);
-                builder.CloseElement();
-            }
+            HiddenInputs.Add(builder, HiddenInputId, FormName, IsAutocomplete ? [_input.Value] : _values.Value, Multiple, Required, IsDisabled);
         }
     }
 }
@@ -651,7 +645,7 @@ public class ComboboxInputGroup : ComboboxPart
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
         base.BuildAttributes(attributes);
-        attributes.Set("id", _id).Set("role", "group");
+        attributes.Set("id", _id).Set("role", "group").Flag("data-pressed", Root.IsOpen).Flag("data-placeholder", Root.IsPlaceholder);
     }
 }
 
@@ -713,11 +707,16 @@ public class ComboboxInput : ComboboxPart
     protected override void OnParametersSet()
     {
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => Field?.ControlId ?? (_id is { Length: > 0 } ? _id : Ids.Next("combobox-input")));
-        Root.TriggerId = _id;
+        if (Root.TriggerId != _id)
+        {
+            Root.TriggerId = _id;
+            if (Root.IsAutocomplete)
+            {
+                Root.RegisterWithField(); // the browser validates this element
+            }
+        }
         Root.HasTrigger = true;
-        Root.InputAriaLabel = AdditionalAttributes is not null && AdditionalAttributes.TryGetValue("aria-label", out var label) && label is string { Length: > 0 } text
-            ? text
-            : null;
+        Root.InputAriaLabel = ElementAttributes.Authored(AdditionalAttributes, "aria-label");
     }
 
     private string? _labelsFoundFor;
@@ -755,8 +754,9 @@ public class ComboboxInput : ComboboxPart
             .Set("id", _id)
             .Set("type", "text")
             .Set("role", "combobox")
+            .Flag("data-pressed", Root.IsOpen)
             .Set("aria-autocomplete", Root.InlinePreview ? "both" : "list")
-            .Set("aria-haspopup", "listbox")
+            .Set("aria-haspopup", Root.Grid ? "grid" : "listbox")
             .Set("aria-expanded", Root.IsOpen ? "true" : "false")
             .Set("aria-controls", Root.IsOpen ? Root.ListId : null)
             .Set("aria-readonly", Root.ReadOnly ? "true" : null)
@@ -774,6 +774,11 @@ public class ComboboxInput : ComboboxPart
             .Set("onblur", _onBlur)
             .Set("onkeydown", _onKeyDown)
             .FieldAria(Field, labelledByLabel: false);
+        if (Root.InputOwnsFormValue)
+        {
+            attributes.Default("name", Root.FormName);
+            attributes.Default("required", Root.Required ? true : null);
+        }
     }
 
     /// <summary>The label belongs to the trigger, so a search box takes its name from the same one.</summary>
@@ -837,6 +842,10 @@ public class ComboboxTrigger : ButtonPart<ComboboxRenderProps>
         await base.OnAfterRenderAsync(firstRender);
         if (Root.InputInPopup)
         {
+            if (firstRender && Root.IsAutocomplete)
+            {
+                Root.Rerender(); // only now it's known that a hidden input has to carry the text for forms
+            }
             // The input isn't there to do it until the popup opens, and the arrow keys open it.
             await Root.EnsureJsAsync();
         }
@@ -848,6 +857,8 @@ public class ComboboxTrigger : ButtonPart<ComboboxRenderProps>
         Root.AddState(attributes);
         attributes
             .Flag("data-disabled", IsDisabled)
+            .Flag("data-pressed", Root.IsOpen)
+            .Flag("data-placeholder", Root.IsPlaceholder)
             .Set("aria-expanded", Root.IsOpen ? "true" : "false")
             .Set("onclick", _onClick);
         if (Root.InputInPopup)
@@ -921,10 +932,10 @@ public class ComboboxClear : ButtonPart<ComboboxRenderProps>
     {
         AddButtonAttributes(attributes, IsDisabled);
         attributes
-            .Flag("data-disabled", IsDisabled)
             .Set("tabindex", "-1")
             .Default("aria-label", "Clear")
             .Set("data-blazix-clear", Root.TriggerId)
+            .Flag("data-popup-open", Root.IsOpen)
             .Flag("data-visible", HasValue)
             .Set("onclick", _onClick);
     }
@@ -1092,6 +1103,12 @@ public class ComboboxPopup : AnchoredPopupPart<ComboboxRoot, ComboboxRenderProps
         Root.AddOpenAttributes(attributes);
     }
 
+    protected override void AddHostAttributes(RenderTreeBuilder builder)
+    {
+        base.AddHostAttributes(builder);
+        builder.AddAttribute(11, "data-empty", Root.IsEmpty ? "" : null);
+    }
+
     protected override ComboboxRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => Root.Props(attributes);
 }
 
@@ -1243,14 +1260,6 @@ public class ComboboxStatus : ComboboxPart
     }
 }
 
-/// <summary>The items a <see cref="ComboboxGroup"/> lists, for a <see cref="ComboboxCollection"/> inside it.</summary>
-public sealed class ComboboxGroupItems
-{
-    internal ComboboxGroupItems(ComboboxGroup group) => Group = group;
-
-    internal ComboboxGroup Group { get; }
-}
-
 /// <summary>
 /// Groups related items with a label. Give it <see cref="Items"/>
 /// and a <see cref="ComboboxCollection"/> renders the ones that match what's typed; a group left
@@ -1259,13 +1268,8 @@ public sealed class ComboboxGroupItems
 public class ComboboxGroup : PrimitivePart<PartRenderProps>
 {
     private readonly MenuGroupContext _group;
-    private readonly ComboboxGroupItems _items;
 
-    public ComboboxGroup()
-    {
-        _group = new MenuGroupContext(StateHasChanged);
-        _items = new ComboboxGroupItems(this);
-    }
+    public ComboboxGroup() => _group = new MenuGroupContext(StateHasChanged);
 
     [CascadingParameter] private ComboboxRoot Root { get; set; } = null!;
 
@@ -1277,11 +1281,11 @@ public class ComboboxGroup : PrimitivePart<PartRenderProps>
     protected override bool IsPresent => Items is null || FilteredItems().Count > 0;
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) =>
-        Cascade(builder, _items, inner => Cascade(inner, _group, BuildPart, isFixed: true), isFixed: true);
+        Cascade(builder, this, inner => Cascade(inner, _group, BuildPart, isFixed: true), isFixed: true);
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("role", "group")
-        .LabelledBy(_group.HasLabel ? _group.LabelId : null);
+        .LabelledBy(_group.LabelId);
 
     protected override PartRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes);
 }
@@ -1295,14 +1299,14 @@ public class ComboboxCollection : ComponentBase
 {
     [CascadingParameter] private ComboboxRoot Root { get; set; } = null!;
 
-    [CascadingParameter] private ComboboxGroupItems? Group { get; set; }
+    [CascadingParameter] private ComboboxGroup? Group { get; set; }
 
     /// <summary>Renders each item.</summary>
     [Parameter, EditorRequired] public RenderFragment<string> ChildContent { get; set; } = null!;
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        var items = Group?.Group.Items is not null ? Group.Group.FilteredItems() : Root.FilteredItems();
+        var items = Group?.Items is not null ? Group.FilteredItems() : Root.FilteredItems();
         foreach (var item in items)
         {
             KeyedContent.Add(builder, 0, item, ChildContent(item));

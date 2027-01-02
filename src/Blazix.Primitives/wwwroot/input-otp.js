@@ -223,8 +223,6 @@ export function createInputOtp(input, container) {
   ];
 
   onSelectionChange();
-  if (document.activeElement === input) focused = true;
-  paint();
 
   return {
     /** Re-mirrors the slots after Blazor set the value (a controlled change). */

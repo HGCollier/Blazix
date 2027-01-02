@@ -11,35 +11,17 @@ public class PopoverRoot() : PopupRootBase("popover")
     /// <summary>Whether the popover traps focus and makes the page inert while open. Defaults to <see cref="PopupModal.False"/>.</summary>
     [Parameter] public PopupModal Modal { get; set; } = PopupModal.False;
 
-    internal bool OpenOnHover { get; set; }
-
-    internal int Delay { get; set; } = 300;
-
-    internal int CloseDelay { get; set; }
-
-    private protected override Dictionary<string, object?> TriggerOptions() => new()
-    {
-        ["openOnHover"] = OpenOnHover,
-        ["delay"] = Delay,
-        ["closeDelay"] = CloseDelay,
-    };
-
     internal override Dictionary<string, object?> BehaviorOptions() => new()
     {
         ["modal"] = Modal == PopupModal.True ? true : null,
         ["tab"] = Modal == PopupModal.False ? "flow" : "trap",
         ["closeOnFocusOut"] = Modal == PopupModal.False,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
     };
 
-    protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<PopoverRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
-    }
+    internal override string BehaviorKey => Modal.ToString();
+
+    protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, BodyContent);
 }
 
 /// <summary>A button that opens the popover.</summary>
@@ -56,16 +38,7 @@ public class PopoverTrigger : PopupTriggerPart<PopoverRoot>
 
     protected override string HasPopup => "dialog";
 
-    protected override void OnParametersSet()
-    {
-        base.OnParametersSet();
-        if (HasRoot)
-        {
-            Root.OpenOnHover = OpenOnHover;
-            Root.Delay = Delay;
-            Root.CloseDelay = CloseDelay;
-        }
-    }
+    private protected override TriggerHover Hover => new(OpenOnHover, Delay, CloseDelay);
 }
 
 /// <summary>

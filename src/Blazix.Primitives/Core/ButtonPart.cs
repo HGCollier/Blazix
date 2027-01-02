@@ -86,14 +86,13 @@ public abstract class ButtonPart<TRenderProps> : PrimitivePart<TRenderProps> whe
         if (firstRender && Render is not null)
         {
             var native = await JsModules.InvokeAsync<bool?>(JsRuntime, JsModules.Button, "isNativeButton", ButtonId, NativeButton, GetType().Name);
-            if (native is { } value && value != (NativeButton ?? _detected ?? true))
+            if (native is { } value)
             {
                 _detected = value;
-                StateHasChanged();
-            }
-            else if (native is { } same)
-            {
-                _detected = same;
+                if (value != (NativeButton ?? true))
+                {
+                    StateHasChanged();
+                }
             }
         }
         await base.OnAfterRenderAsync(firstRender);

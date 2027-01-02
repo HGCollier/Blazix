@@ -4,46 +4,34 @@ using Microsoft.AspNetCore.Components.Rendering;
 namespace Blazix.Primitives;
 
 /// <summary>
-/// A popup that appears when a link is hovered or focused, showing a preview for sighted users
-///. It doesn't take focus; Tab moves into it after the link.
+/// A popup that appears when a link is hovered or focused, showing a preview for sighted users.
+/// It doesn't take focus; Tab moves into it after the link.
 /// </summary>
 public class PreviewCardRoot() : PopupRootBase("preview-card")
 {
-    internal int Delay { get; set; } = 600;
-
-    internal int CloseDelay { get; set; } = 300;
-
     private protected override Dictionary<string, object?> TriggerOptions() => new()
     {
-        ["openOnHover"] = true,
         ["openOnFocus"] = true,
-        ["delay"] = Delay,
-        ["closeDelay"] = CloseDelay,
     };
 
     internal override Dictionary<string, object?> BehaviorOptions() => new()
     {
         ["tab"] = "flow",
         ["initialFocus"] = "none",
-        ["closeOnFocusOut"] = true,
         ["closeOnBlur"] = true,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
     };
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<PreviewCardRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, BodyContent);
 }
 
 /// <summary>A link that opens the preview card. Renders an &lt;a&gt;.</summary>
 public class PreviewCardTrigger : PrimitivePart<PopupTriggerRenderProps>
 {
+    private readonly TriggerConnection _connection;
     private string _id = "";
+
+    public PreviewCardTrigger() => _connection = new TriggerConnection(OnHandleChanged);
 
     [CascadingParameter] private PreviewCardRoot? CascadedRoot { get; set; }
 
@@ -53,8 +41,10 @@ public class PreviewCardTrigger : PrimitivePart<PopupTriggerRenderProps>
     /// <summary>Data the card renders with (through its root's <c>ContentTemplate</c>) when this link opens it.</summary>
     [Parameter] public object? Payload { get; set; }
 
-    private PreviewCardRoot Root => Handle?.Root as PreviewCardRoot ?? CascadedRoot
-        ?? throw new InvalidOperationException($"{nameof(PreviewCardTrigger)} must be inside a {nameof(PreviewCardRoot)}, or have a Handle that one uses.");
+    /// <summary>The root, or null while the handle has none yet (this link can render before its root).</summary>
+    private PreviewCardRoot? Root => Handle?.Root as PreviewCardRoot ?? CascadedRoot;
+
+    private bool IsActive => Root is { IsOpen: true } root && root.TriggerId == _id;
 
     /// <summary>How long the pointer rests before opening, in milliseconds. Defaults to 600.</summary>
     [Parameter] public int Delay { get; set; } = 600;
@@ -67,18 +57,29 @@ public class PreviewCardTrigger : PrimitivePart<PopupTriggerRenderProps>
     protected override void OnParametersSet()
     {
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("preview-card-trigger"));
-        Root.RegisterTrigger(_id, Payload);
-        Root.Delay = Delay;
-        Root.CloseDelay = CloseDelay;
+        _connection.Subscribe(Handle);
+        _connection.Register(Root, _id, Payload, new TriggerHover(true, Delay, CloseDelay));
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender) => await Root.EnsureJsAsync();
+    private void OnHandleChanged() => _ = InvokeAsync(() =>
+    {
+        OnParametersSet();
+        StateHasChanged();
+    });
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => Root?.EnsureJsAsync() ?? Task.CompletedTask;
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("id", _id)
-        .Flag("data-popup-open", Root.IsOpen && Root.TriggerId == _id);
+        .Flag("data-popup-open", IsActive);
 
-    protected override PopupTriggerRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Root.IsOpen, false);
+    protected override PopupTriggerRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, IsActive, false);
+
+    protected override void Dispose(bool disposing)
+    {
+        _connection.Dispose();
+        base.Dispose(disposing);
+    }
 }
 
 /// <summary>The preview card itself.</summary>

@@ -23,7 +23,7 @@ public sealed class CheckboxGroupContext
 
     internal Task<bool> SetCheckedAsync(string value, bool isChecked) => _root.SetCheckedAsync(value, isChecked);
 
-    internal Task SetAllAsync(bool isChecked) => _root.SetAllAsync(isChecked);
+    internal Task<bool> SetAllAsync(bool isChecked) => _root.SetAllAsync(isChecked);
 }
 
 /// <summary>
@@ -60,37 +60,25 @@ public class CheckboxGroupRoot : PrimitivePart<CheckboxGroupRenderProps>
 
     protected override void OnParametersSet()
     {
-        if (Value is not null)
-        {
-            _value.Sync(Value);
-        }
+        _value.Sync(Value ?? []);
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("checkbox-group"));
         if (Field is { IsItem: false })
         {
-            Field.RegisterControl(new FieldControlRegistration(_id, null, () => _value.Value));
+            Field.RegisterControl(new FieldControlRegistration(_id, null, () => _value.Value, Disabled: IsDisabled));
         }
     }
 
-    internal Task<bool> SetCheckedAsync(string value, bool isChecked)
-    {
-        IReadOnlyList<string> next = isChecked
-            ? [.. _value.Value.Where(v => v != value), value]
-            : [.. _value.Value.Where(v => v != value)];
-        return SetValueAsync(next);
-    }
+    internal Task<bool> SetCheckedAsync(string value, bool isChecked) =>
+        SetValueAsync(ValueList.With(_value.Value, value, isChecked, multiple: true));
 
-    internal Task SetAllAsync(bool isChecked) => SetValueAsync(isChecked ? [.. AllValues ?? []] : []);
+    internal Task<bool> SetAllAsync(bool isChecked) => SetValueAsync(isChecked ? [.. AllValues ?? []] : []);
 
     private async Task<bool> SetValueAsync(IReadOnlyList<string> next)
     {
-        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, ValueChangeReason.None);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _value.ChangeAsync(next, ValueChangeReason.None, OnValueChange, ValueChanged))
         {
             return false;
         }
-        _value.Value = next;
-        await ValueChanged.InvokeAsync(next);
         if (Field is not null)
         {
             await Field.ValueChangedAsync(next);

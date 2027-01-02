@@ -45,8 +45,6 @@ internal sealed class RovingGroup
 
     private RovingGroup Root { get; }
 
-    public IReadOnlyList<RovingItem> Items => _items;
-
     public void Register(RovingItem item)
     {
         if (!_items.Contains(item))
@@ -55,8 +53,12 @@ internal sealed class RovingGroup
         }
     }
 
-    public void Unregister(RovingItem item)
+    public void Unregister(RovingItem? item)
     {
+        if (item is null)
+        {
+            return;
+        }
         _items.Remove(item);
         if (Root._remembered == item.Id)
         {

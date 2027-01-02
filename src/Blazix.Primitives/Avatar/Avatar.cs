@@ -26,6 +26,9 @@ public sealed class AvatarContext
 
     public ImageLoadingStatus ImageLoadingStatus => _root.Status;
 
+    /// <summary>The image whose status this is: the last one rendered.</summary>
+    internal AvatarImage? Image { get; set; }
+
     internal void SetStatus(ImageLoadingStatus status) => _root.SetStatus(status);
 }
 
@@ -93,6 +96,7 @@ public class AvatarImage : PrimitivePart<AvatarRenderProps>
 
     protected override void OnInitialized()
     {
+        Avatar.Image = this;
         _onLoad = EventCallback.Factory.Create<ProgressEventArgs>(this, () => SetAsync(ImageLoadingStatus.Loaded));
         _onError = EventCallback.Factory.Create<Microsoft.AspNetCore.Components.Web.ErrorEventArgs>(this, () => SetAsync(ImageLoadingStatus.Error));
     }
@@ -159,6 +163,17 @@ public class AvatarImage : PrimitivePart<AvatarRenderProps>
 
     protected override AvatarRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Avatar.ImageLoadingStatus);
+
+    protected override void Dispose(bool disposing)
+    {
+        // An image that replaces this one starts first: its status stays.
+        if (Avatar.Image == this)
+        {
+            Avatar.Image = null;
+            Avatar.SetStatus(ImageLoadingStatus.Idle);
+        }
+        base.Dispose(disposing);
+    }
 }
 
 /// <summary>

@@ -70,8 +70,12 @@ const parentOf = (node) => {
   return parent instanceof ShadowRoot ? parent.host : parent;
 };
 
-/** @param {Element[]} keep */
-function applyInert(keep) {
+/**
+ * Makes everything inert except the given elements, their ancestors and live regions. Works without
+ * portals: the siblings along each ancestor path become inert. Returns a release.
+ * @param {Element[]} keep
+ */
+export function inertOutside(keep) {
   const all = [...keep, ...document.querySelectorAll(liveRegions), ...persistentLayers()];
   const targets = all.filter((el) => !all.some((other) => other !== el && other.contains(el)));
   /** @type {Set<Node>} */
@@ -102,38 +106,4 @@ function applyInert(keep) {
       }
     }
   };
-}
-
-/**
- * Makes everything inert except the given elements, their ancestors and live regions. Works without
- * portals: the siblings along each ancestor path become inert. Returns a release, with `keep(el)`
- * to exempt another element later (a child popup).
- * @param {HTMLElement[]} keep
- */
-export function inertOutside(keep) {
-  /** @type {Element[]} */
-  let current = keep.filter(Boolean);
-  let release = applyInert(current);
-  let done = false;
-  /** @param {Element[]} next */
-  const swap = (next) => {
-    const previous = release;
-    current = next;
-    release = applyInert(next);
-    previous();
-  };
-  return Object.assign(() => {
-    if (done) return;
-    done = true;
-    release();
-  }, {
-    /** @param {HTMLElement} el */
-    keep(el) {
-      if (done) return () => {};
-      swap([...current, el]);
-      return () => {
-        if (!done) swap(current.filter((node) => node !== el));
-      };
-    },
-  });
 }

@@ -16,6 +16,16 @@ export function imageStatus(id) {
 }
 
 /**
+ * Sorts ids by where their elements are in the document, leaving out those that aren't there.
+ * @param {string[]} ids
+ */
+export function inDocumentOrder(ids) {
+  return ids.map((id) => document.getElementById(id)).filter((el) => el !== null)
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    .map((el) => el.id);
+}
+
+/**
  * Validity of a form control (constraint validation), for Field.
  * @param {string} id
  */
@@ -65,6 +75,15 @@ export function setValue(id, value) {
 }
 
 /**
+ * Sets a checkbox's or radio's checked state from code, when the browser toggled it but the change was refused.
+ * @param {string} id @param {boolean} value
+ */
+export function setChecked(id, value) {
+  const el = /** @type {HTMLInputElement | null} */ (document.getElementById(id));
+  if (el) el.checked = value;
+}
+
+/**
  * Reports whether a media query matches, now and whenever that changes (MediaQuery).
  * @param {import('./dom.js').DotNetRef} dotnet
  * @param {string} query
@@ -86,7 +105,7 @@ export function watchMediaQuery(dotnet, query) {
 export function watchShortcut(dotnet, key, options) {
   /** @param {KeyboardEvent} event */
   const onKeyDown = (event) => {
-    if (event.key.toLowerCase() !== key.toLowerCase()) return;
+    if (event.key?.toLowerCase() !== key.toLowerCase()) return;
     if ((options.ctrlOrMeta ?? true) !== (event.ctrlKey || event.metaKey)) return;
     if (!!options.shift !== event.shiftKey || !!options.alt !== event.altKey) return;
     if (options.preventDefault !== false) event.preventDefault();

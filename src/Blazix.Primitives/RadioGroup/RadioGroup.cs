@@ -32,9 +32,7 @@ public sealed class RadioGroupContext
 
     internal Task SelectAsync(string value) => _root.SelectAsync(value);
 
-    internal Task FocusAsync() => _root.FieldFocusAsync(true);
-
-    internal Task BlurAsync() => _root.FieldFocusAsync(false);
+    internal RadioRoot? SelectedRadio => _root.SelectedRadio;
 }
 
 /// <summary>
@@ -81,6 +79,8 @@ public class RadioGroupRoot : PrimitivePart<RadioGroupRenderProps>
 
     internal RovingGroup Roving => _roving!;
 
+    internal RadioRoot? SelectedRadio => _radios.Find(radio => radio.Value == _value.Value);
+
     protected override void OnInitialized() => _roving = new RovingGroup(StateHasChanged, () => IsDisabled, remember: false);
 
     protected override void OnParametersSet()
@@ -103,8 +103,8 @@ public class RadioGroupRoot : PrimitivePart<RadioGroupRenderProps>
         if (Field is { IsItem: false })
         {
             var first = _radios.FirstOrDefault();
-            var focus = _radios.Find(radio => radio.RadioValue == _value.Value) ?? first;
-            Field.RegisterControl(new FieldControlRegistration(_id, first?.InputElementId, () => _value.Value, focus?.RootElementId));
+            var focus = SelectedRadio ?? first;
+            Field.RegisterControl(new FieldControlRegistration(_id, first?.InputElementId, () => _value.Value, focus?.RootElementId, IsDisabled));
         }
     }
 
@@ -117,15 +117,10 @@ public class RadioGroupRoot : PrimitivePart<RadioGroupRenderProps>
         }
     }
 
-    internal void Unregister(RadioRoot radio) => _radios.Remove(radio);
-
-    internal Task FieldFocusAsync(bool focused)
+    internal void Unregister(RadioRoot radio)
     {
-        if (Field is null)
-        {
-            return Task.CompletedTask;
-        }
-        return focused ? Field.FocusAsync() : Field.BlurAsync();
+        _radios.Remove(radio);
+        RegisterWithField();
     }
 
     internal async Task SelectAsync(string value)
@@ -134,15 +129,11 @@ public class RadioGroupRoot : PrimitivePart<RadioGroupRenderProps>
         {
             return;
         }
-        var args = new ValueChangeEventArgs<string?>(value, ValueChangeReason.None);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _value.ChangeAsync(value, ValueChangeReason.None, OnValueChange, ValueChanged))
         {
             StateHasChanged();
             return;
         }
-        _value.Value = value;
-        await ValueChanged.InvokeAsync(value);
         if (Field is not null)
         {
             await Field.ValueChangedAsync(value);
@@ -151,7 +142,7 @@ public class RadioGroupRoot : PrimitivePart<RadioGroupRenderProps>
     }
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) =>
-        Cascade(builder, _context, inner => Cascade(inner, _roving!, BuildPart, isFixed: true));
+        Cascade(builder, _context, BuildPart);
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {

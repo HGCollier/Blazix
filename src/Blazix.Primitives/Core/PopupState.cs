@@ -107,8 +107,6 @@ internal sealed class PopupState
         "trigger-press" => OpenChangeReason.TriggerPress,
         "trigger-hover" => OpenChangeReason.TriggerHover,
         "trigger-focus" => OpenChangeReason.TriggerFocus,
-        "item-press" => OpenChangeReason.ItemPress,
-        "close-press" => OpenChangeReason.ClosePress,
         "list-navigation" => OpenChangeReason.ListNavigation,
         "sibling-open" => OpenChangeReason.SiblingOpen,
         "cancel-open" => OpenChangeReason.CancelOpen,
@@ -139,9 +137,8 @@ internal sealed class PopupPresence
         _renderedKey = key;
     }
 
-    public bool IsShown => _phase == Phase.Shown;
-
-    public async Task AfterRenderAsync(Func<Task> show, Func<Task<bool>> hide, Func<bool> isOpen, Func<bool> isExiting, Action completeExit)
+    public async Task AfterRenderAsync(Func<Task> show, Func<Task<bool>> hide, Func<bool> isOpen, Func<bool> isExiting, Action completeExit,
+        Func<Task>? opened = null)
     {
         switch (_renderedOpen, _phase)
         {
@@ -150,6 +147,10 @@ internal sealed class PopupPresence
                 _phase = Phase.Shown;
                 _shownKey = _renderedKey;
                 await show();
+                if (opened is not null)
+                {
+                    await opened();
+                }
                 break;
 
             case (true, Phase.Shown) when _renderedKey != _shownKey:

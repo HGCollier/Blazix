@@ -18,6 +18,7 @@ public sealed record AccordionPanelRenderProps(IReadOnlyDictionary<string, objec
 public sealed class AccordionContext
 {
     private readonly AccordionRoot _root;
+    private bool _unsorted;
 
     internal AccordionContext(AccordionRoot root) => _root = root;
 
@@ -31,7 +32,35 @@ public sealed class AccordionContext
 
     internal bool HiddenUntilFound => _root.HiddenUntilFound;
 
-    internal List<AccordionItem> Items { get; } = [];
+    internal List<AccordionItem> Items { get; private set; } = [];
+
+    internal void Add(AccordionItem item)
+    {
+        Items.Add(item);
+        _unsorted = true;
+    }
+
+    /// <summary>Puts the items in the order they have on the page, which numbers them.</summary>
+    internal async Task SortAsync(IJSRuntime js)
+    {
+        if (!_unsorted || Items.Count < 2)
+        {
+            return;
+        }
+        _unsorted = false;
+        var ids = Items.ConvertAll(item => item.Disclosure.TriggerId);
+        var ordered = await JsModules.InvokeAsync<string[]>(js, JsModules.Util, "inDocumentOrder", ids);
+        if (ordered is null)
+        {
+            return;
+        }
+        var sorted = Items.OrderBy(item => Array.IndexOf(ordered, item.Disclosure.TriggerId)).ToList();
+        if (!sorted.SequenceEqual(Items))
+        {
+            Items = sorted;
+            _root.Rerender();
+        }
+    }
 
     internal Task<bool> SetItemOpenAsync(AccordionItem item, bool open) => _root.SetItemOpenAsync(item, open);
 }
@@ -74,26 +103,26 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
 
     internal IReadOnlyList<string> CurrentValue => _value.Value;
 
+    internal void Rerender() => StateHasChanged();
+
     public override async Task SetParametersAsync(ParameterView parameters)
     {
         // A parent closing items: pin their panels' sizes before the closed state renders. The
         // parameters are applied first, since a ParameterView can't be read after an await.
-        var previous = Value;
+        var previous = Value ?? [];
         parameters.SetParameterProperties(this);
-        if (Value is not null && !SequenceComparer<string>.Instance.Equals(Value, previous)
-            && !SequenceComparer<string>.Instance.Equals(Value, _value.Value))
+        var next = Value ?? [];
+        if (!SequenceComparer<string>.Instance.Equals(next, previous)
+            && !SequenceComparer<string>.Instance.Equals(next, _value.Value))
         {
-            await PrepareClosingAsync(Value);
+            await PrepareClosingAsync(next);
         }
         await base.SetParametersAsync(ParameterView.Empty);
     }
 
     protected override void OnParametersSet()
     {
-        if (Value is not null)
-        {
-            _value.Sync(Value);
-        }
+        _value.Sync(Value ?? []);
     }
 
     private async Task PrepareClosingAsync(IReadOnlyList<string> next)
@@ -106,17 +135,7 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
 
     internal async Task<bool> SetItemOpenAsync(AccordionItem item, bool open)
     {
-        var current = _value.Value;
-        IReadOnlyList<string> next;
-        if (!open)
-        {
-            next = [.. current.Where(v => v != item.ItemValue)];
-        }
-        else
-        {
-            next = Multiple ? [.. current.Where(v => v != item.ItemValue), item.ItemValue] : [item.ItemValue];
-        }
-
+        var next = ValueList.With(_value.Value, item.ItemValue, open, Multiple);
         var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, ValueChangeReason.TriggerPress);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
@@ -171,8 +190,10 @@ public class AccordionItem : PrimitivePart<AccordionItemRenderProps>
     protected override void OnInitialized()
     {
         _disclosure = new Disclosure(JsRuntime, "accordion", "accordion-panel", RequestAsync);
-        Accordion.Items.Add(this);
+        Accordion.Add(this);
     }
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? Accordion.SortAsync(JsRuntime) : Task.CompletedTask;
 
     protected override void OnParametersSet()
     {
@@ -258,7 +279,6 @@ public class AccordionTrigger : ButtonPart<AccordionItemRenderProps>
             .Set("aria-controls", disclosure is { IsOpen: true, HasPanel: true } ? disclosure.PanelId : null)
             .Set("data-index", Item.Index)
             .Flag("data-panel-open", disclosure.IsOpen)
-            .Flag("data-disabled", Item.IsDisabled)
             .Set("onclick", _onClick);
     }
 
