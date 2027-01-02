@@ -23,7 +23,7 @@ public sealed class CheckboxGroupContext
 
     internal Task<bool> SetCheckedAsync(string value, bool isChecked) => _root.SetCheckedAsync(value, isChecked);
 
-    internal Task SetAllAsync(bool isChecked) => _root.SetAllAsync(isChecked);
+    internal Task<bool> SetAllAsync(bool isChecked) => _root.SetAllAsync(isChecked);
 }
 
 /// <summary>
@@ -60,14 +60,11 @@ public class CheckboxGroupRoot : PrimitivePart<CheckboxGroupRenderProps>
 
     protected override void OnParametersSet()
     {
-        if (Value is not null)
-        {
-            _value.Sync(Value);
-        }
+        _value.Sync(Value ?? []);
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("checkbox-group"));
         if (Field is { IsItem: false })
         {
-            Field.RegisterControl(new FieldControlRegistration(_id, null, () => _value.Value));
+            Field.RegisterControl(new FieldControlRegistration(_id, null, () => _value.Value, Disabled: IsDisabled));
         }
     }
 
@@ -79,7 +76,7 @@ public class CheckboxGroupRoot : PrimitivePart<CheckboxGroupRenderProps>
         return SetValueAsync(next);
     }
 
-    internal Task SetAllAsync(bool isChecked) => SetValueAsync(isChecked ? [.. AllValues ?? []] : []);
+    internal Task<bool> SetAllAsync(bool isChecked) => SetValueAsync(isChecked ? [.. AllValues ?? []] : []);
 
     private async Task<bool> SetValueAsync(IReadOnlyList<string> next)
     {

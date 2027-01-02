@@ -151,6 +151,10 @@ internal static class Js
 {
     public const string Root = "./_content/Blazix.Primitives/";
 
+    /// <summary>The style of an input that's in the page for forms and validation but not to be seen.</summary>
+    public const string VisuallyHidden =
+        "clip-path:inset(50%);overflow:hidden;white-space:nowrap;border:0;padding:0;width:1px;height:1px;margin:-1px;position:absolute;pointer-events:none";
+
     /// <summary>What JSInterop needs kept on a type it deserializes a result into (its own annotation).</summary>
     public const DynamicallyAccessedMemberTypes Deserialized =
         DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties;
