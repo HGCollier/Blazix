@@ -68,13 +68,8 @@ public class CheckboxGroupRoot : PrimitivePart<CheckboxGroupRenderProps>
         }
     }
 
-    internal Task<bool> SetCheckedAsync(string value, bool isChecked)
-    {
-        IReadOnlyList<string> next = isChecked
-            ? [.. _value.Value.Where(v => v != value), value]
-            : [.. _value.Value.Where(v => v != value)];
-        return SetValueAsync(next);
-    }
+    internal Task<bool> SetCheckedAsync(string value, bool isChecked) =>
+        SetValueAsync(ValueList.With(_value.Value, value, isChecked, multiple: true));
 
     internal Task<bool> SetAllAsync(bool isChecked) => SetValueAsync(isChecked ? [.. AllValues ?? []] : []);
 

@@ -240,9 +240,12 @@ internal static class ValueList
 {
     /// <summary>The list with a value added at the end, or taken out. With one value at most, adding replaces the list.</summary>
     public static IReadOnlyList<string> With(IReadOnlyList<string> current, string value, bool on, bool multiple) =>
-        on && !multiple ? [value]
-        : on ? [.. current.Where(v => v != value), value]
-        : [.. current.Where(v => v != value)];
+        (on, multiple) switch
+        {
+            (false, _) => [.. current.Where(v => v != value)],
+            (true, true) => [.. current.Where(v => v != value), value],
+            _ => [value],
+        };
 }
 
 internal sealed class SequenceComparer<T> : IEqualityComparer<IReadOnlyList<T>>

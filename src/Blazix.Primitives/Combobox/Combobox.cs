@@ -505,15 +505,7 @@ public class ComboboxRoot : PopupRootBase
             return;
         }
 
-        IReadOnlyList<string> next;
-        if (Multiple)
-        {
-            next = _values.Value.Contains(value) ? [.. _values.Value.Where(v => v != value)] : [.. _values.Value, value];
-        }
-        else
-        {
-            next = [value];
-        }
+        var next = ValueList.With(_values.Value, value, !Multiple || !_values.Value.Contains(value), Multiple);
         if (!await SetValuesAsync(next, ValueChangeReason.ItemPress))
         {
             return;

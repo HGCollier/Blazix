@@ -238,15 +238,7 @@ public class SelectRoot() : PopupRootBase("select")
         {
             return;
         }
-        IReadOnlyList<string> next;
-        if (Multiple)
-        {
-            next = _values.Value.Contains(value) ? [.. _values.Value.Where(v => v != value)] : [.. _values.Value, value];
-        }
-        else
-        {
-            next = [value];
-        }
+        var next = ValueList.With(_values.Value, value, !Multiple || !_values.Value.Contains(value), Multiple);
 
         if (!SequenceComparer<string>.Instance.Equals(next, _values.Value))
         {

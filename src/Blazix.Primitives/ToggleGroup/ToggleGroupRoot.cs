@@ -88,17 +88,7 @@ public class ToggleGroupRoot : PrimitivePart<ToggleGroupRenderProps>
 
     internal async Task<bool> SetPressedAsync(string value, bool pressed)
     {
-        var current = _value.Value;
-        IReadOnlyList<string> next;
-        if (!pressed)
-        {
-            next = [.. current.Where(v => v != value)];
-        }
-        else
-        {
-            next = Multiple ? [.. current.Where(v => v != value), value] : [value];
-        }
-
+        var next = ValueList.With(_value.Value, value, pressed, Multiple);
         if (!await _value.ChangeAsync(next, ValueChangeReason.None, OnValueChange, ValueChanged))
         {
             return false;
