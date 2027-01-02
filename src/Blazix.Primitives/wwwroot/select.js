@@ -63,6 +63,8 @@ export function createSelect(dotnet, triggerId, initial) {
     if (!list || !el) return;
     const up = /** @type {HTMLElement | null} */ (el.querySelector('[data-blazix-select-scroll="up"]'));
     const down = /** @type {HTMLElement | null} */ (el.querySelector('[data-blazix-select-scroll="down"]'));
+    const side = el.getAttribute('data-side');
+    for (const arrow of [up, down]) if (side && arrow?.getAttribute('data-side') !== side) arrow?.setAttribute('data-side', side);
     const canUp = list.scrollTop > 1;
     const canDown = list.scrollTop + list.clientHeight < list.scrollHeight - 1;
     if (up) {
@@ -154,13 +156,9 @@ export function createSelect(dotnet, triggerId, initial) {
         move(last);
         return;
       case ' ':
-        if (typeahead.active()) {
-          event.preventDefault();
-          search(' ', list, current);
-          return;
-        }
         event.preventDefault();
-        if (current >= 0) list[current].click();
+        if (typeahead.active()) search(' ', list, current);
+        else if (current >= 0) list[current].click();
         return;
       case 'Enter':
         event.preventDefault();
@@ -288,7 +286,7 @@ export function createSelect(dotnet, triggerId, initial) {
         }));
         openOffs.push(() => clearInterval(scrolling));
         observer = new MutationObserver(() => syncHighlight());
-        observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-disabled', 'aria-selected'] });
+        observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-disabled', 'aria-selected', 'data-side'] });
       }
       if (!wasOpen) {
         openedAt = performance.now();
@@ -297,8 +295,7 @@ export function createSelect(dotnet, triggerId, initial) {
         pressedOption = null;
         const list = options_();
         const target = next.focus === 'last' ? list.at(-1)
-          : next.focus === 'first' ? list[0]
-            : selected() ?? (usingKeyboard() ? list[0] : null);
+          : selected() ?? (usingKeyboard() ? list[0] : null);
         focus(target ?? popupEl());
         target?.scrollIntoView?.({ block: 'nearest' });
         updateScrollArrows();
