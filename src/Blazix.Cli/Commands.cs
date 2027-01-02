@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Blazix.Cli.Registries;
+using Blazix.Registry;
 
 namespace Blazix.Cli;
 
@@ -148,6 +149,7 @@ internal static partial class Commands
         """;
 
     private const string ConfigFile = "blazix.json";
+    private const string ThemeFile = "Styles/theme.css";
 
     private static readonly JsonSerializerOptions ConfigJson = new() { WriteIndented = true };
 
@@ -156,6 +158,10 @@ internal static partial class Commands
         if (options.IsPreview)
         {
             throw new CliException("--dry-run, --diff and --view are add's: init has no preview");
+        }
+        if (options.All)
+        {
+            throw new CliException("--all is add's: run init without it, then 'blazix add --all'");
         }
         if (options.Name is not null)
         {
@@ -203,12 +209,12 @@ internal static partial class Commands
         var shared = options.Items.Count > 0 ? SharedPlan.Load(options.Items, Directory.GetCurrentDirectory(), names) : null;
         if (shared?.Config is { } baseConfig)
         {
-            options = WithBase(options, baseConfig, newLibrary is null && workspace.Styles.Exists("Styles/theme.css"));
+            options = WithBase(options, baseConfig, newLibrary is null && workspace.Styles.Exists(ThemeFile));
         }
         var style = Styles.Pick(options.Style ?? (string?)settings?["style"]);
         var menuColor = Styles.PickMenuColor(options.MenuColor ?? (string?)settings?["menuColor"]);
         ThemeChoices? theme = null;
-        if (newLibrary is null && workspace.Styles.Exists("Styles/theme.css"))
+        if (newLibrary is null && workspace.Styles.Exists(ThemeFile))
         {
             if (Theme.Requested(options))
             {
@@ -259,7 +265,11 @@ internal static partial class Commands
         //    replaced on every init; theme.css and app.css are the app's own and never overwritten.
         if (!workspace.IsLibraryAlone)
         {
-            host.MoveIfExists("wwwroot/app.css", "Styles/site.css");
+            // With a Styles/app.css, init ran before, and wwwroot/app.css is what Tailwind compiled.
+            if (!host.Exists("Styles/app.css"))
+            {
+                host.MoveIfExists("wwwroot/app.css", "Styles/site.css");
+            }
             if (!options.KeepBootstrap)
             {
                 // A Blazor Web App's app.css moved to Styles/site.css; a standalone WebAssembly app's is wwwroot/css/app.css,
@@ -272,7 +282,7 @@ internal static partial class Commands
         styles.WriteFile("Styles/Vendor/variants.css", Registry.Read("Setup/Vendor/variants.css"));
         if (theme is null)
         {
-            styles.WriteFile("Styles/theme.css", Registry.Read("Setup/theme.css"), overwrite: false);
+            styles.WriteFile(ThemeFile, Registry.Read("Setup/theme.css"), overwrite: false);
         }
         else
         {
@@ -414,7 +424,7 @@ internal static partial class Commands
             return 0;
         }
         var output = host == app ? "wwwroot/app.css" : $"{host.Name}'s wwwroot/app.css";
-        var install = options.SkipPackage ? $" Add it with: dotnet add package {package}" : "";
+        var install = options.SkipPackage ? $" Add it with: dotnet add package {package} --version {version}" : "";
         Console.WriteLine($"""
 
             Done. Next:
@@ -781,7 +791,7 @@ internal static partial class Commands
         // Other registries' items are fetched and checked before anything is written.
         var names = NamedRegistries(options);
         var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory(), names);
-        if (shared.IsUniversal && !HasConfig(options))
+        if (shared.IsUniversal && FindConfigured(options) is null)
         {
             return AddUniversal(shared, options);
         }
@@ -884,7 +894,7 @@ internal static partial class Commands
         foreach (var into in new[] { project, app }.Distinct())
         {
             RecordInstalled(into, target.Paths, plan.Where(i => workspace.ProjectOf(i) == into).Select(i => (i.Name, version))
-                .Concat(shared.Items.Where(i => target.Projects(sharedFiles[i]).Contains(into)).Select(i => (i.Address, i.Stamp))));
+                .Concat(shared.Items.Where(i => target.Projects(sharedFiles[i]).Contains(into)).Select(i => (i.Address + i.Suffix, i.Stamp))));
         }
         RecordRegistries(project, names);
         if (preview is not null)
@@ -1188,15 +1198,7 @@ internal static partial class Commands
         var styles = Workspace.Of(Project.Find(options.Project)).Host;
 
         // Every font downloaded before any is written, as init does.
-        var fonts = new List<(Font Font, Fonts.Files Files)>();
-        using (var http = new HttpClient())
-        {
-            foreach (var font in options.Items.Distinct().Select(Fonts.Get))
-            {
-                Console.WriteLine($"  downloading {font.Title} ({font.Package} {font.Version})");
-                fonts.Add((font, Fonts.Download(font, http, "import it in Styles/app.css", styles.AssetPath)));
-            }
-        }
+        var fonts = DownloadFonts(options.Items.Distinct(), "import it in Styles/app.css", styles.AssetPath);
         foreach (var (font, files) in fonts)
         {
             WriteFontFiles(styles, font, files);
@@ -1336,21 +1338,10 @@ internal static partial class Commands
         var project = workspace.Components;
         if ((bool?)config["rtl"] == true && options.Items.Count == 0 && !options.Yes)
         {
-            throw new CliException($"{ConfigFile} already has \"rtl\": true, so your components came mapped. Pass a path to migrate other files, or --yes to map them again.");
+            throw new CliException($"{ConfigFile} already has \"rtl\": true: components added since then came mapped, and mapping one twice repeats its rtl: classes. Pass a path to migrate the ones that aren't mapped, or --yes to migrate them all.");
         }
 
-        var root = options.Items.Count > 0
-            ? Path.GetFullPath(options.Items[0], workspace.App.Directory)
-            : Path.Combine(project.Directory, (string)config["componentsDir"]!);
-        if (!File.Exists(root) && !Directory.Exists(root))
-        {
-            throw new CliException($"not found: {root}");
-        }
-        string[] files = File.Exists(root)
-            ? [root]
-            : [.. Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories).Where(IsComponentSource)
-                .Concat(BlockCopies(workspace, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)];
-
+        var (_, files) = MigrationFiles(workspace, config, options, "*.*");
         var changed = 0;
         foreach (var file in files)
         {
@@ -1379,9 +1370,9 @@ internal static partial class Commands
 
     /// <summary>
     /// shadcn's migrate icons: moves the components' icons from one icon library to another, then sets <c>iconLibrary</c> so
-    /// later adds match. It asks for the libraries it isn't given, and confirms before it writes, as shadcn's does. Inline SVG
-    /// icons, from copies made before icons came from packages, become <c>&lt;Icon&gt;</c>s. An icon with no equivalent in the
-    /// new library is listed and left as it is. A path migrates just those files and leaves blazix.json alone.
+    /// later adds match. It asks for the libraries it isn't given, and confirms before it writes, as shadcn's does. An
+    /// icon with no equivalent in the new library is listed and left as it is. A path migrates just those files and leaves
+    /// blazix.json alone.
     /// </summary>
     public static int MigrateIcons(Options options, string version)
     {
@@ -1389,17 +1380,7 @@ internal static partial class Commands
         var project = workspace.Components;
         var current = Icons.Library((string?)config["iconLibrary"]);
 
-        var root = options.Items.Count > 0
-            ? Path.GetFullPath(options.Items[0], workspace.App.Directory)
-            : Path.Combine(project.Directory, (string)config["componentsDir"]!);
-        if (!File.Exists(root) && !Directory.Exists(root))
-        {
-            throw new CliException($"not found: {root}");
-        }
-        string[] files = File.Exists(root)
-            ? [root]
-            : [.. Directory.EnumerateFiles(root, "*.razor", SearchOption.AllDirectories).Where(IsComponentSource)
-                .Concat(BlockCopies(workspace, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)];
+        var (root, files) = MigrationFiles(workspace, config, options, "*.razor");
 
         // The libraries are asked for when they aren't given, as shadcn asks. The library to migrate from defaults to the current
         // one; the library to migrate to has no default, since the icons have to move somewhere.
@@ -1425,7 +1406,7 @@ internal static partial class Commands
             return 0;
         }
 
-        var skipped = new List<Icons.Skipped>();
+        var skipped = new List<string>();
         int swapped = 0, changed = 0;
         foreach (var file in files)
         {
@@ -1474,15 +1455,15 @@ internal static partial class Commands
         }
 
         // Listed by name, as shadcn lists them: the icons of the library migrated from that the new one has no equivalent for.
-        var listed = skipped.DistinctBy(item => item.Icon).ToList();
+        var listed = skipped.Distinct().ToList();
         if (listed.Count == 0)
         {
             return 0;
         }
         Console.WriteLine($"Skipped {listed.Count} icon(s). These were left untouched:");
-        foreach (var item in listed)
+        foreach (var icon in listed)
         {
-            Console.WriteLine($"  - {item.Icon}: {item.Reason}");
+            Console.WriteLine($"  - {icon}: no {RegistryIcons.Sets[to].Title} equivalent found");
         }
         return 0;
     }
@@ -1524,16 +1505,15 @@ internal static partial class Commands
     /// </summary>
     public static int MigrateBaseColor(Options options)
     {
-        const string themeFile = "Styles/theme.css";
         if (options.Items.Count > 0)
         {
-            throw new CliException($"migrate base-color takes no path: it changes {themeFile}");
+            throw new CliException($"migrate base-color takes no path: it changes {ThemeFile}");
         }
         var (workspace, config) = Configured(options);
         var styles = workspace.Styles;
-        if (!styles.Exists(themeFile))
+        if (!styles.Exists(ThemeFile))
         {
-            throw new CliException($"{styles.Name} has no {themeFile}, where init writes the theme. Run 'blazix init' first.");
+            throw new CliException($"{styles.Name} has no {ThemeFile}, where init writes the theme. Run 'blazix init' first.");
         }
 
         var from = Theme.PickBaseColor(options.From ?? (string?)config["baseColor"] ?? ThemeChoices.Default.BaseColor);
@@ -1545,22 +1525,22 @@ internal static partial class Commands
         {
             throw new CliException($"cannot migrate to the same base color ({from}): choose a different one, or give the one your theme has now with --from");
         }
-        if (!options.Yes && !Confirm($"We will migrate {themeFile} from {from} to {to}. Continue?"))
+        if (!options.Yes && !Confirm($"We will migrate {ThemeFile} from {from} to {to}. Continue?"))
         {
             Console.WriteLine("Migration cancelled.");
             return 0;
         }
 
-        var css = styles.ReadText(themeFile);
+        var css = styles.ReadText(ThemeFile);
         var change = Theme.WithBaseColor(css, from, to, boldAccent: (string?)config["menuAccent"] == "bold");
         if (change.Changed == 0 && change.Skipped.Count > 0)
         {
-            Console.WriteLine($"Nothing to migrate: {themeFile} has none of {from}'s values that {to} changes. If they're another base color's, name it with --from.");
+            Console.WriteLine($"Nothing to migrate: {ThemeFile} has none of {from}'s values that {to} changes. If they're another base color's, name it with --from.");
             return 0;
         }
         if (change.Stylesheet != css)
         {
-            styles.WriteFile(themeFile, change.Stylesheet);
+            styles.WriteFile(ThemeFile, change.Stylesheet);
         }
         config["baseColor"] = to;
         WriteConfig(workspace.Components, config);
@@ -1576,6 +1556,27 @@ internal static partial class Commands
             }
         }
         return 0;
+    }
+
+    /// <summary>
+    /// The files a migration covers, and the file or folder they're in: the path given, or the components' folder, with the
+    /// copies outside it. A project without components yet has none, and the migration still changes its settings, as shadcn's does.
+    /// </summary>
+    private static (string Root, string[] Files) MigrationFiles(Workspace workspace, JsonObject config, Options options, string pattern)
+    {
+        var root = options.Items.Count > 0
+            ? Path.GetFullPath(options.Items[0], workspace.App.Directory)
+            : Path.Combine(workspace.Components.Directory, (string)config["componentsDir"]!);
+        if (File.Exists(root))
+        {
+            return (root, [root]);
+        }
+        if (!Directory.Exists(root) && options.Items.Count > 0)
+        {
+            throw new CliException($"not found: {root}");
+        }
+        var inRoot = Directory.Exists(root) ? Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories).Where(IsComponentSource) : [];
+        return (root, [.. inRoot.Concat(BlockCopies(workspace, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)]);
     }
 
     /// <summary>
@@ -1597,8 +1598,7 @@ internal static partial class Commands
             .SelectMany(entry => entry.Item.Files
                 .Select(file => TargetPath(entry.Project, entry.Item.IsBlock ? beside : (string)config["componentsDir"]!, paths, entry.Item, file))
                 .Where(entry.Project.Exists)
-                .Select(entry.Project.FullPath))
-            .Distinct(StringComparer.OrdinalIgnoreCase);
+                .Select(entry.Project.FullPath));
     }
 
     /// <summary>
@@ -1683,10 +1683,7 @@ internal static partial class Commands
             }
             var target = Path.Combine(to, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            if (!File.Exists(target) || File.ReadAllText(target) != content)
-            {
-                File.WriteAllText(target, content);
-            }
+            File.WriteAllText(target, content);
         }
         return 0;
     }

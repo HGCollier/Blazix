@@ -1,5 +1,3 @@
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Blazix.Registry;
@@ -13,13 +11,6 @@ namespace Blazix.Cli;
 internal static partial class Commands
 {
     private const string DocsSite = "https://blazix-ui.com";
-
-    // An agent reads the output as text: apostrophes and angle brackets stay as they are, not \u0027 and \u003C.
-    internal static readonly JsonSerializerOptions InfoJson = new()
-    {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
 
     /// <summary>
     /// The docs pages that aren't a registry item's: the guides, the component pages composed of other items, and the
@@ -93,15 +84,9 @@ internal static partial class Commands
 
     public static int Info(Options options, string version)
     {
-        // Finding the project can say which one it picked: with --json, stdout is the JSON alone.
-        var stdout = Console.Out;
         JsonObject info;
         try
         {
-            if (options.Json)
-            {
-                Console.SetOut(TextWriter.Null);
-            }
             info = ProjectInfo(options, version);
         }
         catch (CliException ex) when (options.Json)
@@ -109,14 +94,10 @@ internal static partial class Commands
             // An agent injects this output, so even a folder with no project gives JSON that says what's wrong.
             info = new JsonObject { ["cliVersion"] = version, ["initialized"] = false, ["error"] = ex.Message };
         }
-        finally
-        {
-            Console.SetOut(stdout);
-        }
 
         if (options.Json)
         {
-            Console.WriteLine(info.ToJsonString(InfoJson));
+            Console.WriteLine(info.ToJsonString(RegistryJson));
         }
         else
         {
@@ -127,7 +108,7 @@ internal static partial class Commands
 
     internal static JsonObject ProjectInfo(Options options, string version)
     {
-        var workspace = Workspace.Of(ComponentsProject(options));
+        var workspace = Workspace.Of(ComponentsProject(options, quiet: options.Json));
         var (components, styles, project, server) = workspace;
         // The server project: the styles project of a Web App, or none for a standalone WebAssembly app.
         var host = server != project ? server : null;
@@ -212,7 +193,7 @@ internal static partial class Commands
         {
             if (server.Exists(candidate) && RoutesRenderMode.Match(server.ReadText(candidate)) is { Success: true } match)
             {
-                return match.Groups[1].Value.Replace("RenderMode.", "", StringComparison.Ordinal);
+                return match.Groups["mode"].Value.Replace("RenderMode.", "", StringComparison.Ordinal);
             }
         }
         return null;
@@ -288,7 +269,7 @@ internal static partial class Commands
             {
                 ["name"] = page.Name, ["url"] = DocsSite + page.Path, ["description"] = page.Title,
             })]);
-            Console.WriteLine(array.ToJsonString(InfoJson));
+            Console.WriteLine(array.ToJsonString(RegistryJson));
             return 0;
         }
 
@@ -375,7 +356,7 @@ internal static partial class Commands
     }
 
     [GeneratedRegex("""
-        <Routes\b[^>]*@rendermode\s*=\s*"@?([\w.]+)"
+        <Routes\b[^>]*@rendermode\s*=\s*"@?\(?\s*(?:new\s+(?:[\w.]+\.)?(?<mode>\w+)RenderMode\s*\(|(?<mode>[\w.]+)\s*\)?")
         """, RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RoutesRenderMode { get; }
 }

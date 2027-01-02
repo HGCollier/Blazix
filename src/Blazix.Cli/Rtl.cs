@@ -74,10 +74,6 @@ internal static partial class Rtl
     /// <summary>Components that need a look by hand after <c>migrate rtl</c>, as in shadcn's guide.</summary>
     public static readonly string[] ManualReview = ["Sidebar.razor", "Pagination.razor", "Calendar.razor"];
 
-    /// <summary>Maps one space-separated class list (shadcn's applyRtlMapping).</summary>
-    public static string MapClasses(string input) =>
-        string.Join(' ', input.Split(' ').SelectMany(MapClass));
-
     private static IEnumerable<string> MapClass(string className)
     {
         if (className.StartsWith("rtl:", StringComparison.Ordinal) || className.StartsWith("ltr:", StringComparison.Ordinal))
@@ -102,7 +98,7 @@ internal static partial class Rtl
         {
             if (value.StartsWith(physical, StringComparison.Ordinal))
             {
-                return [className, $"rtl:{prefix}{ReplaceFirst(value, physical, rtl)}{suffix}"];
+                return [className, $"rtl:{prefix}{rtl}{value[physical.Length..]}{suffix}"];
             }
         }
         foreach (var (physical, swapped) in physicalSide ? [] : Swaps)
@@ -116,7 +112,7 @@ internal static partial class Rtl
         {
             if (variant?.Contains(side, StringComparison.Ordinal) == true && value.StartsWith(physical, StringComparison.Ordinal))
             {
-                return [$"{prefix}{ReplaceFirst(value, physical, logical)}{suffix}"];
+                return [$"{prefix}{logical}{value[physical.Length..]}{suffix}"];
             }
         }
 
@@ -131,7 +127,7 @@ internal static partial class Rtl
             {
                 continue;
             }
-            mapped = ReplaceFirst(value, physical, logical);
+            mapped = logical + value[physical.Length..];
             break;
         }
         return [$"{prefix}{mapped}{suffix}"];
@@ -170,12 +166,6 @@ internal static partial class Rtl
         var name = colon < 0 ? className : className[(colon + 1)..];
         var slash = name.LastIndexOf('/');
         return slash < 0 ? (variant, name, null) : (variant, name[..slash], name[(slash + 1)..]);
-    }
-
-    private static string ReplaceFirst(string value, string physical, string logical)
-    {
-        var at = value.IndexOf(physical, StringComparison.Ordinal);
-        return at < 0 ? value : string.Concat(value.AsSpan(0, at), logical, value.AsSpan(at + physical.Length));
     }
 
     /// <summary>

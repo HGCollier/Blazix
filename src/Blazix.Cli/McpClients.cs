@@ -5,10 +5,9 @@ namespace Blazix.Cli;
 
 /// <summary>An AI tool that starts MCP servers, and how a project tells it to: shadcn's clients.</summary>
 /// <param name="Name">What <c>--client</c> takes.</param>
-/// <param name="Label">The tool's name, for messages.</param>
 /// <param name="ConfigPath">Its project configuration file, from the folder it opens.</param>
 /// <param name="Next">What the person does after init.</param>
-internal sealed record McpClient(string Name, string Label, string ConfigPath, string Next)
+internal sealed record McpClient(string Name, string ConfigPath, string Next)
 {
     private const string ServerName = "blazix";
 
@@ -22,11 +21,11 @@ internal sealed record McpClient(string Name, string Label, string ConfigPath, s
 
     public static IReadOnlyList<McpClient> All { get; } =
     [
-        new("claude", "Claude Code", ".mcp.json", "Restart Claude Code in this folder and approve the blazix server. /mcp shows whether it's connected."),
-        new("cursor", "Cursor", ".cursor/mcp.json", "Open this folder in Cursor and turn on the blazix server in its MCP settings."),
-        new("vscode", "VS Code", ".vscode/mcp.json", "Open this folder in VS Code, open .vscode/mcp.json and click Start above the server. Visual Studio reads the same file."),
-        new("codex", "Codex", ".codex/config.toml", "Restart Codex in this folder. It reads the file only in projects you've trusted."),
-        new("opencode", "OpenCode", "opencode.json", "Restart OpenCode in this folder."),
+        new("claude", ".mcp.json", "Restart Claude Code in this folder and approve the blazix server. /mcp shows whether it's connected."),
+        new("cursor", ".cursor/mcp.json", "Open this folder in Cursor and turn on the blazix server in its MCP settings."),
+        new("vscode", ".vscode/mcp.json", "Open this folder in VS Code, open .vscode/mcp.json and click Start above the server. Visual Studio reads the same file."),
+        new("codex", ".codex/config.toml", "Restart Codex in this folder. It reads the file only in projects you've trusted."),
+        new("opencode", "opencode.json", "Restart OpenCode in this folder."),
     ];
 
     public static McpClient Find(string name) =>
@@ -51,7 +50,7 @@ internal sealed record McpClient(string Name, string Label, string ConfigPath, s
         var (section, server) = Name switch
         {
             "vscode" => ("servers", Stdio(args)),
-            "opencode" => ("mcp", new JsonObject { ["type"] = "local", ["command"] = Strings([Command, .. args]), ["enabled"] = true }),
+            "opencode" => ("mcp", new JsonObject { ["type"] = "local", ["command"] = Commands.Texts([Command, .. args]), ["enabled"] = true }),
             _ => ("mcpServers", Stdio(args)),
         };
 
@@ -127,7 +126,5 @@ internal sealed record McpClient(string Name, string Label, string ConfigPath, s
         return (ConfigPath, exists ? "updated" : "created");
     }
 
-    private static JsonObject Stdio(string[] args) => new() { ["command"] = Command, ["args"] = Strings(args) };
-
-    private static JsonArray Strings(string[] values) => new([.. values.Select(value => (JsonNode)value)]);
+    private static JsonObject Stdio(string[] args) => new() { ["command"] = Command, ["args"] = Commands.Texts(args) };
 }

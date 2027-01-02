@@ -23,10 +23,12 @@ internal static class RegistryHttp
 
     private const int MaxRedirects = 10;
 
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+
     public static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     // Redirects are followed here: .NET would send a registry's own headers, such as X-API-Key, along to another server.
-    private static readonly HttpClient Client = new(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };
+    private static readonly HttpClient Client = new(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false }) { Timeout = Timeout };
 
     /// <summary>The text at the URL. A response that isn't a success throws <see cref="RegistryHttpException"/>.</summary>
     public static string Get(Uri url, string accept) => Get(RegistryRequest.For(url), accept);
@@ -38,7 +40,8 @@ internal static class RegistryHttp
         try
         {
             using var response = Send(request, accept);
-            var text = StrictUtf8.GetString(ReadBody(response, shown)).TrimStart('\uFEFF');
+            using var body = response.Content.ReadAsStream();
+            var text = StrictUtf8.GetString(ReadAtMost(body, shown, Timeout)).TrimStart('\uFEFF');
             return response.IsSuccessStatusCode ? text : throw new RegistryHttpException(response.StatusCode, Explain(response.StatusCode, request, text));
         }
         catch (HttpRequestException ex)
@@ -94,35 +97,54 @@ internal static class RegistryHttp
     {
         foreach (var (name, value) in request.Headers)
         {
-            message.Headers.Remove(name);
             // .NET's own error would print the value.
-            if (value.Any(char.IsControl) || !message.Headers.TryAddWithoutValidation(name, value))
+            if (value.Any(char.IsControl) || !TryAdd(message, name, value))
             {
                 throw new CliException($"{request.Shown} can't be sent the header {Terminal.Clean(name)}: check its name, and that its value is one line");
             }
         }
     }
 
-    private static byte[] ReadBody(HttpResponseMessage response, string shown)
+    private static bool TryAdd(HttpRequestMessage message, string name, string value)
     {
-        using var body = response.Content.ReadAsStream();
-        return ReadAtMost(body, shown);
+        try
+        {
+            message.Headers.Remove(name);
+            return message.Headers.TryAddWithoutValidation(name, value);
+        }
+        catch (InvalidOperationException)
+        {
+            // Content-Type and such are a body's headers to .NET. shadcn's fetch sends them without one.
+            message.Content ??= new ByteArrayContent([]);
+            return message.Content.Headers.TryAddWithoutValidation(name, value);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
-    /// <summary>All of the stream, or an error when it's more than a registry's file can be.</summary>
-    public static byte[] ReadAtMost(Stream body, string shown)
+    /// <summary>All of the stream, or an error when it's more than a registry's file can be, or nothing comes for <paramref name="timeout"/>.</summary>
+    public static byte[] ReadAtMost(Stream body, string shown, TimeSpan timeout)
     {
         using var copy = new MemoryStream();
         var buffer = new byte[81920];
-        for (var read = body.Read(buffer); read > 0; read = body.Read(buffer))
+        // The client's own timeout ends with the headers.
+        using var stalled = new CancellationTokenSource();
+        while (true)
         {
+            stalled.CancelAfter(timeout);
+            var read = body.ReadAsync(buffer, stalled.Token).AsTask().GetAwaiter().GetResult();
+            if (read == 0)
+            {
+                return copy.ToArray();
+            }
             copy.Write(buffer, 0, read);
             if (copy.Length > MaxBytes)
             {
                 throw new CliException($"{shown} is over {MaxBytes / 1024 / 1024} MB, too big for a registry's file");
             }
         }
-        return copy.ToArray();
     }
 
     // The fields shadcn's CLI reads what a registry says from.

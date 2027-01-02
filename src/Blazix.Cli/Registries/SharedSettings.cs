@@ -1,4 +1,3 @@
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -10,8 +9,6 @@ namespace Blazix.Cli.Registries;
 /// </summary>
 internal static class SharedSettings
 {
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
     /// <summary>The settings with the values that weren't there, and their names. Null when the file isn't plain JSON, such as one with comments: writing it back would lose them.</summary>
     public static (string Json, List<string> Added)? Add(string? settings, Dictionary<string, string> values)
     {
@@ -27,13 +24,19 @@ internal static class SharedSettings
         var added = new List<string>();
         foreach (var (key, value) in values)
         {
-            if (TryAdd(root, key.Replace("__", ":", StringComparison.Ordinal).Split(':'), value))
+            var path = key.Replace("__", ":", StringComparison.Ordinal);
+            if (!Has(root, path) && TryAdd(root, path.Split(':'), value))
             {
                 added.Add(key);
             }
         }
-        return (root.ToJsonString(Indented) + "\n", added);
+        return (root.ToJsonString(Commands.RegistryJson) + "\n", added);
     }
+
+    // A key can hold a whole path, "Smtp:Host", which .NET takes for the same as a Host in Smtp, and doesn't start with both.
+    private static bool Has(JsonObject section, string path) => section.Any(entry =>
+        string.Equals(entry.Key, path, StringComparison.OrdinalIgnoreCase)
+        || (entry.Value is JsonObject inner && path.StartsWith(entry.Key + ":", StringComparison.OrdinalIgnoreCase) && Has(inner, path[(entry.Key.Length + 1)..])));
 
     private static bool TryAdd(JsonObject section, string[] path, string value)
     {
@@ -48,7 +51,8 @@ internal static class SharedSettings
             }
             section = inner;
         }
-        return Find(section, path[^1]) is null && section.TryAdd(path[^1], value);
+        section[path[^1]] = value;
+        return true;
     }
 
     private static string? Find(JsonObject section, string name) =>

@@ -1,13 +1,18 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Blazix.Cli.Registries;
 
 namespace Blazix.Cli;
 
 internal sealed partial class Project
 {
     private static readonly string[] ImportsCandidates = ["Components/_Imports.razor", "_Imports.razor"];
+
+    // The folders beside a project are anyone's: one that can't be read has nothing to find.
+    private static readonly EnumerationOptions Readable = new() { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.None };
 
     private Project(string path)
     {
@@ -31,7 +36,7 @@ internal sealed partial class Project
 
     /// <summary>
     /// A Razor class library whose components and theme the apps that reference it share. One with a Tailwind.targets of its
-    /// own compiles its own CSS, as init set libraries up before 0.17.0, and is treated as an app.
+    /// own compiles its own CSS, as init set libraries up before 1.0.0, and is treated as an app.
     /// </summary>
     public bool IsSharedLibrary => IsRazorLibrary && !Exists("Tailwind.targets");
 
@@ -53,7 +58,21 @@ internal sealed partial class Project
     }
 
     /// <summary>The project's blazix.json, or null when it has none.</summary>
-    public JsonObject? ReadConfig() => Exists("blazix.json") ? JsonNode.Parse(ReadText("blazix.json")) as JsonObject : null;
+    public JsonObject? ReadConfig()
+    {
+        if (!Exists("blazix.json") || ReadText("blazix.json") is not { } text || string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+        try
+        {
+            return SharedItem.Parse(text) as JsonObject;
+        }
+        catch (JsonException ex)
+        {
+            throw new CliException($"{FullPath("blazix.json")} isn't valid JSON, which has no comments or trailing commas: {ex.Message}");
+        }
+    }
 
     /// <summary>A Blazor WebAssembly project: a standalone app, or the .Client of a Blazor Web App (Auto/WebAssembly).</summary>
     public bool IsWebAssembly => WebAssemblySdk.IsMatch(File.ReadAllText(FilePath));
@@ -73,8 +92,8 @@ internal sealed partial class Project
         {
             return null;
         }
-        var candidates = System.IO.Directory.GetFiles(parent, "*.csproj")
-            .Concat(System.IO.Directory.GetDirectories(parent).SelectMany(d => System.IO.Directory.GetFiles(d, "*.csproj")))
+        var candidates = System.IO.Directory.GetFiles(parent, "*.csproj", Readable)
+            .Concat(System.IO.Directory.GetDirectories(parent, "*", Readable).SelectMany(d => System.IO.Directory.GetFiles(d, "*.csproj", Readable)))
             .Where(p => !SamePath(p, FilePath))
             .Select(p => new Project(Path.GetFullPath(p)) { Preview = Preview })
             .Where(p => p.ProjectReferences().Any(r => SamePath(r, FilePath)))
@@ -138,7 +157,7 @@ internal sealed partial class Project
     private static string? ProjectInSolutionFolder(string directory, bool quiet)
     {
         var projects = System.IO.Directory.GetDirectories(directory)
-            .SelectMany(d => System.IO.Directory.GetFiles(d, "*.csproj"))
+            .SelectMany(d => System.IO.Directory.GetFiles(d, "*.csproj", Readable))
             .Select(p => new Project(Path.GetFullPath(p)))
             .ToList();
         if (projects is [var only])
@@ -172,7 +191,7 @@ internal sealed partial class Project
     }
 
     /// <summary>The project's Program.cs, if it has one.</summary>
-    public string? ProgramFile => File.Exists(Full("Program.cs")) ? Full("Program.cs") : null;
+    public string? ProgramFile => File.Exists(FullPath("Program.cs")) ? FullPath("Program.cs") : null;
 
     /// <summary>Whether the project's Program.cs mentions this text (a service it registers).</summary>
     public bool ProgramMentions(string text) =>
@@ -185,27 +204,22 @@ internal sealed partial class Project
         return char.IsDigit(cleaned[0]) ? "_" + cleaned : cleaned;
     }
 
-    public bool Exists(string relative) => Preview?.Read(Full(relative)) is not null || File.Exists(Full(relative));
+    /// <summary>The line ending a file's text has.</summary>
+    public static string NewLine(string text) => text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
 
-    public string ReadText(string relative) => Preview?.Read(Full(relative)) ?? File.ReadAllText(Full(relative));
+    public bool Exists(string relative) => Preview?.Read(FullPath(relative)) is not null || File.Exists(FullPath(relative));
+
+    public string ReadText(string relative) => Preview?.Read(FullPath(relative)) ?? File.ReadAllText(FullPath(relative));
 
     /// <summary>Writes a file that has the project's own content too: a stylesheet or settings with something added.</summary>
-    public void UpdateFile(string relative, string content)
-    {
-        if (Preview is null)
-        {
-            WriteFile(relative, content);
-            return;
-        }
-        Preview.Write(Full(relative), content, overwrite: true, merged: true);
-    }
+    public void UpdateFile(string relative, string content) => WriteFile(relative, content, merged: true);
 
-    public void WriteFile(string relative, string content, bool overwrite = true)
+    public void WriteFile(string relative, string content, bool overwrite = true, bool merged = false)
     {
-        var full = Full(relative);
+        var full = FullPath(relative);
         if (Preview is not null)
         {
-            Preview.Write(full, content, overwrite, merged: false);
+            Preview.Write(full, content, overwrite, merged);
             return;
         }
         if (File.Exists(full) && !overwrite)
@@ -221,7 +235,7 @@ internal sealed partial class Project
     /// <summary>Writes a binary file (a font), replacing one there, without a line of output for each.</summary>
     public void WriteBytes(string relative, byte[] content)
     {
-        var full = Full(relative);
+        var full = FullPath(relative);
         if (Preview is not null)
         {
             Preview.AddAsset(full);
@@ -231,16 +245,15 @@ internal sealed partial class Project
         File.WriteAllBytes(full, content);
     }
 
-    public bool MoveIfExists(string from, string to)
+    public void MoveIfExists(string from, string to)
     {
-        if (!File.Exists(Full(from)) || File.Exists(Full(to)))
+        if (!File.Exists(FullPath(from)) || File.Exists(FullPath(to)))
         {
-            return false;
+            return;
         }
-        System.IO.Directory.CreateDirectory(Path.GetDirectoryName(Full(to))!);
-        File.Move(Full(from), Full(to));
+        System.IO.Directory.CreateDirectory(Path.GetDirectoryName(FullPath(to))!);
+        File.Move(FullPath(from), FullPath(to));
         Console.WriteLine($"  moved {from} -> {to} (now imported by Styles/app.css)");
-        return true;
     }
 
     /// <summary>
@@ -274,9 +287,11 @@ internal sealed partial class Project
         {
             return;
         }
-        var index = xml.LastIndexOf("</Project>", StringComparison.Ordinal);
-        File.WriteAllText(FilePath, xml[..index] + $"  <ItemGroup>\n    <Content Update=\"{file}\" CopyToPublishDirectory=\"Never\" />\n  </ItemGroup>\n\n" + xml[index..]);
+        InsertAtEnd(xml, $"  <ItemGroup>\n    <Content Update=\"{file}\" CopyToPublishDirectory=\"Never\" />\n  </ItemGroup>\n\n");
     }
+
+    private void InsertAtEnd(string xml, string block) =>
+        File.WriteAllText(FilePath, xml.Insert(xml.LastIndexOf("</Project>", StringComparison.Ordinal), block));
 
     /// <summary>References another project, unless this one does already.</summary>
     public void AddProjectReference(Project other)
@@ -285,10 +300,7 @@ internal sealed partial class Project
         {
             return;
         }
-        var xml = File.ReadAllText(FilePath);
-        var index = xml.LastIndexOf("</Project>", StringComparison.Ordinal);
-        xml = xml[..index] + $"  <ItemGroup>\n    <ProjectReference Include=\"{RelativePathTo(other.FilePath)}\" />\n  </ItemGroup>\n\n" + xml[index..];
-        File.WriteAllText(FilePath, xml);
+        InsertAtEnd(File.ReadAllText(FilePath), $"  <ItemGroup>\n    <ProjectReference Include=\"{RelativePathTo(other.FilePath)}\" />\n  </ItemGroup>\n\n");
         Console.WriteLine($"  referenced {other.Name} from {Path.GetFileName(FilePath)}");
     }
 
@@ -318,7 +330,7 @@ internal sealed partial class Project
 
             """.ReplaceLineEndings("\n"));
         var library = new Project(path);
-        File.WriteAllText(library.Full("_Imports.razor"), """
+        File.WriteAllText(library.FullPath("_Imports.razor"), """
             @using Microsoft.AspNetCore.Components.Forms
             @using Microsoft.AspNetCore.Components.Routing
             @using Microsoft.AspNetCore.Components.Web
@@ -377,9 +389,7 @@ internal sealed partial class Project
         {
             return;
         }
-        var index = xml.LastIndexOf("</Project>", StringComparison.Ordinal);
-        xml = xml[..index] + $"  <Import Project=\"{targetsFile}\" />\n\n" + xml[index..];
-        File.WriteAllText(FilePath, xml);
+        InsertAtEnd(xml, $"  <Import Project=\"{targetsFile}\" />\n\n");
         Console.WriteLine($"  imported {targetsFile} in {Path.GetFileName(FilePath)}");
     }
 
@@ -394,15 +404,13 @@ internal sealed partial class Project
         {
             return;
         }
-        var index = xml.LastIndexOf("</Project>", StringComparison.Ordinal);
-        xml = xml[..index] + $"  <ItemGroup>\n    <Using Include=\"{ns}\" />\n  </ItemGroup>\n\n" + xml[index..];
-        File.WriteAllText(FilePath, xml);
+        InsertAtEnd(xml, $"  <ItemGroup>\n    <Using Include=\"{ns}\" />\n  </ItemGroup>\n\n");
         Console.WriteLine($"  added a global using for {ns} to {Path.GetFileName(FilePath)}");
     }
 
     public void RegisterTailwindWatcher()
     {
-        var program = Full("Program.cs");
+        var program = FullPath("Program.cs");
         var source = File.Exists(program) ? File.ReadAllText(program) : "";
         if (source.Contains("AddTailwindWatcher", StringComparison.Ordinal))
         {
@@ -425,7 +433,7 @@ internal sealed partial class Project
     /// </summary>
     public void LinkStylesheetInIndexHtml(string href)
     {
-        var index = Full("wwwroot/index.html");
+        var index = FullPath("wwwroot/index.html");
         if (!File.Exists(index))
         {
             return;
@@ -444,14 +452,14 @@ internal sealed partial class Project
         // Indented like the line before </head>.
         var lineStart = html.LastIndexOf('\n', head) + 1;
         var indent = html[lineStart..head];
-        var newline = html.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var newline = NewLine(html);
         html = html[..head] + $"    <link rel=\"stylesheet\" href=\"{href}\" />{newline}{indent}" + html[head..];
         File.WriteAllText(index, html);
         Console.WriteLine($"  linked {href} in wwwroot/index.html");
     }
 
     /// <summary>The <c>_Imports.razor</c> the components' <c>@using</c> goes in (<c>Components/</c> first), even if it doesn't exist yet.</summary>
-    public string ImportsFile => ImportsCandidates.Select(Full).FirstOrDefault(File.Exists) ?? Full(ImportsCandidates[0]);
+    public string ImportsFile => ImportsCandidates.Select(FullPath).FirstOrDefault(File.Exists) ?? FullPath(ImportsCandidates[0]);
 
     public void AddRazorUsings(params string[] namespaces)
     {
@@ -542,9 +550,7 @@ internal sealed partial class Project
     }
 
     /// <summary>The absolute path of a file in the project.</summary>
-    public string FullPath(string relative) => Full(relative);
-
-    private string Full(string relative) => Path.GetFullPath(Path.Combine(Directory, relative));
+    public string FullPath(string relative) => Path.GetFullPath(Path.Combine(Directory, relative));
 
     [GeneratedRegex(@"<RootNamespace>\s*([^<\s]+)\s*</RootNamespace>", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RootNamespaceElement { get; }

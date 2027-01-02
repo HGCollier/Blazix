@@ -16,6 +16,14 @@ internal static partial class Commands
     /// </summary>
     public static int Apply(Options options, string version)
     {
+        if (options.IsPreview)
+        {
+            throw new CliException("--dry-run, --diff and --view are add's: apply has no preview");
+        }
+        if (options.IconLibrary is not null)
+        {
+            throw new CliException("apply takes the preset's icons, so it has no --icon-library. To change them alone: migrate icons --to <name>");
+        }
         var preset = PresetArgument(options);
         if (preset is null)
         {
@@ -37,7 +45,7 @@ internal static partial class Commands
         var themeMenuColor = only is null ? menuColor : Styles.PickMenuColor((string?)config["menuColor"]);
 
         // The choices theme.css keeps: the preset's, or with --only, the preset's part and the current theme's others.
-        var currentCss = styles.Exists("Styles/theme.css") ? styles.ReadText("Styles/theme.css") : "";
+        var currentCss = styles.Exists(ThemeFile) ? styles.ReadText(ThemeFile) : "";
         var current = Theme.ReadChoices(currentCss);
         var hasPointer = Theme.HasPointer(currentCss);
         if (only is not null && current is null)
@@ -170,7 +178,7 @@ internal static partial class Commands
         }
         var code = PresetCode.Resolve(options.Preset) ?? throw NotAPreset(options.Preset);
         var choices = PresetCode.Decode(code)!;
-        var baseColor = options.BaseColor ?? choices["baseColor"];
+        var baseColor = options.BaseColor is { } given ? Theme.PickBaseColor(given) : choices["baseColor"];
         if (!Theme.BaseColorNames.Contains(baseColor))
         {
             Console.WriteLine($"  The preset's base color, {baseColor}, isn't one of Blazix's: {ThemeChoices.Default.BaseColor} instead.");
@@ -197,15 +205,18 @@ internal static partial class Commands
             + string.Join(", ", PresetCode.Named.Keys));
 
     /// <summary>The theme's fonts, downloaded.</summary>
-    private static List<(Font Font, Fonts.Files Files)> DownloadFonts(ThemeChoices theme, string assetPath)
+    private static List<(Font Font, Fonts.Files Files)> DownloadFonts(ThemeChoices theme, string assetPath) =>
+        DownloadFonts(theme.FontHeading == "inherit" ? [theme.Font] : new[] { theme.Font, theme.FontHeading }, "Styles/theme.css imports it", assetPath);
+
+    private static List<(Font Font, Fonts.Files Files)> DownloadFonts(IEnumerable<string> names, string importedBy, string assetPath)
     {
         using var http = new HttpClient();
         var fonts = new List<(Font Font, Fonts.Files Files)>();
-        foreach (var name in theme.FontHeading == "inherit" ? [theme.Font] : new[] { theme.Font, theme.FontHeading })
+        foreach (var name in names)
         {
             var font = Fonts.Get(name);
             Console.WriteLine($"  downloading {font.Title} ({font.Package} {font.Version})");
-            fonts.Add((font, Fonts.Download(font, http, "Styles/theme.css imports it", assetPath)));
+            fonts.Add((font, Fonts.Download(font, http, importedBy, assetPath)));
         }
         return fonts;
     }
@@ -217,7 +228,7 @@ internal static partial class Commands
         {
             WriteFontFiles(styles, font, files);
         }
-        styles.WriteFile("Styles/theme.css", Theme.Css(theme, style));
+        styles.WriteFile(ThemeFile, Theme.Css(theme, style));
     }
 
     private static void WriteFontFiles(Project styles, Font font, Fonts.Files files)

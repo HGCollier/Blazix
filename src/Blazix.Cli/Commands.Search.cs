@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Blazix.Cli.Registries;
@@ -161,5 +160,5 @@ internal static partial class Commands
         return file == item.Page ? "registry:page" : "registry:component";
     }
 
-    private static JsonArray Texts(IEnumerable<string> values) => new([.. values.Select(value => (JsonNode)value)]);
+    internal static JsonArray Texts(IEnumerable<string> values) => new([.. values.Select(value => (JsonNode)value)]);
 }

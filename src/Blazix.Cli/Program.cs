@@ -1,36 +1,12 @@
 using Blazix.Cli;
 
-// blazix: copies styled components into a Blazor project.
-//   init --name <name>   create a Blazor app and set it up (create does the same)
-//   init                 set up Tailwind (no Node), theme tokens, Blazix.Primitives, the icon package and usings
-//   init <item...>       the same, with a design system's settings, components and theme
-//   apply <preset>       restyle the project with a preset from https://blazix-ui.com/create
-//   preset <command>     what a preset code picks, the project's own code, and the create page's URL for one
-//   add <item...>|--all  copy components (and their dependencies) into your project, with their icon package: Blazix's
-//                        by name, others' by URL, file or owner/repo/item
-//   diff [item...]       preview what add --overwrite would change in your components
-//   list                 show what's available
-//   search [registry...] find items in registries: Blazix's and the ones blazix.json names, or the ones given
-//   view <item...>       an item's JSON, with its files, to read before adding it
-//   fonts [font...]      self-host fonts for your own styles (a typeset), or list them
-//   info [--json]        the project as the CLI sees it: config, installed components, icons, paths
-//   docs [item...]       the docs pages of components and guides
-//   mcp                  the MCP server, which an AI tool starts to find and add components
-//   mcp init             set up an AI tool to start it
-//   build [registry]     turn a registry.json into the JSON files add reads, for any static host
-//   registry add         name a registry in blazix.json, for addresses like @acme/button
-//   registry validate    check a registry.json, or a GitHub repository's
-//   migrate rtl [path]   make components you already copied right-to-left ready
-//   migrate icons [path] move the icons of components you already copied to another library's, asking and confirming first
-//   migrate base-color   change the grays in Styles/theme.css to another base color's
-//   migrate --list       the migrations
-
 var version = Dnx.Version;
 
 try
 {
     return args switch
     {
+        _ when args.Contains("--help") || args.Contains("-h") => Print(Commands.Usage),
         ["init" or "create", .. var rest] => Commands.Init(Options.Parse(rest), version),
         ["apply", .. var rest] => Commands.Apply(Options.Parse(rest), version),
         ["preset", "decode", .. var rest] => Commands.PresetDecode(Options.Parse(rest)),

@@ -11,64 +11,59 @@ internal sealed record Options(List<string> Items, string? Project, string? Dir,
 
     public static Options Parse(string[] args)
     {
-        var items = new List<string>();
-        string? project = null, dir = null;
-        string? iconLibrary = null, from = null, to = null;
-        string? style = null, baseColor = null, theme = null, chartColor = null, radius = null, font = null, fontHeading = null, menuAccent = null;
-        string? preset = null, menuColor = null, only = null, output = null, diff = null, view = null, path = null;
-        string? query = null, type = null, limit = null, offset = null, client = null, library = null, name = null, template = null;
-        bool overwrite = false, skipPackage = false, rtl = false, yes = false, all = false, json = false, keepBootstrap = false, markdown = false, pointer = false, dryRun = false;
+        var options = new Options([], null, null, false, false, false, false);
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
-                case "--project" or "-p": project = Next(args, ref i); break;
-                case "--dir": dir = Next(args, ref i); break;
-                case "--library": library = Next(args, ref i); break;
-                case "--name" or "-n": name = Next(args, ref i); break;
-                case "--template": template = Next(args, ref i); break;
-                case "--overwrite": overwrite = true; break;
-                case "--skip-package": skipPackage = true; break;
-                case "--rtl": rtl = true; break;
-                case "--yes" or "-y": yes = true; break;
-                case "--all" or "-a": all = true; break;
-                case "--json": json = true; break;
-                case "--keep-bootstrap": keepBootstrap = true; break;
-                case "--md": markdown = true; break;
-                case "--icon-library": iconLibrary = Next(args, ref i); break;
-                case "--from": from = Next(args, ref i); break;
-                case "--to": to = Next(args, ref i); break;
-                case "--style": style = Next(args, ref i); break;
-                case "--base-color": baseColor = Next(args, ref i); break;
-                case "--theme": theme = Next(args, ref i); break;
-                case "--chart-color": chartColor = Next(args, ref i); break;
-                case "--radius": radius = Next(args, ref i); break;
-                case "--font": font = Next(args, ref i); break;
-                case "--font-heading": fontHeading = Next(args, ref i); break;
-                case "--menu-accent": menuAccent = Next(args, ref i); break;
-                case "--pointer": pointer = true; break;
-                case "--preset": preset = Next(args, ref i); break;
-                case "--menu-color": menuColor = Next(args, ref i); break;
-                case "--only": only = Next(args, ref i); break;
-                case "--output" or "-o": output = Next(args, ref i); break;
-                case "--query" or "-q": query = Next(args, ref i); break;
-                case "--type": type = Next(args, ref i); break;
+                case "--project" or "-p": options = options with { Project = Next(args, ref i) }; break;
+                case "--dir": options = options with { Dir = Next(args, ref i) }; break;
+                case "--library": options = options with { Library = Next(args, ref i) }; break;
+                case "--name" or "-n": options = options with { Name = Next(args, ref i) }; break;
+                case "--template": options = options with { Template = Next(args, ref i) }; break;
+                case "--overwrite": options = options with { Overwrite = true }; break;
+                case "--skip-package": options = options with { SkipPackage = true }; break;
+                case "--rtl": options = options with { Rtl = true }; break;
+                case "--yes" or "-y": options = options with { Yes = true }; break;
+                case "--all" or "-a": options = options with { All = true }; break;
+                case "--json": options = options with { Json = true }; break;
+                case "--keep-bootstrap": options = options with { KeepBootstrap = true }; break;
+                case "--md": options = options with { Markdown = true }; break;
+                case "--icon-library": options = options with { IconLibrary = Next(args, ref i) }; break;
+                case "--from": options = options with { From = Next(args, ref i) }; break;
+                case "--to": options = options with { To = Next(args, ref i) }; break;
+                case "--style": options = options with { Style = Next(args, ref i) }; break;
+                case "--base-color": options = options with { BaseColor = Next(args, ref i) }; break;
+                case "--theme": options = options with { Theme = Next(args, ref i) }; break;
+                case "--chart-color": options = options with { ChartColor = Next(args, ref i) }; break;
+                case "--radius": options = options with { Radius = Next(args, ref i) }; break;
+                case "--font": options = options with { Font = Next(args, ref i) }; break;
+                case "--font-heading": options = options with { FontHeading = Next(args, ref i) }; break;
+                case "--menu-accent": options = options with { MenuAccent = Next(args, ref i) }; break;
+                case "--pointer": options = options with { Pointer = true }; break;
+                case "--preset": options = options with { Preset = Next(args, ref i) }; break;
+                case "--menu-color": options = options with { MenuColor = Next(args, ref i) }; break;
+                case "--only": options = options with { Only = Next(args, ref i) }; break;
+                case "--output" or "-o": options = options with { Output = Next(args, ref i) }; break;
+                case "--query" or "-q": options = options with { Query = Next(args, ref i) }; break;
+                case "--type": options = options with { Type = Next(args, ref i) }; break;
                 // As shadcn's: init's --template and search's --type.
-                case "-t": type = template = Next(args, ref i); break;
-                case "--limit" or "-l": limit = Next(args, ref i); break;
-                case "--offset": offset = Next(args, ref i); break;
-                case "--dry-run": dryRun = true; break;
-                case "--diff": diff = NextIfAny(args, ref i); break;
-                case "--view": view = NextIfAny(args, ref i); break;
-                case "--path": path = Next(args, ref i); break;
-                case "--client": client = Next(args, ref i); break;
+                case "-t":
+                    var kind = Next(args, ref i);
+                    options = options with { Type = kind, Template = kind };
+                    break;
+                case "--limit" or "-l": options = options with { Limit = Next(args, ref i) }; break;
+                case "--offset": options = options with { Offset = Next(args, ref i) }; break;
+                case "--dry-run": options = options with { DryRun = true }; break;
+                case "--diff": options = options with { Diff = NextIfAny(args, ref i) }; break;
+                case "--view": options = options with { View = NextIfAny(args, ref i) }; break;
+                case "--path": options = options with { Path = Next(args, ref i) }; break;
+                case "--client": options = options with { Client = Next(args, ref i) }; break;
                 case var a when a.StartsWith('-'): throw new CliException($"unknown option '{a}'");
-                default: items.Add(args[i]); break;
+                default: options.Items.Add(args[i]); break;
             }
         }
-        return new Options(items, project, dir, overwrite, skipPackage, rtl, yes, iconLibrary, from, to, all, json, keepBootstrap, markdown,
-            baseColor, theme, chartColor, radius, font, fontHeading, menuAccent, pointer, style, preset, menuColor, only, output,
-            query, type, limit, offset, dryRun, diff, view, path, client, library, name, template);
+        return options;
     }
 
     /// <summary>The value after an option that doesn't need one, or an empty string.</summary>
