@@ -251,19 +251,8 @@ public class MenuRoot : PopupRootBase
         return root.RequestOpenChangeAsync(false, reason);
     }
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<MenuRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", (RenderFragment)(inner =>
-        {
-            inner.OpenComponent<CascadingValue<MenuContext>>(0);
-            inner.AddComponentParameter(1, "Value", _context);
-            inner.AddComponentParameter(2, "ChildContent", BodyContent);
-            inner.CloseComponent();
-        }));
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, inner => Cascading.Add(inner, _context, BodyContent));
 
     private protected override Task OnExitCompleteAsync() =>
         // The query clears once the menu has closed, so items don't reappear during the exit animation.

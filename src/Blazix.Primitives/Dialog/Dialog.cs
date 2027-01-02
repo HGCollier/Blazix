@@ -88,13 +88,8 @@ public class DialogRoot : PopupRootBase
         StateHasChanged();
     }
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<DialogRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, BodyContent);
 
     public override ValueTask DisposeAsync()
     {

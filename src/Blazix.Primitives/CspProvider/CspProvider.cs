@@ -25,11 +25,6 @@ public sealed class CspProvider : ComponentBase
     /// <summary>Don't render &lt;style&gt; elements at all. Defaults to false.</summary>
     [Parameter] public bool DisableStyleElements { get; set; }
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<CspSettings>>(0);
-        builder.AddComponentParameter(1, "Value", new CspSettings(Nonce, DisableStyleElements));
-        builder.AddComponentParameter(2, "ChildContent", ChildContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, new CspSettings(Nonce, DisableStyleElements), ChildContent);
 }

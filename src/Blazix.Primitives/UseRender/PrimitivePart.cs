@@ -102,7 +102,14 @@ public abstract class PrimitivePart<TRenderProps> : ComponentBase, IDisposable w
     protected virtual void BuildChildren(RenderTreeBuilder builder) => builder.AddContent(3, ChildContent);
 
     /// <summary>Wraps <paramref name="content"/> in a cascading value.</summary>
-    protected static void Cascade<T>(RenderTreeBuilder builder, T value, RenderFragment content, bool isFixed = false, string? name = null)
+    protected static void Cascade<T>(RenderTreeBuilder builder, T value, RenderFragment content, bool isFixed = false, string? name = null) =>
+        Cascading.Add(builder, value, content, isFixed, name);
+}
+
+/// <summary>Renders a cascading value: for the components that aren't parts, and behind the parts' own <c>Cascade</c>.</summary>
+internal static class Cascading
+{
+    public static void Add<T>(RenderTreeBuilder builder, T value, RenderFragment? content, bool isFixed = false, string? name = null)
     {
         builder.OpenComponent<CascadingValue<T>>(0);
         builder.AddComponentParameter(1, nameof(CascadingValue<>.Value), value);

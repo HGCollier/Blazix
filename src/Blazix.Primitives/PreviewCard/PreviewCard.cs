@@ -24,13 +24,8 @@ public class PreviewCardRoot() : PopupRootBase("preview-card")
         ["keepTrigger"] = true,
     };
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<PreviewCardRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, BodyContent);
 }
 
 /// <summary>A link that opens the preview card. Renders an &lt;a&gt;.</summary>

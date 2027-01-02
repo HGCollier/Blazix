@@ -590,10 +590,7 @@ public class ComboboxRoot : PopupRootBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        builder.OpenComponent<CascadingValue<ComboboxRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
+        Cascading.Add(builder, this, BodyContent);
         if (!InputOwnsFormValue)
         {
             HiddenInputs.Add(builder, HiddenInputId, FormName, IsAutocomplete ? [_input.Value] : _values.Value, Multiple, Required, IsDisabled);

@@ -282,10 +282,7 @@ public class SelectRoot() : PopupRootBase("select")
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        builder.OpenComponent<CascadingValue<SelectRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
+        Cascading.Add(builder, this, BodyContent);
 
         HiddenInputs.Add(builder, HiddenInputId, Name ?? Field?.Name, _values.Value, Multiple, Required, IsDisabled);
     }

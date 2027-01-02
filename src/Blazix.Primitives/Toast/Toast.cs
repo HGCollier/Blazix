@@ -285,19 +285,8 @@ public sealed class ToastProvider : ComponentBase, IDisposable
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<ToastProvider>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", (RenderFragment)(inner =>
-        {
-            inner.OpenComponent<CascadingValue<ToastManager>>(0);
-            inner.AddComponentParameter(1, "Value", _manager);
-            inner.AddComponentParameter(2, "ChildContent", ChildContent);
-            inner.CloseComponent();
-        }));
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, inner => Cascading.Add(inner, _manager, ChildContent));
 
     public void Dispose()
     {
