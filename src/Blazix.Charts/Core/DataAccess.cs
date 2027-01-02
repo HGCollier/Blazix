@@ -10,7 +10,7 @@ namespace Blazix.Charts.Core;
 /// <summary>
 /// Reads a data point's fields by name, as <c>dataKey</c> in recharts does with lodash's <c>get</c>. A key matches a
 /// property exactly, else ignoring case (so <c>DataKey="desktop"</c> reads a <c>Desktop</c> property), or a dictionary key.
-/// Dotted keys (<c>"a.b"</c>) walk into dictionaries and JSON objects.
+/// Dotted keys (<c>"a.b"</c>) walk into nested objects, dictionaries and JSON objects.
 /// </summary>
 internal sealed class DataAccessor
 {
@@ -22,6 +22,9 @@ internal sealed class DataAccessor
 
     public static DataAccessor For<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>() =>
         Cache.GetOrAdd(typeof(T), static _ => Create(typeof(T)));
+
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "A nested type's properties survive trimming only if the app uses them; a trimmed one reads as missing.")]
+    private static DataAccessor ForNested(object item) => Cache.GetOrAdd(item.GetType(), static (_, item) => Create(item.GetType()), item);
 
     private static DataAccessor Create([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type)
     {
@@ -53,12 +56,14 @@ internal sealed class DataAccessor
             return null;
         }
         var current = item;
+        var accessor = this;
         foreach (var part in key.Split('.'))
         {
-            if (current is null || !TryGetDirect(current, part, out current))
+            if (current is null || !accessor.TryGetDirect(current, part, out current))
             {
                 return null;
             }
+            accessor = current is null ? this : ForNested(current);
         }
         return current;
     }

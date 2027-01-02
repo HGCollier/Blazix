@@ -497,7 +497,15 @@ internal static class NiceTickValues
         }
         if (cormin == cormax)
         {
-            return TickOfSingleValue(cormin, tickCount, allowDecimals);
+            try
+            {
+                return TickOfSingleValue(cormin, tickCount, allowDecimals);
+            }
+            catch (OverflowException)
+            {
+                // Past decimal's range a step of 1 is lost in rounding, so every tick is the value itself.
+                return [.. Enumerable.Repeat(cormin, tickCount)];
+            }
         }
         Func<decimal, bool, int, decimal> stepFn = mode == NiceTicks.Snap125 ? Snap125Step : AdaptiveStep;
         try

@@ -58,7 +58,7 @@ internal sealed partial class ModelBuilder
         || (layout == ChartLayout.Centric && axisKind == AxisKind.AngleAxis)
         || (layout == ChartLayout.Radial && axisKind == AxisKind.RadiusAxis);
 
-    private static AxisSettings FromCartesian(CartesianAxisBase axis)
+    private AxisSettings FromCartesian(CartesianAxisBase axis)
     {
         var isX = axis is XAxis;
         var x = axis as XAxis;
@@ -68,8 +68,7 @@ internal sealed partial class ModelBuilder
             Kind = axis.AxisKind,
             Id = axis.AxisIdValue,
             DataKey = DataKey.Of(axis.DataKey, axis.DataKeySelector),
-            // XAxis defaults to category and YAxis to number, whatever the layout (the implicit axis types in recharts).
-            Type = axis.Type == AxisType.Auto ? isX ? AxisType.Category : AxisType.Number : axis.Type,
+            Type = axis.Type == AxisType.Auto ? IsCategoricalAxis(_layout, axis.AxisKind) ? AxisType.Category : AxisType.Number : axis.Type,
             Scale = axis.Scale,
             Domain = axis.Domain,
             AllowDataOverflow = axis.AllowDataOverflow,
@@ -334,9 +333,9 @@ internal sealed partial class ModelBuilder
                     return ExtendDomain(result, dd, allowDataOverflow);
                 }
             }
-            catch (ArithmeticException)
+            catch (Exception)
             {
-                // A domain function that fails falls back to the data's domain, as in recharts.
+                // recharts ignores a domain function that fails, leaving the axis without a domain.
             }
         }
         if (definition.Min is null || definition.Max is null)
@@ -356,7 +355,14 @@ internal sealed partial class ModelBuilder
             }
             if (bound.Function is not null)
             {
-                return edge is { } e ? bound.Function(e) : null;
+                try
+                {
+                    return edge is { } e ? bound.Function(e) : null;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
             }
             if (bound.Keyword == DomainKeyword.DataMinMinus)
             {

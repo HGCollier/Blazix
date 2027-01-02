@@ -6,14 +6,19 @@ namespace Blazix.Charts;
 /// <summary>The settings x- and y-axes share (the <c>CartesianAxis</c> props in recharts).</summary>
 public abstract class CartesianAxisBase : ChartElementWithChildren
 {
+    private protected CartesianAxisBase(AxisType type) => Type = type;
+
     /// <summary>The field of each data point the axis shows. Category axes need it; value axes take it from their series.</summary>
     [Parameter] public string? DataKey { get; set; }
 
     /// <summary>Reads the axis value from a data point, instead of <see cref="DataKey"/>.</summary>
     [Parameter] public Func<object?, object?>? DataKeySelector { get; set; }
 
-    /// <summary>Number or category. <see cref="AxisType.Auto"/>: category along the chart's layout, number across it.</summary>
-    [Parameter] public AxisType Type { get; set; } = AxisType.Auto;
+    /// <summary>
+    /// Number or category. An <see cref="XAxis"/> is a category axis by default and a <see cref="YAxis"/> a number axis,
+    /// whatever the chart's layout. <see cref="AxisType.Auto"/>: category along the chart's layout, number across it.
+    /// </summary>
+    [Parameter] public AxisType Type { get; set; }
 
     [Parameter] public ScaleType Scale { get; set; } = ScaleType.Auto;
     [Parameter] public AxisDomain? Domain { get; set; }
@@ -69,7 +74,7 @@ public abstract class CartesianAxisBase : ChartElementWithChildren
 }
 
 /// <summary>A chart's x-axis (<c>XAxis</c> in recharts).</summary>
-public sealed class XAxis : CartesianAxisBase
+public sealed class XAxis() : CartesianAxisBase(AxisType.Category)
 {
     /// <summary>Which x-axis this is, for charts with more than one. Series pick theirs with <c>XAxisId</c>.</summary>
     [Parameter] public string XAxisId { get; set; } = "0";
@@ -87,7 +92,7 @@ public sealed class XAxis : CartesianAxisBase
 }
 
 /// <summary>A chart's y-axis (<c>YAxis</c> in recharts).</summary>
-public sealed class YAxis : CartesianAxisBase
+public sealed class YAxis() : CartesianAxisBase(AxisType.Number)
 {
     /// <summary>Which y-axis this is, for charts with more than one. Series pick theirs with <c>YAxisId</c>.</summary>
     [Parameter] public string YAxisId { get; set; } = "0";
