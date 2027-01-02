@@ -13,9 +13,7 @@ namespace Blazix.Cli.Registries;
 internal sealed record SharedTarget(Workspace Workspace, string Dir, string Namespace, string LibBeside, string Parts, string PartsNamespace, string Pages, bool Rtl,
     IReadOnlyDictionary<(Project Project, string Item), string> Paths)
 {
-    /// <param name="Project">The project it goes in.</param>
     /// <param name="Relative">Its path in the project.</param>
-    /// <param name="IsPage">Whether it's a page.</param>
     public sealed record Placed(Project Project, string Relative, string Content, bool IsPage)
     {
         /// <summary>Its path as the output shows it.</summary>
@@ -77,13 +75,8 @@ internal sealed record SharedTarget(Workspace Workspace, string Dir, string Name
         {
             return file.Content!;
         }
-        var folder = Path.GetDirectoryName(relative)!.Replace('\\', '/');
-        var missing = file.Type switch
-        {
-            "registry:page" => null,
-            "registry:ui" or "registry:lib" => project == Workspace.Components && folder == Dir ? null : Namespace,
-            _ => project == Workspace.App && folder == Parts ? null : PartsNamespace,
-        };
+        var own = file.Type is "registry:ui" or "registry:lib" ? Namespace : PartsNamespace;
+        var missing = file.Type == "registry:page" || FolderNamespace(project, relative) == own ? null : own;
         var code = SharedCode.Move(relative, file.Content!, item.Namespace, Namespace, missing);
         return Rtl ? Blazix.Cli.Rtl.Transform(relative, code) : code;
     }
@@ -91,18 +84,18 @@ internal sealed record SharedTarget(Workspace Workspace, string Dir, string Name
     /// <summary>The app's namespaces the files are in, of the two its _Imports.razor gives every page.</summary>
     public IEnumerable<string> Usings(IEnumerable<Placed> files) =>
         files.Where(file => !file.IsPage && SharedCode.IsCode(file.Relative))
-            .SelectMany(file => SharedCode.DeclaredNamespaces(file.Relative, file.Content).DefaultIfEmpty(SharedCode.IsRazor(file.Relative) ? FolderNamespace(file) : ""))
+            .SelectMany(file => SharedCode.DeclaredNamespaces(file.Relative, file.Content).DefaultIfEmpty(SharedCode.IsRazor(file.Relative) ? FolderNamespace(file.Project, file.Relative) : ""))
             .Where(ns => ns == Namespace || ns == PartsNamespace)
             .Distinct();
 
-    private string FolderNamespace(Placed file)
+    private string FolderNamespace(Project project, string relative)
     {
-        var folder = Path.GetDirectoryName(file.Relative)!.Replace('\\', '/');
-        if (file.Project == Workspace.Components && folder == Dir)
+        var folder = Path.GetDirectoryName(relative)!.Replace('\\', '/');
+        if (project == Workspace.Components && folder == Dir)
         {
             return Namespace;
         }
-        return file.Project == Workspace.App && folder == Parts ? PartsNamespace : "";
+        return project == Workspace.App && folder == Parts ? PartsNamespace : "";
     }
 
     /// <summary>date-field is DateField.</summary>

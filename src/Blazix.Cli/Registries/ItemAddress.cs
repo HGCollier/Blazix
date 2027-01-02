@@ -16,7 +16,6 @@ internal abstract partial record ItemAddress
     }
 
     /// <param name="Registry">The registry's name in blazix.json, with its @.</param>
-    /// <param name="Item">The item's name.</param>
     public sealed record Named(string Registry, string Item) : ItemAddress
     {
         public override string ToString() => $"{Registry}/{Item}";

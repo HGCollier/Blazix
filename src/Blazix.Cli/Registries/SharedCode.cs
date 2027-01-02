@@ -31,7 +31,7 @@ internal static partial class SharedCode
         {
             return moved;
         }
-        return $"@namespace {missing}{(moved.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n")}{moved}";
+        return $"@namespace {missing}{Project.NewLine(moved)}{moved}";
     }
 
     [GeneratedRegex(@"^@namespace\s+([\w.]+)", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]

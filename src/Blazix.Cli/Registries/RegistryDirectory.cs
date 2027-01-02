@@ -30,8 +30,7 @@ internal static class RegistryDirectory
 
     private static NamedRegistry? Read(JsonObject entry)
     {
-        if (entry["name"] is not JsonValue nameValue || !nameValue.TryGetValue<string>(out var name)
-            || entry["url"] is not JsonValue urlValue || !urlValue.TryGetValue<string>(out var url))
+        if (SharedItem.Text(entry, "name") is not { } name || SharedItem.Text(entry, "url") is not { } url)
         {
             return null;
         }

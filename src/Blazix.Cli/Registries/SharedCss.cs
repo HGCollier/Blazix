@@ -54,7 +54,6 @@ internal static partial class SharedCss
     };
 
     /// <param name="cssVars">The item's cssVars.</param>
-    /// <param name="css">The item's <c>css</c>.</param>
     /// <param name="skip">Whether the theme has the variable (its name, and :root, .dark or @theme) already, so it isn't written.</param>
     public static Sheet Write(JsonObject? cssVars, JsonObject? css, Func<string, string, bool> skip)
     {
@@ -179,7 +178,7 @@ internal static partial class SharedCss
     /// </summary>
     public static string WithImports(string appCss, IEnumerable<string> imports, IEnumerable<string> layers)
     {
-        var newline = appCss.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var newline = Project.NewLine(appCss);
         var lines = appCss.ReplaceLineEndings("\n").Split('\n').ToList();
         foreach (var import in imports.Prepend("@import \"./registry.css\";").Where(line => !lines.Contains(line)).ToList())
         {

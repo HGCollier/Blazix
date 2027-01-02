@@ -40,7 +40,8 @@ internal static class RegistryHttp
         try
         {
             using var response = Send(request, accept);
-            var text = StrictUtf8.GetString(ReadBody(response, shown)).TrimStart('\uFEFF');
+            using var body = response.Content.ReadAsStream();
+            var text = StrictUtf8.GetString(ReadAtMost(body, shown, Timeout)).TrimStart('\uFEFF');
             return response.IsSuccessStatusCode ? text : throw new RegistryHttpException(response.StatusCode, Explain(response.StatusCode, request, text));
         }
         catch (HttpRequestException ex)
@@ -121,12 +122,6 @@ internal static class RegistryHttp
         {
             return false;
         }
-    }
-
-    private static byte[] ReadBody(HttpResponseMessage response, string shown)
-    {
-        using var body = response.Content.ReadAsStream();
-        return ReadAtMost(body, shown, Timeout);
     }
 
     /// <summary>All of the stream, or an error when it's more than a registry's file can be, or nothing comes for <paramref name="timeout"/>.</summary>

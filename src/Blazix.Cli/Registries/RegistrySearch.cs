@@ -34,7 +34,6 @@ internal static class RegistrySearch
     public static IReadOnlyList<string> Registries(RegistryNames names) => [NamedRegistry.BuiltIn, .. names.All.Select(registry => registry.Name)];
 
     /// <param name="registries">Names (<c>@acme</c>), GitHub repositories (<c>acme/ui#v1</c>) and URLs of registry.json files.</param>
-    /// <param name="query">What to find.</param>
     /// <param name="names">The registries the project names.</param>
     /// <param name="skipFailures">Whether one that can't be read is left out, in <see cref="SearchResults.Skipped"/>, rather than an error.</param>
     public static SearchResults Search(IReadOnlyList<string> registries, SearchQuery query, RegistryNames names, bool skipFailures = false)
@@ -109,8 +108,7 @@ internal static class RegistrySearch
         }
         if (GitHubSource.Parse(registry) is { } github)
         {
-            var reference = github.Ref is null ? "" : "#" + github.Ref;
-            return new Catalog(ReadItems(RegistrySource.List(new GitHubRegistryFiles(github)), registry, name => $"{github.Owner}/{github.Repo}/{name}{reference}"), null);
+            return new Catalog(ReadItems(RegistrySource.List(new GitHubRegistryFiles(github)), registry, name => new ItemAddress.GitHub(github, name).ToString()), null);
         }
         throw new CliException($"'{Terminal.Clean(registry)}' isn't a registry. Give a name such as @acme, a GitHub repository (acme/ui), or the URL of a registry.json. "
             + "To search for text, use --query");
@@ -174,9 +172,9 @@ internal static class RegistrySearch
     private static List<FoundItem> ReadItems(IEnumerable<JsonObject> items, string registry, Func<string, string> address) =>
     [
         .. from item in items
-           let name = Text(item, "name")
+           let name = SharedItem.Text(item, "name")
            where name is not null && SharedItem.IsName(name)
-           select new FoundItem(name, Text(item, "title"), Text(item, "type"), Text(item, "description"), registry, address(name)),
+           select new FoundItem(name, SharedItem.Text(item, "title"), SharedItem.Text(item, "type"), SharedItem.Text(item, "description"), registry, address(name)),
     ];
 
     public static string ShortType(string type) => type.StartsWith(TypePrefix, StringComparison.OrdinalIgnoreCase) ? type[TypePrefix.Length..] : type;
@@ -212,8 +210,6 @@ internal static class RegistrySearch
     }
 
     private static string Joined(string text) => string.Concat(text.Where(char.IsLetterOrDigit)).ToUpperInvariant();
-
-    private static string? Text(JsonObject json, string key) => json[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static int Number(JsonObject json, string key, int otherwise) => json[key] is JsonValue value && value.TryGetValue<int>(out var number) && number >= 0 ? number : otherwise;
 

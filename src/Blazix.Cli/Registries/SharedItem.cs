@@ -32,10 +32,8 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
     /// <summary>Types whose files have their own place in the app, so they need no target.</summary>
     private static readonly string[] PlacedTypes = ["registry:ui", "registry:component", "registry:block", "registry:lib", "registry:page"];
 
-    private static readonly string[] ItemTypes = [.. PlacedTypes, "registry:file", "registry:theme", "registry:style", "registry:base", "registry:font", "registry:item"];
-
     /// <summary>The types an item can have.</summary>
-    public static IReadOnlyList<string> Types => ItemTypes;
+    public static readonly string[] Types = [.. PlacedTypes, "registry:file", "registry:theme", "registry:style", "registry:base", "registry:font", "registry:item"];
 
     private static readonly string[] FileTypes = [.. PlacedTypes, "registry:file", "registry:item"];
 
@@ -89,9 +87,9 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
         }
 
         var type = Text(json, "type", Fail);
-        if (type is null || !ItemTypes.Contains(type))
+        if (type is null || !Types.Contains(type))
         {
-            Fail(type is null ? "\"type\" is missing" : $"\"{type}\" isn't a type blazix can add", TypeFix(type, ItemTypes));
+            Fail(type is null ? "\"type\" is missing" : $"\"{type}\" isn't a type blazix can add", TypeFix(type, Types));
         }
 
         var ns = Text(json, "namespace", Fail) ?? registryNamespace;
@@ -257,10 +255,12 @@ internal sealed partial record SharedItem(string Name, string Type, string? Name
         _ => $"Use one of {string.Join(", ", allowed)}.",
     };
 
-    /// <summary>Whether an item can have this name.</summary>
     public static bool IsName(string text) => ItemName.IsMatch(text);
 
     public static string FileName(string path) => path[(path.LastIndexOf('/') + 1)..];
+
+    /// <summary>The field's text, or null when it has none.</summary>
+    public static string? Text(JsonObject json, string key) => json[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     private static string? Text(JsonObject json, string key, Action<string, string?> fail)
     {

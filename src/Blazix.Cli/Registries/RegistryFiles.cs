@@ -44,8 +44,6 @@ internal abstract class RegistryFiles
 
 internal sealed class LocalRegistryFiles(string root) : RegistryFiles
 {
-    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-
     public override string Name(string path) => path;
 
     protected override string? ReadFile(string path)
@@ -53,7 +51,7 @@ internal sealed class LocalRegistryFiles(string root) : RegistryFiles
         var full = Path.Combine(root, path);
         try
         {
-            return File.Exists(full) ? StrictUtf8.GetString(File.ReadAllBytes(full)).TrimStart('\uFEFF') : null;
+            return File.Exists(full) ? RegistryHttp.StrictUtf8.GetString(File.ReadAllBytes(full)).TrimStart('\uFEFF') : null;
         }
         catch (DecoderFallbackException)
         {
@@ -178,7 +176,6 @@ internal sealed class RegistrySource
     /// <summary>The root registry.json's own fields: name, homepage...</summary>
     public JsonObject Root { get; private set; } = [];
 
-    /// <param name="files">The registry's files.</param>
     /// <param name="only">The one item to read the files of, when it isn't every item.</param>
     /// <param name="authoring">Whether to report what add would ignore.</param>
     public static RegistrySource Load(RegistryFiles files, string? only = null, bool authoring = false)
@@ -229,11 +226,11 @@ internal sealed class RegistrySource
         {
             return;
         }
-        var ns = json["namespace"] is JsonValue value && value.TryGetValue<string>(out var own) ? own : inherited;
+        var ns = SharedItem.Text(json, "namespace") ?? inherited;
         if (chain.Count == 0)
         {
             Root = json;
-            foreach (var key in RootKeys.Where(key => json[key] is not JsonValue v || !v.TryGetValue<string>(out var t) || t.Length == 0))
+            foreach (var key in RootKeys.Where(key => string.IsNullOrEmpty(SharedItem.Text(json, key))))
             {
                 Report($"\"{key}\" is missing", $"The root registry.json needs one: \"{key}\": \"...\".");
             }
@@ -315,7 +312,7 @@ internal sealed class RegistrySource
     {
         var file = _files.Name(registryFile);
         var json = node?.DeepClone() as JsonObject;
-        var name = json?["name"] is JsonValue value && value.TryGetValue<string>(out var text) ? text : $"items[{index}]";
+        var name = (json is null ? null : SharedItem.Text(json, "name")) ?? $"items[{index}]";
         if (!_names.TryAdd(name, file))
         {
             Problems.Add(new Problem(file, name, $"another item has this name, in {_names[name]}", "Rename one: people add an item by its name."));
@@ -344,7 +341,7 @@ internal sealed class RegistrySource
         {
             return;
         }
-        foreach (var entry in (json["files"] as JsonArray ?? []).OfType<JsonObject>().Where(entry => entry["path"] is JsonValue v && v.TryGetValue<string>(out _)))
+        foreach (var entry in (json["files"] as JsonArray ?? []).OfType<JsonObject>().Where(entry => SharedItem.Text(entry, "path") is not null))
         {
             entry["path"] = Under(registryFile, (string)entry["path"]!);
         }
@@ -365,7 +362,7 @@ internal sealed class RegistrySource
         // Eight at a time: from GitHub, each is a request.
         Parallel.For(0, files.Count, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
         {
-            if (files[i]["path"] is not JsonValue value || !value.TryGetValue<string>(out var path) || SafePath.Problem(path) is not null)
+            if (SharedItem.Text(files[i], "path") is not { } path || SafePath.Problem(path) is not null)
             {
                 return;
             }
