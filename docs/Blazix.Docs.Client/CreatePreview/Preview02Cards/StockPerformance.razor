@@ -44,17 +44,17 @@
 </Card>
 
 @code {
-    private sealed record Price(string Month, int Value);
+    private sealed record Quote(string Month, int Price);
 
     private static readonly string[] Tickers = ["VOO", "VIG", "AAPL", "MSFT", "GOOGL", "AMZN", "TSLA"];
 
-    private static readonly Dictionary<string, Price[]> ChartData = new()
+    private static readonly Dictionary<string, Quote[]> ChartData = new()
     {
-        ["VOO"] = [new Price("Jan", 412), new Price("Feb", 438), new Price("Mar", 395), new Price("Apr", 450), new Price("May", 420), new Price("Jun", 462)],
-        ["AAPL"] = [new Price("Jan", 185), new Price("Feb", 210), new Price("Mar", 172), new Price("Apr", 198), new Price("May", 178), new Price("Jun", 215)],
+        ["VOO"] = [new Quote("Jan", 412), new Quote("Feb", 438), new Quote("Mar", 395), new Quote("Apr", 450), new Quote("May", 420), new Quote("Jun", 462)],
+        ["AAPL"] = [new Quote("Jan", 185), new Quote("Feb", 210), new Quote("Mar", 172), new Quote("Apr", 198), new Quote("May", 178), new Quote("Jun", 215)],
     };
 
-    private static readonly Price[] DefaultData = [new("Jan", 100), new("Feb", 118), new("Mar", 95), new("Apr", 125), new("May", 108), new("Jun", 130)];
+    private static readonly Quote[] DefaultData = [new("Jan", 100), new("Feb", 118), new("Mar", 95), new("Apr", 125), new("May", 108), new("Jun", 130)];
 
     private static readonly ChartConfig ChartConfig = new()
     {
@@ -63,5 +63,5 @@
 
     private string _ticker = "VOO";
 
-    private Price[] Data => ChartData.GetValueOrDefault(_ticker, DefaultData);
+    private Quote[] Data => ChartData.GetValueOrDefault(_ticker, DefaultData);
 }

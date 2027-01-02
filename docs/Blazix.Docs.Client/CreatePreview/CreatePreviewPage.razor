@@ -10,8 +10,7 @@
    create-preview.js puts on <body>, along with the menu color's classes on the menus. The icon library, and the style
    for the cards that draw it themselves, are cascading values, so a change to them renders those parts again in
    place. The colors, radius and fonts are the theme's tokens, in the style element below. The prerender can't see the
-   URL, so the frame shows nothing until WebAssembly runs. One literal route each, so the prerender saves every
-   preview. *@
+   URL, so the frame shows nothing until WebAssembly runs. *@
 
 <PageTitle>Create - Blazix</PageTitle>
 <HeadContent>
@@ -61,7 +60,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || !RendererInfo.IsInteractive)
+        if (!firstRender)
         {
             return;
         }
