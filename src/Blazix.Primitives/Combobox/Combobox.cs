@@ -230,6 +230,8 @@ public class ComboboxRoot : PopupRootBase
         ["focus"] = _pendingFocus,
     };
 
+    internal override string BehaviorKey => Modal.ToString();
+
     /// <summary>The text shown for a value.</summary>
     public string LabelFor(string value) =>
         ItemToLabel?.Invoke(value) ?? _labels.GetValueOrDefault(value, value);
@@ -1281,7 +1283,7 @@ public class ComboboxGroup : PrimitivePart<PartRenderProps>
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("role", "group")
-        .LabelledBy(_group.HasLabel ? _group.LabelId : null);
+        .LabelledBy(_group.LabelId);
 
     protected override PartRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes);
 }

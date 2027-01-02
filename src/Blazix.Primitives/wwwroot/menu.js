@@ -15,7 +15,8 @@
 // Submenus render inside their parent menu's popup (where you wrote them), so key and pointer events
 // from a submenu bubble through the parent: every handler first checks that the closest menu is its own.
 
-import { byId, call, focus, isDisabled, isRTL, labelOf, lastPointer, on, usingKeyboard } from './core/dom.js';
+import { byId, call, focus, isComposing, isDisabled, isRTL, isTypeaheadKey, labelOf, lastPointer, on, usingKeyboard } from './core/dom.js';
+import { inTriangle } from './core/hover.js';
 import { createPopup } from './core/popup.js';
 import { bindPress, openingPress } from './core/press.js';
 import { createTypeahead } from './core/typeahead.js';
@@ -30,9 +31,8 @@ const IS_MAC = /mac/i.test(navigator.platform);
 
 /**
  * @typedef {{
- *   openOnHover?: boolean, delay?: number, closeDelay?: number, loopFocus?: boolean,
- *   highlightItemOnHover?: boolean, submenu?: boolean, menubar?: boolean, context?: boolean,
- *   orientation?: 'vertical' | 'horizontal', triggerIds?: string[],
+ *   loopFocus?: boolean, highlightItemOnHover?: boolean, submenu?: boolean, menubar?: boolean, context?: boolean,
+ *   triggerIds?: string[], hover?: Record<string, { openOnHover?: boolean, delay?: number, closeDelay?: number }>,
  * }} MenuOptions
  */
 
@@ -65,6 +65,8 @@ export function createMenu(dotnet, triggerId, initial) {
   const trigger = () => byId(id);
   const triggers = () => /** @type {HTMLElement[]} */ ((options.triggerIds?.length ? options.triggerIds : [id]).map(byId).filter(Boolean));
   const triggerOf = (/** @type {EventTarget | null} */ target) => triggers().find((el) => target instanceof Node && el.contains(target)) ?? null;
+  /** The hover settings of one trigger. */
+  const hoverOf = (/** @type {HTMLElement | null} */ el) => options.hover?.[el?.id ?? id] ?? {};
   const popup = createPopup({ trigger, requestClose: (reason) => call(dotnet, 'RequestClose', reason) });
   const popupEl = () => popup.popup;
   const popupId = () => popup.options?.popupId ?? null;
@@ -73,6 +75,7 @@ export function createMenu(dotnet, triggerId, initial) {
   const filterInput = () => /** @type {HTMLInputElement | null} */ ([...(popupEl()?.querySelectorAll('[data-blazix-menu-input]') ?? [])].find((el) => own(el)) ?? null);
   /** @type {HTMLElement | null} */
   let virtual = null;
+  let byKeyboard = false;
 
   /** This menu's items in DOM order, disabled ones too: not a submenu's. */
   function allItems() {
@@ -100,7 +103,7 @@ export function createMenu(dotnet, triggerId, initial) {
       if (item && !own(item)) item = null;
     }
     for (const highlighted of el.querySelectorAll('[data-highlighted]')) {
-      if (highlighted !== item && own(highlighted)) highlighted.removeAttribute('data-highlighted');
+      if (highlighted !== item && highlighted.matches(ITEM) && own(highlighted)) highlighted.removeAttribute('data-highlighted');
     }
     if (item && !item.hasAttribute('data-highlighted')) item.setAttribute('data-highlighted', '');
     const next = item?.id || null;
@@ -108,6 +111,12 @@ export function createMenu(dotnet, triggerId, initial) {
       reported = next;
       call(dotnet, 'Notify', 'highlight', next);
     }
+  }
+
+  /** The filter input is marked highlighted while focused, until the keyboard highlights an item. */
+  function syncInput() {
+    const input = filterInput();
+    input?.toggleAttribute('data-highlighted', document.activeElement === input && !(byKeyboard && virtual));
   }
 
   /** Moves the virtual highlight (filterable menus): data-highlighted, and aria-activedescendant on the input. */
@@ -122,6 +131,7 @@ export function createMenu(dotnet, triggerId, initial) {
     } else {
       input?.removeAttribute('aria-activedescendant');
     }
+    syncInput();
     const next = item?.id || null;
     if (next !== reported) {
       reported = next;
@@ -163,6 +173,8 @@ export function createMenu(dotnet, triggerId, initial) {
 
   /** @param {KeyboardEvent} event */
   function onInputKeyDown(event) {
+    if (isComposing(event)) return;
+    byKeyboard = true;
     const input = filterInput();
     const list = items();
     const current = virtual ? list.indexOf(virtual) : -1;
@@ -224,10 +236,8 @@ export function createMenu(dotnet, triggerId, initial) {
   }
 
   function scheduleClose() {
-    clearTimeout(closeTimer);
-    stopBridge?.();
-    stopBridge = null;
-    const delay = options.closeDelay ?? 0;
+    clearHover();
+    const delay = hoverOf(trigger()).closeDelay ?? 0;
     const close = () => call(dotnet, 'RequestClose', 'trigger-hover');
     if (delay <= 0) close();
     else closeTimer = setTimeout(close, delay);
@@ -253,12 +263,7 @@ export function createMenu(dotnet, triggerId, initial) {
       if (x >= p.left && x <= p.right && y >= p.top && y <= p.bottom) return true;
       const b = beside ? { x: near, y: p.top - 8 } : { x: p.left - 8, y: near };
       const c = beside ? { x: near, y: p.bottom + 8 } : { x: p.right + 8, y: near };
-      const sign = (/** @type {{x:number,y:number}} */ p1, /** @type {{x:number,y:number}} */ p2, /** @type {{x:number,y:number}} */ p3) => (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
-      const pt = { x, y };
-      const d1 = sign(pt, apex, b);
-      const d2 = sign(pt, b, c);
-      const d3 = sign(pt, c, apex);
-      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+      return inTriangle({ x, y }, apex, b, c);
     };
     if (!inside(event.clientX, event.clientY)) return scheduleClose();
     stopBridge?.();
@@ -357,23 +362,22 @@ export function createMenu(dotnet, triggerId, initial) {
     triggerOffs.push(on(document, 'pointerover', (/** @type {PointerEvent} */ event) => {
       const el = triggerOf(event.target);
       if (!el || el.contains(/** @type {Node | null} */ (event.relatedTarget))) return;
-      if (!options.openOnHover || event.pointerType === 'touch' || isDisabled(el)) return;
+      if (!hoverOf(el).openOnHover || event.pointerType === 'touch' || isDisabled(el)) return;
       clearHover();
       if (open && el.id === id) return;
-      const delay = open ? 0 : options.delay ?? 0;
+      const delay = open ? 0 : hoverOf(el).delay ?? 0;
       const request = () => call(dotnet, 'RequestOpenFrom', 'trigger-hover', options.submenu ? 'none' : 'popup', el.id);
       if (delay <= 0) request();
       else openTimer = setTimeout(request, delay);
     }));
 
     triggerOffs.push(on(document, 'pointerout', (/** @type {PointerEvent} */ event) => {
-      const el = trigger();
+      const el = triggerOf(event.target);
       const related = /** @type {Node | null} */ (event.relatedTarget);
-      if (!el || !options.openOnHover || event.pointerType === 'touch') return;
-      if (!el.contains(/** @type {Node} */ (event.target)) || el.contains(related)) return;
+      if (!el || !hoverOf(el).openOnHover || event.pointerType === 'touch' || el.contains(related)) return;
       clearTimeout(openTimer);
       const pop = popupEl();
-      if (!open || pop?.contains(related)) return;
+      if (!open || el.id !== id || pop?.contains(related)) return;
       // Menubar menus stay open when the pointer leaves: another trigger, or a press, switches them.
       if (options.menubar) return;
       bridgeToPopup(event);
@@ -383,7 +387,7 @@ export function createMenu(dotnet, triggerId, initial) {
       // Right click (and the context menu key) opens at the pointer; a long press does on touch.
       triggerOffs.push(on(document, 'contextmenu', (/** @type {MouseEvent} */ event) => {
         const el = trigger();
-        if (!el || !el.contains(/** @type {Node} */ (event.target)) || isDisabled(el)) return;
+        if (!el || !el.contains(/** @type {Node} */ (event.target)) || el.hasAttribute('data-disabled')) return;
         event.preventDefault();
         contextPoint = { x: event.clientX, y: event.clientY };
         call(dotnet, 'RequestOpen', 'trigger-press', `${event.clientX},${event.clientY}`);
@@ -395,7 +399,7 @@ export function createMenu(dotnet, triggerId, initial) {
       let start = null;
       triggerOffs.push(on(document, 'pointerdown', (/** @type {PointerEvent} */ event) => {
         const el = trigger();
-        if (event.pointerType !== 'touch' || !el || !el.contains(/** @type {Node} */ (event.target))) return;
+        if (event.pointerType !== 'touch' || !el || !el.contains(/** @type {Node} */ (event.target)) || el.hasAttribute('data-disabled')) return;
         start = { x: event.clientX, y: event.clientY };
         clearTimeout(longPress);
         longPress = setTimeout(() => {
@@ -474,19 +478,12 @@ export function createMenu(dotnet, triggerId, initial) {
         move(last);
         return;
       case ' ':
-        if (typeahead.active()) {
-          // A space in the middle of typing is part of the search ("log out").
-          event.preventDefault();
-          search(' ', list, current);
-          return;
-        }
-        event.preventDefault();
-        if (current >= 0 && !isDisabled(active)) list[current].click();
-        return;
       case 'Enter':
         event.preventDefault();
+        // A space in the middle of typing is part of the search ("log out").
+        if (event.key === ' ' && typeahead.active()) search(' ', list, current);
         // Fires Blazor's onclick, so pointer and keyboard share one activation path.
-        if (current >= 0 && !isDisabled(active)) list[current].click();
+        else if (current >= 0 && !isDisabled(active)) list[current].click();
         return;
       default:
         break;
@@ -506,7 +503,7 @@ export function createMenu(dotnet, triggerId, initial) {
       return;
     }
 
-    if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (isTypeaheadKey(event)) {
       event.preventDefault();
       search(event.key, list, current);
     }
@@ -528,6 +525,7 @@ export function createMenu(dotnet, triggerId, initial) {
     const item = /** @type {HTMLElement | null} */ (target.closest(ITEM));
     if (filterInput()) {
       // A filterable menu keeps focus in its input: hover moves the virtual highlight.
+      byKeyboard = false;
       if (item && own(item) && !isDisabled(item)) highlightVirtual(item);
       return;
     }
@@ -559,11 +557,13 @@ export function createMenu(dotnet, triggerId, initial) {
     focusedItem = item && own(item) ? item : null;
     focusedIndex = focusedItem ? allItems().indexOf(focusedItem) : -1;
     // A filterable menu's highlight is virtual: focus in its input doesn't move it.
-    if (!filterInput()) syncHighlight();
+    if (filterInput()) syncInput();
+    else syncHighlight();
   }
 
   /** @param {FocusEvent} event */
   function onFocusOut(event) {
+    if (event.target === filterInput()) /** @type {Element} */ (event.target).removeAttribute('data-highlighted');
     const next = /** @type {Node | null} */ (event.relatedTarget);
     if (!next || popup.contains(next)) return;
     focusedItem = null;
@@ -644,6 +644,11 @@ export function createMenu(dotnet, triggerId, initial) {
         openOffs.push(on(host, 'input', (/** @type {Event} */ event) => {
           if (event.target === filterInput()) applyFilter(true);
         }));
+        // A disabled link doesn't navigate.
+        openOffs.push(on(host, 'click', (/** @type {MouseEvent} */ event) => {
+          const item = /** @type {Element} */ (event.target).closest(ITEM);
+          if (item && isDisabled(item)) event.preventDefault();
+        }));
         // Pressing Clear keeps focus in the input.
         openOffs.push(on(host, 'mousedown', (/** @type {MouseEvent} */ event) => {
           if (/** @type {Element} */ (event.target).closest('[data-blazix-menu-clear]')) event.preventDefault();
@@ -657,6 +662,7 @@ export function createMenu(dotnet, triggerId, initial) {
       if (!wasOpen && input) {
         // A filterable menu opens with focus in its input.
         virtual = null;
+        byKeyboard = usingKeyboard();
         applyFilter(false);
         // Opening from the keyboard highlights the first (or last) item either way.
         const list = items();

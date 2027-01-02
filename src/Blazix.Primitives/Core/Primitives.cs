@@ -1,3 +1,4 @@
+using Microsoft.JSInterop;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Blazix.Primitives;
@@ -120,6 +121,10 @@ public enum ValueChangeReason
 
     /// <summary>The popup closed, which puts the value back to where it starts.</summary>
     Close,
+
+    OutsidePress,
+    FocusOut,
+    ListNavigation,
 }
 
 /// <summary>Passed to <c>OnValueChange</c> callbacks before a value changes. <see cref="Cancel"/> keeps the old value.</summary>
@@ -155,6 +160,10 @@ internal static class Js
     public const DynamicallyAccessedMemberTypes Deserialized =
         DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties;
 
+    /// <summary>Whether a call failed because the browser side went away, which leaves nothing to do.</summary>
+    public static bool IsGone(Exception e) =>
+        e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException;
+
     public static string Side(Side side) => side switch
     {
         Primitives.Side.Top => "top",
@@ -174,8 +183,6 @@ internal static class Js
 
     public static string Orientation(Orientation orientation) =>
         orientation == Primitives.Orientation.Vertical ? "vertical" : "horizontal";
-
-    public static string Data(Orientation orientation) => Orientation(orientation);
 }
 
 /// <summary>

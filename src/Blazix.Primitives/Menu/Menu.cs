@@ -72,7 +72,6 @@ public sealed class MenuContext
 public class MenuRoot : PopupRootBase
 {
     private readonly MenuContext _context;
-    private bool _registeredWithMenubar;
 
     public MenuRoot() : this("menu")
     {
@@ -109,12 +108,6 @@ public class MenuRoot : PopupRootBase
 
     private string? AnchorPoint { get; set; }
 
-    internal bool OpenOnHover { get; set; }
-
-    internal int Delay { get; set; } = 100;
-
-    internal int CloseDelay { get; set; }
-
     internal virtual bool IsSubmenu => false;
 
     internal virtual bool IsContextMenu => false;
@@ -123,8 +116,6 @@ public class MenuRoot : PopupRootBase
 
     // A submenu that's open when its parent menu opens animates in with it.
     private protected override bool AnimatesInitialOpen => Parent is { State.IsStarting: true };
-
-    internal MenuContext Context => _context;
 
     /// <summary>The filter of a <see cref="MenuFilterProvider"/> directly around this menu.</summary>
     internal MenuFilterContext? Filter => FilterProvider?.Menu == this ? FilterProvider : null;
@@ -138,15 +129,16 @@ public class MenuRoot : PopupRootBase
 
     private protected override Dictionary<string, object?> TriggerOptions() => new()
     {
-        ["openOnHover"] = OpenOnHover || (Menubar is { HasOpenMenu: true } && !IsOpen),
-        ["delay"] = Menubar is { HasOpenMenu: true } ? 0 : Delay,
-        ["closeDelay"] = CloseDelay,
         ["loopFocus"] = LoopFocus,
         ["highlightItemOnHover"] = HighlightItemOnHover,
         ["submenu"] = IsSubmenu,
         ["menubar"] = Menubar is not null && !IsSubmenu,
         ["context"] = IsContextMenu,
     };
+
+    // While a menu of the menubar is open, resting on another trigger switches to its menu.
+    private protected override TriggerHover ResolveHover(TriggerHover hover) =>
+        Menubar is { HasOpenMenu: true } ? hover with { OpenOnHover = hover.OpenOnHover || !IsOpen, Delay = 0 } : hover;
 
     private bool EffectiveModal =>
         !IsSubmenu && !IsContextMenu && State.Reason != OpenChangeReason.TriggerHover && (Menubar?.Modal ?? Modal);
@@ -162,6 +154,8 @@ public class MenuRoot : PopupRootBase
         ["focus"] = PendingFocus,
         ["anchorPoint"] = AnchorPoint,
     };
+
+    internal override string BehaviorKey => EffectiveModal.ToString();
 
     protected override void OnParametersSet()
     {
@@ -181,9 +175,8 @@ public class MenuRoot : PopupRootBase
             State.Apply(false, OpenChangeReason.None);
             HighlightedItemId = null;
         }
-        if (Menubar is not null && !IsSubmenu && !_registeredWithMenubar)
+        if (Menubar is not null && !IsSubmenu)
         {
-            _registeredWithMenubar = true;
             Menubar.Register(this);
         }
     }
@@ -215,18 +208,10 @@ public class MenuRoot : PopupRootBase
 
     internal override Task OnRequestOpenAsync(string reason, string? detail)
     {
-        if (detail is "first" or "last" or "popup" or "none")
-        {
-            PendingFocus = detail;
-        }
-        else if (detail is not null && detail.Contains(','))
+        PendingFocus = detail is "first" or "last" or "none" ? detail : "popup";
+        if (detail?.Contains(',') == true)
         {
             AnchorPoint = detail;
-            PendingFocus = "popup";
-        }
-        else
-        {
-            PendingFocus = "popup";
         }
         return RequestOpenChangeAsync(true, PopupState.ParseReason(reason));
     }
@@ -299,26 +284,12 @@ public class MenuRoot : PopupRootBase
 /// A button that opens the menu. Renders a &lt;button&gt;, or your
 /// element through <c>Render</c>; ArrowDown and ArrowUp open it and focus the first or last item.
 /// </summary>
-public class MenuTrigger : ButtonPart<MenuTriggerRenderProps>
+public class MenuTrigger : PopupTriggerPart<MenuRoot, MenuTriggerRenderProps>
 {
-    private EventCallback<MouseEventArgs> _onClick;
     private EventCallback<FocusEventArgs> _onFocus;
     private RovingItem? _item;
 
-    [CascadingParameter] private MenuRoot? CascadedRoot { get; set; }
-
     [CascadingParameter] private RovingGroup? Roving { get; set; }
-
-    [Parameter] public bool Disabled { get; set; }
-
-    /// <summary>Connects this trigger to a menu elsewhere on the page.</summary>
-    [Parameter] public PopupHandle? Handle { get; set; }
-
-    /// <summary>Data the menu renders with (through its root's <c>ContentTemplate</c>) when this trigger opens it.</summary>
-    [Parameter] public object? Payload { get; set; }
-
-    private MenuRoot Root => Handle?.Root as MenuRoot ?? CascadedRoot
-        ?? throw new InvalidOperationException($"{nameof(MenuTrigger)} must be inside a {nameof(MenuRoot)}, or have a Handle that one uses.");
 
     /// <summary>Also open when the pointer rests on the trigger. Defaults to false.</summary>
     [Parameter] public bool OpenOnHover { get; set; }
@@ -329,27 +300,25 @@ public class MenuTrigger : ButtonPart<MenuTriggerRenderProps>
     /// <summary>How long after the pointer leaves before closing, in milliseconds. Defaults to 0.</summary>
     [Parameter] public int CloseDelay { get; set; }
 
+    protected override string HasPopup => "menu";
+
     protected override string IdPrefix => "menu-trigger";
 
-    private bool InMenubar => Root.Menubar is not null && Roving is not null;
+    private bool InMenubar => HasRoot && Root.Menubar is not null && Roving is not null;
 
     protected override bool IsComposite => InMenubar;
 
-    private bool IsDisabled => Disabled || Root.IsDisabled;
+    private protected override TriggerHover Hover => new(OpenOnHover, Delay, CloseDelay);
 
     protected override void OnInitialized()
     {
-        _onClick = EventCallback.Factory.Create<MouseEventArgs>(this, HandleClickAsync);
+        base.OnInitialized();
         _onFocus = EventCallback.Factory.Create<FocusEventArgs>(this, () => Roving?.Focused(_item!));
     }
 
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
-        Root.RegisterTrigger(ButtonId, Payload);
-        Root.OpenOnHover = OpenOnHover;
-        Root.Delay = Delay;
-        Root.CloseDelay = CloseDelay;
         if (InMenubar)
         {
             _item ??= new RovingItem(ButtonId, () => IsDisabled, () => false);
@@ -358,31 +327,14 @@ public class MenuTrigger : ButtonPart<MenuTriggerRenderProps>
         }
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        await base.OnAfterRenderAsync(firstRender);
-        await Root.EnsureJsAsync();
-    }
-
     // Detail is 0 when the click came from Enter/Space: keyboard users land on the first item.
     // Pointer users get focus on the menu itself, with nothing highlighted yet.
-    private Task HandleClickAsync(MouseEventArgs e)
-    {
-        if (IsDisabled || Root.EndsPress(ButtonId, e))
-        {
-            return Task.CompletedTask;
-        }
-        return Root.ToggleFromAsync(ButtonId, keyboard: e.Detail == 0);
-    }
+    private protected override Task ToggleAsync(MouseEventArgs e) => Root.ToggleFromAsync(ButtonId, keyboard: e.Detail == 0);
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
-        AddButtonAttributes(attributes, IsDisabled);
-        Root.AddTriggerAttributes(attributes, "menu", ButtonId);
-        var open = Root.IsOpen && Root.TriggerId == ButtonId;
-        attributes
-            .Set("data-state", open ? "open" : "closed")
-            .Set("onclick", _onClick);
+        base.BuildAttributes(attributes);
+        attributes.Set("data-state", IsActive ? "open" : "closed");
         if (InMenubar)
         {
             attributes.Set("role", "menuitem");
@@ -391,7 +343,7 @@ public class MenuTrigger : ButtonPart<MenuTriggerRenderProps>
     }
 
     protected override MenuTriggerRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, Root.IsOpen, IsDisabled);
+        new(attributes, IsActive, IsDisabled);
 
     protected override void Dispose(bool disposing)
     {
@@ -534,11 +486,20 @@ public class MenuLinkItem : MenuItemPart<MenuItemRenderProps>
         new(attributes, Highlighted, Disabled);
 }
 
+/// <summary>What a checkbox or radio item tells the indicator inside it.</summary>
+internal sealed record MenuItemIndicatorState(bool Checked, bool Highlighted, bool Disabled)
+{
+    public void AddTo(AttributeBuilder attributes) => attributes
+        .Set("aria-hidden", "true")
+        .Flag("data-checked", Checked)
+        .Flag("data-unchecked", !Checked)
+        .Flag("data-highlighted", Highlighted)
+        .Flag("data-disabled", Disabled);
+}
+
 /// <summary>A menu item that toggles a setting on or off. Stays open by default so several can be toggled.</summary>
 public class MenuCheckboxItem : MenuItemPart<MenuCheckboxItemRenderProps>
 {
-    internal const string IndicatorCascadeName = "Blazix.Primitives.MenuCheckboxItem.Checked";
-
     private readonly Controlled<bool> _checked = new(false);
 
     /// <summary>Use <c>@bind-Checked</c>, or leave unset for an uncontrolled item.</summary>
@@ -561,7 +522,7 @@ public class MenuCheckboxItem : MenuItemPart<MenuCheckboxItemRenderProps>
     }
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) =>
-        Cascade(builder, _checked.Value, BuildPart, name: IndicatorCascadeName);
+        Cascade(builder, new MenuItemIndicatorState(_checked.Value, Highlighted, Disabled), BuildPart);
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
@@ -597,24 +558,23 @@ public class MenuCheckboxItem : MenuItemPart<MenuCheckboxItemRenderProps>
 /// <summary>Indicates whether the checkbox item is ticked. Renders a &lt;span&gt; while checked.</summary>
 public class MenuCheckboxItemIndicator : PrimitivePart<MenuCheckboxItemIndicatorRenderProps>
 {
-    [CascadingParameter(Name = MenuCheckboxItem.IndicatorCascadeName)]
-    private bool Checked { get; set; }
+    [CascadingParameter] private MenuItemIndicatorState Item { get; set; } = null!;
 
     /// <summary>Render while unchecked too (e.g. to animate it out with CSS).</summary>
     [Parameter] public bool KeepMounted { get; set; }
 
     protected override string Tag => "span";
 
-    protected override bool IsPresent => Checked || KeepMounted;
+    protected override bool IsPresent => Item.Checked || KeepMounted;
 
-    protected override void BuildAttributes(AttributeBuilder attributes) => attributes
-        .Set("aria-hidden", "true")
-        .Flag("data-checked", Checked)
-        .Flag("data-unchecked", !Checked)
-        .Set("data-state", Checked ? "checked" : "unchecked");
+    protected override void BuildAttributes(AttributeBuilder attributes)
+    {
+        Item.AddTo(attributes);
+        attributes.Set("data-state", Item.Checked ? "checked" : "unchecked");
+    }
 
     protected override MenuCheckboxItemIndicatorRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, Checked);
+        new(attributes, Item.Checked);
 }
 
 /// <summary>Cascaded from <see cref="MenuRadioGroup"/> to its radio items.</summary>
@@ -682,8 +642,6 @@ public class MenuRadioGroup : PrimitivePart<MenuGroupRenderProps>
 /// <summary>A menu item that works like a radio button in a <see cref="MenuRadioGroup"/>.</summary>
 public class MenuRadioItem : MenuItemPart<MenuRadioItemRenderProps>
 {
-    internal const string IndicatorCascadeName = "Blazix.Primitives.MenuRadioItem.Checked";
-
     [CascadingParameter] private MenuRadioGroupContext Group { get; set; } = null!;
 
     /// <summary>Identifies the item in its group's value.</summary>
@@ -699,7 +657,7 @@ public class MenuRadioItem : MenuItemPart<MenuRadioItemRenderProps>
     private bool IsDisabled => Disabled || Group.Disabled;
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) =>
-        Cascade(builder, IsChecked, BuildPart, name: IndicatorCascadeName);
+        Cascade(builder, new MenuItemIndicatorState(IsChecked, Highlighted, IsDisabled), BuildPart);
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
@@ -732,40 +690,42 @@ public class MenuRadioItem : MenuItemPart<MenuRadioItemRenderProps>
 /// <summary>Indicates whether the radio item is selected.</summary>
 public class MenuRadioItemIndicator : PrimitivePart<MenuRadioItemIndicatorRenderProps>
 {
-    [CascadingParameter(Name = MenuRadioItem.IndicatorCascadeName)]
-    private bool Checked { get; set; }
+    [CascadingParameter] private MenuItemIndicatorState Item { get; set; } = null!;
 
     /// <summary>Render while unchecked too (e.g. to animate it out with CSS).</summary>
     [Parameter] public bool KeepMounted { get; set; }
 
     protected override string Tag => "span";
 
-    protected override bool IsPresent => Checked || KeepMounted;
+    protected override bool IsPresent => Item.Checked || KeepMounted;
 
-    protected override void BuildAttributes(AttributeBuilder attributes) => attributes
-        .Set("aria-hidden", "true")
-        .Flag("data-checked", Checked)
-        .Flag("data-unchecked", !Checked);
+    protected override void BuildAttributes(AttributeBuilder attributes) => Item.AddTo(attributes);
 
     protected override MenuRadioItemIndicatorRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, Checked);
+        new(attributes, Item.Checked);
 }
 
 internal sealed class MenuGroupContext(Action requestRender)
 {
-    public string LabelId { get; } = Ids.Next("menu-group-label");
+    /// <summary>The id of the label in the group: aria-labelledby must only point at an element that exists.</summary>
+    public string? LabelId { get; private set; }
 
-    public bool HasLabel { get; private set; }
-
-    // aria-labelledby must only point at an element that exists.
-    public void RegisterLabel()
+    public void RegisterLabel(string id)
     {
-        if (HasLabel)
+        if (LabelId != id)
         {
-            return;
+            LabelId = id;
+            requestRender();
         }
-        HasLabel = true;
-        requestRender();
+    }
+
+    public void UnregisterLabel(string id)
+    {
+        if (LabelId == id)
+        {
+            LabelId = null;
+            requestRender();
+        }
     }
 }
 
@@ -781,24 +741,44 @@ public class MenuGroup : PrimitivePart<MenuGroupRenderProps>
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("role", "group")
-        .LabelledBy(_context.HasLabel ? _context.LabelId : null);
+        .LabelledBy(_context.LabelId);
 
     protected override MenuGroupRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes);
+}
+
+/// <summary>A label inside a group, which the group is named after while it's there.</summary>
+public abstract class GroupLabelPart<TRenderProps> : PrimitivePart<TRenderProps> where TRenderProps : RenderProps
+{
+    private string _id = "";
+
+    [CascadingParameter] private MenuGroupContext? Group { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("group-label"));
+        Group?.RegisterLabel(_id);
+    }
+
+    protected override void BuildAttributes(AttributeBuilder attributes) => attributes.Set("id", _id);
+
+    protected override void Dispose(bool disposing)
+    {
+        Group?.UnregisterLabel(_id);
+        base.Dispose(disposing);
+    }
 }
 
 /// <summary>
 /// An accessible label for a menu group. Outside a group it's just
 /// a heading row. Rendered with <c>role="none"</c>, so even a heading rendered through Render stays valid inside a menu.
 /// </summary>
-public class MenuGroupLabel : PrimitivePart<MenuGroupLabelRenderProps>
+public class MenuGroupLabel : GroupLabelPart<MenuGroupLabelRenderProps>
 {
-    [CascadingParameter] private MenuGroupContext? Group { get; set; }
-
-    protected override void OnInitialized() => Group?.RegisterLabel();
-
-    protected override void BuildAttributes(AttributeBuilder attributes) => attributes
-        .Set("id", Group?.LabelId)
-        .Set("role", "none");
+    protected override void BuildAttributes(AttributeBuilder attributes)
+    {
+        base.BuildAttributes(attributes);
+        attributes.Set("role", "none");
+    }
 
     protected override MenuGroupLabelRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes);
 }
@@ -808,7 +788,8 @@ public class MenuSeparator : PrimitivePart<MenuSeparatorRenderProps>
 {
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("role", "separator")
-        .Set("aria-orientation", "horizontal");
+        .Set("aria-orientation", "horizontal")
+        .Set("data-orientation", "horizontal");
 
     protected override MenuSeparatorRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes);
 }
@@ -828,12 +809,6 @@ public class MenuBackdrop : PopupBackdropPart<MenuRoot>;
 public class MenuSubmenuRoot() : MenuRoot("submenu")
 {
     internal override bool IsSubmenu => true;
-
-    protected override void OnInitialized()
-    {
-        OpenOnHover = true;
-        base.OnInitialized();
-    }
 }
 
 /// <summary>
@@ -842,6 +817,8 @@ public class MenuSubmenuRoot() : MenuRoot("submenu")
 /// </summary>
 public class MenuSubmenuTrigger : MenuItemPart<MenuItemRenderProps>
 {
+    private readonly TriggerConnection _connection = new(() => { });
+
     /// <summary>How long the pointer rests before the submenu opens, in milliseconds. Defaults to 100.</summary>
     [Parameter] public int Delay { get; set; } = 100;
 
@@ -858,11 +835,7 @@ public class MenuSubmenuTrigger : MenuItemPart<MenuItemRenderProps>
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
-        Menu.TriggerId = ItemId;
-        Menu.HasTrigger = true;
-        Menu.OpenOnHover = OpenOnHover;
-        Menu.Delay = Delay;
-        Menu.CloseDelay = CloseDelay;
+        _connection.Register(Menu, ItemId, null, new TriggerHover(OpenOnHover, Delay, CloseDelay));
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender) => await Menu.EnsureJsAsync();
@@ -882,6 +855,12 @@ public class MenuSubmenuTrigger : MenuItemPart<MenuItemRenderProps>
 
     protected override MenuItemRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Highlighted, Disabled);
+
+    protected override void Dispose(bool disposing)
+    {
+        _connection.Dispose();
+        base.Dispose(disposing);
+    }
 }
 
 /// <summary>Positions the popup against its anchor. Its placement parameters and attributes apply to the popup inside it.</summary>

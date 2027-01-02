@@ -17,6 +17,7 @@ internal static class JsModules
     public const string Button = "core/button.js";
     public const string Panel = "panel.js";
     public const string Util = "core/util.js";
+    public const string Presence = "core/presence.js";
 
     public static Task<IJSObjectReference?> EnsureAsync(IJSRuntime js, string module) =>
         Loaded.GetOrCreateValue(js).GetOrAdd(module, path => ImportAsync(js, path));
@@ -27,7 +28,7 @@ internal static class JsModules
         {
             return await js.InvokeAsync<IJSObjectReference>("import", Js.Root + path);
         }
-        catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        catch (Exception e) when (Js.IsGone(e))
         {
             return null;
         }
@@ -62,7 +63,7 @@ internal static class JsModules
         {
             return await reference.InvokeAsync<T>(method, args);
         }
-        catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        catch (Exception e) when (Js.IsGone(e))
         {
             return default;
         }

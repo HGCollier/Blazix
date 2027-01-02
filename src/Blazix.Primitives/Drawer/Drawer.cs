@@ -120,21 +120,9 @@ public class DrawerRoot() : DialogRoot("drawer")
 
     private DrawerSnapPoint? InitialSnapPoint => DefaultSnapPoint ?? (SnapPoints is { Count: > 0 } points ? (DrawerSnapPoint?)points[0] : null);
 
-    internal int ActiveSnapIndex => ActiveSnapPoint is { } point && SnapPoints is { } points ? IndexOf(points, point) : -1;
+    internal int ActiveSnapIndex => ActiveSnapPoint is { } point && SnapPoints is { } points ? points.ToList().IndexOf(point) : -1;
 
     internal bool IsExpanded => ActiveSnapPoint is { Value: double value } && Math.Abs(value - 1) < 1e-9;
-
-    private static int IndexOf(IReadOnlyList<DrawerSnapPoint> points, DrawerSnapPoint point)
-    {
-        for (var i = 0; i < points.Count; i++)
-        {
-            if (points[i] == point)
-            {
-                return i;
-            }
-        }
-        return -1;
-    }
 
     private bool SnapControlled => SnapPointChanged.HasDelegate;
 
@@ -148,7 +136,6 @@ public class DrawerRoot() : DialogRoot("drawer")
         await OnSnapPointChange.InvokeAsync(args);
         if (args.Canceled)
         {
-            StateHasChanged();
             return;
         }
         if (!SnapControlled)
@@ -197,7 +184,7 @@ public class DrawerRoot() : DialogRoot("drawer")
 
     // The options above that change while open. The popup's viewport, when there is one, shows it,
     // so the key is the root's rather than the popup's.
-    internal override string BehaviorKey => string.Join('|', ActiveSnapIndex, _snapSwipes, SnapToSequentialPoints, KeyboardAware,
+    internal override string BehaviorKey => string.Join('|', base.BehaviorKey, ActiveSnapIndex, _snapSwipes, SnapToSequentialPoints, KeyboardAware,
         SnapPoints is { } points ? string.Join(';', points) : "");
 
     internal override async Task OnNotifyAsync(string name, string? value)
@@ -234,11 +221,7 @@ public class DrawerRoot() : DialogRoot("drawer")
     {
         base.OnParametersSet();
         Provider?.SetOpen(this, IsOpen);
-        if (SnapControlled)
-        {
-            _snapPoint = SnapPoint;
-        }
-        else if (!_snapSeeded)
+        if (SnapControlled || !_snapSeeded)
         {
             _snapSeeded = true;
             _snapPoint = SnapPoint;

@@ -32,8 +32,8 @@ public sealed class TooltipProvider : ComponentBase
 }
 
 /// <summary>
-/// A popup that appears when an element is hovered or focused, showing a hint for sighted users
-///. It never takes focus; the trigger is described by it while open.
+/// A popup that appears when an element is hovered or focused, showing a hint for sighted users.
+/// It never takes focus; the trigger is described by it while open.
 /// </summary>
 public class TooltipRoot() : PopupRootBase("tooltip")
 {
@@ -44,23 +44,19 @@ public class TooltipRoot() : PopupRootBase("tooltip")
     /// <summary>Whether the pointer may move into the popup without closing it. Defaults to true.</summary>
     [Parameter] public bool HoverablePopup { get; set; } = true;
 
-    internal int? Delay { get; set; }
-
-    internal int? CloseDelay { get; set; }
-
     internal override bool IsDisabled => Disabled;
 
     private protected override Dictionary<string, object?> TriggerOptions() => new()
     {
-        ["openOnHover"] = !Disabled,
         ["openOnFocus"] = !Disabled,
         ["closeOnTriggerPress"] = true,
-        ["delay"] = Delay ?? Provider?.Delay ?? 600,
-        ["closeDelay"] = CloseDelay ?? Provider?.CloseDelay ?? 0,
         ["hoverable"] = HoverablePopup,
         ["group"] = Provider?.GroupId,
         ["groupTimeout"] = Provider?.Timeout ?? 400,
     };
+
+    private protected override TriggerHover ResolveHover(TriggerHover hover) =>
+        new(!Disabled, hover.Delay ?? Provider?.Delay ?? 600, hover.CloseDelay ?? Provider?.CloseDelay ?? 0);
 
     internal override Dictionary<string, object?> BehaviorOptions() => new()
     {
@@ -78,6 +74,7 @@ public class TooltipRoot() : PopupRootBase("tooltip")
         if (Disabled && IsOpen)
         {
             State.Apply(false, OpenChangeReason.Disabled);
+            NotifyHandle();
         }
     }
 
@@ -101,25 +98,15 @@ public class TooltipTrigger : PopupTriggerPart<TooltipRoot>
 
     protected override string HasPopup => "false";
 
-    protected override bool TogglesOnPress => false;
-
-    protected override void OnParametersSet()
-    {
-        base.OnParametersSet();
-        if (HasRoot)
-        {
-            Root.Delay = Delay;
-            Root.CloseDelay = CloseDelay;
-        }
-    }
+    private protected override TriggerHover Hover => new(true, Delay, CloseDelay);
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
         AddButtonAttributes(attributes, Disabled);
         attributes
-            .DescribedBy(Root.IsOpen ? Root.PopupId : null)
-            .Flag("data-popup-open", Root.IsOpen)
-            .Flag("data-trigger-disabled", Root.IsDisabled);
+            .DescribedBy(IsActive ? Root.PopupId : null)
+            .Flag("data-popup-open", IsActive)
+            .Flag("data-trigger-disabled", HasRoot && Root.IsDisabled);
     }
 }
 

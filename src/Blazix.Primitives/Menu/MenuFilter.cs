@@ -34,25 +34,28 @@ public sealed class MenuFilterContext
 
     internal string? InputId { get; set; }
 
-    internal void Initialize(string value) => Value = value;
-
     internal void Subscribe(Action listener) => _listeners.Add(listener);
 
     internal void Unsubscribe(Action listener) => _listeners.Remove(listener);
 
-    /// <summary>The query changed: from typing (the input already shows it) or not (Clear, closing).</summary>
-    internal async Task SetValueAsync(string value, ValueChangeReason reason)
+    /// <summary>
+    /// The query changes: from typing (the input already shows it) or not (Clear, closing). False when the app canceled it.
+    /// </summary>
+    internal async Task<bool> SetValueAsync(string value, ValueChangeReason reason)
     {
         if (value == Value)
         {
-            return;
+            return true;
         }
-        Value = value;
-        foreach (var listener in _listeners.ToArray())
+        var args = new ValueChangeEventArgs<string>(value, reason);
+        await Provider.OnValueChange.InvokeAsync(args);
+        if (args.Canceled)
         {
-            listener();
+            return false;
         }
-        await Provider.ValueChangedAsync(value, reason);
+        SyncValue(value);
+        await Provider.ValueChanged.InvokeAsync(value);
+        return true;
     }
 
     internal void SyncValue(string value)
@@ -79,7 +82,6 @@ public sealed class MenuFilterContext
 public class MenuFilterProvider : ComponentBase
 {
     private readonly MenuFilterContext _context;
-    private bool _initialized;
 
     public MenuFilterProvider() => _context = new MenuFilterContext(this);
 
@@ -90,7 +92,9 @@ public class MenuFilterProvider : ComponentBase
 
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
 
-    /// <summary>Called whenever the query changes, with the reason: typing, the clear button, or the menu closing.</summary>
+    /// <summary>
+    /// Runs before the query changes, with the reason: typing, the clear button, or the menu closing. Call <c>Cancel()</c> to keep it.
+    /// </summary>
     [Parameter] public EventCallback<ValueChangeEventArgs<string>> OnValueChange { get; set; }
 
     /// <summary>The query the menu starts with, when uncontrolled.</summary>
@@ -100,30 +104,19 @@ public class MenuFilterProvider : ComponentBase
     [Parameter] public MenuAutoHighlight AutoHighlight { get; set; }
 
     /// <summary>
-    /// Leave the items alone: you render the filtered items yourself from <see cref="Value"/>
-    ///. The empty state and the highlight still follow what's rendered.
+    /// Leave the items alone: you render the filtered items yourself from <see cref="Value"/>.
+    /// The empty state and the highlight still follow what's rendered.
     /// </summary>
     [Parameter] public bool ManualFiltering { get; set; }
 
-    internal MenuFilterContext Context => _context;
+    protected override void OnInitialized() => _context.SyncValue(Value ?? DefaultValue);
 
     protected override void OnParametersSet()
     {
-        if (!_initialized)
-        {
-            _initialized = true;
-            _context.Initialize(Value ?? DefaultValue);
-        }
-        else if (Value is not null)
+        if (Value is not null)
         {
             _context.SyncValue(Value);
         }
-    }
-
-    internal async Task ValueChangedAsync(string value, ValueChangeReason reason)
-    {
-        await ValueChanged.InvokeAsync(value);
-        await OnValueChange.InvokeAsync(new ValueChangeEventArgs<string>(value, reason));
     }
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
@@ -158,10 +151,11 @@ public class MenuInput : PrimitivePart<PartRenderProps>
 
     protected override bool IsVoid => true;
 
-    private MenuFilterContext Filter => Menu.Filter ?? throw new InvalidOperationException("MenuInput must be inside a MenuFilterProvider's menu.");
+    private MenuFilterContext Filter { get; set; } = null!;
 
     protected override void OnInitialized()
     {
+        Filter = Menu.Filter ?? throw new InvalidOperationException("MenuInput must be inside a MenuFilterProvider's menu.");
         _onInput = EventCallback.Factory.Create<ChangeEventArgs>(this, HandleInputAsync);
         _value = new InputValue(Filter.Value);
         Filter.Subscribe(OnFilterChanged);
@@ -178,10 +172,15 @@ public class MenuInput : PrimitivePart<PartRenderProps>
         // Typing already shows the text; anything else (Clear, closing, a controlled value) is shown here.
         if (!_typing)
         {
-            _value.Show(Filter.Value);
-            _refilter = true;
-            _ = InvokeAsync(StateHasChanged);
+            ShowValue();
         }
+    }
+
+    private void ShowValue()
+    {
+        _value.Show(Filter.Value);
+        _refilter = true;
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private async Task HandleInputAsync(ChangeEventArgs e)
@@ -189,7 +188,10 @@ public class MenuInput : PrimitivePart<PartRenderProps>
         _typing = true;
         try
         {
-            await Filter.SetValueAsync(e.Value?.ToString() ?? "", ValueChangeReason.InputChange);
+            if (!await Filter.SetValueAsync(e.Value?.ToString() ?? "", ValueChangeReason.InputChange))
+            {
+                ShowValue();
+            }
         }
         finally
         {
@@ -240,7 +242,7 @@ public class MenuInput : PrimitivePart<PartRenderProps>
     {
         if (disposing)
         {
-            Menu.Filter?.Unsubscribe(OnFilterChanged);
+            Filter.Unsubscribe(OnFilterChanged);
         }
         base.Dispose(disposing);
     }
@@ -303,10 +305,11 @@ public class MenuClear : PrimitivePart<PartRenderProps>
 
     protected override bool IsPresent => Filter.Value.Length > 0;
 
-    private MenuFilterContext Filter => Menu.Filter ?? throw new InvalidOperationException("MenuClear must be inside a MenuFilterProvider's menu.");
+    private MenuFilterContext Filter { get; set; } = null!;
 
     protected override void OnInitialized()
     {
+        Filter = Menu.Filter ?? throw new InvalidOperationException("MenuClear must be inside a MenuFilterProvider's menu.");
         _onClick = EventCallback.Factory.Create<MouseEventArgs>(this, HandleClickAsync);
         Filter.Subscribe(Changed);
     }
@@ -341,7 +344,7 @@ public class MenuClear : PrimitivePart<PartRenderProps>
     {
         if (disposing)
         {
-            Menu.Filter?.Unsubscribe(Changed);
+            Filter.Unsubscribe(Changed);
         }
         base.Dispose(disposing);
     }

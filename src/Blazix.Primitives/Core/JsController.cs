@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.JSInterop;
+using Microsoft.JSInterop.Infrastructure;
 
 namespace Blazix.Primitives;
 
@@ -33,29 +34,13 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
             }
             return _controller;
         }
-        catch (Exception e) when (IsGone(e))
+        catch (Exception e) when (Js.IsGone(e))
         {
             return null;
         }
     }
 
-    public async Task InvokeVoidAsync(string method, params object?[] args)
-    {
-        var controller = _creation is null ? null : await _creation;
-        if (controller is null || _disposed)
-        {
-            return;
-        }
-
-        try
-        {
-            await controller.InvokeVoidAsync(method, args);
-        }
-        catch (Exception e) when (IsGone(e))
-        {
-            // The browser side is gone; nothing left to update.
-        }
-    }
+    public Task InvokeVoidAsync(string method, params object?[] args) => InvokeAsync<IJSVoidResult>(method, args);
 
     public async Task<T?> InvokeAsync<[DynamicallyAccessedMembers(Js.Deserialized)] T>(string method, params object?[] args)
     {
@@ -69,14 +54,11 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
         {
             return await controller.InvokeAsync<T>(method, args);
         }
-        catch (Exception e) when (IsGone(e))
+        catch (Exception e) when (Js.IsGone(e))
         {
             return default;
         }
     }
-
-    private static bool IsGone(Exception e) =>
-        e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException;
 
     private async Task DisposeRefsAsync()
     {
@@ -92,7 +74,7 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
                 await _module.DisposeAsync();
             }
         }
-        catch (Exception e) when (IsGone(e) || e is JSException)
+        catch (Exception e) when (Js.IsGone(e) || e is JSException)
         {
             // Already gone.
         }
@@ -109,14 +91,7 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
         _disposed = true;
         if (_creation is not null)
         {
-            try
-            {
-                await _creation;
-            }
-            catch (Exception e) when (IsGone(e))
-            {
-                // Never created.
-            }
+            await _creation;
         }
         await DisposeRefsAsync();
     }

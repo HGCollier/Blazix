@@ -7,10 +7,12 @@ namespace Blazix.Primitives;
 /// </summary>
 public class PopupHandle
 {
+    private readonly List<PopupRootBase> _roots = [];
+
     private event Action? Changed;
 
-    /// <summary>The root using this handle, once it has rendered.</summary>
-    public PopupRootBase? Root { get; private set; }
+    /// <summary>The root using this handle, once it has rendered. With several, the last one added.</summary>
+    public PopupRootBase? Root => _roots.LastOrDefault();
 
     public bool IsOpen => Root?.IsOpen ?? false;
 
@@ -19,13 +21,17 @@ public class PopupHandle
 
     internal void Attach(PopupRootBase root)
     {
-        if (ReferenceEquals(Root, root))
-        {
-            return;
-        }
-        Root = root;
-        Changed?.Invoke();
+        _roots.Add(root);
+        NotifyChanged();
     }
+
+    internal void Detach(PopupRootBase root)
+    {
+        _roots.Remove(root);
+        NotifyChanged();
+    }
+
+    internal void NotifyChanged() => Changed?.Invoke();
 
     internal void Subscribe(Action listener) => Changed += listener;
 

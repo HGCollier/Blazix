@@ -134,6 +134,8 @@ public class SelectRoot() : PopupRootBase("select")
         ["alignItemWithTrigger"] = (PositionerAlignItemWithTrigger ?? AlignItemWithTrigger) && !Multiple,
     };
 
+    internal override string BehaviorKey => Modal.ToString();
+
     /// <summary>The label for a value: from <see cref="Items"/>, an option that has rendered, or the value itself.</summary>
     public string LabelFor(string value) =>
         Items?.FirstOrDefault(item => item.Value == value)?.Label ?? _labels.GetValueOrDefault(value, value);
@@ -341,8 +343,8 @@ public class SelectTrigger : PopupTriggerPart<SelectRoot>
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        _onFocus = EventCallback.Factory.Create<FocusEventArgs>(this, () => Root.Field?.FocusAsync() ?? Task.CompletedTask);
-        _onBlur = EventCallback.Factory.Create<FocusEventArgs>(this, () => Root.IsOpen ? Task.CompletedTask : Root.Field?.BlurAsync() ?? Task.CompletedTask);
+        _onFocus = EventCallback.Factory.Create<FocusEventArgs>(this, () => (HasRoot ? Root.Field : null)?.FocusAsync() ?? Task.CompletedTask);
+        _onBlur = EventCallback.Factory.Create<FocusEventArgs>(this, () => !HasRoot || Root.IsOpen ? Task.CompletedTask : Root.Field?.BlurAsync() ?? Task.CompletedTask);
     }
 
     // Inside a field, the trigger takes the field's control id, so its label points at it.
@@ -391,12 +393,17 @@ public class SelectTrigger : PopupTriggerPart<SelectRoot>
         attributes
             .Set("role", "combobox")
             .Set("tabindex", IsDisabled ? "-1" : "0")
+            .Set("aria-pressed", null)
+            .Set("onfocus", _onFocus)
+            .Set("onblur", _onBlur);
+        if (!HasRoot)
+        {
+            return;
+        }
+        attributes
             .LabelledBy(Root.LabelId ?? (Root.Field is { HasLabel: true } ? Root.Field.LabelId : null) ?? Root.TriggerLabelIds)
             .Set("aria-readonly", Root.ReadOnly ? "true" : null)
             .Set("aria-required", Root.Required ? "true" : null)
-            .Set("aria-pressed", null)
-            .Set("onfocus", _onFocus)
-            .Set("onblur", _onBlur)
             .FieldAria(Root.Field, labelledByLabel: false);
         Root.AddState(attributes);
     }
@@ -622,21 +629,15 @@ public class SelectGroup : PrimitivePart<SelectRenderProps>
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("role", "group")
-        .LabelledBy(_group.HasLabel ? _group.LabelId : null);
+        .LabelledBy(_group.LabelId);
 
     protected override SelectRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Root.IsOpen, Root.SelectedValues, Root.IsDisabled, Root.SelectedValues.Count == 0);
 }
 
 /// <summary>A group's label.</summary>
-public class SelectGroupLabel : PrimitivePart<PartRenderProps>
+public class SelectGroupLabel : GroupLabelPart<PartRenderProps>
 {
-    [CascadingParameter] private MenuGroupContext? Group { get; set; }
-
-    protected override void OnInitialized() => Group?.RegisterLabel();
-
-    protected override void BuildAttributes(AttributeBuilder attributes) => attributes.Set("id", Group?.LabelId);
-
     protected override PartRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes);
 }
 

@@ -16,9 +16,6 @@ internal sealed class Disclosure(IJSRuntime js, string prefix, string cssPrefix,
 
     public string PanelId { get; set; } = Ids.Next($"{prefix}-panel");
 
-    /// <summary>The CSS variable prefix: "collapsible-panel" or "accordion-panel".</summary>
-    private string CssPrefix { get; } = cssPrefix;
-
     public bool HasPanel { get; set; }
 
     /// <summary>Set on the render that opens the panel: it renders data-starting-style once.</summary>
@@ -36,7 +33,7 @@ internal sealed class Disclosure(IJSRuntime js, string prefix, string cssPrefix,
     {
         if (HasPanel)
         {
-            await JsModules.InvokeAsync<object>(js, JsModules.Panel, "prepareClose", PanelId, CssPrefix, TriggerId);
+            await JsModules.InvokeAsync<object>(js, JsModules.Panel, "prepareClose", PanelId, cssPrefix, TriggerId);
         }
     }
 
@@ -53,9 +50,9 @@ internal sealed class Disclosure(IJSRuntime js, string prefix, string cssPrefix,
         }
     }
 
-    public Task<bool> OpenedAsync(bool animate) => JsModules.InvokeAsync<bool>(js, JsModules.Panel, "opened", PanelId, CssPrefix, animate);
+    public Task<bool> OpenedAsync(bool animate) => JsModules.InvokeAsync<bool>(js, JsModules.Panel, "opened", PanelId, cssPrefix, animate);
 
-    public Task<bool> ClosedAsync() => JsModules.InvokeAsync<bool>(js, JsModules.Panel, "closed", PanelId, CssPrefix);
+    public Task<bool> ClosedAsync() => JsModules.InvokeAsync<bool>(js, JsModules.Panel, "closed", PanelId, cssPrefix);
 
     public Task<IJSObjectReference?> WatchFindAsync(object dotnet) =>
         JsModules.InvokeAsync<IJSObjectReference>(js, JsModules.Panel, "watchFind", PanelId, dotnet);
@@ -161,7 +158,7 @@ public abstract class DisclosurePanelPart<TRenderProps> : PrimitivePart<TRenderP
                 await _findWatch.InvokeVoidAsync("dispose");
                 await _findWatch.DisposeAsync();
             }
-            catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+            catch (Exception e) when (Js.IsGone(e))
             {
                 // Gone with the circuit.
             }

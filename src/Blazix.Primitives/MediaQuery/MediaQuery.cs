@@ -67,7 +67,7 @@ public sealed class MediaQuery : ComponentBase, IAsyncDisposable
             }
             _watch = watch;
         }
-        catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        catch (Exception e) when (Js.IsGone(e))
         {
             // The circuit went away; nothing to watch.
         }
@@ -103,7 +103,7 @@ public sealed class MediaQuery : ComponentBase, IAsyncDisposable
             await watch.InvokeVoidAsync("dispose");
             await watch.DisposeAsync();
         }
-        catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        catch (Exception e) when (Js.IsGone(e))
         {
             // Already gone with the circuit.
         }

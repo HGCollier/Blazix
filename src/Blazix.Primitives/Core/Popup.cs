@@ -34,6 +34,9 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
     private DotNetObjectReference<PopupInterop>? _interop;
     private JsController? _js;
     private string? _jsTriggerKey;
+    private PopupHandle? _attached;
+    private (bool, string, OpenChangeReason, bool) _notified;
+    private int _openings;
 
     [Inject] protected IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -63,9 +66,7 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
     /// <summary>The payload of the trigger that opened the popup.</summary>
     public object? Payload { get; private set; }
 
-    private List<string> TriggerIds { get; } = [];
-
-    private readonly Dictionary<string, object?> _payloads = [];
+    private readonly OrderedDictionary<string, (object? Payload, TriggerHover? Hover)> _triggers = [];
 
     /// <summary>"left", "right" or "none": where the active trigger is relative to the previous one.</summary>
     internal string TriggerActivationDirection { get; private set; } = "none";
@@ -73,14 +74,10 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
     /// <summary>What the root renders inside its cascades: the content template with the payload, or the child content.</summary>
     protected RenderFragment? BodyContent => ContentTemplate is not null ? ContentTemplate(Payload) : ChildContent;
 
-    internal void RegisterTrigger(string id, object? payload)
+    internal void RegisterTrigger(string id, object? payload, TriggerHover? hover)
     {
-        if (!TriggerIds.Contains(id))
-        {
-            TriggerIds.Add(id);
-        }
-        _payloads[id] = payload;
-        if (!HasTrigger)
+        _triggers[id] = (payload, hover);
+        if (!HasTrigger || (!State.IsMounted && !_triggers.ContainsKey(TriggerId)))
         {
             HasTrigger = true;
             TriggerId = id;
@@ -93,22 +90,34 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
 
     internal void UnregisterTrigger(string id)
     {
-        TriggerIds.Remove(id);
-        _payloads.Remove(id);
+        // An open popup stays with the trigger it opened from, even a removed one, until it has closed.
+        if (_triggers.Remove(id) && id == TriggerId && !State.IsMounted)
+        {
+            ActivateRemainingTrigger();
+        }
+    }
+
+    private void ActivateRemainingTrigger()
+    {
+        HasTrigger = _triggers.Count > 0;
+        if (HasTrigger)
+        {
+            TriggerId = _triggers.GetAt(0).Key;
+        }
+        Payload = _triggers.GetValueOrDefault(TriggerId).Payload;
     }
 
     /// <summary>Makes this trigger the one the popup opens against, with its payload.</summary>
     internal void Activate(string triggerId)
     {
-        if (triggerId == TriggerId || !TriggerIds.Contains(triggerId))
+        if (triggerId == TriggerId || !_triggers.TryGetValue(triggerId, out var trigger))
         {
             return;
         }
-        var from = TriggerIds.IndexOf(TriggerId);
-        var to = TriggerIds.IndexOf(triggerId);
-        TriggerActivationDirection = DirectionOf(from, to);
+        TriggerActivationDirection = DirectionOf(_triggers.IndexOf(TriggerId), _triggers.IndexOf(triggerId));
         TriggerId = triggerId;
-        Payload = _payloads.GetValueOrDefault(triggerId);
+        Payload = trigger.Payload;
+        NotifyHandle();
         StateHasChanged();
     }
 
@@ -154,6 +163,9 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
     /// <summary>Trigger behaviors the module needs before the popup opens (hover delays...).</summary>
     private protected virtual Dictionary<string, object?> TriggerOptions() => [];
 
+    /// <summary>A trigger's hover settings, with the root's own state and defaults applied.</summary>
+    private protected virtual TriggerHover ResolveHover(TriggerHover hover) => hover;
+
     /// <summary>Behavior options for showing the popup (modal, focus, dismissal...).</summary>
     internal abstract Dictionary<string, object?> BehaviorOptions();
 
@@ -177,10 +189,33 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
 
     protected override void OnParametersSet()
     {
-        Handle?.Attach(this);
+        AttachHandle();
         if (State.SyncParameter(Open, AnimatesInitialOpen) && IsOpen && IsDisabled)
         {
             State.Apply(false, OpenChangeReason.Disabled);
+        }
+        NotifyHandle();
+    }
+
+    private protected void AttachHandle()
+    {
+        if (ReferenceEquals(_attached, Handle))
+        {
+            return;
+        }
+        _attached?.Detach(this);
+        _attached = Handle;
+        _attached?.Attach(this);
+    }
+
+    /// <summary>Renders the triggers connected by the handle again when something they show has changed.</summary>
+    private protected void NotifyHandle()
+    {
+        var shown = (IsOpen, TriggerId, State.Reason, IsDisabled);
+        if (shown != _notified)
+        {
+            _notified = shown;
+            _attached?.NotifyChanged();
         }
     }
 
@@ -189,8 +224,17 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
         _js ??= new JsController(JsRuntime, Module, Factory);
         _interop ??= DotNetObjectReference.Create(new PopupInterop(this));
         var options = TriggerOptions();
-        options["triggerIds"] = TriggerIds.ToArray();
-        var key = TriggerId + "|" + string.Join(';', TriggerIds) + "|" + string.Join(',', options.Select(pair => $"{pair.Key}={pair.Value}"));
+        var hovers = _triggers.Where(trigger => trigger.Value.Hover is not null)
+            .Select(trigger => (Id: trigger.Key, Hover: ResolveHover(trigger.Value.Hover!))).ToList();
+        var key = string.Join('|', TriggerId, string.Join(';', _triggers.Keys), string.Join(';', hovers),
+            string.Join(',', options.Select(pair => $"{pair.Key}={pair.Value}")));
+        options["triggerIds"] = _triggers.Keys.ToArray();
+        options["hover"] = hovers.ToDictionary(trigger => trigger.Id, trigger => new Dictionary<string, object?>
+        {
+            ["openOnHover"] = trigger.Hover.OpenOnHover,
+            ["delay"] = trigger.Hover.Delay,
+            ["closeDelay"] = trigger.Hover.CloseDelay,
+        });
         if (_js.IsCreated)
         {
             // A new trigger element, or options that changed (a menubar switching menus on hover).
@@ -235,6 +279,7 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
         }
 
         State.Apply(open, reason);
+        NotifyHandle();
         if (!open && State.RestoresFocus)
         {
             // Hand focus back before the popup turns inert and closed, so it never drops to <body>.
@@ -249,7 +294,21 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
     {
         State.Shown();
         await InvokeJsAsync("show", options);
-        await OnOpenChangeComplete.InvokeAsync(true);
+    }
+
+    /// <summary>The popup was shown after being closed: tells the app once its enter animation has finished.</summary>
+    internal async Task OpenedAsync()
+    {
+        if (!OnOpenChangeComplete.HasDelegate)
+        {
+            return;
+        }
+        var opening = ++_openings;
+        await JsModules.InvokeAsync<bool>(JsRuntime, JsModules.Presence, "whenOpened", PopupId);
+        if (IsOpen && opening == _openings)
+        {
+            await OnOpenChangeComplete.InvokeAsync(true);
+        }
     }
 
     internal async Task<bool> HideAsync() => await InvokeJsAsync<bool>("hide", State.RestoresFocus);
@@ -258,6 +317,10 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
     {
         if (State.CompleteExit())
         {
+            if (_triggers.Count > 0 && !_triggers.ContainsKey(TriggerId))
+            {
+                ActivateRemainingTrigger();
+            }
             StateHasChanged();
             _ = InvokeAsync(async () =>
             {
@@ -328,6 +391,9 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
 
     public virtual async ValueTask DisposeAsync()
     {
+        _attached?.Detach(this);
+        _attached = null;
+
         // Disposal runs while the renderer builds the batch that removes this popup. Yield, so the
         // browser gets that batch before the browser side lets go: a popup rendered in its place,
         // such as a drawer for a dialog at a breakpoint, is already showing by then.
@@ -358,13 +424,6 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
         .Flag("data-open", IsOpen)
         .Flag("data-closed", !IsOpen)
         .Flag("data-ending-style", State.IsExiting);
-
-    internal static string? ModalOption(PopupModal modal) => modal switch
-    {
-        PopupModal.True => "true",
-        PopupModal.TrapFocus => "trap-focus",
-        _ => null,
-    };
 }
 
 /// <summary>The only surface the browser can call on a popup root.</summary>
@@ -514,6 +573,7 @@ public abstract class PopupPartBase<TRoot, TRenderProps> : PrimitivePart<TRender
     protected override async Task OnAfterRenderAsync(bool firstRender) =>
         await _presence.AfterRenderAsync(
             show: () => Root.ShowAsync(ShowOptions()),
+            opened: Root.OpenedAsync,
             hide: Root.HideAsync,
             isOpen: () => Root.State.IsOpen,
             isExiting: () => Root.State.IsExiting,
@@ -540,10 +600,10 @@ public abstract class AnchoredPopupPart<TRoot, TRenderProps> : PopupPartBase<TRo
     [Parameter] public int? CollisionPadding { get; set; }
 
     /// <summary>Space between the arrow and the popup's corners, in pixels. Defaults to 5.</summary>
-    [Parameter] public int ArrowPadding { get; set; } = 5;
+    [Parameter] public int? ArrowPadding { get; set; }
 
     /// <summary>Keep the popup in view when its anchor scrolls out of it. Defaults to false.</summary>
-    [Parameter] public bool Sticky { get; set; }
+    [Parameter] public bool? Sticky { get; set; }
 
     /// <summary>The id of an element to position against instead of the trigger.</summary>
     [Parameter] public string? Anchor { get; set; }
@@ -565,10 +625,10 @@ public abstract class AnchoredPopupPart<TRoot, TRenderProps> : PopupPartBase<TRo
 
     protected virtual int DefaultCollisionPadding => 5;
 
-    [CascadingParameter] private PositionerSettings? PositionerSettings { get; set; }
+    [CascadingParameter] private PopupPositionerPart? Positioner { get; set; }
 
-    // A Positioner part's settings, when it belongs to this popup's root (not an outer popup's).
-    private PositionerSettings? Own => PositionerSettings is { } settings && ReferenceEquals(settings.Root, Root) ? settings : null;
+    // The Positioner part, when it belongs to this popup's root (not an outer popup's).
+    private PopupPositionerPart? Own => ReferenceEquals(Positioner?.PopupRoot, Root) ? Positioner : null;
 
     /// <summary>The side asked for (this part's, else its Positioner's), before defaults.</summary>
     protected Side? RequestedSide => Side ?? Own?.Side;
@@ -583,13 +643,13 @@ public abstract class AnchoredPopupPart<TRoot, TRenderProps> : PopupPartBase<TRo
 
     private int ResolvedCollisionPadding => CollisionPadding ?? Own?.CollisionPadding ?? DefaultCollisionPadding;
 
-    private int ResolvedArrowPadding => Own?.ArrowPadding ?? ArrowPadding;
+    private int ResolvedArrowPadding => ArrowPadding ?? Own?.ArrowPadding ?? 5;
 
-    private bool ResolvedSticky => Sticky || (Own?.Sticky ?? false);
+    private bool ResolvedSticky => Sticky ?? Own?.Sticky ?? false;
 
     private string? ResolvedAnchor => Anchor ?? Own?.Anchor;
 
-    protected override IReadOnlyDictionary<string, object>? HostAttributes => Own?.Attributes;
+    protected override IReadOnlyDictionary<string, object>? HostAttributes => Own?.AdditionalAttributes;
 
     private bool ResolvedFallbackAxis => FallbackAxis ?? DefaultFallbackAxis;
 
@@ -616,11 +676,60 @@ public abstract class AnchoredPopupPart<TRoot, TRenderProps> : PopupPartBase<TRo
         builder.AddAttribute(10, "data-blazix-positioner", "");
 }
 
-/// <summary>A button that opens and closes a popup.</summary>
-public abstract class PopupTriggerPart<TRoot> : ButtonPart<PopupTriggerRenderProps> where TRoot : PopupRootBase
+/// <summary>A trigger's hover settings. Without a delay, the root's default applies.</summary>
+internal sealed record TriggerHover(bool OpenOnHover, int? Delay, int? CloseDelay);
+
+/// <summary>Registers a trigger with its root, and follows the handle it may reach that root through.</summary>
+internal sealed class TriggerConnection(Action changed) : IDisposable
 {
+    private PopupHandle? _handle;
+    private PopupRootBase? _root;
+    private string _id = "";
+
+    public void Subscribe(PopupHandle? handle)
+    {
+        if (ReferenceEquals(_handle, handle))
+        {
+            return;
+        }
+        _handle?.Unsubscribe(changed);
+        _handle = handle;
+        _handle?.Subscribe(changed);
+    }
+
+    public void Register(PopupRootBase? root, string id, object? payload, TriggerHover? hover)
+    {
+        if (!ReferenceEquals(_root, root) || _id != id)
+        {
+            _root?.UnregisterTrigger(_id);
+            _root = root;
+            _id = id;
+        }
+        root?.RegisterTrigger(id, payload, hover);
+    }
+
+    public void Dispose()
+    {
+        _handle?.Unsubscribe(changed);
+        _root?.UnregisterTrigger(_id);
+    }
+}
+
+/// <summary>A button that opens and closes a popup.</summary>
+public abstract class PopupTriggerPart<TRoot> : PopupTriggerPart<TRoot, PopupTriggerRenderProps> where TRoot : PopupRootBase
+{
+    protected override PopupTriggerRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
+        new(attributes, IsActive, IsDisabled);
+}
+
+/// <summary>A button that opens and closes a popup, with render props of its own.</summary>
+public abstract class PopupTriggerPart<TRoot, TRenderProps> : ButtonPart<TRenderProps>
+    where TRoot : PopupRootBase where TRenderProps : RenderProps
+{
+    private readonly TriggerConnection _connection;
     private EventCallback<MouseEventArgs> _onClick;
-    private PopupHandle? _subscribed;
+
+    protected PopupTriggerPart() => _connection = new TriggerConnection(OnHandleChanged);
 
     [CascadingParameter] private TRoot? CascadedRoot { get; set; }
 
@@ -647,10 +756,9 @@ public abstract class PopupTriggerPart<TRoot> : ButtonPart<PopupTriggerRenderPro
     protected bool IsDisabled => Disabled || (HasRoot && Root.IsDisabled);
 
     /// <summary>Whether the popup is open against this trigger.</summary>
-    private bool IsActive => HasRoot && Root.IsOpen && Root.TriggerId == ButtonId;
+    protected bool IsActive => HasRoot && Root.IsOpen && Root.TriggerId == ButtonId;
 
-    /// <summary>Whether a press toggles the popup. Hover-only triggers (tooltips) say no.</summary>
-    protected virtual bool TogglesOnPress => true;
+    private protected virtual TriggerHover? Hover => null;
 
     protected override void OnInitialized() =>
         _onClick = EventCallback.Factory.Create<MouseEventArgs>(this, HandleClickAsync);
@@ -658,20 +766,16 @@ public abstract class PopupTriggerPart<TRoot> : ButtonPart<PopupTriggerRenderPro
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
-        if (!ReferenceEquals(_subscribed, Handle))
-        {
-            _subscribed?.Unsubscribe(OnHandleChanged);
-            _subscribed = Handle;
-            _subscribed?.Subscribe(OnHandleChanged);
-        }
-        if (HasRoot)
-        {
-            Root.RegisterTrigger(ButtonId, Payload);
-        }
+        _connection.Subscribe(Handle);
+        _connection.Register(HasRoot ? Root : null, ButtonId, Payload, Hover);
     }
 
-    // A detached trigger can render before its root: render again once the root attaches.
-    private void OnHandleChanged() => _ = InvokeAsync(StateHasChanged);
+    // A detached trigger can render before its root, and shows whether the root's popup is open.
+    private void OnHandleChanged() => _ = InvokeAsync(() =>
+    {
+        OnParametersSet();
+        StateHasChanged();
+    });
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -684,12 +788,14 @@ public abstract class PopupTriggerPart<TRoot> : ButtonPart<PopupTriggerRenderPro
 
     protected virtual Task HandleClickAsync(MouseEventArgs e)
     {
-        if (IsDisabled || !TogglesOnPress || !HasRoot || Root.EndsPress(ButtonId, e))
+        if (IsDisabled || !HasRoot || Root.EndsPress(ButtonId, e))
         {
             return Task.CompletedTask;
         }
-        return Root.ToggleFromAsync(ButtonId);
+        return ToggleAsync(e);
     }
+
+    private protected virtual Task ToggleAsync(MouseEventArgs e) => Root.ToggleFromAsync(ButtonId);
 
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
@@ -701,16 +807,9 @@ public abstract class PopupTriggerPart<TRoot> : ButtonPart<PopupTriggerRenderPro
         attributes.Set("onclick", _onClick);
     }
 
-    protected override PopupTriggerRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, IsActive, IsDisabled);
-
     protected override void Dispose(bool disposing)
     {
-        _subscribed?.Unsubscribe(OnHandleChanged);
-        if (HasRoot)
-        {
-            Root.UnregisterTrigger(ButtonId);
-        }
+        _connection.Dispose();
         base.Dispose(disposing);
     }
 }

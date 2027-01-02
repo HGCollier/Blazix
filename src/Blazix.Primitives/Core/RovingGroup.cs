@@ -45,8 +45,6 @@ internal sealed class RovingGroup
 
     private RovingGroup Root { get; }
 
-    public IReadOnlyList<RovingItem> Items => _items;
-
     public void Register(RovingItem item)
     {
         if (!_items.Contains(item))
