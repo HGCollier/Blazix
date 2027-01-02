@@ -92,7 +92,7 @@
 
     private RenderFragment? TooltipLabel(TooltipContentContext props)
     {
-        if (HideLabel || props.Payload.Count == 0)
+        if (HideLabel)
         {
             return null;
         }

@@ -105,7 +105,6 @@
                                       data-dragging="@(_draggingId == item.Id ? "true" : "false")"
                                       Class="relative z-0 data-[dragging=true]:z-10 data-[dragging=true]:opacity-80">
                                 <TableCell>
-                                    @* The drag handle. *@
                                     <Button data-sortable-handle="true" aria-roledescription="sortable" aria-describedby="@_describedById"
                                             aria-pressed="@(_draggingId == item.Id ? "true" : null)" Variant="ButtonVariant.Ghost" Size="ButtonSize.Icon"
                                             Class="size-7 text-muted-foreground hover:bg-transparent">
@@ -408,10 +407,7 @@
 
     private void SetPageSize(string? value)
     {
-        if (!int.TryParse(value, CultureInfo.InvariantCulture, out var pageSize))
-        {
-            return;
-        }
+        var pageSize = int.Parse(value!, CultureInfo.InvariantCulture);
         // Keep the first row on screen, as TanStack Table does.
         _pageIndex = _pageIndex * _pageSize / pageSize;
         _pageSize = pageSize;
