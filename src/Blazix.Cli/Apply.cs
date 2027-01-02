@@ -16,6 +16,14 @@ internal static partial class Commands
     /// </summary>
     public static int Apply(Options options, string version)
     {
+        if (options.IsPreview)
+        {
+            throw new CliException("--dry-run, --diff and --view are add's: apply has no preview");
+        }
+        if (options.IconLibrary is not null)
+        {
+            throw new CliException("apply takes the preset's icons, so it has no --icon-library. To change them alone: migrate icons --to <name>");
+        }
         var preset = PresetArgument(options);
         if (preset is null)
         {
@@ -170,7 +178,7 @@ internal static partial class Commands
         }
         var code = PresetCode.Resolve(options.Preset) ?? throw NotAPreset(options.Preset);
         var choices = PresetCode.Decode(code)!;
-        var baseColor = options.BaseColor ?? choices["baseColor"];
+        var baseColor = options.BaseColor is { } given ? Theme.PickBaseColor(given) : choices["baseColor"];
         if (!Theme.BaseColorNames.Contains(baseColor))
         {
             Console.WriteLine($"  The preset's base color, {baseColor}, isn't one of Blazix's: {ThemeChoices.Default.BaseColor} instead.");

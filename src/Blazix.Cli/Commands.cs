@@ -157,6 +157,10 @@ internal static partial class Commands
         {
             throw new CliException("--dry-run, --diff and --view are add's: init has no preview");
         }
+        if (options.All)
+        {
+            throw new CliException("--all is add's: run init without it, then 'blazix add --all'");
+        }
         if (options.Name is not null)
         {
             return InitNew(options, version);
@@ -259,7 +263,11 @@ internal static partial class Commands
         //    replaced on every init; theme.css and app.css are the app's own and never overwritten.
         if (!workspace.IsLibraryAlone)
         {
-            host.MoveIfExists("wwwroot/app.css", "Styles/site.css");
+            // With a Styles/app.css, init ran before, and wwwroot/app.css is what Tailwind compiled.
+            if (!host.Exists("Styles/app.css"))
+            {
+                host.MoveIfExists("wwwroot/app.css", "Styles/site.css");
+            }
             if (!options.KeepBootstrap)
             {
                 // A Blazor Web App's app.css moved to Styles/site.css; a standalone WebAssembly app's is wwwroot/css/app.css,
@@ -414,7 +422,7 @@ internal static partial class Commands
             return 0;
         }
         var output = host == app ? "wwwroot/app.css" : $"{host.Name}'s wwwroot/app.css";
-        var install = options.SkipPackage ? $" Add it with: dotnet add package {package}" : "";
+        var install = options.SkipPackage ? $" Add it with: dotnet add package {package} --version {version}" : "";
         Console.WriteLine($"""
 
             Done. Next:
@@ -884,7 +892,7 @@ internal static partial class Commands
         foreach (var into in new[] { project, app }.Distinct())
         {
             RecordInstalled(into, target.Paths, plan.Where(i => workspace.ProjectOf(i) == into).Select(i => (i.Name, version))
-                .Concat(shared.Items.Where(i => target.Projects(sharedFiles[i]).Contains(into)).Select(i => (i.Address, i.Stamp))));
+                .Concat(shared.Items.Where(i => target.Projects(sharedFiles[i]).Contains(into)).Select(i => (i.Address + i.Suffix, i.Stamp))));
         }
         RecordRegistries(project, names);
         if (preview is not null)
@@ -1336,21 +1344,10 @@ internal static partial class Commands
         var project = workspace.Components;
         if ((bool?)config["rtl"] == true && options.Items.Count == 0 && !options.Yes)
         {
-            throw new CliException($"{ConfigFile} already has \"rtl\": true, so your components came mapped. Pass a path to migrate other files, or --yes to map them again.");
+            throw new CliException($"{ConfigFile} already has \"rtl\": true: components added since then came mapped, and mapping one twice repeats its rtl: classes. Pass a path to migrate the ones that aren't mapped, or --yes to migrate them all.");
         }
 
-        var root = options.Items.Count > 0
-            ? Path.GetFullPath(options.Items[0], workspace.App.Directory)
-            : Path.Combine(project.Directory, (string)config["componentsDir"]!);
-        if (!File.Exists(root) && !Directory.Exists(root))
-        {
-            throw new CliException($"not found: {root}");
-        }
-        string[] files = File.Exists(root)
-            ? [root]
-            : [.. Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories).Where(IsComponentSource)
-                .Concat(BlockCopies(workspace, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)];
-
+        var (_, files) = MigrationFiles(workspace, config, options, "*.*");
         var changed = 0;
         foreach (var file in files)
         {
@@ -1389,17 +1386,7 @@ internal static partial class Commands
         var project = workspace.Components;
         var current = Icons.Library((string?)config["iconLibrary"]);
 
-        var root = options.Items.Count > 0
-            ? Path.GetFullPath(options.Items[0], workspace.App.Directory)
-            : Path.Combine(project.Directory, (string)config["componentsDir"]!);
-        if (!File.Exists(root) && !Directory.Exists(root))
-        {
-            throw new CliException($"not found: {root}");
-        }
-        string[] files = File.Exists(root)
-            ? [root]
-            : [.. Directory.EnumerateFiles(root, "*.razor", SearchOption.AllDirectories).Where(IsComponentSource)
-                .Concat(BlockCopies(workspace, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)];
+        var (root, files) = MigrationFiles(workspace, config, options, "*.razor");
 
         // The libraries are asked for when they aren't given, as shadcn asks. The library to migrate from defaults to the current
         // one; the library to migrate to has no default, since the icons have to move somewhere.
@@ -1579,6 +1566,27 @@ internal static partial class Commands
     }
 
     /// <summary>
+    /// The files a migration covers, and the file or folder they're in: the path given, or the components' folder, with the
+    /// copies outside it. A project without components yet has none, and the migration still changes its settings, as shadcn's does.
+    /// </summary>
+    private static (string Root, string[] Files) MigrationFiles(Workspace workspace, JsonObject config, Options options, string pattern)
+    {
+        var root = options.Items.Count > 0
+            ? Path.GetFullPath(options.Items[0], workspace.App.Directory)
+            : Path.Combine(workspace.Components.Directory, (string)config["componentsDir"]!);
+        if (File.Exists(root))
+        {
+            return (root, [root]);
+        }
+        if (!Directory.Exists(root) && options.Items.Count > 0)
+        {
+            throw new CliException($"not found: {root}");
+        }
+        var inRoot = Directory.Exists(root) ? Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories).Where(IsComponentSource) : [];
+        return (root, [.. inRoot.Concat(BlockCopies(workspace, config, options)).Distinct(StringComparer.OrdinalIgnoreCase)]);
+    }
+
+    /// <summary>
     /// The copies of the blocks added (blazix.json's installed), and of components add --path put elsewhere, that are still
     /// where add put them, outside componentsDir: the migrations cover them too, unless they were given a path.
     /// </summary>
@@ -1597,8 +1605,7 @@ internal static partial class Commands
             .SelectMany(entry => entry.Item.Files
                 .Select(file => TargetPath(entry.Project, entry.Item.IsBlock ? beside : (string)config["componentsDir"]!, paths, entry.Item, file))
                 .Where(entry.Project.Exists)
-                .Select(entry.Project.FullPath))
-            .Distinct(StringComparer.OrdinalIgnoreCase);
+                .Select(entry.Project.FullPath));
     }
 
     /// <summary>

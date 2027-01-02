@@ -128,6 +128,6 @@ internal static partial class Bootstrap
     [GeneratedRegex(@"(\r?\n)(?:[ \t]*\r?\n){2,}", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex BlankLines();
 
-    [GeneratedRegex(@"^[ \t]*<link\b[^>]*bootstrap[^>]*>[ \t]*\r?\n", RegexOptions.Multiline | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^[ \t]*<link\b[^>]*(?<![\w-])bootstrap(?:-grid|-reboot|-utilities)?(?:\.rtl)?(?:\.min)?\.css\b[^>]*>[ \t]*\r?\n", RegexOptions.Multiline | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex LinkLine();
 }

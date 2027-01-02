@@ -31,16 +31,10 @@ internal static partial class Styles
             .ToFrozenDictionary(x => x.token, x => x.index, StringComparer.Ordinal));
 
     /// <summary>The style named, or an error that lists them.</summary>
-    public static string Pick(string? name) =>
-        Names.Contains(name ?? Default, StringComparer.Ordinal)
-            ? name ?? Default
-            : throw new CliException($"unknown style '{name}'. Available: {string.Join(", ", Names)}");
+    public static string Pick(string? name) => Theme.Pick(name ?? Default, Names, "style");
 
     /// <summary>The menu color named, or an error that lists them.</summary>
-    public static string PickMenuColor(string? name) =>
-        StyleMarkers.MenuColors.Contains(name ?? DefaultMenuColor, StringComparer.Ordinal)
-            ? name ?? DefaultMenuColor
-            : throw new CliException($"unknown menu color '{name}'. Available: {string.Join(", ", StyleMarkers.MenuColors)}");
+    public static string PickMenuColor(string? name) => Theme.Pick(name ?? DefaultMenuColor, StyleMarkers.MenuColors, "menu color");
 
     public const string DefaultMenuColor = "default";
 

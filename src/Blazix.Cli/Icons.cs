@@ -283,7 +283,7 @@ internal static partial class Icons
                 if (i < source.Length && source[i] == '=' && i + 1 < source.Length && source[i + 1] == '"')
                 {
                     var valueStart = i + 2;
-                    i = ValueEnd(source, valueStart);
+                    i = ValueEnd(source, valueStart, isText: char.IsLower(name[0]));
                     value = source[valueStart..i];
                     i++;
                 }
@@ -295,7 +295,8 @@ internal static partial class Icons
     }
 
     // The closing quote of an attribute value: quotes inside parentheses (C# arguments) and inside C# strings don't count.
-    private static int ValueEnd(string source, int i)
+    // An HTML attribute is text until an @, so the parentheses in title="Hi :)" are only characters.
+    private static int ValueEnd(string source, int i, bool isText)
     {
         var depth = 0;
         var inString = false;
@@ -326,11 +327,15 @@ internal static partial class Icons
                 }
                 inString = true;
             }
-            else if (c == '(')
+            else if (c == '@')
+            {
+                isText = false;
+            }
+            else if (c == '(' && !isText)
             {
                 depth++;
             }
-            else if (c == ')')
+            else if (c == ')' && depth > 0)
             {
                 depth--;
             }

@@ -54,9 +54,9 @@ internal static partial class Fonts
             response.Content.ReadAsStream().CopyTo(body);
             tarball = body.ToArray();
         }
-        catch (HttpRequestException ex)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            throw new CliException($"couldn't download the {font.Title} font ({url}): {ex.Message}. Downloading a font needs the network; run the command again once you're online");
+            throw new CliException($"couldn't download the {font.Title} font ({url}): {ex.Message.TrimEnd('.')}. Downloading a font needs the network; run the command again once you're online");
         }
         var hash = "sha512-" + Convert.ToBase64String(SHA512.HashData(tarball));
         if (hash != font.Integrity)

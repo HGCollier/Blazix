@@ -61,7 +61,7 @@ internal static partial class Theme
     /// <summary>The themes a base color takes: its own, and the colored ones.</summary>
     public static List<string> ThemesFor(string baseColor) => [baseColor, .. Themes.Select(kv => kv.Key)];
 
-    private static string Pick(string value, IEnumerable<string> allowed, string what, string context = "")
+    public static string Pick(string value, IEnumerable<string> allowed, string what, string context = "")
     {
         var key = value.Trim().ToLowerInvariant();
         var names = allowed.ToList();
@@ -172,6 +172,7 @@ internal static partial class Theme
     /// </summary>
     public static ThemeChoices? ReadChoices(string css)
     {
+        css = css.ReplaceLineEndings("\n");
         var start = css.IndexOf("Design tokens for Blazix components:", StringComparison.Ordinal);
         var end = start < 0 ? -1 : css.IndexOf(".\n", start, StringComparison.Ordinal);
         if (end < 0)
