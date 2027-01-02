@@ -160,17 +160,7 @@ public class ProgressValue : ProgressPart
         attributes.Set("aria-hidden", "true");
     }
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, Progress.FormattedValue);
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, Progress.FormattedValue);
 }
 
 /// <summary>An accessible label for the progress bar.</summary>

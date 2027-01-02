@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace Blazix.Primitives;
@@ -219,6 +220,32 @@ internal sealed class Controlled<T>(T initial, IEqualityComparer<T>? comparer = 
         Value = parameter;
         return true;
     }
+
+    /// <summary>Asks the app, which can cancel, then takes the new value and reports it. False when it was canceled.</summary>
+    public async Task<bool> ChangeAsync(T next, ValueChangeReason reason, EventCallback<ValueChangeEventArgs<T>> asking, EventCallback<T?> changed)
+    {
+        var args = new ValueChangeEventArgs<T>(next, reason);
+        await asking.InvokeAsync(args);
+        if (args.Canceled)
+        {
+            return false;
+        }
+        Value = next;
+        await changed.InvokeAsync(next);
+        return true;
+    }
+}
+
+internal static class ValueList
+{
+    /// <summary>The list with a value added at the end, or taken out. With one value at most, adding replaces the list.</summary>
+    public static IReadOnlyList<string> With(IReadOnlyList<string> current, string value, bool on, bool multiple) =>
+        (on, multiple) switch
+        {
+            (false, _) => [.. current.Where(v => v != value)],
+            (true, true) => [.. current.Where(v => v != value), value],
+            _ => [value],
+        };
 }
 
 internal sealed class SequenceComparer<T> : IEqualityComparer<IReadOnlyList<T>>

@@ -394,9 +394,7 @@ export function createPopup(config) {
     },
 
     /** Stops following the anchor, for a component that places the popup itself (Select's item alignment). */
-    stopPositioning() {
-      stopPositioning();
-    },
+    stopPositioning,
 
     /**
      * Starts the exit. Blazor has already rendered the closed state; this stops interaction, hands

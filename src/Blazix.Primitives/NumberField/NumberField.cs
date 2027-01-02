@@ -52,7 +52,6 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
     private JsController? _js;
     private string _id = "";
     private string? _text;
-    private string _optionsKey = "";
 
     public NumberFieldRoot() => _context = new NumberFieldContext(this);
 
@@ -269,19 +268,9 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
             ["hasMin"] = Min is not null,
             ["hasMax"] = Max is not null,
         };
-        var key = string.Join(',', options.Values);
-        if (_js is null)
-        {
-            _js = new JsController(JsRuntime, "number-field.js", "createNumberField");
-            _interop = DotNetObjectReference.Create(new NumberFieldInterop(this));
-            _optionsKey = key;
-            await _js.EnsureAsync(_interop, _id, options);
-        }
-        else if (key != _optionsKey)
-        {
-            _optionsKey = key;
-            await _js.InvokeVoidAsync("update", options);
-        }
+        _js ??= new JsController(JsRuntime, "number-field.js", "createNumberField");
+        _interop ??= DotNetObjectReference.Create(new NumberFieldInterop(this));
+        await _js.SyncAsync(options, _interop, _id);
     }
 
     internal string ScrubDirection { get; set; } = "horizontal";
@@ -300,17 +289,13 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
         var changed = !Nullable.Equals(value, _value.Value);
         if (changed)
         {
-            var args = new ValueChangeEventArgs<double?>(value, reason);
-            await OnValueChange.InvokeAsync(args);
-            if (args.Canceled)
+            if (!await _value.ChangeAsync(value, reason, OnValueChange, ValueChanged))
             {
                 _text = null;
                 _display.Show(FormatValue(_value.Value));
                 StateHasChanged();
                 return false;
             }
-            _value.Value = value;
-            await ValueChanged.InvokeAsync(value);
             if (Field is not null)
             {
                 await Field.ValueChangedAsync(value);

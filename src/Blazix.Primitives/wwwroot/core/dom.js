@@ -82,6 +82,22 @@ export function isTypeaheadKey(/** @type {KeyboardEvent} */ event) {
   return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
 
+/**
+ * The index an arrow, Home, End or Page key moves to in an open list, or undefined for other keys.
+ * @param {string} key @param {number} current -1 when nothing is focused @param {number} last @param {boolean | undefined} loop
+ */
+export function listTarget(key, current, last, loop = true) {
+  switch (key) {
+    case 'ArrowDown': return current < 0 ? 0 : current < last ? current + 1 : loop ? 0 : last;
+    case 'ArrowUp': return current < 0 ? last : current > 0 ? current - 1 : loop ? last : 0;
+    case 'Home':
+    case 'PageUp': return 0;
+    case 'End':
+    case 'PageDown': return last;
+    default: return undefined;
+  }
+}
+
 // Browsers fire synthetic pointer events when content shifts under a resting cursor (e.g. Blazor
 // inserts or removes an item). Only real movement may take focus from the keyboard, so remember
 // where the pointer was. This capture listener runs before any component's handlers.
@@ -138,6 +154,19 @@ export function labelOf(el) {
   if (el.dataset.label) return el.dataset.label;
   const text = textOf(el).replace(/\s+/g, ' ').trim();
   return text || (el.getAttribute('aria-label') ?? '');
+}
+
+/**
+ * Elements matching `selector` inside `root`, skipping those that belong to a nested `scope`
+ * (another instance of the same component inside this one).
+ * @param {ParentNode} root
+ * @param {string} selector
+ * @param {string} scope selector of the owning container, e.g. '[role="menu"]'
+ * @returns {HTMLElement[]}
+ */
+export function ownElements(root, selector, scope) {
+  const all = /** @type {HTMLElement[]} */ ([...root.querySelectorAll(selector)]);
+  return all.filter((el) => el.parentElement?.closest(scope) === root);
 }
 
 /** @param {number} value @param {number} min @param {number} max */

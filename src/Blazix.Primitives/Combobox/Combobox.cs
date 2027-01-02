@@ -227,8 +227,6 @@ public class ComboboxRoot : PopupRootBase
         ["modal"] = Modal ? true : null,
         ["tab"] = "native",
         ["closeOnFocusOut"] = false,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
         ["focus"] = _pendingFocus,
     };
 
@@ -507,15 +505,7 @@ public class ComboboxRoot : PopupRootBase
             return;
         }
 
-        IReadOnlyList<string> next;
-        if (Multiple)
-        {
-            next = _values.Value.Contains(value) ? [.. _values.Value.Where(v => v != value)] : [.. _values.Value, value];
-        }
-        else
-        {
-            next = [value];
-        }
+        var next = ValueList.With(_values.Value, value, !Multiple || !_values.Value.Contains(value), Multiple);
         if (!await SetValuesAsync(next, ValueChangeReason.ItemPress))
         {
             return;
@@ -543,14 +533,10 @@ public class ComboboxRoot : PopupRootBase
         {
             return true;
         }
-        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, reason);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _values.ChangeAsync(next, reason, OnValueChange, ValuesChanged))
         {
             return false;
         }
-        _values.Value = next;
-        await ValuesChanged.InvokeAsync(next);
         await ValueChanged.InvokeAsync(next.FirstOrDefault());
         if (Field is not null)
         {
@@ -590,10 +576,7 @@ public class ComboboxRoot : PopupRootBase
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        builder.OpenComponent<CascadingValue<ComboboxRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
+        Cascading.Add(builder, this, BodyContent);
         if (!InputOwnsFormValue)
         {
             HiddenInputs.Add(builder, HiddenInputId, FormName, IsAutocomplete ? [_input.Value] : _values.Value, Multiple, Required, IsDisabled);
@@ -943,7 +926,6 @@ public class ComboboxClear : ButtonPart<ComboboxRenderProps>
     {
         AddButtonAttributes(attributes, IsDisabled);
         attributes
-            .Flag("data-disabled", IsDisabled)
             .Set("tabindex", "-1")
             .Default("aria-label", "Clear")
             .Set("data-blazix-clear", Root.TriggerId)

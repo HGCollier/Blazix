@@ -147,9 +147,6 @@ public class MenuRoot : PopupRootBase
     {
         ["modal"] = EffectiveModal ? true : null,
         ["tab"] = "close",
-        ["closeOnFocusOut"] = true,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
         ["insideIds"] = Menubar is null ? Array.Empty<string>() : new[] { Menubar.Id },
         ["focus"] = PendingFocus,
         ["anchorPoint"] = AnchorPoint,
@@ -251,19 +248,8 @@ public class MenuRoot : PopupRootBase
         return root.RequestOpenChangeAsync(false, reason);
     }
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<MenuRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", (RenderFragment)(inner =>
-        {
-            inner.OpenComponent<CascadingValue<MenuContext>>(0);
-            inner.AddComponentParameter(1, "Value", _context);
-            inner.AddComponentParameter(2, "ChildContent", BodyContent);
-            inner.CloseComponent();
-        }));
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, inner => Cascading.Add(inner, _context, BodyContent));
 
     private protected override Task OnExitCompleteAsync() =>
         // The query clears once the menu has closed, so items don't reappear during the exit animation.
@@ -347,10 +333,7 @@ public class MenuTrigger : PopupTriggerPart<MenuRoot, MenuTriggerRenderProps>
 
     protected override void Dispose(bool disposing)
     {
-        if (_item is not null)
-        {
-            Roving?.Unregister(_item);
-        }
+        Roving?.Unregister(_item);
         base.Dispose(disposing);
     }
 }
@@ -537,14 +520,10 @@ public class MenuCheckboxItem : MenuItemPart<MenuCheckboxItemRenderProps>
     protected override async Task ActivateAsync(MouseEventArgs e)
     {
         var next = !_checked.Value;
-        var args = new ValueChangeEventArgs<bool>(next, ValueChangeReason.ItemPress);
-        await OnCheckedChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _checked.ChangeAsync(next, ValueChangeReason.ItemPress, OnCheckedChange, CheckedChanged))
         {
             return;
         }
-        _checked.Value = next;
-        await CheckedChanged.InvokeAsync(next);
         if (CloseOnClick)
         {
             await Menu.CloseTreeAsync(OpenChangeReason.ItemPress);
@@ -618,14 +597,10 @@ public class MenuRadioGroup : PrimitivePart<MenuGroupRenderProps>
         {
             return true;
         }
-        var args = new ValueChangeEventArgs<string?>(value, ValueChangeReason.ItemPress);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _value.ChangeAsync(value, ValueChangeReason.ItemPress, OnValueChange, ValueChanged))
         {
             return false;
         }
-        _value.Value = value;
-        await ValueChanged.InvokeAsync(value);
         StateHasChanged();
         return true;
     }

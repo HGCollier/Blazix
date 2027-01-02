@@ -15,6 +15,7 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
     private IJSObjectReference? _module;
     private IJSObjectReference? _controller;
     private bool _disposed;
+    private string? _optionsKey;
 
     public bool IsCreated => _controller is not null;
 
@@ -37,6 +38,28 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
         catch (Exception e) when (Js.IsGone(e))
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Creates the controller with these arguments and then the options, and after that only passes it the options
+    /// when one of them has changed.
+    /// </summary>
+    public async Task SyncAsync(Dictionary<string, object?> options, params object?[] args)
+    {
+        var key = string.Join(',', options.Values.Select(value => value is IEnumerable<object> list ? string.Join(';', list) : value?.ToString()));
+        if (key == _optionsKey)
+        {
+            return;
+        }
+        _optionsKey = key;
+        if (_creation is null)
+        {
+            await EnsureAsync([.. args, options]);
+        }
+        else
+        {
+            await InvokeVoidAsync("update", options);
         }
     }
 

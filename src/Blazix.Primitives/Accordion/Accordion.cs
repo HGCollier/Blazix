@@ -135,17 +135,7 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
 
     internal async Task<bool> SetItemOpenAsync(AccordionItem item, bool open)
     {
-        var current = _value.Value;
-        IReadOnlyList<string> next;
-        if (!open)
-        {
-            next = [.. current.Where(v => v != item.ItemValue)];
-        }
-        else
-        {
-            next = Multiple ? [.. current.Where(v => v != item.ItemValue), item.ItemValue] : [item.ItemValue];
-        }
-
+        var next = ValueList.With(_value.Value, item.ItemValue, open, Multiple);
         var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, ValueChangeReason.TriggerPress);
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
@@ -289,7 +279,6 @@ public class AccordionTrigger : ButtonPart<AccordionItemRenderProps>
             .Set("aria-controls", disclosure is { IsOpen: true, HasPanel: true } ? disclosure.PanelId : null)
             .Set("data-index", Item.Index)
             .Flag("data-panel-open", disclosure.IsOpen)
-            .Flag("data-disabled", Item.IsDisabled)
             .Set("onclick", _onClick);
     }
 

@@ -664,9 +664,7 @@ export function createDrawer(dotnet, triggerId, initial) {
       clearStack();
       return popup.hide(restore, popup.options?.finalFocusId ?? null);
     },
-    restoreFocus() {
-      popup.restoreFocus();
-    },
+    restoreFocus: popup.restoreFocus,
     /** @param {string} triggerIdNext @param {DrawerOptions} next */
     setTrigger(triggerIdNext, next) {
       id = triggerIdNext;

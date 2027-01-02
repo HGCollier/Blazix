@@ -127,9 +127,6 @@ public class SelectRoot() : PopupRootBase("select")
     {
         ["modal"] = Modal ? true : null,
         ["tab"] = "close",
-        ["closeOnFocusOut"] = true,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
         ["focus"] = PendingFocus,
         ["alignItemWithTrigger"] = (PositionerAlignItemWithTrigger ?? AlignItemWithTrigger) && !Multiple,
     };
@@ -241,26 +238,14 @@ public class SelectRoot() : PopupRootBase("select")
         {
             return;
         }
-        IReadOnlyList<string> next;
-        if (Multiple)
-        {
-            next = _values.Value.Contains(value) ? [.. _values.Value.Where(v => v != value)] : [.. _values.Value, value];
-        }
-        else
-        {
-            next = [value];
-        }
+        var next = ValueList.With(_values.Value, value, !Multiple || !_values.Value.Contains(value), Multiple);
 
         if (!SequenceComparer<string>.Instance.Equals(next, _values.Value))
         {
-            var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, reason);
-            await OnValueChange.InvokeAsync(args);
-            if (args.Canceled)
+            if (!await _values.ChangeAsync(next, reason, OnValueChange, ValuesChanged))
             {
                 return;
             }
-            _values.Value = next;
-            await ValuesChanged.InvokeAsync(next);
             await ValueChanged.InvokeAsync(next.FirstOrDefault());
             if (Field is not null)
             {
@@ -282,10 +267,7 @@ public class SelectRoot() : PopupRootBase("select")
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        builder.OpenComponent<CascadingValue<SelectRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
+        Cascading.Add(builder, this, BodyContent);
 
         HiddenInputs.Add(builder, HiddenInputId, Name ?? Field?.Name, _values.Value, Multiple, Required, IsDisabled);
     }

@@ -230,10 +230,7 @@ public class TabsTab : ButtonPart<TabsTabRenderProps>
     protected override void Dispose(bool disposing)
     {
         Tabs.Tabs.Remove(this);
-        if (_item is not null)
-        {
-            Tabs.Roving?.Unregister(_item);
-        }
+        Tabs.Roving?.Unregister(_item);
         base.Dispose(disposing);
     }
 }
