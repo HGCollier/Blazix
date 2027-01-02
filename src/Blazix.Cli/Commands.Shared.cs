@@ -18,7 +18,7 @@ internal static partial class Commands
     /// </summary>
     public static int Build(Options options)
     {
-        var (source, _) = LoadLocalRegistry(options);
+        var source = LoadLocalRegistry(options);
         if (source.Problems.Count > 0)
         {
             PrintProblems(source);
@@ -57,7 +57,7 @@ internal static partial class Commands
         var github = options.Items is [var name] && !Path.Exists(name) && !name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) && !name.StartsWith('.')
             ? GitHubSource.Parse(name)
             : null;
-        var source = github is null ? LoadLocalRegistry(options).Source : RegistrySource.Load(new GitHubRegistryFiles(github), authoring: true);
+        var source = github is null ? LoadLocalRegistry(options) : RegistrySource.Load(new GitHubRegistryFiles(github), authoring: true);
         if (source.Problems.Count > 0)
         {
             PrintProblems(source);
@@ -71,7 +71,7 @@ internal static partial class Commands
         return 0;
     }
 
-    private static (RegistrySource Source, string Directory) LoadLocalRegistry(Options options)
+    private static RegistrySource LoadLocalRegistry(Options options)
     {
         if (options.Items.Count > 1)
         {
@@ -90,8 +90,7 @@ internal static partial class Commands
         {
             throw new CliException($"{Path.GetFileName(path)} has to be called registry.json");
         }
-        var directory = Path.GetDirectoryName(path)!;
-        return (RegistrySource.Load(new LocalRegistryFiles(directory), authoring: true), directory);
+        return RegistrySource.Load(new LocalRegistryFiles(Path.GetDirectoryName(path)!), authoring: true);
     }
 
     private static void PrintProblems(RegistrySource source)
@@ -118,8 +117,6 @@ internal static partial class Commands
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, json.ToJsonString(RegistryJson) + "\n");
     }
-
-    private static bool HasConfig(Options options) => FindConfigured(options) is not null;
 
     /// <summary>
     /// The project whose blazix.json has the settings, which is the library when apps share one, or null when there's no project
@@ -275,7 +272,7 @@ internal static partial class Commands
         WriteSettings(workspace, item);
         // An app has its library's packages too.
         var project = target.Projects(files)[0];
-        foreach (var (id, packageVersion) in item.Dependencies.Select(SharedPackage))
+        foreach (var (id, packageVersion) in item.Dependencies.Select(package => Registry.Package(package, null)))
         {
             if (!options.SkipPackage)
             {
@@ -328,23 +325,16 @@ internal static partial class Commands
     /// </summary>
     private static SharedItem WriteSharedFont(Project styles, SharedItem item, SharedFont wanted, SharedFontFiles font)
     {
-        const string themeFile = "Styles/theme.css";
         WriteFontFiles(styles, font.Font, font.Files);
-        var theme = styles.Exists(themeFile) ? styles.ReadText(themeFile) : "";
+        var theme = styles.Exists(ThemeFile) ? styles.ReadText(ThemeFile) : "";
         var import = $"@import \"./Fonts/{font.Font.Name}.css\";";
         var body = wanted.IsBody ? Theme.WithBodyFont(theme, wanted.Variable, wanted.Family, font.Font.Title) : null;
-        string? themed = null;
-        if (body is not null)
+        var themed = body;
+        if (body is null && Theme.Sets(theme, "@theme", wanted.Variable))
         {
-            themed = body;
-        }
-        else if (wanted.Variable == "font-heading" && Theme.Sets(theme, "@theme", wanted.Variable))
-        {
-            themed = Theme.WithHeadingFont(theme, wanted.Family, font.Font.Title);
-        }
-        else if (Theme.Sets(theme, "@theme", wanted.Variable))
-        {
-            themed = Theme.WithValues(theme, [(wanted.Variable, wanted.Family)], [], []);
+            themed = wanted.Variable == "font-heading"
+                ? Theme.WithHeadingFont(theme, wanted.Family, font.Font.Title)
+                : Theme.WithValues(theme, [(wanted.Variable, wanted.Family)], [], []);
         }
 
         var css = item.Css?.DeepClone().AsObject() ?? [];
@@ -354,7 +344,7 @@ internal static partial class Commands
             themed = Theme.WithImport(themed, import);
             if (themed != theme)
             {
-                styles.UpdateFile(themeFile, themed);
+                styles.UpdateFile(ThemeFile, themed);
             }
         }
         else
@@ -375,9 +365,6 @@ internal static partial class Commands
         return item with { Css = css.Count == 0 ? null : css, CssVars = cssVars.Count == 0 ? null : cssVars };
     }
 
-    private static (string Id, string? Version) SharedPackage(string package) =>
-        package.Split('@') is [var id, var version] ? (id, version) : (package, null);
-
     private static void WriteSharedCss(Workspace workspace, SharedAddition addition, bool boldAccent, bool overwrite)
     {
         var item = addition.Item;
@@ -387,16 +374,15 @@ internal static partial class Commands
         }
         // With a library, the CSS goes beside its theme, and its own app.css imports it, so every app has it.
         var styles = workspace.Styles;
-        const string themeFile = "Styles/theme.css";
         const string appFile = "Styles/app.css";
-        var theme = styles.Exists(themeFile) ? styles.ReadText(themeFile) : "";
+        var theme = styles.Exists(ThemeFile) ? styles.ReadText(ThemeFile) : "";
         if (item.IsTheme)
         {
             // A theme is new values for the variables there are, so they go where apply and init put theirs.
             var themed = Theme.WithValues(theme, SharedCss.Variables(item.CssVars, "theme"), Colors("light"), Colors("dark"));
             if (themed != theme)
             {
-                styles.UpdateFile(themeFile, themed);
+                styles.UpdateFile(ThemeFile, themed);
             }
         }
         var sheet = SharedCss.Write(item.CssVars, item.Css, (name, selector) => Theme.Sets(theme, selector, name));

@@ -182,7 +182,7 @@ internal static partial class Styles
             return (start, end + 2);
         }
         var name = source.LastIndexOf(' ', Math.Max(start - 1, 0));
-        return name >= 0 && Attribute.IsMatch(source[name..start]) ? (name, end) : null;
+        return name >= 0 && source[name..start] is " class=" or " Class=" ? (name, end) : null;
     }
 
     // The classes as C# strings: on one line if they fit in 120 columns, else wrapped with +, each line indented like the
@@ -199,7 +199,7 @@ internal static partial class Styles
         {
             return (start, $"\"{joined}\"");
         }
-        var newline = source.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var newline = Project.NewLine(source);
         var from = start;
         var prefix = "";
         string indent;
@@ -239,9 +239,6 @@ internal static partial class Styles
         return (from, prefix + string.Join(" +" + newline + indent,
             lines.Select((l, i) => $"\"{string.Join(' ', l)}{(i < lines.Count - 1 ? " " : "")}\"")));
     }
-
-    [GeneratedRegex("^ (?:class|Class)=$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Attribute { get; }
 
     [GeneratedRegex(@"(?<![\w-])cn-[\w-]+", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Marker { get; }

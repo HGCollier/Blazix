@@ -35,7 +35,7 @@ internal sealed partial class McpTools(Options options, string version)
 
     [McpServerTool(Name = "get_project_info", Title = "Get project info", ReadOnly = true, OpenWorld = false)]
     [Description("The Blazor project as Blazix sees it, as JSON: the components' namespace and folder, the icon library, the render modes, the items already added, the named registries, and the paths of the files to edit. Call it before writing Razor.")]
-    public string GetProjectInfo() => Answer(() => Commands.ProjectInfo(options, version).ToJsonString(Commands.InfoJson));
+    public string GetProjectInfo() => Answer(() => Commands.ProjectInfo(options, version).ToJsonString(Commands.RegistryJson));
 
     [McpServerTool(Name = "get_project_registries", Title = "Get project registries", ReadOnly = true, OpenWorld = false)]
     [Description("The registries the project can add from by name: @blazix, which is Blazix's own, and the ones blazix.json names.")]

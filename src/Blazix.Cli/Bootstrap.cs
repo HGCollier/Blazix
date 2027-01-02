@@ -37,8 +37,7 @@ internal static partial class Bootstrap
             result.Append(text);
         }
         // Rules taken out leave their blank lines behind: no more than one in a row.
-        var newLine = css.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        return BlankLines().Replace(result.ToString().Trim(), "$1$1") + newLine;
+        return BlankLines().Replace(result.ToString().Trim(), "$1$1") + Project.NewLine(css);
     }
 
     /// <summary>
@@ -96,7 +95,7 @@ internal static partial class Bootstrap
             if (ends)
             {
                 var stop = i + 1;
-                var selector = brace is { } open ? StripComments(css[start..open]) : null;
+                var selector = brace is { } open ? Comment().Replace(css[start..open], "") : null;
                 yield return (css[start..stop], selector);
                 start = stop;
                 brace = null;
@@ -108,8 +107,6 @@ internal static partial class Bootstrap
             yield return (css[start..], null);
         }
     }
-
-    private static string StripComments(string text) => Comment().Replace(text, "");
 
     [GeneratedRegex(@"\s+", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Whitespace();

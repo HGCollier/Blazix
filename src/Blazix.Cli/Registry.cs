@@ -61,11 +61,11 @@ internal static partial class Registry
             (string?)kv.Value["page"]))];
     }
 
-    /// <summary>A package's id, and its version: the one after its @, or else the CLI's <paramref name="cliVersion"/>.</summary>
-    public static (string Id, string Version) Package(string package, string cliVersion)
+    /// <summary>A package's id, and its version: the one after its @, or else <paramref name="otherwise"/>.</summary>
+    public static (string Id, string? Version) Package(string package, string? otherwise)
     {
         var at = package.IndexOf('@');
-        return at < 0 ? (package, cliVersion) : (package[..at], package[(at + 1)..]);
+        return at < 0 ? (package, otherwise) : (package[..at], package[(at + 1)..]);
     }
 
     /// <summary>The requested items plus their dependencies, dependencies first.</summary>

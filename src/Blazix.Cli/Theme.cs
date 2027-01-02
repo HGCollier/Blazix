@@ -112,7 +112,10 @@ internal static partial class Theme
             var vars = Vars(BaseColors[baseColor]![mode]);
             if (theme != baseColor)
             {
-                Overlay(vars, Vars(Themes[theme]![mode]));
+                foreach (var (key, value) in Vars(Themes[theme]![mode]))
+                {
+                    vars[key] = value;
+                }
             }
             var chart = chartColor == baseColor ? BaseColors[baseColor]! : Themes[chartColor]!;
             for (var i = 1; i <= 5; i++)
@@ -350,7 +353,7 @@ internal static partial class Theme
         {
             return css;
         }
-        var newline = css.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var newline = Project.NewLine(css);
         var lines = css.ReplaceLineEndings("\n").Split('\n').ToList();
         var last = lines.FindLastIndex(line => line.StartsWith("@import", StringComparison.Ordinal));
         if (last >= 0)
@@ -420,14 +423,6 @@ internal static partial class Theme
     private static Dictionary<string, string> Vars(JsonNode? node) =>
         node!.AsObject().ToDictionary(kv => kv.Key, kv => (string)kv.Value!);
 
-    private static void Overlay(Dictionary<string, string> target, Dictionary<string, string> source)
-    {
-        foreach (var (key, value) in source)
-        {
-            target[key] = value;
-        }
-    }
-
     /// <summary>Sets the values of a block's custom properties. Each one the choices give must be in the block, and each in it given.</summary>
     private static string SetBlock(string css, string selector, Dictionary<string, string> vars)
     {
@@ -474,10 +469,7 @@ internal static partial class Theme
         styles.Exists("Styles/theme.css") && styles.ReadText("Styles/theme.css").Contains("--font-heading:", StringComparison.Ordinal);
 
     public static string ResolveFontMarkers(string source, bool headingFont) =>
-        headingFont ? HeadingMarker.Replace(source, "font-heading") : HeadingMarkerAndSpace.Replace(source, "");
-
-    [GeneratedRegex(@"\bcn-font-heading\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex HeadingMarker { get; }
+        headingFont ? source.Replace("cn-font-heading", "font-heading", StringComparison.Ordinal) : HeadingMarkerAndSpace.Replace(source, "");
 
     [GeneratedRegex(@"\bcn-font-heading\b ?", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex HeadingMarkerAndSpace { get; }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Blazix.Cli.Registries;
+using Blazix.Registry;
 
 namespace Blazix.Cli;
 
@@ -148,6 +149,7 @@ internal static partial class Commands
         """;
 
     private const string ConfigFile = "blazix.json";
+    private const string ThemeFile = "Styles/theme.css";
 
     private static readonly JsonSerializerOptions ConfigJson = new() { WriteIndented = true };
 
@@ -207,12 +209,12 @@ internal static partial class Commands
         var shared = options.Items.Count > 0 ? SharedPlan.Load(options.Items, Directory.GetCurrentDirectory(), names) : null;
         if (shared?.Config is { } baseConfig)
         {
-            options = WithBase(options, baseConfig, newLibrary is null && workspace.Styles.Exists("Styles/theme.css"));
+            options = WithBase(options, baseConfig, newLibrary is null && workspace.Styles.Exists(ThemeFile));
         }
         var style = Styles.Pick(options.Style ?? (string?)settings?["style"]);
         var menuColor = Styles.PickMenuColor(options.MenuColor ?? (string?)settings?["menuColor"]);
         ThemeChoices? theme = null;
-        if (newLibrary is null && workspace.Styles.Exists("Styles/theme.css"))
+        if (newLibrary is null && workspace.Styles.Exists(ThemeFile))
         {
             if (Theme.Requested(options))
             {
@@ -280,7 +282,7 @@ internal static partial class Commands
         styles.WriteFile("Styles/Vendor/variants.css", Registry.Read("Setup/Vendor/variants.css"));
         if (theme is null)
         {
-            styles.WriteFile("Styles/theme.css", Registry.Read("Setup/theme.css"), overwrite: false);
+            styles.WriteFile(ThemeFile, Registry.Read("Setup/theme.css"), overwrite: false);
         }
         else
         {
@@ -789,7 +791,7 @@ internal static partial class Commands
         // Other registries' items are fetched and checked before anything is written.
         var names = NamedRegistries(options);
         var shared = SharedPlan.Load(options.Items, Directory.GetCurrentDirectory(), names);
-        if (shared.IsUniversal && !HasConfig(options))
+        if (shared.IsUniversal && FindConfigured(options) is null)
         {
             return AddUniversal(shared, options);
         }
@@ -1196,15 +1198,7 @@ internal static partial class Commands
         var styles = Workspace.Of(Project.Find(options.Project)).Host;
 
         // Every font downloaded before any is written, as init does.
-        var fonts = new List<(Font Font, Fonts.Files Files)>();
-        using (var http = new HttpClient())
-        {
-            foreach (var font in options.Items.Distinct().Select(Fonts.Get))
-            {
-                Console.WriteLine($"  downloading {font.Title} ({font.Package} {font.Version})");
-                fonts.Add((font, Fonts.Download(font, http, "import it in Styles/app.css", styles.AssetPath)));
-            }
-        }
+        var fonts = DownloadFonts(options.Items.Distinct(), "import it in Styles/app.css", styles.AssetPath);
         foreach (var (font, files) in fonts)
         {
             WriteFontFiles(styles, font, files);
@@ -1376,9 +1370,9 @@ internal static partial class Commands
 
     /// <summary>
     /// shadcn's migrate icons: moves the components' icons from one icon library to another, then sets <c>iconLibrary</c> so
-    /// later adds match. It asks for the libraries it isn't given, and confirms before it writes, as shadcn's does. Inline SVG
-    /// icons, from copies made before icons came from packages, become <c>&lt;Icon&gt;</c>s. An icon with no equivalent in the
-    /// new library is listed and left as it is. A path migrates just those files and leaves blazix.json alone.
+    /// later adds match. It asks for the libraries it isn't given, and confirms before it writes, as shadcn's does. An
+    /// icon with no equivalent in the new library is listed and left as it is. A path migrates just those files and leaves
+    /// blazix.json alone.
     /// </summary>
     public static int MigrateIcons(Options options, string version)
     {
@@ -1412,7 +1406,7 @@ internal static partial class Commands
             return 0;
         }
 
-        var skipped = new List<Icons.Skipped>();
+        var skipped = new List<string>();
         int swapped = 0, changed = 0;
         foreach (var file in files)
         {
@@ -1461,15 +1455,15 @@ internal static partial class Commands
         }
 
         // Listed by name, as shadcn lists them: the icons of the library migrated from that the new one has no equivalent for.
-        var listed = skipped.DistinctBy(item => item.Icon).ToList();
+        var listed = skipped.Distinct().ToList();
         if (listed.Count == 0)
         {
             return 0;
         }
         Console.WriteLine($"Skipped {listed.Count} icon(s). These were left untouched:");
-        foreach (var item in listed)
+        foreach (var icon in listed)
         {
-            Console.WriteLine($"  - {item.Icon}: {item.Reason}");
+            Console.WriteLine($"  - {icon}: no {RegistryIcons.Sets[to].Title} equivalent found");
         }
         return 0;
     }
@@ -1511,16 +1505,15 @@ internal static partial class Commands
     /// </summary>
     public static int MigrateBaseColor(Options options)
     {
-        const string themeFile = "Styles/theme.css";
         if (options.Items.Count > 0)
         {
-            throw new CliException($"migrate base-color takes no path: it changes {themeFile}");
+            throw new CliException($"migrate base-color takes no path: it changes {ThemeFile}");
         }
         var (workspace, config) = Configured(options);
         var styles = workspace.Styles;
-        if (!styles.Exists(themeFile))
+        if (!styles.Exists(ThemeFile))
         {
-            throw new CliException($"{styles.Name} has no {themeFile}, where init writes the theme. Run 'blazix init' first.");
+            throw new CliException($"{styles.Name} has no {ThemeFile}, where init writes the theme. Run 'blazix init' first.");
         }
 
         var from = Theme.PickBaseColor(options.From ?? (string?)config["baseColor"] ?? ThemeChoices.Default.BaseColor);
@@ -1532,22 +1525,22 @@ internal static partial class Commands
         {
             throw new CliException($"cannot migrate to the same base color ({from}): choose a different one, or give the one your theme has now with --from");
         }
-        if (!options.Yes && !Confirm($"We will migrate {themeFile} from {from} to {to}. Continue?"))
+        if (!options.Yes && !Confirm($"We will migrate {ThemeFile} from {from} to {to}. Continue?"))
         {
             Console.WriteLine("Migration cancelled.");
             return 0;
         }
 
-        var css = styles.ReadText(themeFile);
+        var css = styles.ReadText(ThemeFile);
         var change = Theme.WithBaseColor(css, from, to, boldAccent: (string?)config["menuAccent"] == "bold");
         if (change.Changed == 0 && change.Skipped.Count > 0)
         {
-            Console.WriteLine($"Nothing to migrate: {themeFile} has none of {from}'s values that {to} changes. If they're another base color's, name it with --from.");
+            Console.WriteLine($"Nothing to migrate: {ThemeFile} has none of {from}'s values that {to} changes. If they're another base color's, name it with --from.");
             return 0;
         }
         if (change.Stylesheet != css)
         {
-            styles.WriteFile(themeFile, change.Stylesheet);
+            styles.WriteFile(ThemeFile, change.Stylesheet);
         }
         config["baseColor"] = to;
         WriteConfig(workspace.Components, config);
@@ -1690,10 +1683,7 @@ internal static partial class Commands
             }
             var target = Path.Combine(to, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            if (!File.Exists(target) || File.ReadAllText(target) != content)
-            {
-                File.WriteAllText(target, content);
-            }
+            File.WriteAllText(target, content);
         }
         return 0;
     }

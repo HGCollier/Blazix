@@ -32,7 +32,7 @@ internal static partial class Commands
                 ["values"] = preset.Values,
                 ["derived"] = preset.FallbackNames,
                 ["url"] = PresetUrl(preset.Code),
-            }.ToJsonString(InfoJson));
+            }.ToJsonString(RegistryJson));
             return 0;
         }
         PrintPreset(preset, "Not in the code: older codes have no chart color, so this is the one their theme came with.");
@@ -67,26 +67,12 @@ internal static partial class Commands
         {
             throw new CliException("preset resolve reads the project's preset, so it takes no code. For what a code picks: preset decode <code>");
         }
-        // Finding the project can say which one it picked: with --json, stdout is the JSON alone.
-        var stdout = Console.Out;
-        PresetInfo? preset;
-        try
-        {
-            if (options.Json)
-            {
-                Console.SetOut(TextWriter.Null);
-            }
-            var workspace = Workspace.Of(ComponentsProject(options));
-            preset = workspace.Components.ReadConfig() is { } config ? ProjectPreset(config, workspace.Styles) : null;
-        }
-        finally
-        {
-            Console.SetOut(stdout);
-        }
+        var workspace = Workspace.Of(ComponentsProject(options, quiet: options.Json));
+        var preset = workspace.Components.ReadConfig() is { } config ? ProjectPreset(config, workspace.Styles) : null;
 
         if (options.Json)
         {
-            Console.WriteLine(preset?.ToJson().ToJsonString(InfoJson) ?? "null");
+            Console.WriteLine(preset?.ToJson().ToJsonString(RegistryJson) ?? "null");
         }
         else if (preset is null)
         {
@@ -109,7 +95,7 @@ internal static partial class Commands
         var style = Styles.Pick((string?)config["style"]);
         var baseColor = (string?)config["baseColor"] ?? ThemeChoices.Default.BaseColor;
         var menuAccent = (string?)config["menuAccent"] ?? ThemeChoices.Default.MenuAccent;
-        var css = styles.Exists("Styles/theme.css") ? styles.ReadText("Styles/theme.css") : "";
+        var css = styles.Exists(ThemeFile) ? styles.ReadText(ThemeFile) : "";
         var theme = Theme.Detect(css, baseColor);
         var found = new Dictionary<string, string?>
         {

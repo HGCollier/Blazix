@@ -52,7 +52,7 @@ internal static partial class Icons
             return source;
         }
         var set = RegistryIcons.Sets[library];
-        var newLine = NewLine(source);
+        var newLine = Project.NewLine(source);
         var result = new StringBuilder(source.Length + 256);
         var at = 0;
         foreach (var tag in Tags(source, Placeholder))
@@ -103,24 +103,16 @@ internal static partial class Icons
         }
     }
 
-    /// <summary>An icon that <see cref="Migrate"/> left as it is, and why.</summary>
-    public sealed record Skipped(string Icon, string Reason);
-
     /// <summary>
     /// Moves the <c>&lt;Icon Data="…"&gt;</c>s of the set <paramref name="from"/> in a copied file to <paramref name="to"/>'s: each
     /// becomes the icon of the same name in <paramref name="to"/>. An icon with no counterpart in <paramref name="to"/> is added
     /// to <paramref name="skipped"/> and left as it is. Icons of other sets, and your own, are not touched. Inline SVG is not
     /// migrated: a copy that draws inline is replaced by adding its component again with <c>--overwrite</c>.
     /// </summary>
-    public static string Migrate(string source, string from, string to, ICollection<Skipped> skipped, out int swapped)
+    public static string Migrate(string source, string from, string to, ICollection<string> skipped, out int swapped)
     {
         swapped = 0;
-        if (from == to)
-        {
-            return source;
-        }
         var fromSet = RegistryIcons.Sets[from];
-        var toSet = RegistryIcons.Sets[to];
         var nameByReference = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (name, icon) in fromSet.Icons)
         {
@@ -140,7 +132,7 @@ internal static partial class Icons
             }
             if (!nameByReference.TryGetValue(data, out var name) || Counterpart(from, name, to) is not { } icon)
             {
-                skipped.Add(new Skipped(data, $"no {toSet.Title} equivalent found"));
+                skipped.Add(data);
                 continue;
             }
             var attributes = tag.Attributes
@@ -195,8 +187,6 @@ internal static partial class Icons
         return element.Append(" />").ToString();
     }
 
-    private static string NewLine(string source) => source.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-
     /// <summary>
     /// Adds the using directives the file doesn't have yet, right after its <c>@namespace</c> line, or a block's page's
     /// <c>@page</c> line: Razor takes directives in any order, but a page reads best with its route first.
@@ -208,7 +198,7 @@ internal static partial class Icons
         {
             return source;
         }
-        var newLine = NewLine(source);
+        var newLine = Project.NewLine(source);
         var block = string.Join(newLine, missing);
         var directive = NamespaceDirective().Match(source);
         if (!directive.Success)
