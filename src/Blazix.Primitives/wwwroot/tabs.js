@@ -11,8 +11,7 @@ import { byId } from './core/dom.js';
  * @param {string} listId
  */
 export function createIndicator(indicatorId, listId) {
-  /** @type {ResizeObserver | null} */
-  let observer = null;
+  const observer = new ResizeObserver(() => measure());
   /** @type {Element | null} */
   let observedTab = null;
 
@@ -42,13 +41,12 @@ export function createIndicator(indicatorId, listId) {
     set('--active-tab-right', list.scrollWidth - left - width);
     set('--active-tab-bottom', list.scrollHeight - top - height);
     if (observedTab !== tab) {
-      if (observedTab) observer?.unobserve(observedTab);
-      observer?.observe(tab);
+      if (observedTab) observer.unobserve(observedTab);
+      observer.observe(tab);
       observedTab = tab;
     }
   }
 
-  observer = new ResizeObserver(() => measure());
   const list = byId(listId);
   if (list) observer.observe(list);
   measure();
@@ -56,8 +54,7 @@ export function createIndicator(indicatorId, listId) {
   return {
     update: measure,
     dispose() {
-      observer?.disconnect();
-      observer = null;
+      observer.disconnect();
     },
   };
 }

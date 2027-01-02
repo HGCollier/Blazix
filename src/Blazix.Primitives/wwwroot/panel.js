@@ -165,5 +165,3 @@ export function watchFind(id, dotnet) {
   const off = on(el, 'beforematch', () => call(dotnet, 'RevealAsync'));
   return { dispose: off };
 }
-
-export function dispose() {}

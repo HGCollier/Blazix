@@ -398,10 +398,8 @@ public class MessageScrollerButton : ButtonPart<MessageScrollerButtonRenderProps
     protected override void OnInitialized()
     {
         _onClick = EventCallback.Factory.Create<MouseEventArgs>(this, HandleClickAsync);
-        Provider.ScrollableChanged += OnScrollableChanged;
+        Provider.ScrollableChanged += StateHasChanged;
     }
-
-    private void OnScrollableChanged() => StateHasChanged();
 
     private Task HandleClickAsync() => Active ? Provider.PressAsync(ButtonId, Direction, Behavior) : Task.CompletedTask;
 
@@ -437,7 +435,7 @@ public class MessageScrollerButton : ButtonPart<MessageScrollerButtonRenderProps
     {
         if (CascadedProvider is not null)
         {
-            CascadedProvider.ScrollableChanged -= OnScrollableChanged;
+            CascadedProvider.ScrollableChanged -= StateHasChanged;
         }
         base.Dispose(disposing);
     }

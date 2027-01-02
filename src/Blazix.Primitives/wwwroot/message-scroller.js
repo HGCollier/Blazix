@@ -612,9 +612,9 @@ export function createMessageScroller(key, dotnet, initial) {
         else commitScrollState();
       }
     },
-    scrollToStart: (/** @type {ScrollBehavior} */ behavior) => scrollToStart(behavior),
-    scrollToEnd: (/** @type {ScrollBehavior} */ behavior) => scrollToEnd(behavior),
-    scrollToMessage: (/** @type {string} */ id, /** @type {ScrollOptions} */ scrollOptions) => scrollToMessage(id, scrollOptions),
+    scrollToStart,
+    scrollToEnd,
+    scrollToMessage,
     /** The scroll button: blur it (it's about to become inert), then go. */
     press(/** @type {string} */ buttonId, /** @type {'start' | 'end'} */ direction, /** @type {ScrollBehavior} */ behavior) {
       document.getElementById(buttonId)?.blur();
