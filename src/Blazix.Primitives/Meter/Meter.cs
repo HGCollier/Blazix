@@ -23,7 +23,15 @@ public sealed class MeterContext
 
     internal string? LabelId { get; set; }
 
-    internal void RegisterLabel(string id) => _root.RegisterLabel(id);
+    internal void RegisterLabel(string id) => _root.SetLabel(id);
+
+    internal void UnregisterLabel(string id)
+    {
+        if (LabelId == id)
+        {
+            _root.SetLabel(null);
+        }
+    }
 }
 
 /// <summary>A graphical display of a numeric value within a range.</summary>
@@ -54,7 +62,7 @@ public class MeterRoot : PrimitivePart<MeterRenderProps>
 
     internal string FormattedValue => RangeValue.Format(ClampedValue, PercentValue, Format, Culture);
 
-    internal void RegisterLabel(string id)
+    internal void SetLabel(string? id)
     {
         if (_context.LabelId == id)
         {
@@ -139,6 +147,12 @@ public class MeterLabel : MeterPart
     {
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("meter-label"));
         Meter.RegisterLabel(_id);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        Meter.UnregisterLabel(_id);
+        base.Dispose(disposing);
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes.Set("id", _id).Set("role", "presentation");

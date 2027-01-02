@@ -32,7 +32,15 @@ public sealed class ProgressContext
 
     internal string? LabelId { get; set; }
 
-    internal void RegisterLabel(string id) => _root.RegisterLabel(id);
+    internal void RegisterLabel(string id) => _root.SetLabel(id);
+
+    internal void UnregisterLabel(string id)
+    {
+        if (LabelId == id)
+        {
+            _root.SetLabel(null);
+        }
+    }
 }
 
 /// <summary>
@@ -74,7 +82,7 @@ public class ProgressRoot : PrimitivePart<ProgressRenderProps>
 
     internal string FormattedValue => RangeValue.Format(ClampedValue, PercentValue, Format, Culture);
 
-    internal void RegisterLabel(string id)
+    internal void SetLabel(string? id)
     {
         if (_context.LabelId == id)
         {
@@ -176,6 +184,12 @@ public class ProgressLabel : ProgressPart
     {
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("progress-label"));
         Progress.RegisterLabel(_id);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        Progress.UnregisterLabel(_id);
+        base.Dispose(disposing);
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes)
