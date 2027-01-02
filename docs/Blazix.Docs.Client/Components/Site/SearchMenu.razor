@@ -2,7 +2,8 @@
 @inject NavigationManager Navigation
 @inject SiteScript Site
 
-@* site.js filters the list as you type and moves the selection with the arrow keys, so typing never waits on the server. *@
+@* site.js filters the list as you type and moves the selection with the arrow keys, so typing never waits on .NET, which finds
+   the full-text results. *@
 <Dialog @bind-Open="_open" @bind-Open:after="ClearIfClosed">
     <DialogTrigger Class="@ButtonVariants.Get(ButtonVariant.Outline, ButtonSize.Default,
                               "relative h-8 w-full justify-start rounded-lg border-none bg-muted pl-3 font-normal text-foreground shadow-none transition-colors hover:bg-muted/50 md:w-48 lg:w-40 xl:w-64 dark:bg-card")">
@@ -152,11 +153,10 @@
 
     /// <summary>⌘K or Ctrl+K, from site.js.</summary>
     [JSInvokable]
-    public Task Toggle()
+    public void Toggle()
     {
         _open = !_open;
         StateHasChanged();
-        return Task.CompletedTask;
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)

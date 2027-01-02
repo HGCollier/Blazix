@@ -8,11 +8,11 @@ namespace Blazix.Docs.Components.Create;
 /// </summary>
 public sealed record CreateParams(
     string Style, string BaseColor, string Theme, string ChartColor, string IconLibrary, string Font, string FontHeading,
-    string Radius, string MenuAccent, string MenuColor, string Item)
+    string Radius, string MenuAccent, string MenuColor)
 {
     /// <summary>What init gives a project without options.</summary>
     public static readonly CreateParams Default =
-        new("nova", "neutral", "neutral", "neutral", "lucide", "geist", "inherit", "default", "subtle", "default", "preview-02");
+        new("nova", "neutral", "neutral", "neutral", "lucide", "geist", "inherit", "default", "subtle", "default");
 
     /// <summary>The choices a preset code holds, which the pickers set and Shuffle picks.</summary>
     public static readonly IReadOnlyList<string> Keys =
@@ -30,7 +30,6 @@ public sealed record CreateParams(
         "radius" => Radius,
         "menuAccent" => MenuAccent,
         "menuColor" => MenuColor,
-        "item" => Item,
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -56,11 +55,8 @@ public sealed record CreateParams(
         "radius" => this with { Radius = value },
         "menuAccent" => this with { MenuAccent = value },
         "menuColor" => this with { MenuColor = value },
-        "item" => this with { Item = value },
         _ => this,
     };
-
-    public static bool IsTranslucent(string menuColor) => PresetCode.IsTranslucent(menuColor);
 
     /// <summary>As shadcn's create keeps them (see <see cref="PresetCode.Normalize"/>), and with a theme and a chart color
     /// the base color takes.</summary>
@@ -96,16 +92,12 @@ public sealed record CreateParams(
         "radius" => CreateModel.Radii.Any(o => o.Value == value),
         "menuAccent" => CreateModel.MenuAccents.Any(o => o.Value == value),
         "menuColor" => CreateModel.MenuColors.Any(o => o.Value == value),
-        "item" => CreateModel.Items.Any(o => o.Value == value),
         _ => false,
     };
 
-    /// <summary>The params a URL's query gives: its preset code's, and its item; the defaults for what it doesn't.</summary>
-    public static CreateParams Parse(Func<string, string?> query)
-    {
-        var p = query("preset") is { } code && Decode(code) is { } decoded ? decoded : Default;
-        return p.With("item", query("item"));
-    }
+    /// <summary>The params a URL's query gives: its preset code's, or the defaults.</summary>
+    public static CreateParams Parse(Func<string, string?> query) =>
+        query("preset") is { } code && Decode(code) is { } decoded ? decoded : Default;
 
     /// <summary>
     /// The preset code someone pasted, as shadcn's Open Preset takes it: the code alone, or the CLI's
@@ -121,13 +113,13 @@ public sealed record CreateParams(
         return text.Length > 0 && Decode(text) is not null ? text : null;
     }
 
-    /// <summary>The query string that keeps the params: the preset code, and the item when it isn't the default.</summary>
-    public string Query() => $"?preset={Encode()}" + (Item == Default.Item ? "" : $"&item={Item}");
+    /// <summary>The query string that keeps the params: the preset code.</summary>
+    public string Query() => $"?preset={Encode()}";
 
     /// <summary>The params' preset code: a "b" code, as shadcn's create writes them.</summary>
     public string Encode() => PresetCode.Encode(Get);
 
-    /// <summary>The params a preset code holds, normalized, with the default item; null when it isn't one.</summary>
+    /// <summary>The params a preset code holds, normalized; null when it isn't one.</summary>
     public static CreateParams? Decode(string code)
     {
         if (PresetCode.Decode(code) is not { } choices)

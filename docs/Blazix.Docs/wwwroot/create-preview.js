@@ -4,9 +4,7 @@
 // classes on the menus, as shadcn's frame does. The create page's undo and redo keys work in the frame too: it passes
 // them on.
 
-/** @param {EventTarget | null} target */
-const isTyping = (target) => (target instanceof HTMLElement && target.isContentEditable) || target instanceof HTMLInputElement ||
-  target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+import { isTyping } from './site.js';
 
 // noinspection JSUnusedGlobalSymbols
 /** @param {{ invokeMethodAsync: (name: string, ...args: unknown[]) => Promise<unknown> }} dotnet The preview: its Apply. */

@@ -1,0 +1,71 @@
+<Project>
+
+    <!--
+      Imported by the projects that compile a copy of the registry as `blazix add` writes it (Blazix.Registry.Nova, .Rhea,
+      .Rtl and .Luma), in the namespace of the project's name. Generated on every build by the CLI, from
+      src/Blazix.Registry/Components, into $(RegistryCopyFolder) (ignored by git). $(RegistryCopyCommand) is the CLI's
+      command for it, $(RegistryCopyStyle) the style, and $(RegistryCopyParts) the components' folders, when it isn't all.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <!-- The items come from the generating target: a glob would see last build's files before it runs. -->
+        <EnableDefaultItems>false</EnableDefaultItems>
+        <RegistryCopyFolder Condition="'$(RegistryCopyFolder)' == ''">Generated</RegistryCopyFolder>
+        <RegistryCopyCommand Condition="'$(RegistryCopyCommand)' == ''">copy</RegistryCopyCommand>
+        <_RegistrySources>$(MSBuildThisFileDirectory)..\src\Blazix.Registry\Components\</_RegistrySources>
+        <_RegistryGenerated>$(MSBuildProjectDirectory)\$(RegistryCopyFolder)\</_RegistryGenerated>
+        <_RegistryCliProject>$(MSBuildThisFileDirectory)..\src\Blazix.Cli\Blazix.Cli.csproj</_RegistryCliProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <SupportedPlatform Include="browser"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Components.Web"/>
+        <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\Blazix.Primitives\Blazix.Primitives.csproj"/>
+        <!-- Built first, for its copy command; nothing references its assembly. -->
+        <ProjectReference Include="$(_RegistryCliProject)" ReferenceOutputAssembly="false" Private="false"/>
+        <Using Include="Blazix.Primitives"/>
+    </ItemGroup>
+
+    <!--
+      The generating target's inputs, defined in a target rather than a top-level ItemGroup, so they exist only during
+      a build. IDEs (Rider, Visual Studio) evaluate top-level items and would treat the registry's .razor/.cs files as
+      part of this project: a second Blazix.Registry, which makes every one of its types ambiguous in the docs.
+    -->
+    <Target Name="_RegistryCopySources">
+        <ItemGroup>
+            <_RegistryCopyPart Include="$(RegistryCopyParts)"/>
+            <_RegistryCopySource Condition="'$(RegistryCopyParts)' == ''" Include="$(_RegistrySources)**\*.razor;$(_RegistrySources)**\*.cs;$(MSBuildThisFileDirectory)..\src\Blazix.Registry\Icons\RegistryIcons.g.cs"/>
+            <_RegistryCopySource Condition="'$(RegistryCopyParts)' != ''" Include="$(_RegistrySources)%(_RegistryCopyPart.Identity)\*"/>
+            <_RegistryCopySource Include="$(MSBuildThisFileDirectory)..\src\Blazix.Registry\Setup\Styles\*;$(MSBuildThisFileDirectory)..\src\Blazix.Cli\*.cs"/>
+        </ItemGroup>
+    </Target>
+
+    <Target Name="GenerateRegistryCopy" BeforeTargets="PrepareForBuild" DependsOnTargets="ResolveProjectReferences;_RegistryCopySources"
+            Inputs="@(_RegistryCopySource)" Outputs="$(_RegistryGenerated).stamp">
+        <MSBuild Projects="$(_RegistryCliProject)" Targets="GetTargetPath">
+            <Output TaskParameter="TargetOutputs" PropertyName="_RegistryCliPath"/>
+        </MSBuild>
+        <!-- An IDE's design-time build (Rider, Visual Studio) doesn't build references, and its properties skip the
+             compiler: build the CLI for real when it's missing (a normal build has built it as a reference already). -->
+        <MSBuild Projects="$(_RegistryCliProject)" Targets="Build" Condition="!Exists('$(_RegistryCliPath)')"
+                 Properties="DesignTimeBuild=false;SkipCompilerExecution=false;ProvideCommandLineArgs=false;BuildProjectReferences=true"/>
+        <RemoveDir Directories="$(_RegistryGenerated)"/>
+        <Exec Condition="'$(RegistryCopyParts)' == ''"
+              Command="dotnet &quot;$(_RegistryCliPath)&quot; $(RegistryCopyCommand) &quot;$(_RegistrySources.TrimEnd('\'))&quot; &quot;$(_RegistryGenerated.TrimEnd('\'))&quot; $(MSBuildProjectName) $(RegistryCopyStyle)"/>
+        <Exec Condition="'$(RegistryCopyParts)' != ''"
+              Command="dotnet &quot;$(_RegistryCliPath)&quot; $(RegistryCopyCommand) &quot;$(_RegistrySources)%(_RegistryCopyPart.Identity)&quot; &quot;$(_RegistryGenerated)%(_RegistryCopyPart.Identity)&quot; $(MSBuildProjectName) $(RegistryCopyStyle)"/>
+        <Touch Files="$(_RegistryGenerated).stamp" AlwaysCreate="true"/>
+    </Target>
+
+    <!-- Added after generating, every build (also when generating was up to date), so Razor and C# compile them. -->
+    <Target Name="IncludeRegistryCopy" AfterTargets="GenerateRegistryCopy" BeforeTargets="PrepareForBuild">
+        <ItemGroup>
+            <Content Include="$(_RegistryGenerated)**\*.razor"/>
+            <Compile Include="$(_RegistryGenerated)**\*.cs"/>
+        </ItemGroup>
+    </Target>
+
+</Project>

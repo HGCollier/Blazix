@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Components;
 namespace Blazix.Docs.Components.Docs;
 
 /// <summary>A component's parameters, read from its assembly and XML documentation.</summary>
-internal sealed record ApiParameter(string Name, string Type, string? Default, string? Summary, bool Required);
+public sealed record ApiParameter(string Name, string Type, string? Default, string? Summary, bool Required);
 
 /// <summary>A registry component and its parameters.</summary>
 internal sealed record ApiComponent(string Name, IReadOnlyList<ApiParameter> Parameters, bool PassesAttributes);

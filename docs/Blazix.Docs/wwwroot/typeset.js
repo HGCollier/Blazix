@@ -3,6 +3,8 @@
 // the pointer or the keyboard rests on it (without committing it, as shadcn's preview override), loads the fonts the
 // pickers show, keeps the URL in step, and passes undo and redo keys, from the page or the frame, to the builder.
 
+import { isTyping } from './site.js';
+
 const PARAMS_MESSAGE = 'typeset-params';
 const COMMAND_MESSAGE = 'typeset-command';
 const READY_MESSAGE = 'typeset-ready';
@@ -16,12 +18,6 @@ const loadedStylesheets = new Set();
 /** Whether shortcuts read with ⌘, as the menu shows them. */
 export function isApplePlatform() {
   return /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
-}
-
-/** @param {EventTarget | null} target */
-function isTyping(target) {
-  return (target instanceof HTMLElement && target.isContentEditable) || target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
 }
 
 // noinspection JSUnusedGlobalSymbols
@@ -51,10 +47,7 @@ export function connect(frame, dotnet, initial) {
   const onLoad = () => send(true);
   frame.addEventListener('load', onLoad);
 
-  const cancel = () => {
-    clearTimeout(timer);
-    timer = undefined;
-  };
+  const cancel = () => clearTimeout(timer);
 
   // A picker item marked data-typeset-param and data-typeset-value previews when it has the pointer or focus, which the
   // menu moves to the item the arrow keys reach. Not below md, where the pickers open over the card, as shadcn's.
@@ -66,7 +59,6 @@ export function connect(frame, dotnet, initial) {
     const value = item.dataset.typesetValue ?? '';
     cancel();
     timer = setTimeout(() => {
-      timer = undefined;
       override = { [param]: value };
       send();
     }, PREVIEW_DELAY_MS);

@@ -12,7 +12,7 @@
         <div class="flex min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-2xl">
             <DialogHeader Class="border-b px-6 py-5">
                 <DialogTitle Class="sr-only">Get Code</DialogTitle>
-                <ToggleGroup Value="@([_tab])" ValueChanged="@OnTabChanged" aria-label="Project type" Spacing="2" Class="@PressedClasses">
+                <ToggleGroup Value="@([_tab])" OnValueChange="@OnTabChange" aria-label="Project type" Spacing="2" Class="@PressedClasses">
                     <ToggleGroupItem Value="new-project">New Project</ToggleGroupItem>
                     <ToggleGroupItem Value="existing-project">Existing Project</ToggleGroupItem>
                     <ToggleGroupItem Value="theme">Theme</ToggleGroupItem>
@@ -47,7 +47,7 @@
                                 <Tabs Value="@Config.Runner" ValueChanged="Config.SetRunner"
                                       Class="@Cn("min-h-0 min-w-0 gap-0 overflow-hidden rounded-xl border-0 ring-1 ring-border", _copyMode == "prompt" ? "min-h-32" : "shrink-0")">
                                     <div class="flex shrink-0 items-center gap-2 p-1">
-                                        <ToggleGroup Value="@([_copyMode])" ValueChanged="@OnCopyModeChanged" aria-label="Copy as" Size="ToggleSize.Sm" Spacing="1"
+                                        <ToggleGroup Value="@([_copyMode])" OnValueChange="@OnCopyModeChange" aria-label="Copy as" Size="ToggleSize.Sm" Spacing="1"
                                                      Class="@PressedClasses">
                                             <ToggleGroupItem Value="prompt">Prompt</ToggleGroupItem>
                                             <ToggleGroupItem Value="command">Command</ToggleGroupItem>
@@ -56,7 +56,7 @@
                                             @RunnerTriggers
                                         </TabsList>
                                     </div>
-                                    @foreach (var runner in Runners)
+                                    @foreach (var runner in DocsConfig.Runners)
                                     {
                                         <TabsContent Value="@runner" Class="min-h-0 overflow-y-auto border-t bg-popover">
                                             <div class="relative p-3">
@@ -114,7 +114,7 @@
                                             <span class="sr-only">Copy command</span>
                                         </Button>
                                     </div>
-                                    @foreach (var runner in Runners)
+                                    @foreach (var runner in DocsConfig.Runners)
                                     {
                                         <TabsContent Value="@runner">
                                             <div class="relative overflow-hidden border-t bg-popover p-3">
@@ -171,8 +171,6 @@
     // What the CLI's agent skill installs with, and how the prompt runs the CLI (as the skill does, without asking).
     private const string SkillCommand = "npx skills add HGCollier/Blazix";
 
-    private static readonly string[] Runners = ["dnx", "dotnet"];
-
     private static readonly ApplyMode[] ApplyModes =
     [
         new("full", "Full preset", "Everything from the preset, including components, theme, and fonts.", ""),
@@ -186,7 +184,7 @@
     private bool _pointer;
     private bool _rtl;
     private string? _copied;
-    private CancellationTokenSource? _reset;
+    private readonly CopiedReset _reset = new();
 
     [Parameter] public bool Open { get; set; }
 
@@ -228,7 +226,7 @@
 
     private static RenderFragment RunnerTriggers =>
         @<text>
-            @foreach (var runner in Runners)
+            @foreach (var runner in DocsConfig.Runners)
             {
                 <TabsTrigger Value="@runner" Class="py-0 leading-none data-active:shadow-none">@runner</TabsTrigger>
             }
@@ -238,11 +236,18 @@
 
     private void OnConfigChanged() => InvokeAsync(StateHasChanged);
 
-    private void OnTabChanged(IReadOnlyList<string>? values) => _tab = values is [var tab, ..] ? tab : "new-project";
-
-    private void OnCopyModeChanged(IReadOnlyList<string>? values)
+    // The groups always show these values, as shadcn's controlled ones do: canceling keeps the pressed item pressed when
+    // it's clicked again, and a new value comes back through the Value parameter.
+    private void OnTabChange(ValueChangeEventArgs<IReadOnlyList<string>> e)
     {
-        if (values is [var mode, ..])
+        e.Cancel();
+        _tab = e.Value is [var tab, ..] ? tab : "new-project";
+    }
+
+    private void OnCopyModeChange(ValueChangeEventArgs<IReadOnlyList<string>> e)
+    {
+        e.Cancel();
+        if (e.Value is [var mode, ..])
         {
             _copyMode = mode;
         }
@@ -262,25 +267,17 @@
             return;
         }
         _copied = target;
-        if (_reset is not null)
-        {
-            await _reset.CancelAsync();
-            _reset.Dispose();
-        }
-        _reset = new CancellationTokenSource();
-        var token = _reset.Token;
-        _ = Task.Delay(TimeSpan.FromSeconds(2), token).ContinueWith(_ => InvokeAsync(() =>
+        _reset.Restart(() => InvokeAsync(() =>
         {
             _copied = null;
             StateHasChanged();
-        }), token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+        }));
     }
 
     public void Dispose()
     {
         Config.Changed -= OnConfigChanged;
-        _reset?.Cancel();
-        _reset?.Dispose();
+        _reset.Dispose();
     }
 
     private sealed record ApplyMode(string Value, string Title, string Description, string Flag);

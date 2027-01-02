@@ -1,7 +1,7 @@
 @inject SiteScript Site
 
-<button type="button" data-slot="button" title="Toggle theme" @onclick="ToggleAsync"
-        class="@SiteButton.Get(SiteButton.Ghost, SiteButton.SizeIcon, Cn("group/toggle size-8 pointer-coarse:relative pointer-coarse:touch-manipulation pointer-coarse:after:absolute pointer-coarse:after:-inset-2", Class))">
+<button type="button" data-slot="button" title="Toggle theme" @onclick="@(() => Site.ToggleThemeAsync(Assets["site.js"]))"
+        class="@SiteButton.Get(SiteButton.Ghost, SiteButton.SizeIcon, "group/toggle size-8 pointer-coarse:relative pointer-coarse:touch-manipulation pointer-coarse:after:absolute pointer-coarse:after:-inset-2")">
     @* shadcn's own drawing (mode-switcher.tsx), not an icon set's. *@
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="size-4.5" aria-hidden="true">
@@ -14,13 +14,3 @@
     </svg>
     <span class="sr-only">Toggle theme</span>
 </button>
-
-@code {
-    [Parameter] public string? Class { get; set; }
-
-    private async Task ToggleAsync()
-    {
-        var module = await Site.GetAsync(Assets["site.js"]);
-        await module.InvokeVoidAsync("toggleTheme");
-    }
-}

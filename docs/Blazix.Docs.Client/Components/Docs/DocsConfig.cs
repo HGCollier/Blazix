@@ -30,44 +30,37 @@ internal sealed class DocsConfig
     /// <summary>The command that installs the CLI in the repo's tool manifest.</summary>
     public static string InstallTool { get; } = $"dotnet tool install Blazix.Cli{VersionOption}";
 
+    private string _runner = "dnx";
+    private string _installationType = "cli";
+    private string _stylingMethod = "css";
+
+    /// <summary>The values of <see cref="Runner"/>, in the order the command blocks' tabs show them.</summary>
+    public static IReadOnlyList<string> Runners { get; } = ["dnx", "dotnet"];
+
     /// <summary>"dnx" (run the tool without installing it) or "dotnet" (a tool installed in the repo's manifest).</summary>
-    public string Runner { get; private set; } = "dnx";
+    public string Runner => _runner;
 
     /// <summary>"cli" or "manual".</summary>
-    public string InstallationType { get; private set; } = "cli";
+    public string InstallationType => _installationType;
 
     /// <summary>"css" (a plain stylesheet) or "tailwind": how the primitives' examples are styled.</summary>
-    public string StylingMethod { get; private set; } = "css";
+    public string StylingMethod => _stylingMethod;
 
     public event Action? Changed;
 
-    public void SetStylingMethod(string? method)
-    {
-        if (method is null || method == StylingMethod)
-        {
-            return;
-        }
-        StylingMethod = method;
-        Changed?.Invoke();
-    }
+    public void SetStylingMethod(string? method) => Set(ref _stylingMethod, method);
 
-    public void SetRunner(string? runner)
-    {
-        if (runner is null || runner == Runner)
-        {
-            return;
-        }
-        Runner = runner;
-        Changed?.Invoke();
-    }
+    public void SetRunner(string? runner) => Set(ref _runner, runner);
 
-    public void SetInstallationType(string? type)
+    public void SetInstallationType(string? type) => Set(ref _installationType, type);
+
+    private void Set(ref string choice, string? value)
     {
-        if (type is null || type == InstallationType)
+        if (value is null || value == choice)
         {
             return;
         }
-        InstallationType = type;
+        choice = value;
         Changed?.Invoke();
     }
 

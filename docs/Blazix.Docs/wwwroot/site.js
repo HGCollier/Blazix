@@ -42,7 +42,7 @@ addEventListener('storage', (e) => {
 });
 
 /** @param {EventTarget | null} target */
-function isTyping(target) {
+export function isTyping(target) {
   return (target instanceof HTMLElement && target.isContentEditable) || target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
 }
@@ -183,7 +183,7 @@ export function searchList(input, list, footer) {
       let shown = false;
       for (const el of /** @type {NodeListOf<HTMLElement>} */ (group.querySelectorAll('[data-search-item]'))) {
         const text = `${el.dataset.value ?? ''} ${el.dataset.keywords ?? ''}`.toLowerCase();
-        // Full-text results come from the server, already matched to what was typed.
+        // Full-text results come from .NET (SearchIndex), already matched to what was typed.
         el.hidden = !el.hasAttribute('data-search-keep') && query !== '' && !text.includes(query);
         shown ||= !el.hidden;
       }
@@ -196,6 +196,8 @@ export function searchList(input, list, footer) {
   };
   /** @param {KeyboardEvent} e */
   const onKey = (e) => {
+    // An input method's keys, such as the Enter that accepts a candidate, aren't the list's (as cmdk has it).
+    if (e.isComposing || e.keyCode === 229) return;
     const all = items();
     const current = all.findIndex((el) => el.getAttribute('data-selected') === 'true');
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -264,8 +266,7 @@ export function focusCode(container) {
 export function revealActive(container) {
   if (!container) return;
   // The registry's SidebarMenuButton marks the active page with a bare data-active attribute.
-  const items = /** @type {HTMLElement[]} */ ([...container.querySelectorAll('[data-active]:not([data-active="false"])')]);
-  const active = items.sort((a, b) => (b.getAttribute('href')?.length ?? 0) - (a.getAttribute('href')?.length ?? 0))[0];
+  const active = container.querySelector('[data-active]');
   if (!active) return;
   const box = container.getBoundingClientRect();
   const rect = active.getBoundingClientRect();
@@ -274,100 +275,19 @@ export function revealActive(container) {
   }
 }
 
-// ---- Copy Page: the page as Markdown, for pasting into an LLM -------------------------
-
-/** @param {Node} node */
-function inlineMarkdown(node) {
-  let out = '';
-  for (const child of node.childNodes) {
-    if (child.nodeType === Node.TEXT_NODE) {
-      out += (child.textContent ?? '').replace(/\s+/g, ' ');
-    } else if (child instanceof HTMLElement) {
-      if (child.getAttribute('aria-hidden') === 'true' || child.classList.contains('sr-only')) continue;
-      const text = inlineMarkdown(child);
-      switch (child.tagName) {
-        case 'CODE': out += '`' + (child.textContent ?? '') + '`'; break;
-        case 'STRONG': case 'B': out += `**${text.trim()}**`; break;
-        case 'EM': case 'I': out += `*${text.trim()}*`; break;
-        case 'A': {
-          const href = child.getAttribute('href') ?? '';
-          out += href.startsWith('#') ? text : `[${text.trim()}](${new URL(href, location.href).href})`;
-          break;
-        }
-        case 'BR': out += '\n'; break;
-        // A block inside inline content (a table cell's description): set it apart.
-        case 'P': case 'DIV': out += out.trim() ? ` — ${text.trim()}` : text; break;
-        default: out += text;
-      }
-    }
-  }
-  return out;
-}
-
-/** @param {HTMLTableElement} table */
-function tableMarkdown(table) {
-  const rows = [...table.rows].map((row) => [...row.cells].map((cell) => inlineMarkdown(cell).trim().replace(/\|/g, '\\|')));
-  if (rows.length === 0) return '';
-  const head = `| ${rows[0].join(' | ')} |\n| ${rows[0].map(() => '---').join(' | ')} |`;
-  return [head, ...rows.slice(1).map((r) => `| ${r.join(' | ')} |`)].join('\n');
-}
-
-/** @param {Element} figure */
-function codeMarkdown(figure) {
-  const code = figure.querySelector('code');
-  const lang = code?.getAttribute('data-language') ?? '';
-  const title = figure.querySelector('[data-code-title]')?.textContent?.trim();
-  return `${title ? `${title}:\n\n` : ''}\`\`\`${lang}\n${code?.textContent ?? ''}\n\`\`\``;
-}
-
-/** @param {Element} container @param {string[]} out */
-function blocksMarkdown(container, out) {
-  for (const el of container.children) {
-    if (!(el instanceof HTMLElement) || el.hidden) continue;
-    const tag = el.tagName;
-    const heading = /^H([2-6])$/.exec(tag);
-    if (heading) {
-      out.push(`${'#'.repeat(Number(heading[1]))} ${inlineMarkdown(el).replace(/#\s*$/, '').trim()}`);
-    } else if (tag === 'P') {
-      out.push(inlineMarkdown(el).trim());
-    } else if (tag === 'UL' || tag === 'OL') {
-      out.push([...el.children].map((li, i) => `${tag === 'OL' ? `${i + 1}.` : '-'} ${inlineMarkdown(li).trim()}`).join('\n'));
-    } else if (tag === 'BLOCKQUOTE' || el.dataset.slot === 'alert') {
-      out.push(inlineMarkdown(el).trim().split('\n').map((l) => `> ${l}`).join('\n'));
-    } else if (el.matches('[data-code-figure]')) {
-      out.push(codeMarkdown(el));
-    } else if (el.querySelector(':scope > template[data-example-source]')) {
-      // A preview: the example's whole source, which the page only shows a few lines of.
-      const source = /** @type {HTMLTemplateElement} */ (el.querySelector(':scope > template[data-example-source]'));
-      // Prerendered, the text is in the template's content; rendered by Blazor, it's in the template itself.
-      out.push('```razor\n' + (source.content.textContent || source.textContent || '').trim() + '\n```');
-    } else if (el.querySelector(':scope > table')) {
-      out.push(tableMarkdown(/** @type {HTMLTableElement} */ (el.querySelector(':scope > table'))));
-    } else if (el.matches('[data-slot=tabs]')) {
-      // Installation: the command the reader has chosen.
-      const command = el.querySelector('[data-slot=tabs-content]:not([hidden]) code[data-language=bash]');
-      if (command) out.push('```bash\n' + command.textContent?.trim() + '\n```');
-    } else {
-      blocksMarkdown(el, out);
-    }
-  }
-}
-
 /**
- * Copies the docs page ([data-slot=docs]) as Markdown. Resolves false when there's no page or the clipboard refused.
+ * Copies the docs page's Markdown, from the address the app or the static site serves it at. Resolves false when it
+ * can't be fetched or the clipboard refused.
+ * @param {string} url
  */
-export async function copyPage() {
-  const page = document.querySelector('[data-slot=docs]');
-  if (!page) return false;
-  const out = [];
-  const title = page.querySelector('h1')?.textContent?.trim();
-  if (title) out.push(`# ${title}`);
-  const description = page.querySelector('[data-docs-description]')?.textContent?.trim();
-  if (description) out.push(description);
-  const content = page.querySelector('[data-docs-content]');
-  if (content) blocksMarkdown(content, out);
+export async function copyPage(url) {
+  const text = fetch(url).then(async (response) => {
+    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+    return new Blob([await response.text()], { type: 'text/plain' });
+  });
   try {
-    await navigator.clipboard.writeText(out.filter((b) => b).join('\n\n') + '\n');
+    // Written as a promise, within the click: Safari refuses a write that only starts once the fetch is done.
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]);
     return true;
   } catch {
     return false;

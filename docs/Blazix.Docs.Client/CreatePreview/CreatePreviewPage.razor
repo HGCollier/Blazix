@@ -78,7 +78,7 @@
     public async Task Apply(Dictionary<string, string> values)
     {
         // In the keys' order, the base color before the theme it takes, the body font before the heading's.
-        var next = CreateParams.Keys.Aggregate(CreateParams.Default with { Item = _params?.Item ?? CreateParams.Default.Item },
+        var next = CreateParams.Keys.Aggregate(CreateParams.Default,
             (p, key) => p.With(key, values.GetValueOrDefault(key)));
         if (next == _params)
         {

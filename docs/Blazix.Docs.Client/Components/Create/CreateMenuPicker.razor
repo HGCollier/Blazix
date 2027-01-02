@@ -49,7 +49,7 @@
 
     private bool Inverted => Value.StartsWith("inverted", StringComparison.Ordinal);
 
-    private bool Translucent => CreateParams.IsTranslucent(Value);
+    private bool Translucent => Blazix.Cli.PresetCode.IsTranslucent(Value);
 
     private static string MenuColor(bool inverted, bool translucent) => (inverted ? "inverted" : "default") + (translucent ? "-translucent" : "");
 }
