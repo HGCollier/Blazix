@@ -113,14 +113,8 @@ public class MessageScrollerProvider : ComponentBase, IAsyncDisposable
 
     protected override void OnInitialized() => PendingScroll = DefaultScrollPosition != MessageScrollerScrollPosition.Start;
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<MessageScrollerProvider>>(0);
-        builder.AddComponentParameter(1, nameof(CascadingValue<>.Value), this);
-        builder.AddComponentParameter(2, nameof(CascadingValue<>.IsFixed), true);
-        builder.AddComponentParameter(3, nameof(CascadingValue<>.ChildContent), ChildContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, ChildContent, isFixed: true);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

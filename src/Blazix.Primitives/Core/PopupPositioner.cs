@@ -50,13 +50,8 @@ public abstract class PopupPositionerPart : ComponentBase
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<PopupPositionerPart>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", ChildContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, ChildContent);
 }
 
 /// <summary>What a Portal part hands to the popup and backdrop inside it.</summary>
@@ -76,13 +71,8 @@ public abstract class PopupPortalPart<TRoot> : ComponentBase where TRoot : Popup
     /// <summary>Keep the popup in the DOM while closed. Defaults to false.</summary>
     [Parameter] public bool KeepMounted { get; set; }
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<PortalSettings>>(0);
-        builder.AddComponentParameter(1, "Value", new PortalSettings(Root, KeepMounted));
-        builder.AddComponentParameter(2, "ChildContent", ChildContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, new PortalSettings(Root, KeepMounted), ChildContent);
 }
 
 /// <summary>

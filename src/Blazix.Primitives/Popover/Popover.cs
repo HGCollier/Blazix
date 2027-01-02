@@ -16,19 +16,12 @@ public class PopoverRoot() : PopupRootBase("popover")
         ["modal"] = Modal == PopupModal.True ? true : null,
         ["tab"] = Modal == PopupModal.False ? "flow" : "trap",
         ["closeOnFocusOut"] = Modal == PopupModal.False,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
     };
 
     internal override string BehaviorKey => Modal.ToString();
 
-    protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<PopoverRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, BodyContent);
 }
 
 /// <summary>A button that opens the popover.</summary>

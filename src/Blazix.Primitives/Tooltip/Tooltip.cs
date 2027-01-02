@@ -22,13 +22,8 @@ public sealed class TooltipProvider : ComponentBase
     /// <summary>How long after one tooltip closes the next still opens at once, in milliseconds. Defaults to 400.</summary>
     [Parameter] public int Timeout { get; set; } = 400;
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<TooltipProvider>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", ChildContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, ChildContent);
 }
 
 /// <summary>
@@ -64,8 +59,6 @@ public class TooltipRoot() : PopupRootBase("tooltip")
         ["initialFocus"] = "none",
         ["closeOnFocusOut"] = false,
         ["closeOnBlur"] = true,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
     };
 
     protected override void OnParametersSet()
@@ -78,13 +71,8 @@ public class TooltipRoot() : PopupRootBase("tooltip")
         }
     }
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<TooltipRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", BodyContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, this, BodyContent);
 }
 
 /// <summary>The element the tooltip describes. Renders a &lt;button&gt;.</summary>

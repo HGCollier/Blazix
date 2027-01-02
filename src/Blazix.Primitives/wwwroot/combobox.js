@@ -51,7 +51,6 @@ export function createCombobox(dotnet, inputId, initial) {
   /** @type {string | null | undefined} */ let reported;
   /** @type {string | null} */ let typed = null;
   /** @type {(() => void)[]} */ let openOffs = [];
-  /** @type {MutationObserver | null} */ let observer = null;
 
   const input = () => /** @type {HTMLInputElement | null} */ (byId(id));
   const popup = createPopup({ trigger: () => (options.inputInPopup ? byId(options.triggerId) : input()), anchor: () => byId(options.triggerId), requestClose: (reason) => call(dotnet, 'RequestClose', reason) });
@@ -65,7 +64,7 @@ export function createCombobox(dotnet, inputId, initial) {
     highlighted = item;
     if (item) {
       item.setAttribute('data-highlighted', '');
-      item.scrollIntoView?.({ block: 'nearest' });
+      item.scrollIntoView({ block: 'nearest' });
       // NVDA stops echoing typed characters once aria-activedescendant is set, so only set it while highlighting.
       el?.setAttribute('aria-activedescendant', item.id);
     } else {
@@ -352,8 +351,6 @@ export function createCombobox(dotnet, inputId, initial) {
   function detach() {
     for (const off of openOffs) off();
     openOffs = [];
-    observer?.disconnect();
-    observer = null;
   }
 
   return {
@@ -379,8 +376,9 @@ export function createCombobox(dotnet, inputId, initial) {
         openOffs.push(on(host, 'pointerleave', () => {
           if (options.highlightItemOnHover !== false && highlighted && lastPointer().type !== 'touch') highlight(null);
         }));
-        observer = new MutationObserver(reconcile);
+        const observer = new MutationObserver(reconcile);
         observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-blazix-query'] });
+        openOffs.push(() => observer.disconnect());
       }
       if (!wasOpen) {
         const list = items();

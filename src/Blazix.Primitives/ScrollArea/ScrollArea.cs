@@ -17,7 +17,6 @@ public class ScrollAreaRoot : PrimitivePart<ScrollAreaRenderProps>, IAsyncDispos
 {
     private JsController? _js;
     private string _id = "";
-    private int _threshold = -1;
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -29,18 +28,8 @@ public class ScrollAreaRoot : PrimitivePart<ScrollAreaRenderProps>, IAsyncDispos
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var options = new Dictionary<string, object?> { ["overflowEdgeThreshold"] = OverflowEdgeThreshold };
-        if (_js is null)
-        {
-            _js = new JsController(JsRuntime, "scroll-area.js", "createScrollArea");
-            _threshold = OverflowEdgeThreshold;
-            await _js.EnsureAsync(_id, options);
-        }
-        else if (_threshold != OverflowEdgeThreshold)
-        {
-            _threshold = OverflowEdgeThreshold;
-            await _js.InvokeVoidAsync("update", options);
-        }
+        _js ??= new JsController(JsRuntime, "scroll-area.js", "createScrollArea");
+        await _js.SyncAsync(new Dictionary<string, object?> { ["overflowEdgeThreshold"] = OverflowEdgeThreshold }, _id);
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes

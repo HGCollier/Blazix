@@ -32,8 +32,6 @@ public class RadioRoot : CheckableRoot<RadioRenderProps>
     /// <summary>Identifies the radio in its group's value.</summary>
     [Parameter, EditorRequired] public string Value { get; set; } = "";
 
-    internal string RadioValue => Value;
-
     internal bool CurrentChecked => IsChecked;
 
     internal string InputElementId => HiddenInputId;
@@ -100,10 +98,7 @@ public class RadioRoot : CheckableRoot<RadioRenderProps>
 
     protected override void Dispose(bool disposing)
     {
-        if (_item is not null)
-        {
-            Group.Roving.Unregister(_item);
-        }
+        Group.Roving.Unregister(_item);
         Group.Unregister(this);
         base.Dispose(disposing);
     }

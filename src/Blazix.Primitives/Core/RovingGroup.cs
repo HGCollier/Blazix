@@ -53,8 +53,12 @@ internal sealed class RovingGroup
         }
     }
 
-    public void Unregister(RovingItem item)
+    public void Unregister(RovingItem? item)
     {
+        if (item is null)
+        {
+            return;
+        }
         _items.Remove(item);
         if (Root._remembered == item.Id)
         {

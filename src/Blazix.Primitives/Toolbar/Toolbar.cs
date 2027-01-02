@@ -142,10 +142,7 @@ public class ToolbarButton : ButtonPart<ToolbarItemRenderProps>
 
     protected override void Dispose(bool disposing)
     {
-        if (_item is not null)
-        {
-            Roving.Unregister(_item);
-        }
+        Roving?.Unregister(_item);
         base.Dispose(disposing);
     }
 }
@@ -185,10 +182,7 @@ public class ToolbarLink : PrimitivePart<ToolbarItemRenderProps>
 
     protected override void Dispose(bool disposing)
     {
-        if (_item is not null)
-        {
-            Roving.Unregister(_item);
-        }
+        Roving?.Unregister(_item);
         base.Dispose(disposing);
     }
 }
@@ -248,10 +242,7 @@ public class ToolbarInput : PrimitivePart<ToolbarItemRenderProps>
 
     protected override void Dispose(bool disposing)
     {
-        if (_item is not null)
-        {
-            Roving.Unregister(_item);
-        }
+        Roving?.Unregister(_item);
         base.Dispose(disposing);
     }
 }

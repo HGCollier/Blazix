@@ -79,9 +79,6 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
     internal override Dictionary<string, object?> BehaviorOptions() => new()
     {
         ["tab"] = "flow",
-        ["closeOnFocusOut"] = true,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
         ["initialFocus"] = PendingFocus,
     };
 
@@ -232,9 +229,7 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        builder.OpenComponent<CascadingValue<NavigationMenuRoot>>(0);
-        builder.AddComponentParameter(1, "Value", this);
-        builder.AddComponentParameter(2, "ChildContent", (RenderFragment)(inner =>
+        Cascading.Add(builder, this, inner =>
         {
             var attributes = new AttributeBuilder(AdditionalAttributes)
                 .Set("id", _id)
@@ -245,8 +240,7 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
             inner.AddMultipleAttributes(1, attributes);
             inner.AddContent(2, BodyContent);
             inner.CloseElement();
-        }));
-        builder.CloseComponent();
+        });
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

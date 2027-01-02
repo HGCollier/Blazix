@@ -61,15 +61,11 @@ public class SwitchRoot : CheckableRoot<SwitchRenderProps>
     protected override async Task ToggleAsync(bool? checkedByInput)
     {
         var next = checkedByInput ?? !_checked.Value;
-        var args = new ValueChangeEventArgs<bool>(next, ValueChangeReason.None);
-        await OnCheckedChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _checked.ChangeAsync(next, ValueChangeReason.None, OnCheckedChange, CheckedChanged))
         {
             StateHasChanged();
             return;
         }
-        _checked.Value = next;
-        await CheckedChanged.InvokeAsync(next);
         await ReportValueAsync(next);
     }
 

@@ -79,7 +79,7 @@ public class RadioGroupRoot : PrimitivePart<RadioGroupRenderProps>
 
     internal RovingGroup Roving => _roving!;
 
-    internal RadioRoot? SelectedRadio => _radios.Find(radio => radio.RadioValue == _value.Value);
+    internal RadioRoot? SelectedRadio => _radios.Find(radio => radio.Value == _value.Value);
 
     protected override void OnInitialized() => _roving = new RovingGroup(StateHasChanged, () => IsDisabled, remember: false);
 
@@ -129,15 +129,11 @@ public class RadioGroupRoot : PrimitivePart<RadioGroupRenderProps>
         {
             return;
         }
-        var args = new ValueChangeEventArgs<string?>(value, ValueChangeReason.None);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _value.ChangeAsync(value, ValueChangeReason.None, OnValueChange, ValueChanged))
         {
             StateHasChanged();
             return;
         }
-        _value.Value = value;
-        await ValueChanged.InvokeAsync(value);
         if (Field is not null)
         {
             await Field.ValueChangedAsync(value);

@@ -63,7 +63,6 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
     private DotNetObjectReference<SliderInterop>? _interop;
     private JsController? _js;
     private string? _controlId;
-    private string _optionsKey = "";
 
     public SliderRoot() => _context = new SliderContext(this);
 
@@ -219,19 +218,9 @@ public class SliderRoot : PrimitivePart<SliderRenderProps>, IAsyncDisposable
             // Not the list of doubles itself, which JS interop can't convert under Native AOT.
             ["values"] = _values.Value.Cast<object>().ToArray(),
         };
-        var key = string.Join(',', options.Values.Select(v => v is object[] list ? string.Join(';', list) : v?.ToString()));
-        if (_js is null)
-        {
-            _js = new JsController(JsRuntime, "slider.js", "createSlider");
-            _interop = DotNetObjectReference.Create(new SliderInterop(this));
-            _optionsKey = key;
-            await _js.EnsureAsync(_interop, _controlId, options);
-        }
-        else if (key != _optionsKey)
-        {
-            _optionsKey = key;
-            await _js.InvokeVoidAsync("update", options);
-        }
+        _js ??= new JsController(JsRuntime, "slider.js", "createSlider");
+        _interop ??= DotNetObjectReference.Create(new SliderInterop(this));
+        await _js.SyncAsync(options, _interop, _controlId);
     }
 
     internal Task SetActiveThumbAsync(int? index)
@@ -389,15 +378,8 @@ public class SliderValue : SliderPart
             .Set("for", string.Join(' ', Slider.Thumbs.Select(thumb => thumb.InputId)));
     }
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-            return;
-        }
-        builder.AddContent(4, string.Join(" – ", Slider.Values.Select(Slider.Root.FormatValue)));
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) =>
+        AddContentOr(builder, string.Join(" – ", Slider.Values.Select(Slider.Root.FormatValue)));
 }
 
 /// <summary>The clickable, interactive part of the slider. Pressing it moves the closest thumb there.</summary>

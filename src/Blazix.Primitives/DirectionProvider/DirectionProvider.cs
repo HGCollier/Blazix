@@ -16,11 +16,6 @@ public sealed class DirectionProvider : ComponentBase
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<CascadingValue<TextDirection>>(0);
-        builder.AddComponentParameter(1, nameof(CascadingValue<>.Value), Direction);
-        builder.AddComponentParameter(2, nameof(CascadingValue<>.ChildContent), ChildContent);
-        builder.CloseComponent();
-    }
+    protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+        Cascading.Add(builder, Direction, ChildContent);
 }
