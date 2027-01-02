@@ -1,5 +1,5 @@
-using Microsoft.JSInterop;
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.JSInterop;
 
 namespace Blazix.Primitives;
 

@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Components.Rendering;
 namespace Blazix.Primitives;
 
 /// <summary>
-/// A part that renders one element, or the author's own element through <see cref="Render"/>
-///. Subclasses add their attributes in <see cref="BuildAttributes"/>
+/// A part that renders one element, or the author's own element through <see cref="Render"/>.
+/// Subclasses add their attributes in <see cref="BuildAttributes"/>
 /// and describe their state in <see cref="CreateRenderProps"/>.
 /// </summary>
 public abstract class PrimitivePart<TRenderProps> : ComponentBase, IDisposable where TRenderProps : RenderProps
