@@ -34,7 +34,6 @@ public class ToggleGroupRoot : PrimitivePart<ToggleGroupRenderProps>
     private readonly Controlled<IReadOnlyList<string>> _value = new([], SequenceComparer<string>.Instance);
     private readonly ToggleGroupContext _context;
     private RovingGroup? _roving;
-    private bool _controlled;
 
     public ToggleGroupRoot() => _context = new ToggleGroupContext(this);
 
@@ -66,12 +65,7 @@ public class ToggleGroupRoot : PrimitivePart<ToggleGroupRenderProps>
 
     protected override void OnParametersSet()
     {
-        // Null after a value clears the group; null from the start leaves it uncontrolled.
-        if (Value is not null || _controlled)
-        {
-            _value.Sync(Value ?? []);
-        }
-        _controlled = Value is not null;
+        _value.Sync(Value ?? []);
         if (ParentRoving is null)
         {
             _roving ??= new RovingGroup(StateHasChanged, () => IsDisabled, remember: false);
