@@ -66,8 +66,9 @@ internal sealed class SvgAttributes() : Dictionary<string, object>(StringCompare
         return key switch
         {
             "className" => "class",
+            "tabIndex" => "tabindex",
             "viewBox" or "preserveAspectRatio" or "gradientTransform" or "gradientUnits" or "patternUnits"
-                or "patternTransform" or "clipPathUnits" or "textLength" or "lengthAdjust" or "startOffset"
+                or "patternTransform" or "clipPathUnits" or "pathLength" or "textLength" or "lengthAdjust" or "startOffset"
                 or "spreadMethod" or "markerWidth" or "markerHeight" or "refX" or "refY" => key,
             _ => string.Concat(key.Select((c, i) => char.IsUpper(c) && i > 0 ? "-" + char.ToLowerInvariant(c) : c.ToString())),
         };

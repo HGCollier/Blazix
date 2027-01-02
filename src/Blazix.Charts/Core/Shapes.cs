@@ -30,7 +30,7 @@ internal static class Shapes
     {
         var factory = Curves.Factory(type, layout);
         var path = new PathBuilder();
-        var curve = factory(new PathContext(path));
+        var curve = factory(path);
 
         if (baseLine is not null)
         {
@@ -150,7 +150,6 @@ internal static class Shapes
         var ySign = roundedHeight >= 0 ? 1 : -1;
         var xSign = roundedWidth >= 0 ? 1 : -1;
         var clockWise = (roundedHeight >= 0 && roundedWidth >= 0) || (roundedHeight < 0 && roundedWidth < 0) ? 1 : 0;
-        static string R(double v) => JsNumber.R4(v);
         var sb = new StringBuilder();
         if (maxRadius > 0 && radii is not null)
         {
@@ -160,49 +159,49 @@ internal static class Shapes
                 var value = i < radii.Length ? radii[i] : 0;
                 r[i] = value > maxRadius ? maxRadius : value;
             }
-            sb.Append('M').Append(R(x)).Append(',').Append(R(y + ySign * r[0]));
+            sb.Append('M').Append(N(x)).Append(',').Append(N(y + ySign * r[0]));
             if (r[0] > 0)
             {
-                sb.Append("A ").Append(R(r[0])).Append(',').Append(R(r[0])).Append(",0,0,").Append(clockWise).Append(',')
-                    .Append(R(x + xSign * r[0])).Append(',').Append(R(y));
+                sb.Append("A ").Append(N(r[0])).Append(',').Append(N(r[0])).Append(",0,0,").Append(clockWise).Append(',')
+                    .Append(N(x + xSign * r[0])).Append(',').Append(N(y));
             }
-            sb.Append("L ").Append(R(x + width - xSign * r[1])).Append(',').Append(R(y));
+            sb.Append("L ").Append(N(x + width - xSign * r[1])).Append(',').Append(N(y));
             if (r[1] > 0)
             {
-                sb.Append("A ").Append(R(r[1])).Append(',').Append(R(r[1])).Append(",0,0,").Append(clockWise).Append(", ")
-                    .Append(R(x + width)).Append(',').Append(R(y + ySign * r[1]));
+                sb.Append("A ").Append(N(r[1])).Append(',').Append(N(r[1])).Append(",0,0,").Append(clockWise).Append(", ")
+                    .Append(N(x + width)).Append(',').Append(N(y + ySign * r[1]));
             }
-            sb.Append("L ").Append(R(x + width)).Append(',').Append(R(y + height - ySign * r[2]));
+            sb.Append("L ").Append(N(x + width)).Append(',').Append(N(y + height - ySign * r[2]));
             if (r[2] > 0)
             {
-                sb.Append("A ").Append(R(r[2])).Append(',').Append(R(r[2])).Append(",0,0,").Append(clockWise).Append(", ")
-                    .Append(R(x + width - xSign * r[2])).Append(',').Append(R(y + height));
+                sb.Append("A ").Append(N(r[2])).Append(',').Append(N(r[2])).Append(",0,0,").Append(clockWise).Append(", ")
+                    .Append(N(x + width - xSign * r[2])).Append(',').Append(N(y + height));
             }
-            sb.Append("L ").Append(R(x + xSign * r[3])).Append(',').Append(R(y + height));
+            sb.Append("L ").Append(N(x + xSign * r[3])).Append(',').Append(N(y + height));
             if (r[3] > 0)
             {
-                sb.Append("A ").Append(R(r[3])).Append(',').Append(R(r[3])).Append(",0,0,").Append(clockWise).Append(", ")
-                    .Append(R(x)).Append(',').Append(R(y + height - ySign * r[3]));
+                sb.Append("A ").Append(N(r[3])).Append(',').Append(N(r[3])).Append(",0,0,").Append(clockWise).Append(", ")
+                    .Append(N(x)).Append(',').Append(N(y + height - ySign * r[3]));
             }
             sb.Append('Z');
         }
         else if (maxRadius > 0 && radius > 0)
         {
             var nr = Math.Min(maxRadius, radius);
-            var a = $"A {R(nr)},{R(nr)},0,0,{clockWise},";
-            sb.Append("M ").Append(R(x)).Append(',').Append(R(y + ySign * nr))
-                .Append(' ').Append(a).Append(R(x + xSign * nr)).Append(',').Append(R(y))
-                .Append(" L ").Append(R(x + width - xSign * nr)).Append(',').Append(R(y))
-                .Append(' ').Append(a).Append(R(x + width)).Append(',').Append(R(y + ySign * nr))
-                .Append(" L ").Append(R(x + width)).Append(',').Append(R(y + height - ySign * nr))
-                .Append(' ').Append(a).Append(R(x + width - xSign * nr)).Append(',').Append(R(y + height))
-                .Append(" L ").Append(R(x + xSign * nr)).Append(',').Append(R(y + height))
-                .Append(' ').Append(a).Append(R(x)).Append(',').Append(R(y + height - ySign * nr)).Append(" Z");
+            var a = $"A {N(nr)},{N(nr)},0,0,{clockWise},";
+            sb.Append("M ").Append(N(x)).Append(',').Append(N(y + ySign * nr))
+                .Append(' ').Append(a).Append(N(x + xSign * nr)).Append(',').Append(N(y))
+                .Append(" L ").Append(N(x + width - xSign * nr)).Append(',').Append(N(y))
+                .Append(' ').Append(a).Append(N(x + width)).Append(',').Append(N(y + ySign * nr))
+                .Append(" L ").Append(N(x + width)).Append(',').Append(N(y + height - ySign * nr))
+                .Append(' ').Append(a).Append(N(x + width - xSign * nr)).Append(',').Append(N(y + height))
+                .Append(" L ").Append(N(x + xSign * nr)).Append(',').Append(N(y + height))
+                .Append(' ').Append(a).Append(N(x)).Append(',').Append(N(y + height - ySign * nr)).Append(" Z");
         }
         else
         {
-            sb.Append("M ").Append(R(x)).Append(',').Append(R(y)).Append(" h ").Append(R(width)).Append(" v ")
-                .Append(R(height)).Append(" h ").Append(R(-width)).Append(" Z");
+            sb.Append("M ").Append(N(x)).Append(',').Append(N(y)).Append(" h ").Append(N(width)).Append(" v ")
+                .Append(N(height)).Append(" h ").Append(N(-width)).Append(" Z");
         }
         return sb.ToString();
     }
@@ -497,7 +496,7 @@ internal static class Shapes
     };
 
     /// <summary>
-    /// The length of an SVG path made of M, L, C, Z (and A, approximated by its chord), which is what the line
+    /// The length of an SVG path made of M, L, C and Z, which is what the line
     /// animation's <c>stroke-dasharray</c> needs. recharts reads it from the DOM with <c>getTotalLength()</c>.
     /// </summary>
     public static double PathLength(string? d)
@@ -516,7 +515,7 @@ internal static class Shapes
             {
                 command = s[0];
                 i++;
-                if (command is 'Z' or 'z')
+                if (command == 'Z')
                 {
                     length += Math.Sqrt((sx - x) * (sx - x) + (sy - y) * (sy - y));
                     x = sx;
@@ -547,20 +546,6 @@ internal static class Shapes
                     length += BezierLength(x, y, x1, y1, x2, y2, ex, ey);
                     x = ex;
                     y = ey;
-                    break;
-                }
-                case 'A':
-                {
-                    Next();
-                    Next();
-                    Next();
-                    Next();
-                    Next();
-                    var nx = Next();
-                    var ny = Next();
-                    length += Math.Sqrt((nx - x) * (nx - x) + (ny - y) * (ny - y));
-                    x = nx;
-                    y = ny;
                     break;
                 }
                 default:

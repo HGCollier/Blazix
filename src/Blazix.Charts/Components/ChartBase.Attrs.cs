@@ -429,11 +429,9 @@ public abstract partial class ChartBase
         return string.IsNullOrEmpty(wrapper) ? style : style + " " + wrapper;
     }
 
-    private static string? LegendIconPath(LegendType type, out bool isLine, out bool isPlainLine)
+    private static string? LegendIconPath(LegendType type)
     {
         const double size = 32;
-        isLine = type == LegendType.Line;
-        isPlainLine = type == LegendType.PlainLine;
         return type switch
         {
             LegendType.Line => $"M0,{JsNumber.Format(size / 2)}h{JsNumber.Format(size / 3)} A{JsNumber.Format(size / 6)},{JsNumber.Format(size / 6)},0,1,1,{JsNumber.Format(2 * size / 3)},{JsNumber.Format(size / 2)} H{JsNumber.Format(size)}M{JsNumber.Format(2 * size / 3)},{JsNumber.Format(size / 2)} A{JsNumber.Format(size / 6)},{JsNumber.Format(size / 6)},0,1,1,{JsNumber.Format(size / 3)},{JsNumber.Format(size / 2)}",
@@ -441,6 +439,4 @@ public abstract partial class ChartBase
             _ => null,
         };
     }
-
-    private static string TooltipItemText(object? value) => value is null ? "" : JsNumber.ToDisplayString(value);
 }

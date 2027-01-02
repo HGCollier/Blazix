@@ -137,7 +137,7 @@ internal sealed class LinearScale : Scale
 internal sealed class BandScale : Scale
 {
     private readonly List<object?> _domain = [];
-    private readonly Dictionary<object, int> _index = new(DomainKeyComparer.Instance);
+    private readonly Dictionary<object, int> _index = [];
     private readonly double[] _values;
     private readonly double _bandwidth;
 
@@ -145,7 +145,7 @@ internal sealed class BandScale : Scale
     {
         foreach (var value in domain)
         {
-            var key = DomainKeyComparer.Key(value);
+            var key = DomainKey.Of(value);
             if (!_index.ContainsKey(key))
             {
                 _index[key] = _domain.Count;
@@ -179,7 +179,7 @@ internal sealed class BandScale : Scale
 
     protected override double? MapRaw(object? value)
     {
-        if (_index.TryGetValue(DomainKeyComparer.Key(value), out var i) && i < _values.Length)
+        if (_index.TryGetValue(DomainKey.Of(value), out var i) && i < _values.Length)
         {
             return _values[i];
         }
@@ -191,12 +191,11 @@ internal sealed class BandScale : Scale
 /// Keys values the way d3's <c>InternMap</c> does: by their primitive value, so <c>1</c> (int) and <c>1.0</c> (double)
 /// are the same category, as they are in JavaScript.
 /// </summary>
-internal sealed class DomainKeyComparer : IEqualityComparer<object>
+internal static class DomainKey
 {
-    public static readonly DomainKeyComparer Instance = new();
     private static readonly object NullKey = new();
 
-    public static object Key(object? value)
+    public static object Of(object? value)
     {
         if (value is null)
         {
@@ -208,9 +207,6 @@ internal sealed class DomainKeyComparer : IEqualityComparer<object>
         }
         return value;
     }
-
-    public new bool Equals(object? x, object? y) => object.Equals(x, y);
-    public int GetHashCode(object obj) => obj.GetHashCode();
 }
 
 /// <summary>d3-array's <c>ticks</c>.</summary>
@@ -304,17 +300,7 @@ internal static class D3Ticks
 /// <summary><c>getNiceTickValues</c> and <c>getTickValuesFixedDomain</c> from recharts, in decimal arithmetic.</summary>
 internal static class NiceTickValues
 {
-    private static decimal Dec(double value)
-    {
-        try
-        {
-            return decimal.Parse(JsNumber.Format(value), NumberStyles.Float, CultureInfo.InvariantCulture);
-        }
-        catch (Exception e) when (e is OverflowException or FormatException)
-        {
-            return (decimal)value;
-        }
-    }
+    private static decimal Dec(double value) => decimal.Parse(JsNumber.Format(value), NumberStyles.Float, CultureInfo.InvariantCulture);
 
     private static double Num(decimal value) =>
         double.Parse(value.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
@@ -497,7 +483,15 @@ internal static class NiceTickValues
         }
         if (cormin == cormax)
         {
-            return TickOfSingleValue(cormin, tickCount, allowDecimals);
+            try
+            {
+                return TickOfSingleValue(cormin, tickCount, allowDecimals);
+            }
+            catch (OverflowException)
+            {
+                // Past decimal's range a step of 1 is lost in rounding, so every tick is the value itself.
+                return [.. Enumerable.Repeat(cormin, tickCount)];
+            }
         }
         Func<decimal, bool, int, decimal> stepFn = mode == NiceTicks.Snap125 ? Snap125Step : AdaptiveStep;
         try

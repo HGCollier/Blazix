@@ -51,10 +51,6 @@ public sealed class ShapeOptions
         attrs.Set("stroke-dasharray", StrokeDasharray);
         attrs.Merge(Attributes);
     }
-
-    internal bool HasCustomProps => R is not null || Fill is not null || FillOpacity is not null || Stroke is not null
-        || StrokeWidth is not null || StrokeOpacity is not null || StrokeDasharray is not null || Radius is not null
-        || Class is not null || Attributes is { Count: > 0 };
 }
 
 /// <summary>A bar's corner radius: one for every corner, or top-left, top-right, bottom-right, bottom-left.</summary>
@@ -72,7 +68,6 @@ public readonly record struct RectRadius
     public bool Equals(RectRadius other) =>
         All == other.All && (Corners ?? []).AsSpan().SequenceEqual(other.Corners ?? []) && Corners is null == other.Corners is null;
 
-    /// <inheritdoc />
     public override int GetHashCode() => HashCode.Combine(All, Corners?.Length);
 }
 
@@ -92,7 +87,7 @@ public readonly record struct YAxisWidth
 /// <summary>A width and height in pixels.</summary>
 public readonly record struct ChartSize(double Width, double Height);
 
-/// <summary>Whether an axis value sits clear of the tooltip in either direction.</summary>
+/// <summary>A setting for each direction: x and y.</summary>
 public readonly record struct AxisFlags(bool X, bool Y);
 
 /// <summary>Formats a tooltip value: returns the value's text, or null to leave the entry out.</summary>
@@ -318,6 +313,10 @@ public sealed class SectorShapeContext
     public string? Stroke { get; init; }
     public double? StrokeWidth { get; init; }
     public object? CornerRadius { get; init; }
+
+    /// <summary>For pies: <see cref="PieBase.MaxRadius"/>, or half the plot area's diagonal.</summary>
+    public double? MaxRadius { get; init; }
+
     public bool IsActive { get; init; }
 
     /// <summary>The sector's other SVG attributes.</summary>

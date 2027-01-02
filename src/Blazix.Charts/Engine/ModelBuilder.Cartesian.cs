@@ -75,14 +75,6 @@ internal sealed partial class ModelBuilder
             }
         }
 
-        var tooltipAxis = model.Axis(TooltipAxisKind, TooltipAxisId);
-        model.TooltipAxis = tooltipAxis;
-        if (tooltipAxis is { Scale: { } tooltipScale, Range: { } tooltipRange })
-        {
-            var reversed = tooltipAxis.Settings.Reversed ? (tooltipRange.R1, tooltipRange.R0) : tooltipRange;
-            model.TooltipTicks = AxisTicks(tooltipAxis, tooltipScale, reversed, forTooltip: true);
-            model.TooltipAxisBandSize = BandSizeOfAxis(tooltipAxis, model.TooltipTicks);
-        }
         AddCartesianTooltipSources(model, items);
     }
 
@@ -128,8 +120,8 @@ internal sealed partial class ModelBuilder
         {
             if (settings is { AllowDuplicatedCategory: false, DataKey: not null } && Get(entry, settings.DataKey) is { } value)
             {
-                var key = DomainKeyComparer.Key(value);
-                var matched = ticks?.FirstOrDefault(t => DomainKeyComparer.Instance.Equals(DomainKeyComparer.Key(t.Value), key));
+                var key = DomainKey.Of(value);
+                var matched = ticks?.FirstOrDefault(t => Equals(DomainKey.Of(t.Value), key));
                 if (matched is not null)
                 {
                     return matched.Coordinate + bandSize / 2;
@@ -223,12 +215,10 @@ internal sealed partial class ModelBuilder
             var entry = _data[index];
             object? valueArray;
             double? value1;
-            double? value0;
             if (stacked is not null)
             {
                 var pair = index < stacked.Length ? stacked[index] : null;
                 valueArray = pair is null ? null : new object?[] { pair[0], pair[1] };
-                value0 = pair?[0];
                 value1 = pair?[1];
                 if (value1 is double.NaN)
                 {
@@ -242,14 +232,12 @@ internal sealed partial class ModelBuilder
                 {
                     var arr = DataAccess.Items(raw);
                     valueArray = raw;
-                    value0 = arr.Count > 0 && arr[0] is { } a ? JsNumber.ToNumber(a) : null;
                     value1 = arr.Count > 1 && arr[1] is { } b ? JsNumber.ToNumber(b) : null;
                     isRange = true;
                 }
                 else
                 {
                     valueArray = new[] { baseValue, raw };
-                    value0 = baseValue;
                     value1 = raw is null ? null : JsNumber.ToNumber(raw);
                 }
             }
@@ -269,7 +257,6 @@ internal sealed partial class ModelBuilder
                     Value = valueArray,
                     Payload = entry,
                 });
-            _ = value0;
         }
 
         if (stacked is not null || isRange)
@@ -608,7 +595,7 @@ internal sealed partial class ModelBuilder
         }
     }
 
-    private static string? LegendColor(string? stroke, string? fill) => stroke is not null && stroke != "none" ? stroke : fill;
+    internal static string? LegendColor(string? stroke, string? fill) => stroke is not null && stroke != "none" ? stroke : fill;
 
     /// <summary><c>getTooltipNameProp</c> from recharts: the name, else a string data key.</summary>
     private static string? TooltipName(string? name, DataKey? dataKey) =>
@@ -697,12 +684,7 @@ internal sealed partial class ModelBuilder
 internal static class LodashSort
 {
     public static List<T> SortBy<T>(IEnumerable<T> items, Func<T, object?> key) =>
-    [
-        .. items.Select((item, index) => (item, index, key: key(item)))
-            .OrderBy(x => x.key, Comparer)
-            .ThenBy(x => x.index)
-            .Select(x => x.item),
-    ];
+        [.. items.OrderBy(key, Comparer)];
 
     private static readonly IComparer<object?> Comparer = Comparer<object?>.Create(Compare);
 

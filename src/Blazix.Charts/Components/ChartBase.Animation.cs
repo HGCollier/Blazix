@@ -43,12 +43,11 @@ public abstract partial class ChartBase
 
     private static StringBuilder Begin(SeriesBase series, string kind, string id, double duration, double begin)
     {
-        var sb = new StringBuilder("{\"k\":\"").Append(kind).Append("\",\"s\":").Append(Str(series.SeriesId))
+        return new StringBuilder("{\"k\":\"").Append(kind).Append("\",\"s\":").Append(Str(series.SeriesId))
             .Append(",\"id\":").Append(Str(id))
             .Append(",\"d\":").Append(N(series.AnimationDuration ?? duration))
             .Append(",\"bg\":").Append(N(series.AnimationBegin ?? begin))
             .Append(",\"e\":\"").Append(EasingName(series.AnimationEasing)).Append('"');
-        return sb;
     }
 
     private static string PointsJson(IEnumerable<(double? X, double? Y)> points) =>
@@ -109,8 +108,6 @@ public abstract partial class ChartBase
             .Append(",\"c\":\"").Append(area.Type).Append('"')
             .Append(",\"l\":\"").Append(Context.Layout == ChartLayout.Vertical ? 'v' : 'h').Append('"')
             .Append(",\"n\":").Append(area.ConnectNulls ? "true" : "false")
-            .Append(",\"r\":").Append(geometry.IsRange ? "true" : "false")
-            .Append(",\"sw\":").Append(N(area.StrokeWidth ?? 1))
             .Append('}').ToString();
     }
 

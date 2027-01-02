@@ -19,14 +19,6 @@ internal interface IPathContext
     void ClosePath();
 }
 
-internal sealed class PathContext(PathBuilder path) : IPathContext
-{
-    public void MoveTo(double x, double y) => path.MoveTo(x, y);
-    public void LineTo(double x, double y) => path.LineTo(x, y);
-    public void BezierCurveTo(double x1, double y1, double x2, double y2, double x, double y) => path.BezierCurveTo(x1, y1, x2, y2, x, y);
-    public void ClosePath() => path.ClosePath();
-}
-
 /// <summary>d3's <c>ReflectContext</c>, which <c>curveMonotoneY</c> draws through.</summary>
 #pragma warning disable S2234 // Swapping x and y is the point.
 internal sealed class ReflectContext(IPathContext context) : IPathContext

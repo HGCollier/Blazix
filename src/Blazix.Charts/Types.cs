@@ -44,7 +44,10 @@ public enum CurveType
     StepAfter,
 }
 
-/// <summary>Whether an axis shows numbers or categories. <see cref="Auto"/> picks by the chart's layout.</summary>
+/// <summary>
+/// Whether an axis shows numbers or categories. <see cref="Auto"/> picks by the chart's layout: category along it, number
+/// across it.
+/// </summary>
 public enum AxisType
 {
     Auto,
@@ -387,7 +390,7 @@ public sealed class AxisDomain
     /// <summary>A numeric domain, e.g. <c>AxisDomain.Range(0, "dataMax + 10")</c>.</summary>
     public static AxisDomain Range(DomainBound min, DomainBound max) => new() { Min = min, Max = max };
 
-    /// <summary>The categories of a category axis, in order.</summary>
+    /// <summary>A list of categories. Like recharts, a category axis shows its data's categories, in the data's order, whatever these are.</summary>
     public static AxisDomain Of(params object?[] categories) => new() { Categories = categories };
 
     /// <summary>A domain computed from the data's extent and whether the axis allows data overflow.</summary>
@@ -467,6 +470,5 @@ public readonly record struct Length
     /// <summary>A percentage such as <c>"80%"</c>, or a number as a string.</summary>
     public static implicit operator Length(string value) => new(value);
 
-    /// <inheritdoc />
     public override string ToString() => Raw is double d ? JsNumber.Format(d) : Raw.ToString() ?? "";
 }

@@ -48,6 +48,14 @@ internal sealed partial class ModelBuilder
         {
             BuildCartesian(model);
         }
+        var tooltipAxis = model.Axis(TooltipAxisKind, TooltipAxisId);
+        model.TooltipAxis = tooltipAxis;
+        if (tooltipAxis is { Scale: { } scale, Range: { } range })
+        {
+            var reversed = tooltipAxis.Settings.Reversed ? (range.R1, range.R0) : range;
+            model.TooltipTicks = AxisTicks(tooltipAxis, scale, reversed, forTooltip: true);
+            model.TooltipAxisBandSize = BandSizeOfAxis(tooltipAxis, model.TooltipTicks);
+        }
         BuildLegendPayload(model);
         return model;
     }
@@ -58,7 +66,7 @@ internal sealed partial class ModelBuilder
         || (layout == ChartLayout.Centric && axisKind == AxisKind.AngleAxis)
         || (layout == ChartLayout.Radial && axisKind == AxisKind.RadiusAxis);
 
-    private static AxisSettings FromCartesian(CartesianAxisBase axis)
+    private AxisSettings FromCartesian(CartesianAxisBase axis)
     {
         var isX = axis is XAxis;
         var x = axis as XAxis;
@@ -68,8 +76,7 @@ internal sealed partial class ModelBuilder
             Kind = axis.AxisKind,
             Id = axis.AxisIdValue,
             DataKey = DataKey.Of(axis.DataKey, axis.DataKeySelector),
-            // XAxis defaults to category and YAxis to number, whatever the layout (the implicit axis types in recharts).
-            Type = axis.Type == AxisType.Auto ? isX ? AxisType.Category : AxisType.Number : axis.Type,
+            Type = axis.Type == AxisType.Auto ? IsCategoricalAxis(_layout, axis.AxisKind) ? AxisType.Category : AxisType.Number : axis.Type,
             Scale = axis.Scale,
             Domain = axis.Domain,
             AllowDataOverflow = axis.AllowDataOverflow,
@@ -334,9 +341,9 @@ internal sealed partial class ModelBuilder
                     return ExtendDomain(result, dd, allowDataOverflow);
                 }
             }
-            catch (ArithmeticException)
+            catch (Exception)
             {
-                // A domain function that fails falls back to the data's domain, as in recharts.
+                // recharts ignores a domain function that fails, leaving the axis without a domain.
             }
         }
         if (definition.Min is null || definition.Max is null)
@@ -356,7 +363,14 @@ internal sealed partial class ModelBuilder
             }
             if (bound.Function is not null)
             {
-                return edge is { } e ? bound.Function(e) : null;
+                try
+                {
+                    return edge is { } e ? bound.Function(e) : null;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
             }
             if (bound.Keyword == DomainKeyword.DataMinMinus)
             {
@@ -391,7 +405,7 @@ internal sealed partial class ModelBuilder
         {
             // combineDisplayedStackedData: a row per category (by index, or by tooltip value when duplicates collapse).
             var rows = new List<Dictionary<string, object?>>();
-            var rowByKey = new Dictionary<object, Dictionary<string, object?>>(DomainKeyComparer.Instance);
+            var rowByKey = new Dictionary<object, Dictionary<string, object?>>();
             foreach (var item in stacked)
             {
                 for (var index = 0; index < _data.Count; index++)
@@ -553,8 +567,8 @@ internal sealed partial class ModelBuilder
             }
             else
             {
-                var seen = new HashSet<object>(DomainKeyComparer.Instance);
-                domain = [.. categorical.Where(v => seen.Add(DomainKeyComparer.Key(v)))];
+                var seen = new HashSet<object>();
+                domain = [.. categorical.Where(v => seen.Add(DomainKey.Of(v)))];
             }
         }
         else if (_ctx.StackOffset == StackOffset.Expand)
@@ -633,10 +647,9 @@ internal sealed partial class ModelBuilder
         {
             model.CategoricalDomain = applied;
         }
-        var allData = applied;
-        if (axis is { DataKey: not null, Type: AxisType.Category, AllowDuplicatedCategory: true } && model.IsCategorical && HasDuplicate(allData))
+        if (axis is { DataKey: not null, Type: AxisType.Category, AllowDuplicatedCategory: true } && model.IsCategorical && HasDuplicate(applied))
         {
-            model.DuplicateDomain = allData;
+            model.DuplicateDomain = applied;
         }
 
         if (model.Scale is { } scale)
@@ -718,10 +731,10 @@ internal sealed partial class ModelBuilder
 
     private static int IndexOf(IReadOnlyList<object?> list, object? value)
     {
-        var key = DomainKeyComparer.Key(value);
+        var key = DomainKey.Of(value);
         for (var i = 0; i < list.Count; i++)
         {
-            if (DomainKeyComparer.Instance.Equals(DomainKeyComparer.Key(list[i]), key))
+            if (Equals(DomainKey.Of(list[i]), key))
             {
                 return i;
             }

@@ -20,7 +20,6 @@ public abstract class ChartElement : ComponentBase, IDisposable
     /// <summary>The order the chart's elements registered in, which decides drawing order within a layer.</summary>
     internal long Order { get; private set; }
 
-    /// <inheritdoc />
     public override Task SetParametersAsync(ParameterView parameters)
     {
         // The chart re-renders its children on every redraw; only a real change in parameters should redraw it again.
@@ -51,13 +50,6 @@ public abstract class ChartElement : ComponentBase, IDisposable
         return Task.CompletedTask;
     }
 
-    /// <inheritdoc />
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        // Renders nothing where it's written: the chart draws it.
-    }
-
-    /// <inheritdoc />
     public void Dispose()
     {
         Dispose(true);
@@ -136,7 +128,6 @@ public abstract class ChartElementWithChildren : ChartElement, IChildHost
         }
     }
 
-    /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         if (ChildContent is null)
@@ -168,7 +159,6 @@ public abstract class ChartChild : ComponentBase, IDisposable
 
     [CascadingParameter] internal IChildHost? Host { get; set; }
 
-    /// <inheritdoc />
     public override Task SetParametersAsync(ParameterView parameters)
     {
         var changed = _snapshot.Update(parameters);
@@ -188,13 +178,6 @@ public abstract class ChartChild : ComponentBase, IDisposable
         return Task.CompletedTask;
     }
 
-    /// <inheritdoc />
-    protected override void BuildRenderTree(RenderTreeBuilder builder)
-    {
-        // Renders nothing where it's written: its series or axis draws it.
-    }
-
-    /// <inheritdoc />
     public void Dispose()
     {
         Dispose(true);

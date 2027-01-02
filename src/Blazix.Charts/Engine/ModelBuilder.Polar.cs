@@ -119,14 +119,6 @@ internal sealed partial class ModelBuilder
             }
         }
 
-        var tooltipAxis = model.Axis(TooltipAxisKind, TooltipAxisId);
-        model.TooltipAxis = tooltipAxis;
-        if (tooltipAxis is { Scale: { } scale, Range: { } range })
-        {
-            var reversed = tooltipAxis.Settings.Reversed ? (range.R1, range.R0) : range;
-            model.TooltipTicks = AxisTicks(tooltipAxis, scale, reversed, forTooltip: true);
-            model.TooltipAxisBandSize = BandSizeOfAxis(tooltipAxis, model.TooltipTicks);
-        }
         AddPolarTooltipSources(model, items);
     }
 
@@ -178,7 +170,7 @@ internal sealed partial class ModelBuilder
                 prev = new SectorItem
                 {
                     Cx = cx, Cy = cy, InnerRadius = inner, OuterRadius = outer, StartAngle = tempStart, EndAngle = tempEnd,
-                    MidAngle = midAngle, MiddleRadius = middleRadius, Percent = percent, PaddingAngle = deltaSign * paddingAngle,
+                    MidAngle = midAngle, Percent = percent, PaddingAngle = deltaSign * paddingAngle,
                     Name = JsNumber.ToDisplayString(name), Value = val, Payload = entry, Fill = fill,
                     Stroke = cell?.Stroke ?? data.Get(entry, StrokeKey) as string ?? pie.Stroke ?? "#fff", Cell = cell,
                     TooltipPosition = Shapes.PolarToCartesian(cx, cy, middleRadius, midAngle),
@@ -186,7 +178,8 @@ internal sealed partial class ModelBuilder
                 sectors.Add(prev);
             }
         }
-        return new PieGeometry { Element = pie, Data = data, Sectors = sectors };
+        var maxRadius = pie.MaxRadius is { } max and not 0 ? max : Math.Sqrt(_offset.Width * _offset.Width + _offset.Height * _offset.Height) / 2;
+        return new PieGeometry { Element = pie, Data = data, Sectors = sectors, MaxRadius = maxRadius };
     }
 
     private static readonly DataKey StrokeKey = new("stroke", null);
@@ -224,7 +217,7 @@ internal sealed partial class ModelBuilder
             var p = Shapes.PolarToCartesian(viewBox.Cx, viewBox.Cy, radius, angle);
             points.Add(new RadarPoint
             {
-                X = p.X, Y = p.Y, Name = name, Value = value, Cx = viewBox.Cx, Cy = viewBox.Cy, Radius = radius, Angle = angle,
+                X = p.X, Y = p.Y, Name = name, Value = value, Cx = viewBox.Cx, Cy = viewBox.Cy, Angle = angle,
                 Payload = entry,
             });
         }
@@ -235,12 +228,12 @@ internal sealed partial class ModelBuilder
             {
                 if (DataAccess.IsArray(point.Value))
                 {
-                    var baseValue = DataAccess.Items(point.Value)[0];
+                    var baseValue = DataAccess.Items(point.Value) is { Count: > 0 } items ? items[0] : null;
                     var radius = baseValue is null ? 0 : radiusAxis.Scale.Map(baseValue) ?? 0;
                     var p = Shapes.PolarToCartesian(viewBox.Cx, viewBox.Cy, radius, point.Angle);
                     baseLine.Add(new RadarPoint
                     {
-                        X = p.X, Y = p.Y, Name = point.Name, Value = point.Value, Cx = point.Cx, Cy = point.Cy, Radius = radius,
+                        X = p.X, Y = p.Y, Name = point.Name, Value = point.Value, Cx = point.Cx, Cy = point.Cy,
                         Angle = point.Angle, Payload = point.Payload,
                     });
                 }
@@ -280,16 +273,12 @@ internal sealed partial class ModelBuilder
         }
         var numericAxis = centric ? radiusAxis : angleAxis;
         var baseValue = BaseValueOfBar(numericAxis);
-        var stacked = item.StackId is not null
-            ? StackGroups(centric ? RadiusAxisSettings(item.RadiusAxisId) : AngleAxisSettings(item.AngleAxisId), tooltipAxis) is { } groups
-            && groups.TryGetValue(radialBar.SeriesId, out var series) ? series : null
-            : null;
+        var stacked = item.StackId is not null ? StackedSeries(radialBar, numericAxis.Settings, tooltipAxis) : null;
         var sectors = new List<SectorItem>();
         for (var index = 0; index < _data.Count; index++)
         {
             var entry = _data[index];
             double? v0, v1;
-            object? value;
             if (stacked is not null)
             {
                 if (index >= stacked.Length)
@@ -299,7 +288,6 @@ internal sealed partial class ModelBuilder
                 var (t0, t1) = TruncateByDomain(stacked[index], numericAxis.Scale!.Domain);
                 v0 = t0;
                 v1 = t1;
-                value = new object?[] { t0, t1 };
             }
             else
             {
@@ -309,13 +297,11 @@ internal sealed partial class ModelBuilder
                     var arr = DataAccess.Items(raw);
                     v0 = arr.Count > 0 && arr[0] is not null ? JsNumber.ToNumber(arr[0]) : null;
                     v1 = arr.Count > 1 && arr[1] is not null ? JsNumber.ToNumber(arr[1]) : null;
-                    value = raw;
                 }
                 else
                 {
                     v0 = baseValue is null ? null : JsNumber.ToNumber(baseValue);
                     v1 = raw is null ? null : JsNumber.ToNumber(raw);
-                    value = raw;
                 }
             }
             double? innerRadius, outerRadius, startAngle, endAngle;
@@ -360,7 +346,7 @@ internal sealed partial class ModelBuilder
                 Cx = viewBox.Cx, Cy = viewBox.Cy,
                 InnerRadius = innerRadius ?? double.NaN, OuterRadius = outerRadius ?? double.NaN,
                 StartAngle = startAngle ?? double.NaN, EndAngle = endAngle ?? double.NaN,
-                Value = stacked is not null ? value : v1, Payload = entry, Fill = fill, Stroke = cell?.Stroke ?? radialBar.Stroke,
+                Value = stacked is not null ? new object?[] { v0, v1 } : v1, Payload = entry, Fill = fill, Stroke = cell?.Stroke ?? radialBar.Stroke,
                 Cell = cell, Background = background,
                 Name = radialBar.Name ?? radialBar.DataKey,
             });

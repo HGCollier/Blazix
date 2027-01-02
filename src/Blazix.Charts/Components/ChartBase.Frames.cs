@@ -7,18 +7,7 @@ namespace Blazix.Charts;
 /// <summary>Per-frame geometry: each series interpolated from what it last drew toward its target, as recharts animates.</summary>
 public abstract partial class ChartBase
 {
-    private sealed class DoublesComparer : IEqualityComparer<object>
-    {
-        public static readonly DoublesComparer Instance = new();
-
-        bool IEqualityComparer<object>.Equals(object? x, object? y) => x is double[] a && y is double[] b && a.AsSpan().SequenceEqual(b);
-
-        public int GetHashCode(object obj) => 0;
-    }
-
     private static double[] Signature(IEnumerable<double?> values) => [.. values.Select(v => v ?? double.NaN)];
-
-    private static double AnimationDuration(SeriesBase series, double fallback) => series.AnimationDuration ?? fallback;
 
     internal sealed record AreaFrame(
         IReadOnlyList<AreaPoint> Points, double? BaseLineValue, IReadOnlyList<AreaPoint>? BaseLine, double? ClipAlpha, bool ShowLabels);
@@ -28,8 +17,8 @@ public abstract partial class ChartBase
         var area = geometry.Element;
         var signature = Signature(geometry.Points.SelectMany(p => new[] { p.X, p.Y })
             .Concat(geometry.BaseLine?.SelectMany(p => new[] { p.X, p.Y }) ?? [geometry.BaseLineValue]));
-        var (t, clock) = Context.Animate("area:" + area.SeriesId, signature, DoublesComparer.Instance, area.IsAnimationActive,
-            area.AnimationBegin ?? 0, AnimationDuration(area, 1500), area.AnimationEasing, browser);
+        var (t, clock) = Context.Animate("area:" + area.SeriesId, signature, area.IsAnimationActive,
+            area.AnimationBegin ?? 0, area.AnimationDuration ?? 1500, area.AnimationEasing, browser);
         var showLabels = !clock.Running;
         if (clock.Previous is AreaFrame prev)
         {
@@ -125,8 +114,8 @@ public abstract partial class ChartBase
     {
         var line = geometry.Element;
         var signature = Signature(geometry.Points.SelectMany(p => new[] { p.X, p.Y }));
-        var (t, clock) = Context.Animate("line:" + line.SeriesId, signature, DoublesComparer.Instance, line.IsAnimationActive,
-            line.AnimationBegin ?? 0, AnimationDuration(line, 1500), line.AnimationEasing, browser);
+        var (t, clock) = Context.Animate("line:" + line.SeriesId, signature, line.IsAnimationActive,
+            line.AnimationBegin ?? 0, line.AnimationDuration ?? 1500, line.AnimationEasing, browser);
         var showLabels = !clock.Running;
         if (browser)
         {
@@ -220,15 +209,15 @@ public abstract partial class ChartBase
     {
         var bar = geometry.Element;
         var signature = Signature(geometry.Rects.SelectMany(r => new double?[] { r.X, r.Y, r.Width, r.Height }));
-        var (t, clock) = Context.Animate("bar:" + bar.SeriesId, signature, DoublesComparer.Instance, bar.IsAnimationActive,
-            bar.AnimationBegin ?? 0, AnimationDuration(bar, 400), bar.AnimationEasing, browser);
+        var (t, clock) = Context.Animate("bar:" + bar.SeriesId, signature, bar.IsAnimationActive,
+            bar.AnimationBegin ?? 0, bar.AnimationDuration ?? 400, bar.AnimationEasing, browser);
         var prev = clock.Previous as IReadOnlyList<BarRect>;
         var horizontal = Context.Layout == ChartLayout.Horizontal;
         var rects = t >= 1 ? geometry.Rects :
         [
             .. geometry.Rects.Select((r, i) =>
             {
-                var copy = Copy(r);
+                var copy = r with { };
                 if (prev is not null && i < prev.Count)
                 {
                     copy.X = Easing.Interpolate(prev[i].X, r.X, t);
@@ -256,21 +245,14 @@ public abstract partial class ChartBase
         return new BarFrame(rects, !clock.Running);
     }
 
-    private static BarRect Copy(BarRect r) => new()
-    {
-        X = r.X, Y = r.Y, Width = r.Width, Height = r.Height, StackedBarStart = r.StackedBarStart, Value = r.Value,
-        Payload = r.Payload, Background = r.Background, TooltipPosition = r.TooltipPosition, OriginalDataIndex = r.OriginalDataIndex,
-        Cell = r.Cell, Fill = r.Fill,
-    };
-
     internal sealed record SectorFrame(IReadOnlyList<SectorItem> Sectors, bool ShowLabels);
 
     private SectorFrame PieStep(PieGeometry geometry, bool browser)
     {
         var pie = geometry.Element;
         var signature = Signature(geometry.Sectors.SelectMany(s => new double?[] { s.Cx, s.Cy, s.InnerRadius, s.OuterRadius, s.StartAngle, s.EndAngle }));
-        var (t, clock) = Context.Animate("pie:" + pie.SeriesId, signature, DoublesComparer.Instance, pie.IsAnimationActive,
-            pie.AnimationBegin ?? 400, AnimationDuration(pie, 1500), pie.AnimationEasing, browser);
+        var (t, clock) = Context.Animate("pie:" + pie.SeriesId, signature, pie.IsAnimationActive,
+            pie.AnimationBegin ?? 400, pie.AnimationDuration ?? 1500, pie.AnimationEasing, browser);
         var prev = clock.Previous as IReadOnlyList<SectorItem>;
         var step = new List<SectorItem>();
         var curAngle = geometry.Sectors.Count > 0 ? geometry.Sectors[0].StartAngle : 0;
@@ -287,7 +269,7 @@ public abstract partial class ChartBase
             {
                 angle = Easing.Interpolate(0, entry.EndAngle - entry.StartAngle, t);
             }
-            var latest = entry.With(curAngle + paddingAngle, curAngle + angle + paddingAngle);
+            var latest = entry with { StartAngle = curAngle + paddingAngle, EndAngle = curAngle + angle + paddingAngle };
             step.Add(latest);
             curAngle = latest.EndAngle;
         }
@@ -301,8 +283,8 @@ public abstract partial class ChartBase
     {
         var radar = geometry.Element;
         var signature = Signature(geometry.Points.SelectMany(p => new double?[] { p.X, p.Y }).Concat(geometry.BaseLinePoints.SelectMany(p => new double?[] { p.X, p.Y })));
-        var (t, clock) = Context.Animate("radar:" + radar.SeriesId, signature, DoublesComparer.Instance, radar.IsAnimationActive,
-            radar.AnimationBegin ?? 0, AnimationDuration(radar, 1500), radar.AnimationEasing, browser);
+        var (t, clock) = Context.Animate("radar:" + radar.SeriesId, signature, radar.IsAnimationActive,
+            radar.AnimationBegin ?? 0, radar.AnimationDuration ?? 1500, radar.AnimationEasing, browser);
         var prev = clock.Previous as RadarFrame;
         IReadOnlyList<RadarPoint> Interpolate(IReadOnlyList<RadarPoint> points, IReadOnlyList<RadarPoint>? previous)
         {
@@ -320,7 +302,7 @@ public abstract partial class ChartBase
                     {
                         X = prevPoint is not null ? Easing.Interpolate(prevPoint.X, p.X, t) : Easing.Interpolate(p.Cx, p.X, t),
                         Y = prevPoint is not null ? Easing.Interpolate(prevPoint.Y, p.Y, t) : Easing.Interpolate(p.Cy, p.Y, t),
-                        Cx = p.Cx, Cy = p.Cy, Radius = p.Radius, Angle = p.Angle, Name = p.Name, Value = p.Value, Payload = p.Payload,
+                        Cx = p.Cx, Cy = p.Cy, Angle = p.Angle, Name = p.Name, Value = p.Value, Payload = p.Payload,
                     };
                 }),
             ];
@@ -337,15 +319,15 @@ public abstract partial class ChartBase
     {
         var radialBar = geometry.Element;
         var signature = Signature(geometry.Sectors.SelectMany(s => new double?[] { s.InnerRadius, s.OuterRadius, s.StartAngle, s.EndAngle }));
-        var (t, clock) = Context.Animate("radialBar:" + radialBar.SeriesId, signature, DoublesComparer.Instance, radialBar.IsAnimationActive,
-            radialBar.AnimationBegin ?? 0, AnimationDuration(radialBar, 1500), radialBar.AnimationEasing, browser);
+        var (t, clock) = Context.Animate("radialBar:" + radialBar.SeriesId, signature, radialBar.IsAnimationActive,
+            radialBar.AnimationBegin ?? 0, radialBar.AnimationDuration ?? 1500, radialBar.AnimationEasing, browser);
         var prev = clock.Previous as IReadOnlyList<SectorItem>;
         var sectors = t >= 1 ? geometry.Sectors :
         [
             .. geometry.Sectors.Select((s, i) =>
                 prev is not null && i < prev.Count
-                    ? s.With(Easing.Interpolate(prev[i].StartAngle, s.StartAngle, t), Easing.Interpolate(prev[i].EndAngle, s.EndAngle, t))
-                    : s.With(s.StartAngle, Easing.Interpolate(s.StartAngle, s.EndAngle, t))),
+                    ? s with { StartAngle = Easing.Interpolate(prev[i].StartAngle, s.StartAngle, t), EndAngle = Easing.Interpolate(prev[i].EndAngle, s.EndAngle, t) }
+                    : s with { EndAngle = Easing.Interpolate(s.StartAngle, s.EndAngle, t) }),
         ];
         if (t > 0)
         {

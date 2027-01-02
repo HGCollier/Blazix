@@ -512,9 +512,6 @@ class Curve {
   }
   areaStart() {}
   areaEnd() {}
-  lineStart() {}
-  lineEnd() {}
-  point() {}
 }
 
 class CurveLinear extends Curve {
@@ -1135,7 +1132,6 @@ class Animator {
       case "sector":
         return sameJson(prev, [a.g[4], a.g[5]]);
       case "pt":
-        return sameJson(prev, a.p);
       case "line":
         return sameJson(prev, a.p);
       case "area":
@@ -1389,11 +1385,11 @@ class ChartController {
     this.pendingPointer = null;
     this.disposed = false;
 
-    this.onMouseMove = (e) => this.queuePointer(e.clientX, e.clientY, e.target, false);
+    this.onMouseMove = (e) => this.queuePointer(e.clientX, e.clientY, e.target);
     this.onTouchMove = (e) => {
       const touch = e.touches?.[0];
       if (touch) {
-        this.queuePointer(touch.clientX, touch.clientY, document.elementFromPoint(touch.clientX, touch.clientY), false);
+        this.queuePointer(touch.clientX, touch.clientY, document.elementFromPoint(touch.clientX, touch.clientY));
       }
     };
     this.onMouseLeave = () => this.leave();
@@ -1505,15 +1501,13 @@ class ChartController {
     }
   }
 
-  queuePointer(clientX, clientY, target, click) {
-    this.pendingPointer = { clientX, clientY, target, click };
+  queuePointer(clientX, clientY, target) {
+    this.pendingPointer = { clientX, clientY, target };
     if (!this.frame) {
       this.frame = requestAnimationFrame(() => {
         this.frame = 0;
         const p = this.pendingPointer;
-        if (p) {
-          this.handlePointer(p.clientX, p.clientY, p.target, p.click);
-        }
+        this.handlePointer(p.clientX, p.clientY, p.target, false);
       });
     }
   }
@@ -1606,6 +1600,7 @@ class ChartController {
     if (this.dismissedAt) {
       if (!coordinate || coordinate.x !== this.dismissedAt.x || coordinate.y !== this.dismissedAt.y) {
         this.dismissedAt = null;
+        el.style.visibility = el.getAttribute("data-visible") === "true" ? "visible" : "hidden";
       } else {
         el.style.visibility = "hidden";
         return;
@@ -1667,10 +1662,7 @@ class ChartController {
 
     const fonts = {};
     for (const key of payload.fontKeys ?? []) {
-      const font = this.axisFont(key);
-      if (font != null) {
-        fonts[key] = font;
-      }
+      fonts[key] = this.axisFont(key);
     }
     const sizes = (payload.measure ?? []).map(({ text, fontKey }) => {
       let style = {};
@@ -1693,7 +1685,8 @@ class ChartController {
         }
       });
       if (ticks.length) {
-        yAxisWidths[key] = [max, 0];
+        const label = this.wrapper.querySelector(`[data-recharts-axis-label="${key}"]`);
+        yAxisWidths[key] = [max, label ? label.getBoundingClientRect().width : 0];
       }
     }
 

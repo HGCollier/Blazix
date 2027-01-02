@@ -58,7 +58,7 @@ internal sealed class TooltipInteractions
 /// <summary>An item's animation: what it last drew, what it's heading to, and when it started.</summary>
 internal sealed class AnimationClock
 {
-    public object? Target { get; set; }
+    public double[]? Target { get; set; }
     public object? Previous { get; set; }
     public object? LastRendered { get; set; }
     public double StartMs { get; set; }
@@ -66,6 +66,10 @@ internal sealed class AnimationClock
     public Func<double, double> Ease { get; set; } = static t => t;
     public bool Active { get; set; }
     public bool Running { get; set; }
+
+    /// <summary>Whether the current render drew the item.</summary>
+    public bool Drawn { get; set; }
+
     public double LongestAnimatedLength { get; set; }
     public double StartingPoint { get; set; }
 }
@@ -253,7 +257,24 @@ internal sealed class ChartContext
             clock = new AnimationClock();
             _animations[key] = clock;
         }
+        clock.Drawn = true;
         return clock;
+    }
+
+    /// <summary>
+    /// Starts a render, dropping the animations of items the last one didn't draw (hidden or removed ones), as an
+    /// unmounted item loses its animation in recharts.
+    /// </summary>
+    public void StartRender()
+    {
+        foreach (var (key, clock) in _animations)
+        {
+            if (!clock.Drawn)
+            {
+                _animations.Remove(key);
+            }
+            clock.Drawn = false;
+        }
     }
 
     public bool AnyAnimationRunning => _animations.Values.Any(a => a.Running);
@@ -263,12 +284,17 @@ internal sealed class ChartContext
     /// that differs from the last one starts a new animation (<c>useAnimationId</c> in recharts).
     /// </summary>
     public (double T, AnimationClock Clock) Animate(
-        string key, object target, IEqualityComparer<object> comparer, AnimationMode mode, double begin, double duration,
+        string key, double[] target, AnimationMode mode, double begin, double duration,
         AnimationEasing easing, bool browser)
     {
         if (!AnimationsAllowed(mode))
         {
-            return (1, Clock(key));
+            // An animation under way stops (reduced motion, say, is only known once the browser module loads), and the next
+            // one starts from here.
+            var stopped = Clock(key);
+            stopped.Running = false;
+            stopped.Target = null;
+            return (1, stopped);
         }
         if (Phase == AnimationPhase.Pending)
         {
@@ -281,12 +307,11 @@ internal sealed class ChartContext
         }
         var clock = Clock(key);
         var now = NowMs;
-        const bool active = true;
-        if (clock.Target is null || !comparer.Equals(clock.Target, target))
+        if (clock.Target is null || !clock.Target.AsSpan().SequenceEqual(target))
         {
             clock.Previous = clock.LastRendered;
             clock.Target = target;
-            clock.Active = active;
+            clock.Active = true;
             if (easing == AnimationEasing.Spring)
             {
                 var (ease, springDuration) = Easing.Spring();
@@ -299,14 +324,8 @@ internal sealed class ChartContext
                 clock.Duration = duration;
             }
             clock.StartMs = now + begin;
-            clock.Running = active;
+            clock.Running = true;
             clock.StartingPoint = clock.LongestAnimatedLength;
-        }
-        // Reduced motion is only known once the browser module loads; an animation already under way stops then.
-        if (!clock.Active || !AnimationsAllowed(mode))
-        {
-            clock.Running = false;
-            return (1, clock);
         }
         var elapsed = now - clock.StartMs;
         if (elapsed <= 0)

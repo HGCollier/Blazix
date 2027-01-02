@@ -10,7 +10,7 @@ namespace Blazix.Charts.Core;
 /// <summary>
 /// Reads a data point's fields by name, as <c>dataKey</c> in recharts does with lodash's <c>get</c>. A key matches a
 /// property exactly, else ignoring case (so <c>DataKey="desktop"</c> reads a <c>Desktop</c> property), or a dictionary key.
-/// Dotted keys (<c>"a.b"</c>) walk into dictionaries and JSON objects.
+/// Dotted keys (<c>"a.b"</c>) walk into nested objects, dictionaries and JSON objects.
 /// </summary>
 internal sealed class DataAccessor
 {
@@ -22,6 +22,9 @@ internal sealed class DataAccessor
 
     public static DataAccessor For<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>() =>
         Cache.GetOrAdd(typeof(T), static _ => Create(typeof(T)));
+
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "A nested type's properties survive trimming only if the app uses them; a trimmed one reads as missing.")]
+    private static DataAccessor ForNested(object item) => Cache.GetOrAdd(item.GetType(), static (_, item) => Create(item.GetType()), item);
 
     private static DataAccessor Create([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type)
     {
@@ -53,12 +56,14 @@ internal sealed class DataAccessor
             return null;
         }
         var current = item;
+        var accessor = this;
         foreach (var part in key.Split('.'))
         {
-            if (current is null || !TryGetDirect(current, part, out current))
+            if (current is null || !accessor.TryGetDirect(current, part, out current))
             {
                 return null;
             }
+            accessor = current is null ? this : ForNested(current);
         }
         return current;
     }
@@ -118,11 +123,8 @@ internal sealed class ChartData
 }
 
 /// <summary>A data key: a field name, or a function of the data point (<c>dataKey</c> in recharts).</summary>
-internal sealed class DataKey(string? name, Func<object?, object?>? function) : IEquatable<DataKey>
+internal sealed record DataKey(string? Name, Func<object?, object?>? Function)
 {
-    public string? Name { get; } = name;
-    private Func<object?, object?>? Function { get; } = function;
-
     public static DataKey? Of(string? name, Func<object?, object?>? function) =>
         name is null && function is null ? null : new DataKey(name, function);
 
@@ -139,11 +141,6 @@ internal sealed class DataKey(string? name, Func<object?, object?>? function) : 
         return Name is null ? null : accessor.Get(item, Name);
     }
 
-    public bool Equals(DataKey? other) => other is not null
-        && (ReferenceEquals(this, other) || (Name == other.Name && Equals(Function, other.Function)));
-
-    public override bool Equals(object? obj) => Equals(obj as DataKey);
-    public override int GetHashCode() => HashCode.Combine(Name, Function);
     public override string ToString() => Name ?? "";
 }
 
@@ -154,8 +151,6 @@ internal static class DataAccess
     {
         switch (value)
         {
-            case null or string:
-                return null;
             case ITuple { Length: 2 } tuple when JsNumber.IsNumber(tuple[0]) && JsNumber.IsNumber(tuple[1]):
                 return (JsNumber.ToNumber(tuple[0]), JsNumber.ToNumber(tuple[1]));
             case IList { Count: 2 } list when JsNumber.IsNumber(list[0]) && JsNumber.IsNumber(list[1]):

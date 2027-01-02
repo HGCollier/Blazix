@@ -90,7 +90,6 @@ public abstract partial class ChartBase : IAsyncDisposable
     private double ChartWidth => ResponsiveSize is { Width: > 0 } r ? r.Width : Width ?? 0;
     private double ChartHeight => ResponsiveSize is { Height: > 0 } r ? r.Height : Height ?? 0;
 
-    /// <inheritdoc />
     protected override void OnInitialized()
     {
         Context.IsInteractive = RendererInfo.IsInteractive;
@@ -111,7 +110,6 @@ public abstract partial class ChartBase : IAsyncDisposable
         }
     }
 
-    /// <inheritdoc />
     protected override void OnParametersSet()
     {
         Context.ChartKind = ChartKind;
@@ -148,7 +146,6 @@ public abstract partial class ChartBase : IAsyncDisposable
         }
     }
 
-    /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         Context.RenderingChildren = false;
@@ -197,8 +194,18 @@ public abstract partial class ChartBase : IAsyncDisposable
         try
         {
             _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            if (_disposed)
+            {
+                await ReleaseAsync();
+                return false;
+            }
             _interop = DotNetObjectReference.Create(new ChartInterop(this));
             Context.Controller = await _module.InvokeAsync<IJSObjectReference>("createChart", _wrapper, _interop);
+            if (_disposed)
+            {
+                await ReleaseAsync();
+                return false;
+            }
             Context.PrefersReducedMotion = await Context.Controller.InvokeAsync<bool>("prefersReducedMotion");
             // Measure the text (and the legend) the layout needs first, laying out again with each answer, so the
             // chart is drawn once, where it ends.
@@ -345,6 +352,8 @@ public abstract partial class ChartBase : IAsyncDisposable
         {
             _syncing = false;
         }
+        // A render during the sync (its own redraw, on WebAssembly) couldn't sync its layout.
+        await SyncAsync(redraw);
     }
 
     private HitModel BuildHitModel(ChartModel model)
@@ -363,7 +372,6 @@ public abstract partial class ChartBase : IAsyncDisposable
             AxisType = model.TooltipAxis?.Settings.Kind.Name(),
             Range = range,
             Polar = model.PolarViewBox is { } p ? [p.Cx, p.Cy, p.InnerRadius, p.OuterRadius, p.StartAngle, p.EndAngle] : null,
-            AccessibilityLayer = AccessibilityLayer,
         };
     }
 
@@ -384,21 +392,9 @@ public abstract partial class ChartBase : IAsyncDisposable
             PositionX = tooltip.Position?.X,
             PositionY = tooltip.Position?.Y,
             UseTranslate3D = tooltip.UseTranslate3D,
-            Animate = tooltip.IsAnimationActive switch
-            {
-                AnimationMode.Off => false,
-                AnimationMode.On => true,
-                _ => !Context.PrefersReducedMotion,
-            },
+            Animate = Context.AnimationsAllowed(tooltip.IsAnimationActive),
             Duration = tooltip.AnimationDuration,
-            Easing = tooltip.AnimationEasing switch
-            {
-                AnimationEasing.Linear => "linear",
-                AnimationEasing.EaseIn => "ease-in",
-                AnimationEasing.EaseOut => "ease-out",
-                AnimationEasing.EaseInOut => "ease-in-out",
-                _ => "ease",
-            },
+            Easing = tooltip.AnimationEasing == AnimationEasing.Spring ? "ease" : EasingName(tooltip.AnimationEasing),
             ViewBox = [_model.Offset.Left, _model.Offset.Top, _model.Offset.Width, _model.Offset.Height],
         };
     }
@@ -464,20 +460,28 @@ public abstract partial class ChartBase : IAsyncDisposable
         }
     }
 
-    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        await ReleaseAsync();
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>Lets go of the browser side. Setting up calls it too, for what arrives after the chart was disposed.</summary>
+    private async Task ReleaseAsync()
+    {
         try
         {
             if (Context.Controller is { } controller)
             {
+                Context.Controller = null;
                 await controller.InvokeVoidAsync("dispose");
                 await controller.DisposeAsync();
             }
-            if (_module is not null)
+            if (_module is { } module)
             {
-                await _module.DisposeAsync();
+                _module = null;
+                await module.DisposeAsync();
             }
         }
         catch (Exception e) when (IsGone(e) || e is JSException)
@@ -485,7 +489,6 @@ public abstract partial class ChartBase : IAsyncDisposable
             // Already gone.
         }
         _interop?.Dispose();
-        GC.SuppressFinalize(this);
     }
 }
 
@@ -521,7 +524,6 @@ internal sealed class HitModel
     public string? AxisType { get; set; }
     public double[]? Range { get; set; }
     public double[]? Polar { get; set; }
-    public bool AccessibilityLayer { get; set; }
 }
 
 internal sealed class TooltipSettingsPayload

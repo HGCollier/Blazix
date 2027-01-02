@@ -245,11 +245,11 @@ internal static partial class TextLayout
         public double Width { get; set; }
     }
 
-    private static (List<(string Word, double Width)> Words, double SpaceWidth) WordWidths(ChartContext ctx, string text, bool breakAll, string fontKey)
+    private static (List<(string Word, double Width)> Words, double SpaceWidth) WordWidths(ChartContext ctx, string text, bool breakAll)
     {
         var words = breakAll ? [.. text.Select(c => c.ToString())] : BreakingSpaces().Split(text);
-        var measured = words.Select(w => (w, ctx.MeasureText(w, fontKey).Width)).ToList();
-        var spaceWidth = breakAll ? 0 : ctx.MeasureText(" ", fontKey).Width;
+        var measured = words.Select(w => (w, ctx.MeasureText(w).Width)).ToList();
+        var spaceWidth = breakAll ? 0 : ctx.MeasureText(" ").Width;
         return (measured, spaceWidth);
     }
 
@@ -275,12 +275,12 @@ internal static partial class TextLayout
     }
 
     /// <summary><c>getWordsByLines</c> from recharts: wraps at <paramref name="width"/> when given, else one line.</summary>
-    public static IReadOnlyList<TextLine> WordsByLines(ChartContext ctx, string? text, double? width, bool scaleToFit, bool breakAll, int? maxLines, string fontKey = "")
+    public static IReadOnlyList<TextLine> WordsByLines(ChartContext ctx, string? text, double? width, bool scaleToFit, bool breakAll, int? maxLines)
     {
         if ((width is not null || scaleToFit) && ctx.IsInteractive)
         {
             var source = text ?? "";
-            var (words, spaceWidth) = WordWidths(ctx, source, breakAll, fontKey);
+            var (words, spaceWidth) = WordWidths(ctx, source, breakAll);
             var original = Calculate(words, width, spaceWidth, scaleToFit);
             if (maxLines is { } max && !scaleToFit)
             {
@@ -294,7 +294,7 @@ internal static partial class TextLayout
                     (bool, List<LineBuilder>) Check(int index)
                     {
                         var temp = (index >= 0 ? source[..Math.Min(index, source.Length)] : source[..Math.Max(0, source.Length + index)]) + "…";
-                        var (w, s) = WordWidths(ctx, temp, breakAll, fontKey);
+                        var (w, s) = WordWidths(ctx, temp, breakAll);
                         var lines = Calculate(w, width, s, scaleToFit);
                         return (Overflows(lines), lines);
                     }
@@ -328,7 +328,7 @@ internal static partial class TextLayout
     }
 
     /// <summary>The <c>dy</c> of a text's first line, by its vertical anchor (<c>Text</c> in recharts).</summary>
-    public static string StartDy(VerticalAnchor anchor, int lineCount, string lineHeight = "1em", string capHeight = "0.71em") => anchor switch
+    public static string StartDy(VerticalAnchor anchor, int lineCount, string lineHeight, string capHeight) => anchor switch
     {
         VerticalAnchor.Start => CssCalc.Reduce($"calc({capHeight})"),
         VerticalAnchor.Middle => CssCalc.Reduce($"calc({JsNumber.Format((lineCount - 1) / 2.0)} * -{lineHeight} + ({capHeight} / 2))"),

@@ -220,9 +220,9 @@ internal static class TooltipLogic
             object? entry;
             if (tooltipAxisKey is not null && type == TooltipEventType.Axis)
             {
-                var key = DomainKeyComparer.Key(activeLabel);
+                var key = DomainKey.Of(activeLabel);
                 entry = data.FirstOrDefault(d => d is not null
-                    && DomainKeyComparer.Instance.Equals(DomainKeyComparer.Key(ctx.Data.Get(d, tooltipAxisKey)), key));
+                    && Equals(DomainKey.Of(ctx.Data.Get(d, tooltipAxisKey)), key));
             }
             else
             {
