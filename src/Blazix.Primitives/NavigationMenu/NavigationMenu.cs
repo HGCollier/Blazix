@@ -11,6 +11,9 @@ public sealed record NavigationMenuRenderProps(IReadOnlyDictionary<string, objec
 public sealed record NavigationMenuItemRenderProps(IReadOnlyDictionary<string, object> Attributes, bool Open, bool Disabled)
     : RenderProps(Attributes);
 
+public sealed record NavigationMenuLinkRenderProps(IReadOnlyDictionary<string, object> Attributes, bool Active)
+    : RenderProps(Attributes);
+
 /// <summary>
 /// A collection of links and menus for website navigation.
 /// Renders a &lt;nav&gt;. Its value is the open item's; each item's <see cref="NavigationMenuContent"/>
@@ -22,6 +25,7 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
     private readonly Controlled<string?> _value = new(null);
     private string _id = "";
     private DateTime _hoverOpenedAt;
+    private bool _openParameter;
 
     /// <summary>The open item's value, or null when closed. Use <c>@bind-Value</c>.</summary>
     [Parameter] public string? Value { get; set; }
@@ -49,8 +53,6 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
     internal List<NavigationMenuItem> Items { get; } = [];
 
     internal NavigationMenuItem? ActiveItem => Items.Find(item => item.ItemValue == _value.Value);
-
-    internal NavigationMenuItem? PreviousItem { get; private set; }
 
     /// <summary>The previous item, while its content fades out after a switch (it stays mounted).</summary>
     internal NavigationMenuItem? ExitingItem { get; private set; }
@@ -88,9 +90,17 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
     protected override void OnParametersSet()
     {
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("navigation-menu"));
+        AttachHandle();
+        var closes = _openParameter && !Open;
+        _openParameter = Open;
         if (_value.Sync(Value))
         {
             ApplyValue(_value.Value, OpenChangeReason.ImperativeAction);
+        }
+        else if (closes && IsOpen)
+        {
+            // Opening takes an item, so Open can only close the menu.
+            ApplyValue(null, OpenChangeReason.ImperativeAction);
         }
     }
 
@@ -105,7 +115,6 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
         }
         if (previous is not null && next is not null && previous != next)
         {
-            PreviousItem = previous;
             ActivationDirection = DirectionOf(Items.IndexOf(next) > Items.IndexOf(previous));
             // The old content fades out as the new one fades in, while the popup stays open.
             ExitingItem = IsOpen ? previous : null;
@@ -123,6 +132,7 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
         {
             State.Apply(value is not null, reason);
         }
+        NotifyHandle();
     }
 
     private string DirectionOf(bool forward)
@@ -142,11 +152,22 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
         {
             return;
         }
-        var args = new ValueChangeEventArgs<string?>(value, reason == OpenChangeReason.TriggerHover ? ValueChangeReason.TriggerHover : ValueChangeReason.TriggerPress);
+        var args = new ValueChangeEventArgs<string?>(value, ReasonOf(reason));
         await OnValueChange.InvokeAsync(args);
         if (args.Canceled)
         {
             return;
+        }
+        var open = value is not null;
+        var openChanges = open != IsOpen;
+        if (openChanges)
+        {
+            var openArgs = new OpenChangeEventArgs(open, reason);
+            await OnOpenChange.InvokeAsync(openArgs);
+            if (openArgs.Canceled)
+            {
+                return;
+            }
         }
         if (value is null && State.RestoresFocus && reason is not OpenChangeReason.TriggerHover)
         {
@@ -158,9 +179,24 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
         }
         ApplyValue(value, reason);
         await ValueChanged.InvokeAsync(value);
-        await OpenChanged.InvokeAsync(value is not null);
+        if (openChanges)
+        {
+            await OpenChanged.InvokeAsync(open);
+        }
         StateHasChanged();
     }
+
+    private static ValueChangeReason ReasonOf(OpenChangeReason reason) => reason switch
+    {
+        OpenChangeReason.TriggerPress => ValueChangeReason.TriggerPress,
+        OpenChangeReason.TriggerHover => ValueChangeReason.TriggerHover,
+        OpenChangeReason.OutsidePress => ValueChangeReason.OutsidePress,
+        OpenChangeReason.EscapeKey => ValueChangeReason.EscapeKey,
+        OpenChangeReason.ItemPress => ValueChangeReason.ItemPress,
+        OpenChangeReason.FocusOut => ValueChangeReason.FocusOut,
+        OpenChangeReason.ListNavigation => ValueChangeReason.ListNavigation,
+        _ => ValueChangeReason.None,
+    };
 
     /// <summary>Opens the item, or closes it if it's open. With the keyboard, focus moves into the content.</summary>
     internal Task ToggleAsync(NavigationMenuItem item, bool keyboard)
@@ -207,7 +243,7 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
                 .Build();
             inner.OpenElement(0, "nav");
             inner.AddMultipleAttributes(1, attributes);
-            inner.AddContent(2, ChildContent);
+            inner.AddContent(2, BodyContent);
             inner.CloseElement();
         }));
         builder.CloseComponent();
@@ -230,23 +266,11 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
     {
         var exiting = ExitingItem;
         EnteringItem = null;
-        var finished = await InvokeJsSettleAsync();
+        var finished = await InvokeJsAsync<bool>("settleContent");
         if (finished && exiting is not null && ExitingItem == exiting)
         {
             ExitingItem = null;
             StateHasChanged();
-        }
-    }
-
-    private async Task<bool> InvokeJsSettleAsync()
-    {
-        try
-        {
-            return await InvokeJsAsync<bool>("settleContent");
-        }
-        catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
-        {
-            return false;
         }
     }
 }
@@ -348,6 +372,7 @@ public class NavigationMenuTrigger : ButtonPart<NavigationMenuItemRenderProps>
             .Set("aria-expanded", Item.IsOpen ? "true" : "false")
             .Set("aria-controls", Item.IsOpen ? Item.Menu.PopupId : null)
             .Flag("data-popup-open", Item.IsOpen)
+            .Flag("data-pressed", Item.IsOpen)
             .Set("data-blazix-nav-trigger", "")
             .Set("data-value", Item.ItemValue)
             .Set("data-blazix-roving-item", "")
@@ -416,8 +441,11 @@ public sealed class NavigationMenuContent : ComponentBase, IDisposable
             .Flag("data-ending-style", phase == ContentPhase.Exiting)
             // Fading out, it leaves the flow so the popup takes the new content's size.
             .Flag("data-blazix-nav-exiting", phase == ContentPhase.Exiting)
-            .Flag("inert", phase == ContentPhase.Exiting)
-            .Set("style", phase == ContentPhase.Exiting ? "position:absolute;top:0;left:0" : null);
+            .Flag("inert", phase == ContentPhase.Exiting);
+        if (phase == ContentPhase.Exiting)
+        {
+            parts.Set("style", "position:absolute;top:0;left:0");
+        }
         RovingGroup.AddGroupAttributes(parts, "both", loop: true);
         var attributes = parts.Build();
         if (Render is not null)
@@ -509,7 +537,7 @@ public class NavigationMenuViewport : PrimitivePart<NavigationMenuRenderProps>
 }
 
 /// <summary>A link in the navigation menu. Renders an &lt;a&gt;; <see cref="Active"/> marks the current page.</summary>
-public class NavigationMenuLink : PrimitivePart<NavigationMenuItemRenderProps>
+public class NavigationMenuLink : PrimitivePart<NavigationMenuLinkRenderProps>
 {
     private EventCallback<MouseEventArgs> _onClick;
 
@@ -533,8 +561,8 @@ public class NavigationMenuLink : PrimitivePart<NavigationMenuItemRenderProps>
         .Set("data-blazix-roving-item", "")
         .Set("onclick", _onClick);
 
-    protected override NavigationMenuItemRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, Active, false);
+    protected override NavigationMenuLinkRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
+        new(attributes, Active);
 }
 
 /// <summary>An arrow pointing at the open item's trigger.</summary>
