@@ -1,5 +1,4 @@
 @namespace Blazix.Registry
-@using Blazix.Primitives
 
 @* Register a ToastManager as a scoped service (builder.Services.AddScoped<ToastManager>()) and inject it anywhere, or pass your own. *@
 <Blazix.Primitives.ToastProvider ToastManager="@Manager" Timeout="@Timeout" Limit="@Limit">

@@ -3,10 +3,6 @@
 @using Microsoft.JSInterop
 @using static Blazix.Registry.ClassNames
 
-@*
-    Its state is kept in the sidebar_state cookie: read it when the page renders and pass it as DefaultOpen to start
-    the way the user left it.
-*@
 <CascadingValue Value="@_context">
     <MediaQuery Query="(max-width: 767px)" MatchesChanged="OnMobileChangedAsync" />
     <KeyboardShortcut Key="@KeyboardShortcut" OnPressed="@(() => _context.ToggleAsync())" />
