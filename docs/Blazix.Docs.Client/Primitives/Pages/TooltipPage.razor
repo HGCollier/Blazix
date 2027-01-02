@@ -29,13 +29,9 @@
             <StyleHook Name="data-side" Type="'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'">Indicates which side the popup is positioned relative to the trigger.</StyleHook>
         </DataAttributes>
         <CssVariables>
-            <StyleHook Name="--anchor-height" Type="number">The anchor's height.</StyleHook>
-            <StyleHook Name="--anchor-width" Type="number">The anchor's width.</StyleHook>
-            <StyleHook Name="--available-height" Type="number">The available height between the trigger and the edge of the viewport.</StyleHook>
-            <StyleHook Name="--available-width" Type="number">The available width between the trigger and the edge of the viewport.</StyleHook>
+            @StyleHooks.AnchorVariables
             <StyleHook Name="--positioner-height" Type="number">The height of the tooltip's positioner. It is important to set <code>height</code> to this value when using CSS to animate size changes.</StyleHook>
             <StyleHook Name="--positioner-width" Type="number">The width of the tooltip's positioner. It is important to set <code>width</code> to this value when using CSS to animate size changes.</StyleHook>
-            <StyleHook Name="--transform-origin" Type="string">The coordinates that this element is anchored to. Used for animations and transitions.</StyleHook>
         </CssVariables>
     </PartReference>
     <PartReference Type="typeof(TooltipPopup)">

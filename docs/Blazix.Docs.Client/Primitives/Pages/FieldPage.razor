@@ -25,65 +25,26 @@
             <StyleHook Name="data-focused">Present when the field control is focused.</StyleHook>
         </DataAttributes>
     </PartReference>
-    <PartReference Type="typeof(FieldLabel)">
-        <DataAttributes>
-            <StyleHook Name="data-disabled">Present when the field is disabled.</StyleHook>
-            <StyleHook Name="data-valid">Present when the field is in a valid state.</StyleHook>
-            <StyleHook Name="data-invalid">Present when the field is in an invalid state.</StyleHook>
-            <StyleHook Name="data-dirty">Present when the field's value has changed.</StyleHook>
-            <StyleHook Name="data-touched">Present when the field has been touched.</StyleHook>
-            <StyleHook Name="data-filled">Present when the field is filled.</StyleHook>
-            <StyleHook Name="data-focused">Present when the field control is focused.</StyleHook>
-        </DataAttributes>
-    </PartReference>
-    <PartReference Type="typeof(FieldControl)">
-        <DataAttributes>
-            <StyleHook Name="data-disabled">Present when the field is disabled.</StyleHook>
-            <StyleHook Name="data-valid">Present when the field is in a valid state.</StyleHook>
-            <StyleHook Name="data-invalid">Present when the field is in an invalid state.</StyleHook>
-            <StyleHook Name="data-dirty">Present when the field's value has changed.</StyleHook>
-            <StyleHook Name="data-touched">Present when the field has been touched.</StyleHook>
-            <StyleHook Name="data-filled">Present when the field is filled.</StyleHook>
-            <StyleHook Name="data-focused">Present when the field control is focused.</StyleHook>
-        </DataAttributes>
-    </PartReference>
-    <PartReference Type="typeof(FieldDescription)">
-        <DataAttributes>
-            <StyleHook Name="data-disabled">Present when the field is disabled.</StyleHook>
-            <StyleHook Name="data-valid">Present when the field is in a valid state.</StyleHook>
-            <StyleHook Name="data-invalid">Present when the field is in an invalid state.</StyleHook>
-            <StyleHook Name="data-dirty">Present when the field's value has changed.</StyleHook>
-            <StyleHook Name="data-touched">Present when the field has been touched.</StyleHook>
-            <StyleHook Name="data-filled">Present when the field is filled.</StyleHook>
-            <StyleHook Name="data-focused">Present when the field control is focused.</StyleHook>
-        </DataAttributes>
-    </PartReference>
-    <PartReference Type="typeof(FieldItem)">
-        <DataAttributes>
-            <StyleHook Name="data-disabled">Present when the field is disabled.</StyleHook>
-            <StyleHook Name="data-valid">Present when the field is in a valid state.</StyleHook>
-            <StyleHook Name="data-invalid">Present when the field is in an invalid state.</StyleHook>
-            <StyleHook Name="data-dirty">Present when the field's value has changed.</StyleHook>
-            <StyleHook Name="data-touched">Present when the field has been touched.</StyleHook>
-            <StyleHook Name="data-filled">Present when the field is filled.</StyleHook>
-            <StyleHook Name="data-focused">Present when the field control is focused.</StyleHook>
-        </DataAttributes>
-    </PartReference>
-    <PartReference Type="typeof(FieldError)">
-        <DataAttributes>
-            <StyleHook Name="data-disabled">Present when the field is disabled.</StyleHook>
-            <StyleHook Name="data-valid">Present when the field is in a valid state.</StyleHook>
-            <StyleHook Name="data-invalid">Present when the field is in an invalid state.</StyleHook>
-            <StyleHook Name="data-dirty">Present when the field's value has changed.</StyleHook>
-            <StyleHook Name="data-touched">Present when the field has been touched.</StyleHook>
-            <StyleHook Name="data-filled">Present when the field is filled.</StyleHook>
-            <StyleHook Name="data-focused">Present when the field control is focused.</StyleHook>
-        </DataAttributes>
-    </PartReference>
+    <PartReference Type="typeof(FieldLabel)" DataAttributes="@FieldState" />
+    <PartReference Type="typeof(FieldControl)" DataAttributes="@FieldState" />
+    <PartReference Type="typeof(FieldDescription)" DataAttributes="@FieldState" />
+    <PartReference Type="typeof(FieldItem)" DataAttributes="@FieldState" />
+    <PartReference Type="typeof(FieldError)" DataAttributes="@FieldState" />
     <PartReference Type="typeof(FieldValidity)" />
 </DocsPage>
 
 @code {
+    private static readonly RenderFragment FieldState =
+        @<text>
+            <StyleHook Name="data-disabled">Present when the field is disabled.</StyleHook>
+            <StyleHook Name="data-valid">Present when the field is in a valid state.</StyleHook>
+            <StyleHook Name="data-invalid">Present when the field is in an invalid state.</StyleHook>
+            <StyleHook Name="data-dirty">Present when the field's value has changed.</StyleHook>
+            <StyleHook Name="data-touched">Present when the field has been touched.</StyleHook>
+            <StyleHook Name="data-filled">Present when the field is filled.</StyleHook>
+            <StyleHook Name="data-focused">Present when the field control is focused.</StyleHook>
+        </text>;
+
     private const string Anatomy = """
         @using Blazix.Primitives
 
