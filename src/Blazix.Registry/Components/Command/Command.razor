@@ -427,17 +427,6 @@
     // JavaScript's charAt: out of range is "", which equals any other out-of-range read.
     private static int At(string text, int index) => index >= 0 && index < text.Length ? text[index] : -1;
 
-    private static int CountIn(string text, int start, int end, Func<char, bool> predicate)
-    {
-        var count = 0;
-        for (var i = start; i < end; i++)
-        {
-            if (predicate(text[i]))
-                count++;
-        }
-        return count;
-    }
-
     private static double ScoreInner(string text, string abbreviation, string lowerText, string lowerAbbreviation,
         int textIndex, int abbreviationIndex, Dictionary<(int, int), double> memo)
     {
@@ -461,14 +450,14 @@
                 else if (IsGap(text[index - 1]))
                 {
                     score *= ScoreNonSpaceWordJump;
-                    var breaks = CountIn(text, textIndex, index - 1, IsGap);
+                    var breaks = text[textIndex..(index - 1)].Count(IsGap);
                     if (breaks > 0 && textIndex > 0)
                         score *= Math.Pow(PenaltySkipped, breaks);
                 }
                 else if (IsSpace(text[index - 1]))
                 {
                     score *= ScoreSpaceWordJump;
-                    var breaks = CountIn(text, textIndex, index - 1, IsSpace);
+                    var breaks = text[textIndex..(index - 1)].Count(IsSpace);
                     if (breaks > 0 && textIndex > 0)
                         score *= Math.Pow(PenaltySkipped, breaks);
                 }
