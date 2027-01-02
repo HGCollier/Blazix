@@ -17,8 +17,9 @@ What changes when shadcn/ui's patterns are written as Blazor components.
 
 ## Class on components, class on HTML elements
 
-Every component has a `Class` parameter that it merges into its own classes with `Cn()`, so a later class wins a conflict.
-A lowercase `class` on a component is overwritten by the component's own `class` and silently dropped.
+A component that renders an element has a `Class` parameter that it merges into its own classes with `Cn()`, so a later class
+wins a conflict. Blazor ignores the case of a parameter's name, so a lowercase `class` on a component does the same. Write
+`Class`, as for every parameter, but don't look there for the reason a style is missing.
 
 **Incorrect:**
 
