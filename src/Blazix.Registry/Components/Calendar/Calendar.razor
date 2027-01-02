@@ -314,6 +314,9 @@
     {
         ComputeNav();
         var first = Month is null ? _month : InitialMonth();
+        // EndMonth can move to before the displayed month.
+        if (_navEnd is { } last && first > last)
+            first = StartOfMonth(last);
 
         var displayMonths = new List<DateOnly>();
         for (var i = 0; i < NumberOfMonths; i++)
