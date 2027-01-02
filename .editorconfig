@@ -30,15 +30,6 @@ resharper_blank_lines_around_local_method = 0
 # Tailwind's arbitrary variants ([&_svg]:size-4) aren't HTML entities.
 resharper_asp_entity_highlighting = none
 
-[src/Blazix.Primitives/**.{cs,razor}]
-# Blazix.Primitives' public members (enum values, render-prop properties) are API for
-# consuming apps, whose code isn't in this solution. Don't report them as unused.
-resharper_unused_member_global_highlighting = none
-resharper_not_accessed_positional_property_global_highlighting = none
-# Everything is in one namespace (Blazix.Primitives) so consumers need a single @using;
-# the Menu folder is for organisation only.
-resharper_check_namespace_highlighting = none
-
 [src/Blazix.Charts/**.{cs,razor}]
 # A port of recharts and d3, kept line for line with its source so fixes port both ways (see the NoWarn in
 # Blazix.Charts.csproj): its geometry compares floats exactly, and the refactorings below would restructure the

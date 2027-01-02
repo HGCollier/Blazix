@@ -12,6 +12,7 @@
 // unknown one does in prettier.
 
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -74,7 +75,7 @@ async Task Vendor(HttpClient client, string commit)
         }
         var json = new JsonObject
         {
-            ["source"] = $"shadcn/ui's {style} style ({path} at {commit[..7]}), MIT License, Copyright (c) 2023 shadcn. "
+            ["source"] = $"shadcn/ui's {style} style ({path} at {commit[..Math.Min(7, commit.Length)]}), MIT License, Copyright (c) 2023 shadcn. "
                 + "Written by tools/Styles.cs, which lists Blazix's changes to it: run that, don't edit this.",
             ["markers"] = markers,
         };
@@ -200,11 +201,11 @@ void Order()
                    WorkingDirectory = work.FullName, RedirectStandardError = true,
                })!)
         {
-            tailwind.StandardError.ReadToEnd();
+            var error = tailwind.StandardError.ReadToEnd();
             tailwind.WaitForExit();
             if (tailwind.ExitCode != 0)
             {
-                throw new InvalidOperationException($"tailwindcss exited with {tailwind.ExitCode}");
+                throw new InvalidOperationException($"tailwindcss exited with {tailwind.ExitCode}: {error}");
             }
         }
 
@@ -270,14 +271,16 @@ static string Escape(string token)
 
 static string TailwindPath()
 {
-    var asset = "tailwindcss-linux-x64";
+    // The names Tailwind.targets downloads.
+    var arch = RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
+    var asset = $"tailwindcss-linux-{arch}";
     if (OperatingSystem.IsWindows())
     {
         asset = "tailwindcss-windows-x64.exe";
     }
     else if (OperatingSystem.IsMacOS())
     {
-        asset = "tailwindcss-macos-arm64";
+        asset = $"tailwindcss-macos-{arch}";
     }
     var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "tailwindcss", "4.3.5", asset);
     return File.Exists(path) ? path : throw new FileNotFoundException("Build the docs once to download Tailwind CSS 4.3.5.", path);

@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
 using Blazix.Registry;
 
 namespace Blazix.Registry
@@ -42,6 +44,7 @@ namespace Blazix.Registry
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardErrorEncoding = Encoding.UTF8,
             };
             startInfo.ArgumentList.Add("--input");
             startInfo.ArgumentList.Add(settings["Tailwind.Input"]);
@@ -49,15 +52,9 @@ namespace Blazix.Registry
             startInfo.ArgumentList.Add(settings["Tailwind.Output"]);
             startInfo.ArgumentList.Add("--watch");
 
-            _process = Process.Start(startInfo);
-            if (_process is null)
-            {
-                logger.LogWarning("Tailwind watcher failed to start.");
-                return Task.CompletedTask;
-            }
-
+            _process = Process.Start(startInfo)!;
             _process.OutputDataReceived += (_, e) => Log(e.Data);
-            _process.ErrorDataReceived += (_, e) => Log(e.Data);
+            _process.ErrorDataReceived += (_, e) => LogError(e.Data);
             _process.BeginOutputReadLine();
             _process.BeginErrorReadLine();
 
@@ -94,6 +91,20 @@ namespace Blazix.Registry
             if (!string.IsNullOrWhiteSpace(line))
             {
                 logger.LogDebug("{TailwindOutput}", line);
+            }
+        }
+
+        private void LogError(string? line)
+        {
+            // An error comes in color with a box drawn around it, and the version and each build's time are on stderr too.
+            var text = Regex.Replace(line ?? "", @"\e\[[0-9;]*m", "", RegexOptions.None, TimeSpan.FromSeconds(1)).TrimStart('│', ' ');
+            if (text is "" or "Error:" or ['≈' or '┌' or '└', ..] || text.StartsWith("Done in ", StringComparison.Ordinal))
+            {
+                Log(text);
+            }
+            else
+            {
+                logger.LogWarning("Tailwind: {TailwindError}", text);
             }
         }
     }

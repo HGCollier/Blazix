@@ -15,7 +15,7 @@
     <PackageVersion Include="Microsoft.Extensions.AI" Version="10.11.1" />
     <!-- The markdown component's parser. registry.json pins the same version for `blazix add markdown`: change both. -->
     <PackageVersion Include="Markdig" Version="1.6.0" />
-    <!-- docs/Prerender.cs: reads the prerendered pages to save them as Markdown. -->
+    <!-- docs/Blazix.Docs/Markdown: reads the prerendered pages to save them as Markdown. -->
     <PackageVersion Include="AngleSharp" Version="1.10.5" />
     <!-- The CLI's MCP server. Core: the server and its stdio transport, without the hosting packages. -->
     <PackageVersion Include="ModelContextProtocol.Core" Version="2.5.0" />

@@ -17,8 +17,9 @@ What changes when shadcn/ui's patterns are written as Blazor components.
 
 ## Class on components, class on HTML elements
 
-Every component has a `Class` parameter that it merges into its own classes with `Cn()`, so a later class wins a conflict.
-A lowercase `class` on a component is overwritten by the component's own `class` and silently dropped.
+A component that renders an element has a `Class` parameter that it merges into its own classes with `Cn()`, so a later class
+wins a conflict. Blazor ignores the case of a parameter's name, so a lowercase `class` on a component does the same. Write
+`Class`, as for every parameter, but don't look there for the reason a style is missing.
 
 **Incorrect:**
 
@@ -76,8 +77,6 @@ Variants, sizes and sides are enums whose members are PascalCase. Pass the membe
 The enum is named after the component: `ButtonVariant`, `ButtonSize` (`Default`, `Xs`, `Sm`, `Lg`, `Icon`, `IconXs`,
 `IconSm`, `IconLg`), `BadgeVariant`, `ToggleVariant`, `TabsListVariant`, `EmptyMediaVariant`, `FieldLegendVariant`...
 Shared ones (`Side`, `Align`, `Orientation`) come from `Blazix.Primitives`, which `init` adds as a global using.
-
-To style a link like a button, use the variants helper: `<a href="/login" class="@ButtonVariants.Get(ButtonVariant.Secondary, ButtonSize.Sm)">Login</a>`.
 
 ---
 

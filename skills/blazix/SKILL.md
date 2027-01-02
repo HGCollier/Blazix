@@ -42,7 +42,7 @@ These rules are **always enforced**. Each links to a file with Incorrect/Correct
 
 ### Razor & Blazor → [blazor.md](./rules/blazor.md)
 
-- **`Class` on components, `class` on HTML elements.** A component merges `Class` with `Cn()`; a lowercase `class` on a component is dropped.
+- **`Class` on components, `class` on HTML elements.** A component merges `Class` with `Cn()`. Blazor ignores a parameter's case, so `class` works there too, but write `Class`.
 - **Parameters are PascalCase, HTML attributes are lowercase.** `Disabled="true"`, `Value="@x"`; `id`, `for`, `placeholder`, `aria-*`, `data-*` pass through.
 - **Enum parameters take the enum member.** `Variant="ButtonVariant.Destructive"`, `Type="ButtonType.Submit"`, `Side="Side.Right"`.
 - **Custom triggers use `<Render>` and spread `context.Attributes`.** Blazix's `render` prop; there is no `asChild`.
@@ -134,7 +134,7 @@ These rules are **always enforced**. Each links to a file with Incorrect/Correct
 @* Spacing: gap-*, not space-y-*. Class on components, class on elements. *@
 <div class="flex flex-col gap-4">       @* correct *@
 <Card Class="max-w-md">                  @* correct *@
-<Card class="max-w-md">                  @* wrong: dropped *@
+<Card class="max-w-md">                  @* works, but write Class *@
 
 @* Status colors: Badge variants or semantic tokens, not raw colors. *@
 <Badge Variant="BadgeVariant.Secondary">+20.1%</Badge>    @* correct *@
@@ -208,7 +208,7 @@ the CLI is older and answers `unknown option '--md'`.
 5. **Get docs and examples**: `dnx -y Blazix.Cli docs <component...> --md`.
 6. **Install**: `dnx -y Blazix.Cli add <component...>`. It adds dependencies and packages, and prints any service to register: register it in every Program.cs it names.
 7. **Review the added files and your markup**: check missing groups, titles and fallbacks, icons from the right set, the render mode of the page, and the [Critical Rules](#critical-rules).
-8. **Build**: `dotnet build` the project. Razor reports unknown parameters (`RZ10012`, `CS0103`) for misspelled names: fix them against the copy in `resolvedPaths.components`.
+8. **Build**: `dotnet build` the project. It reports a misspelled component (`RZ10012`) or enum member (`CS0117`), but not a misspelled parameter, which becomes an HTML attribute: check parameter names against the copy in `resolvedPaths.components`.
 
 ## Updating Components
 

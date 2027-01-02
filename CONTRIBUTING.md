@@ -38,7 +38,7 @@ src/
     Setup/                   ← what `init` copies
       Tailwind.targets, TailwindWatcher.cs
       theme.css              design tokens (the default theme)
-      Vendor/                tw-animate-css + variants.css, unmodified
+      Vendor/                tw-animate-css + variants.css, unmodified; typeset.css, which `init` doesn't copy
   Blazix.Icons/              → NuGet library: the <Icon> component and IconData
   Blazix.Icons.Lucide/ …     → NuGet libraries, one per icon set (Lucide, Tabler, Hugeicons, Phosphor, Remixicon,
                                FontAwesome), generated on build by Blazix.Icons.Set.targets
@@ -124,8 +124,10 @@ dotnet pack -c Release                     # → artifacts/packages/*.nupkg
 cd ../some-test-app
 dotnet new nugetconfig
 dotnet nuget add source ../blazix/artifacts/packages -n blazix-local
-dnx Blazix.Cli init && dnx Blazix.Cli add dropdown-menu
+dnx Blazix.Cli@<version> init && dnx Blazix.Cli@<version> add dropdown-menu
 ```
+
+`<version>` is the one in `Directory.Build.props`: without it, `dnx` runs the latest stable version from NuGet, not the package you just packed when that's a prerelease.
 
 ## Releasing
 
@@ -133,7 +135,7 @@ The packages (Blazix.Primitives, Blazix.Charts, Blazix.Cli, Blazix.Helpers, Blaz
 CLI `0.3.0` adds `Blazix.Primitives 0.3.0` and copies components written against exactly that version. It adds the other packages at its own version too, so `add` installs a fix to any package only once the CLI is released too, and the CLI needs every package at its version. That's why 0.6.2, a fix to Blazix.Charts alone, released all ten.
 Data attributes and CSS variables are public API, so treat changes to them as breaking (SemVer).
 
-Merging a pull request that changes `<Version>` releases it. [`.github/workflows/release.yml`](.github/workflows/release.yml) runs on every push to `main`, and when the version has no tag yet it packs the packages, pushes them to NuGet with Trusted Publishing, so there's no API key to store, then creates the tag and the GitHub release. It fails if the CLI is at the version and another package isn't. If it fails partway, run it again: packages already on NuGet are skipped. The docs go live on the same merge.
+Merging a pull request that changes `<Version>` releases it. [`.github/workflows/release.yml`](.github/workflows/release.yml) runs on every push to `main`, and when the version has no tag yet it packs the packages, pushes them to NuGet with Trusted Publishing, so there's no API key to store, then creates the tag and the GitHub release. It fails if any package is at another version. If it fails partway, run it again: packages already on NuGet are skipped. The docs go live on the same merge.
 
 A prerelease is a version with a dash, such as `1.0.0-rc.1`. NuGet and `dnx` pick the latest stable version unless one is named, so the docs and the CLI's messages write `Blazix.Cli@1.0.0-rc.1` by themselves for one. The notes in `README.md`, `src/Blazix.Cli/README.md` and `skills/blazix` say it by hand: change or remove them with the version.
 
@@ -141,7 +143,7 @@ Each release's notes are a file in `docs/Blazix.Docs.Client/Changelog`, named af
 
 ## Not done yet
 
-- **The components built on third-party libraries**: Sonner (Toast covers it) and Code Block's Markdown example (it needs Streamdown), and primitives for those libraries.
+- **The components built on third-party libraries**: Sonner (Toast covers it), and primitives for those libraries.
 - **Automated tests.** Browser checks of every primitive (keyboard, focus, ARIA, state sync, animations) and of the docs site ran while building this, but they aren't in the repo yet. bUnit for ARIA output and state, and Playwright for .NET for keyboard, focus and positioning, would need no Node.
 - **Interactive Auto: what's untested.** Auto was checked by hand in Chromium and Firefox in apps from `dotnet new blazor --interactivity Auto`, with per-page and global (`--all-interactive`) interactivity and a trimmed Release publish. The checks covered the first load on Server, reloads on WebAssembly, navigating with a popup open, and a Server island over a WebAssembly page. Not covered: AOT in an Auto app (CI compiles the docs ahead of time for WebAssembly, but nothing runs that build), Safari, reconnecting a circuit after a long disconnect, and a server with several instances behind a load balancer.
 - **Platforms.** Tested on Windows x64. Tailwind asset names for macOS and Linux follow the release naming. Alpine/musl needs `<TailwindExecutable>`.

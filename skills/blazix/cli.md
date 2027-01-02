@@ -284,14 +284,13 @@ dnx -y Blazix.Cli docs field --json
 ```
 
 Accepts component names and guides: `installation`, `cli`, `blazix-json`, `class-library`, `theming`, `dark-mode`, `icons`, `rtl`,
-`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scroll-fade`, `shimmer`, `skills`, `changelog`, `registry` (and `registry/getting-started`, `registry/github`, `registry/namespaces`, `registry/directory`, `registry/authentication`, `registry/dynamic-search`, `registry/examples`,
-`registry/registry-json`, `registry/registry-item-json`), the chart gallery's
+`typeset`, `forms`, `data-annotations`, `fluent-validation`, `scripted-chat`, `scroll-fade`, `shimmer`, `skills`, `mcp`, `changelog`, `registry` (and `registry/getting-started`, `registry/github`, `registry/namespaces`, `registry/directory`, `registry/authentication`, `registry/dynamic-search`, `registry/examples`,
+`registry/registry-json`, `registry/registry-item-json`), the chart gallery (`charts`), by type
 `charts/area`, `charts/bar`, `charts/line`, `charts/pie`, `charts/radar`, `charts/radial` and `charts/tooltip`, the
 composed pages `data-table`, `date-picker`, `typography`, and the AI Elements: `ai-elements`, which lists them, and each
 pattern by `ai-elements/` and its name (`ai-elements/chat`, `ai-elements/message`, `ai-elements/tool`...).
 
-Use `--md` rather than fetching the URLs: a page fetched as HTML shows only the first lines of each example. The pages
-document the latest version. Each is also at its URL plus `.md`.
+The pages document the latest version.
 
 ---
 

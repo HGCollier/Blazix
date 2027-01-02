@@ -26,7 +26,6 @@ public enum ChatStatus
 public sealed class ChatSession : IDisposable
 {
     private readonly ScriptedChat? _chat;
-    private readonly bool _ownsClient;
     private readonly IReadOnlyList<ChatMessage> _initial;
     private readonly IChatClient _client;
     private readonly Dictionary<string, object?> _progress = [];
@@ -43,7 +42,6 @@ public sealed class ChatSession : IDisposable
         _chat = chat;
         _initial = chat.Get(initialTurns);
         _client = chat.Client(delayMs, fallback, ReportProgressAsync);
-        _ownsClient = true;
         Reset();
     }
 
@@ -112,6 +110,12 @@ public sealed class ChatSession : IDisposable
         }
         Stop();
         _history.RemoveRange(index + 1, _history.Count - index - 1);
+        // The dropped calls' progress goes with them: a script replays them with the same ids.
+        var finished = _history.SelectMany(m => m.Contents).OfType<FunctionResultContent>().Select(result => result.CallId).ToHashSet();
+        foreach (var callId in _progress.Keys.Where(callId => !finished.Contains(callId)).ToList())
+        {
+            _progress.Remove(callId);
+        }
         Settle(ChatStatus.Ready);
         Show([]);
     }
@@ -126,17 +130,16 @@ public sealed class ChatSession : IDisposable
         {
             return;
         }
-        Stop();
         using var stream = _stream = new CancellationTokenSource();
         _changed = changed;
         _history.Add(message);
         Settle(ChatStatus.Submitted);
         Show([]);
-        await changed();
 
         var updates = new List<ChatResponseUpdate>();
         try
         {
+            await changed();
             await foreach (var update in _client.GetStreamingResponseAsync([.. _history], cancellationToken: stream.Token))
             {
                 if (_stream != stream)
@@ -190,7 +193,7 @@ public sealed class ChatSession : IDisposable
     public void Dispose()
     {
         Stop();
-        if (_ownsClient)
+        if (_chat is not null)
         {
             _client.Dispose();
         }

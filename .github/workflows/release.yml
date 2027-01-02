@@ -75,25 +75,15 @@ jobs:
         run: |
           packages=(Blazix.Primitives Blazix.Charts Blazix.Cli Blazix.Helpers Blazix.Icons Blazix.Icons.Lucide
             Blazix.Icons.Tabler Blazix.Icons.Hugeicons Blazix.Icons.Phosphor Blazix.Icons.Remixicon Blazix.Icons.FontAwesome)
-          release=()
           for project in "${packages[@]}"; do
             version=$(dotnet msbuild "src/$project" -getProperty:Version)
-            if [ "$version" = "$RELEASE_VERSION" ]; then
-              release+=("$project")
-            else
-              echo "$project stays at $version"
+            if [ "$version" != "$RELEASE_VERSION" ]; then
+              echo "::error::$project is at $version, not $RELEASE_VERSION. Every package is released at the <Version> in Directory.Build.props."
+              exit 1
             fi
           done
-          if [ ${#release[@]} -eq 0 ]; then
-            echo "::error::No package is at $RELEASE_VERSION. Set <Version> in Directory.Build.props."
-            exit 1
-          fi
-          if [[ " ${release[*]} " == *" Blazix.Cli "* && ${#release[@]} -ne ${#packages[@]} ]]; then
-            echo "::error::The CLI adds every other package at its own version, so they all have to be at $RELEASE_VERSION."
-            exit 1
-          fi
           # The icon sets are generated from their npm tarballs (pinned, checked against their sha512) as they build.
-          for project in "${release[@]}"; do
+          for project in "${packages[@]}"; do
             dotnet pack "src/$project" -c Release
           done
 

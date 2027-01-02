@@ -200,6 +200,8 @@ FluentValidation. The full pattern, with every control type, resetting and array
 `dnx -y Blazix.Cli docs data-annotations` and `docs fluent-validation`. Its shape:
 
 ```razor
+@using System.Linq.Expressions
+
 <EditForm EditContext="_editContext" OnSubmit="Submit">
     <DataAnnotationsValidator />
     <FieldGroup>

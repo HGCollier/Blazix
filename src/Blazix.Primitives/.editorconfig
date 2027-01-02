@@ -8,3 +8,7 @@ resharper_unused_auto_property_accessor_global_highlighting = none
 resharper_class_never_instantiated_global_highlighting = none
 resharper_unused_method_return_value_global_highlighting = none
 resharper_virtual_member_never_overridden_global_highlighting = none
+resharper_not_accessed_positional_property_global_highlighting = none
+# Everything is in one namespace (Blazix.Primitives) so consumers need a single @using;
+# the Menu folder is for organisation only.
+resharper_check_namespace_highlighting = none
