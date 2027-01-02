@@ -313,7 +313,6 @@ public class ToastViewport : PrimitivePart<ToastViewportRenderProps>, IAsyncDisp
     private readonly string _hostId = Ids.Next("toast-host");
     private DotNetObjectReference<ToastInterop>? _interop;
     private JsController? _js;
-    private IReadOnlyList<string> _swipeDirections = [];
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -367,22 +366,9 @@ public class ToastViewport : PrimitivePart<ToastViewportRenderProps>, IAsyncDisp
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_js is not null && SequenceComparer<string>.Instance.Equals(_swipeDirections, SwipeDirections))
-        {
-            return;
-        }
-        _swipeDirections = SwipeDirections;
-        var options = new Dictionary<string, object?> { ["swipeDirections"] = SwipeDirections };
-        if (_js is null)
-        {
-            _js = new JsController(JsRuntime, "toast.js", "createToasts");
-            _interop = DotNetObjectReference.Create(new ToastInterop(this));
-            await _js.EnsureAsync(_interop, _hostId, options);
-        }
-        else
-        {
-            await _js.InvokeVoidAsync("update", options);
-        }
+        _js ??= new JsController(JsRuntime, "toast.js", "createToasts");
+        _interop ??= DotNetObjectReference.Create(new ToastInterop(this));
+        await _js.SyncAsync(new Dictionary<string, object?> { ["swipeDirections"] = SwipeDirections }, _interop, _hostId);
     }
 
     protected override ToastViewportRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Manager.Toasts);

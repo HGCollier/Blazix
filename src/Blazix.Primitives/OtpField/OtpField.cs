@@ -49,7 +49,6 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
     private DotNetObjectReference<OtpFieldInterop>? _interop;
     private JsController? _js;
     private string _id = "";
-    private string _optionsKey = "";
 
     private readonly EventCallback<ChangeEventArgs> _onAutofill;
 
@@ -155,19 +154,9 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
             ["disabled"] = IsDisabled,
             ["readOnly"] = ReadOnly,
         };
-        var key = string.Join(',', options.Values);
-        if (_js is null)
-        {
-            _js = new JsController(JsRuntime, "otp-field.js", "createOtpField");
-            _interop = DotNetObjectReference.Create(new OtpFieldInterop(this));
-            _optionsKey = key;
-            await _js.EnsureAsync(_interop, _id, options);
-        }
-        else if (key != _optionsKey)
-        {
-            _optionsKey = key;
-            await _js.InvokeVoidAsync("update", options);
-        }
+        _js ??= new JsController(JsRuntime, "otp-field.js", "createOtpField");
+        _interop ??= DotNetObjectReference.Create(new OtpFieldInterop(this));
+        await _js.SyncAsync(options, _interop, _id);
     }
 
     internal async Task SetValueAsync(string value, ValueChangeReason reason)
