@@ -65,7 +65,7 @@ export function createCombobox(dotnet, inputId, initial) {
     highlighted = item;
     if (item) {
       item.setAttribute('data-highlighted', '');
-      item.scrollIntoView?.({ block: 'nearest' });
+      item.scrollIntoView({ block: 'nearest' });
       // NVDA stops echoing typed characters once aria-activedescendant is set, so only set it while highlighting.
       el?.setAttribute('aria-activedescendant', item.id);
     } else {

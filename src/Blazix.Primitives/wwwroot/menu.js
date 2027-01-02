@@ -126,7 +126,7 @@ export function createMenu(dotnet, triggerId, initial) {
     virtual = item;
     if (item) {
       item.setAttribute('data-highlighted', '');
-      item.scrollIntoView?.({ block: 'nearest' });
+      item.scrollIntoView({ block: 'nearest' });
       input?.setAttribute('aria-activedescendant', item.id);
     } else {
       input?.removeAttribute('aria-activedescendant');

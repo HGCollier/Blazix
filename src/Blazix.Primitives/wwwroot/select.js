@@ -134,7 +134,7 @@ export function createSelect(dotnet, triggerId, initial) {
     const move = (index) => {
       typeahead.reset();
       list[index]?.focus();
-      list[index]?.scrollIntoView?.({ block: 'nearest' });
+      list[index]?.scrollIntoView({ block: 'nearest' });
     };
     switch (event.key) {
       case 'ArrowDown':
@@ -177,7 +177,7 @@ export function createSelect(dotnet, triggerId, initial) {
     const index = typeahead(key, list.map(labelOf), current);
     if (index >= 0) {
       list[index].focus();
-      list[index].scrollIntoView?.({ block: 'nearest' });
+      list[index].scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -297,7 +297,7 @@ export function createSelect(dotnet, triggerId, initial) {
         const target = next.focus === 'last' ? list.at(-1)
           : selected() ?? (usingKeyboard() ? list[0] : null);
         focus(target ?? popupEl());
-        target?.scrollIntoView?.({ block: 'nearest' });
+        target?.scrollIntoView({ block: 'nearest' });
         updateScrollArrows();
       }
     },
