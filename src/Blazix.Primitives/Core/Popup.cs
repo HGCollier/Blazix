@@ -398,10 +398,9 @@ public abstract class PopupRootBase(string prefix) : ComponentBase, IAsyncDispos
         // browser gets that batch before the browser side lets go: a popup rendered in its place,
         // such as a drawer for a dialog at a breakpoint, is already showing by then.
         await Task.Yield();
-        if (_js is not null)
-        {
-            await _js.DisposeAsync();
-        }
+        // A trigger still waiting for the browser calls EnsureJsAsync after this: it must find a disposed controller.
+        _js ??= new JsController(JsRuntime, Module, Factory);
+        await _js.DisposeAsync();
         _interop?.Dispose();
         GC.SuppressFinalize(this);
     }
