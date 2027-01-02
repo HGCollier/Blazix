@@ -56,7 +56,7 @@
                                             @RunnerTriggers
                                         </TabsList>
                                     </div>
-                                    @foreach (var runner in Runners)
+                                    @foreach (var runner in DocsConfig.Runners)
                                     {
                                         <TabsContent Value="@runner" Class="min-h-0 overflow-y-auto border-t bg-popover">
                                             <div class="relative p-3">
@@ -114,7 +114,7 @@
                                             <span class="sr-only">Copy command</span>
                                         </Button>
                                     </div>
-                                    @foreach (var runner in Runners)
+                                    @foreach (var runner in DocsConfig.Runners)
                                     {
                                         <TabsContent Value="@runner">
                                             <div class="relative overflow-hidden border-t bg-popover p-3">
@@ -171,8 +171,6 @@
     // What the CLI's agent skill installs with, and how the prompt runs the CLI (as the skill does, without asking).
     private const string SkillCommand = "npx skills add HGCollier/Blazix";
 
-    private static readonly string[] Runners = ["dnx", "dotnet"];
-
     private static readonly ApplyMode[] ApplyModes =
     [
         new("full", "Full preset", "Everything from the preset, including components, theme, and fonts.", ""),
@@ -186,7 +184,7 @@
     private bool _pointer;
     private bool _rtl;
     private string? _copied;
-    private CancellationTokenSource? _reset;
+    private readonly CopiedReset _reset = new();
 
     [Parameter] public bool Open { get; set; }
 
@@ -228,7 +226,7 @@
 
     private static RenderFragment RunnerTriggers =>
         @<text>
-            @foreach (var runner in Runners)
+            @foreach (var runner in DocsConfig.Runners)
             {
                 <TabsTrigger Value="@runner" Class="py-0 leading-none data-active:shadow-none">@runner</TabsTrigger>
             }
@@ -269,25 +267,17 @@
             return;
         }
         _copied = target;
-        if (_reset is not null)
-        {
-            await _reset.CancelAsync();
-            _reset.Dispose();
-        }
-        _reset = new CancellationTokenSource();
-        var token = _reset.Token;
-        _ = Task.Delay(TimeSpan.FromSeconds(2), token).ContinueWith(_ => InvokeAsync(() =>
+        _reset.Restart(() => InvokeAsync(() =>
         {
             _copied = null;
             StateHasChanged();
-        }), token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+        }));
     }
 
     public void Dispose()
     {
         Config.Changed -= OnConfigChanged;
-        _reset?.Cancel();
-        _reset?.Dispose();
+        _reset.Dispose();
     }
 
     private sealed record ApplyMode(string Value, string Title, string Description, string Flag);

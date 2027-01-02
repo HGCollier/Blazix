@@ -1,7 +1,7 @@
 @*
     The code is never cut to a max height: snippets and expanded sources show in full.
 *@
-<figure data-code-figure data-not-typeset class="@Cn("relative -mx-1 mt-6 overflow-hidden rounded-2xl border-0 bg-(--code) text-sm text-(--code-foreground) outline-none", Class)">
+<figure data-code-figure data-not-typeset class="relative -mx-1 mt-6 overflow-hidden rounded-2xl border-0 bg-(--code) text-sm text-(--code-foreground) outline-none">
     @if (Title is not null)
     {
         <figcaption data-code-title
@@ -10,10 +10,7 @@
             @Title
         </figcaption>
     }
-    @if (Copy)
-    {
-        <CopyButton Value="@Code" Class="@(Title is null ? null : "top-1.5!")" />
-    }
+    <CopyButton Value="@Code" Class="@(Title is null ? null : "top-1.5!")" />
     <CodeView Code="@Code" Language="@Language" LineNumbers="@LineNumbers" Highlight="@Highlight" />
 </figure>
 
@@ -23,8 +20,6 @@
     [Parameter] public string? Title { get; set; }
     [Parameter] public bool LineNumbers { get; set; }
     [Parameter] public IReadOnlyCollection<int>? Highlight { get; set; }
-    [Parameter] public bool Copy { get; set; } = true;
-    [Parameter] public string? Class { get; set; }
 
     private IconData FileIcon => Language switch
     {
