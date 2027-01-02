@@ -8,6 +8,8 @@ namespace Blazix.Docs.Components.Docs;
 internal static class Sources
 {
     private static readonly Assembly Assembly = typeof(Sources).Assembly;
+
+    /// <summary>The files read so far, by resource name.</summary>
     private static readonly ConcurrentDictionary<string, string?> Cache = new();
 
     private static readonly Lazy<IReadOnlyDictionary<string, RegistryItem>> Items = new(() =>
@@ -45,7 +47,7 @@ internal static class Sources
 
     /// <summary>An example's source.</summary>
     public static string? Example(string name) =>
-        Cache.GetOrAdd("example:" + name, static key => Normalized(Read(ExampleLocation(key["example:".Length..]).Resource)));
+        Read(ExampleLocation(name).Resource);
 
     /// <summary>
     /// A primitive example's plain CSS version (Primitives/Examples/Css), or null if it has none or isn't a
@@ -56,13 +58,11 @@ internal static class Sources
 
     /// <summary>The plain CSS version's markup (its .razor file).</summary>
     public static string? CssExample(string name) =>
-        Cache.GetOrAdd("css-example:" + name, static key =>
-            CssExampleLocation(key["css-example:".Length..]) is { } location ? Normalized(Read(location.Resource + ".razor")) : null);
+        CssExampleLocation(name) is { } location ? Read(location.Resource + ".razor") : null;
 
     /// <summary>The plain CSS version's stylesheet (its .css file).</summary>
     public static string? CssExampleStylesheet(string name) =>
-        Cache.GetOrAdd("css-example-styles:" + name, static key =>
-            CssExampleLocation(key["css-example-styles:".Length..]) is { } location ? Normalized(Read(location.Resource + ".css")) : null);
+        CssExampleLocation(name) is { } location ? Read(location.Resource + ".css") : null;
 
     /// <summary>The file name the docs show for an example ("AccordionHero.razor"), without the Example suffix.</summary>
     public static string ExampleFileName(string name) => ExampleBaseName(name) + ".razor";
@@ -109,30 +109,22 @@ internal static class Sources
     /// registry's, as shadcn's docs show an example's styles/base-rhea/ imports as components/.
     /// </summary>
     public static string? RegistryFile(string file, RegistryStyle style = RegistryStyle.Nova) =>
-        Cache.GetOrAdd($"registry-{style}:{file}", static (_, source) => RegistrySource(source.File, source.Style), (File: file, Style: style));
-
-    private static string? RegistrySource(string file, RegistryStyle style)
-    {
-        var source = style == RegistryStyle.Rhea
-            ? Read("registry-rhea/" + file)?.Replace("Blazix.Registry.Rhea", "Blazix.Registry", StringComparison.Ordinal)
-            : Read("registry/" + file)?.Replace("Blazix.Registry.Nova", "Blazix.Registry", StringComparison.Ordinal);
-        return source?.Replace("\r\n", "\n").TrimEnd('\n');
-    }
+        style == RegistryStyle.Rhea
+            ? Cache.GetOrAdd("registry-rhea/" + file, static resource =>
+                Load(resource)?.Replace("Blazix.Registry.Rhea", "Blazix.Registry", StringComparison.Ordinal))
+            : Cache.GetOrAdd("registry/" + file, static resource =>
+                Load(resource)?.Replace("Blazix.Registry.Nova", "Blazix.Registry", StringComparison.Ordinal));
 
     /// <summary>
     /// A helper component in Examples/ or RheaExamples/ that a page shows in full, e.g.
     /// "FluentValidationValidator.razor".
     /// </summary>
     public static string? ExampleFile(string name) =>
-        Cache.GetOrAdd("example-file:" + name, static key =>
-        {
-            var file = key["example-file:".Length..];
-            return (Read("examples/" + file) ?? Read("rhea-examples/" + file))?.Replace("\r\n", "\n").Trim('\n');
-        });
+        Read("examples/" + name) ?? Read("rhea-examples/" + name);
 
     /// <summary>A file from src/Blazix.Registry/Setup that a page shows (typeset.css), by its name.</summary>
     public static string? SetupFile(string name) =>
-        Cache.GetOrAdd("setup:" + name, static key => Read("setup/" + key["setup:".Length..])?.Replace("\r\n", "\n").TrimEnd('\n'));
+        Read("setup/" + name);
 
     public static RegistryItem? Item(string name) => Items.Value.GetValueOrDefault(name);
 
@@ -154,10 +146,10 @@ internal static class Sources
     public static string Pascal(string name) =>
         string.Concat(name.Split('-', '_', ' ').Where(p => p.Length > 0).Select(p => char.ToUpperInvariant(p[0]) + p[1..]));
 
-    /// <summary>Source text with \n line endings and no blank lines around it.</summary>
-    private static string? Normalized(string? text) => text?.Replace("\r\n", "\n").Trim('\n');
+    private static string? Read(string resource) => Cache.GetOrAdd(resource, Load);
 
-    private static string? Read(string resource)
+    /// <summary>An embedded file's text, with \n line endings and no blank lines around it, or null if there's no such file.</summary>
+    private static string? Load(string resource)
     {
         using var stream = Assembly.GetManifestResourceStream(resource);
         if (stream is null)
@@ -165,7 +157,7 @@ internal static class Sources
             return null;
         }
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        return reader.ReadToEnd().Replace("\r\n", "\n").Trim('\n');
     }
 
     private static string? String(JsonElement element, string property) =>

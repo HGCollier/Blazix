@@ -1,4 +1,4 @@
-<DynamicHeading Level="@Level" Id="@HeadingId" Class="@Class">
+<DynamicHeading Level="@Level" Id="@HeadingId">
     <a class="group no-underline" href="@($"#{HeadingId}")">
         <span class="underline-offset-4 group-hover:underline">@Inline.Render(Title)</span>
         <span aria-hidden="true" class="ml-2 text-muted-foreground opacity-0 group-hover:opacity-100">#</span>
@@ -18,8 +18,6 @@
 
     /// <summary>Leave it out of the table of contents.</summary>
     [Parameter] public bool NoToc { get; set; }
-
-    [Parameter] public string? Class { get; set; }
 
     private string HeadingId => Id ?? Inline.Slug(Title);
 

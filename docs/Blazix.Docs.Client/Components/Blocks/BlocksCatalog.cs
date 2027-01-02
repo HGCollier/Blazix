@@ -50,14 +50,11 @@ internal static class BlocksCatalog
     /// <summary>The block's files as an app gets them: the page first, then its parts.</summary>
     public static IReadOnlyList<BlockFile> Files(string name)
     {
-        if (Sources.Item(name) is not { Block: { } block } item)
-        {
-            return [];
-        }
+        var item = Sources.Item(name)!;
         return
         [
             .. item.Files.Select(file => new BlockFile(
-                $"{(file == block.Page ? PagesDirectory : PartsDirectory)}/{Path.GetFileName(file)}",
+                $"{(file == item.Block!.Page ? PagesDirectory : PartsDirectory)}/{Path.GetFileName(file)}",
                 Sources.RegistryFile(file) ?? "")),
         ];
     }
