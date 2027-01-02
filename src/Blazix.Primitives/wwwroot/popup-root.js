@@ -155,9 +155,7 @@ export function createPopupRoot(dotnet, triggerId, initial) {
       hover.clear();
       return popup.hide(restore, popup.options?.finalFocusId ?? null);
     },
-    restoreFocus() {
-      popup.restoreFocus();
-    },
+    restoreFocus: popup.restoreFocus,
     /** @param {string} triggerIdNext @param {TriggerOptions} next */
     setTrigger(triggerIdNext, next) {
       const moved = id !== triggerIdNext;

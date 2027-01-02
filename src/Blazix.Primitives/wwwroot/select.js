@@ -308,9 +308,7 @@ export function createSelect(dotnet, triggerId, initial) {
       typeahead.reset();
       return popup.hide(restore, popup.options?.finalFocusId ?? null);
     },
-    restoreFocus() {
-      popup.restoreFocus();
-    },
+    restoreFocus: popup.restoreFocus,
     /** @param {string} triggerIdNext @param {SelectOptions} next */
     setTrigger(triggerIdNext, next) {
       id = triggerIdNext;

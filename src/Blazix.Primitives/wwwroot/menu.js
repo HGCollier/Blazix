@@ -690,9 +690,7 @@ export function createMenu(dotnet, triggerId, initial) {
       return popup.hide(restore, popup.options?.finalFocusId ?? null);
     },
 
-    restoreFocus() {
-      popup.restoreFocus();
-    },
+    restoreFocus: popup.restoreFocus,
 
     /** The filter query was set from .NET (Clear, a controlled value). @param {string} value */
     refilter(value) {
@@ -702,9 +700,7 @@ export function createMenu(dotnet, triggerId, initial) {
     },
 
     /** @param {'first' | 'last' | 'popup' | 'none'} target */
-    focusItem(target) {
-      focusItem(target);
-    },
+    focusItem,
 
     /** @param {string} triggerIdNext @param {MenuOptions} next */
     setTrigger(triggerIdNext, next) {
