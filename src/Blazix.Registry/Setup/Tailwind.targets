@@ -29,7 +29,8 @@
 
     <_TailwindDownload Condition="'$(TailwindExecutable)' == ''">true</_TailwindDownload>
     <_TailwindArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</_TailwindArch>
-    <_TailwindAsset Condition="$([MSBuild]::IsOSPlatform('Windows'))">tailwindcss-windows-$(_TailwindArch).exe</_TailwindAsset>
+    <!-- Tailwind has no Arm build for Windows, which runs the x64 one. -->
+    <_TailwindAsset Condition="$([MSBuild]::IsOSPlatform('Windows'))">tailwindcss-windows-x64.exe</_TailwindAsset>
     <_TailwindAsset Condition="$([MSBuild]::IsOSPlatform('OSX'))">tailwindcss-macos-$(_TailwindArch)</_TailwindAsset>
     <_TailwindAsset Condition="$([MSBuild]::IsOSPlatform('Linux'))">tailwindcss-linux-$(_TailwindArch)</_TailwindAsset>
     <_TailwindCacheDir>$([System.IO.Path]::Combine($([System.Environment]::GetFolderPath(SpecialFolder.LocalApplicationData)), 'tailwindcss', '$(TailwindVersion)'))</_TailwindCacheDir>
@@ -106,6 +107,8 @@
           WorkingDirectory="$(MSBuildProjectDirectory)"
           StandardErrorImportance="low"
           StandardOutputImportance="low" />
+    <!-- Tailwind leaves the file alone when its CSS is the same, and it would stay older than what changed. -->
+    <Touch Files="$(TailwindOutput)" />
   </Target>
 
   <!--
