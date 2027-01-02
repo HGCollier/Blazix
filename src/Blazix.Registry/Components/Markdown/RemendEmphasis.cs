@@ -176,11 +176,6 @@ internal static class RemendEmphasis
         public int Remaining { get; set; }
     }
 
-    private sealed class LabelCursor
-    {
-        public int At { get; set; }
-    }
-
     private static bool IsMarker(string c) => c is "*" or "_" or "~";
 
     private static bool IsMarker(char c) => c is '*' or '_' or '~';
@@ -188,7 +183,7 @@ internal static class RemendEmphasis
     // The start and end of the text count as white space for flanking
     private static bool IsWhitespaceOrEdge(string c) => c.Length == 0 || RemendText.HasJsWhitespace(c);
 
-    private static bool IsPunctuationChar(string c) => c.Length != 0 && RemendText.HasPunctuationOrSymbol(c);
+    private static bool IsPunctuationChar(string c) => c.Length != 0 && RemendText.IsPunctuationOrSymbol(c);
 
     // micromark treats every attention marker (* _ ~) as flanking punctuation, so an asterisk or underscore run beside one
     // can open or close that side
@@ -284,12 +279,12 @@ internal static class RemendEmphasis
 
     // Labels are nested or disjoint, so the one holding a position is the innermost that started before it and hasn't
     // ended, which a sorted sweep finds without scanning every label per run
-    private static int ScopeAt(List<Label> labels, int index, LabelCursor cursor, List<Label> active)
+    private static int ScopeAt(List<Label> labels, int index, ref int cursor, List<Label> active)
     {
-        while (cursor.At < labels.Count && labels[cursor.At].Start < index)
+        while (cursor < labels.Count && labels[cursor].Start < index)
         {
-            active.Add(labels[cursor.At]);
-            cursor.At++;
+            active.Add(labels[cursor]);
+            cursor++;
         }
         var end = active.Count;
         while (end > 0 && active[end - 1].End <= index)
@@ -313,7 +308,7 @@ internal static class RemendEmphasis
             .OrderBy(label => label.Start)
             .ThenByDescending(label => label.End)
             .ToList();
-        var cursor = new LabelCursor();
+        var cursor = 0;
         var activeLabels = new List<Label>();
         var i = from;
         while (i < text.Length)
@@ -335,7 +330,7 @@ internal static class RemendEmphasis
             if (end > start)
             {
                 runs.Add(CreateRun(marker, start, end - start, escaped ? marker.ToString() : RemendText.CharBefore(text, i),
-                    RemendText.CodePointAt(text, end), ScopeAt(labels, start, cursor, activeLabels)));
+                    RemendText.CodePointAt(text, end), ScopeAt(labels, start, ref cursor, activeLabels)));
             }
             i = end;
         }
@@ -451,21 +446,15 @@ internal static class RemendEmphasis
         }
     }
 
-    private static void Truncate<T>(List<T> list, int length)
-    {
-        if (length < list.Count)
-        {
-            list.RemoveRange(length, list.Count - length);
-        }
-    }
+    private static void Truncate(List<Run> list, int length) => list.RemoveRange(length, list.Count - length);
 
     // Pairs an earlier pass matched wall off the runs between them, so a run inside a pair can't match one outside it
     private static List<Run> MatchPass(List<Run> runs, Func<Run, bool> inPass, List<Pair> pairs)
     {
         var stack = new List<Run>();
-        var floors = new List<int>();
+        var floors = new Stack<int>([0]);
         // Bounds recorded inside a label don't apply outside it, so each pair an earlier pass opened gets its own
-        var bounds = new List<int[]> { OpenerBottoms(0) };
+        var bounds = new Stack<int[]>([OpenerBottoms(0)]);
 
         foreach (var run in runs)
         {
@@ -473,20 +462,20 @@ internal static class RemendEmphasis
             {
                 for (var i = 0; i < run.PairsClosed; i++)
                 {
-                    Truncate(stack, Pop(floors) ?? 0);
-                    Pop(bounds);
-                    ClampBottoms(bounds.Count > 0 ? bounds[^1] : [], stack.Count);
+                    Truncate(stack, floors.Pop());
+                    bounds.Pop();
+                    ClampBottoms(bounds.Peek(), stack.Count);
                 }
                 for (var i = 0; i < run.PairsOpened; i++)
                 {
-                    floors.Add(stack.Count);
-                    bounds.Add(OpenerBottoms(stack.Count));
+                    floors.Push(stack.Count);
+                    bounds.Push(OpenerBottoms(stack.Count));
                 }
                 continue;
             }
             if (run.CanClose)
             {
-                MatchCloser(stack, floors.Count > 0 ? floors[^1] : 0, bounds.Count > 0 ? bounds[^1] : OpenerBottoms(0), run, pairs);
+                MatchCloser(stack, floors.Peek(), bounds.Peek(), run, pairs);
             }
             if (run is { CanOpen: true, Count: > 0 })
             {
@@ -494,25 +483,6 @@ internal static class RemendEmphasis
             }
         }
         return stack;
-    }
-
-    private static int? Pop(List<int> list)
-    {
-        if (list.Count == 0)
-        {
-            return null;
-        }
-        var last = list[^1];
-        list.RemoveAt(list.Count - 1);
-        return last;
-    }
-
-    private static void Pop(List<int[]> list)
-    {
-        if (list.Count > 0)
-        {
-            list.RemoveAt(list.Count - 1);
-        }
     }
 
     private static bool IsTilde(Run run) => run.Marker == '~';
@@ -686,15 +656,8 @@ internal static class RemendEmphasis
         return !line.Any(c => !RemendText.IsJsWhitespace(c) && !IsMarker(c));
     }
 
-    private static Dictionary<int, int> CountsByIndex(IEnumerable<Run> runs)
-    {
-        var counts = new Dictionary<int, int>();
-        foreach (var run in runs)
-        {
-            counts[run.Index] = run.Count;
-        }
-        return counts;
-    }
+    private static Dictionary<int, int> CountsByIndex(IEnumerable<Run> runs) =>
+        runs.ToDictionary(run => run.Index, run => run.Count);
 
     // The healed text's literal marker count, or null when healing left a target opener open, left a marker it added
     // literal, changed how many markers another run leaves unmatched, nested emphasis directly inside the same
@@ -739,11 +702,7 @@ internal static class RemendEmphasis
     // which would escape them
     private static int FindInsertionPoint(string text)
     {
-        var end = text.Length;
-        while (end > 0 && RemendText.IsJsWhitespace(text[end - 1]))
-        {
-            end--;
-        }
+        var end = RemendText.JsTrimEnd(text).Length;
         return RemendText.At(text, end - 1) == '\\' && !RemendScan.IsEscaped(text, end - 1) ? end - 1 : end;
     }
 
@@ -779,19 +738,19 @@ internal static class RemendEmphasis
     private static bool OpensColdInWord(string text, Run run, Gates gates)
     {
         if (!(run.Marker == '*'
-              && RemendText.IsAsciiLetterOrDigit(RemendText.At(text, run.Index - 1))
+              && char.IsAsciiLetterOrDigit(RemendText.At(text, run.Index - 1))
               && RemendText.StartsWithLetterOrNumber(RemendText.Slice(text, run.Index + run.Length, run.Index + run.Length + 2))))
         {
             return false;
         }
         if (!(gates.PreviousRun.TryGetValue(run.Index, out var previous)
               && previous.Marker == '*'
-              && RemendText.Slice(text, previous.Index + previous.Length, run.Index).All(RemendText.IsAsciiLetterOrDigit)))
+              && RemendText.Slice(text, previous.Index + previous.Length, run.Index).All(char.IsAsciiLetterOrDigit)))
         {
             return true;
         }
         return gates.FirstClosedBy.TryGetValue(previous.Index, out var closed)
-            && RemendText.IsAsciiLetterOrDigit(RemendText.At(text, closed.Index - 1));
+            && char.IsAsciiLetterOrDigit(RemendText.At(text, closed.Index - 1));
     }
 
     // Emphasis doesn't start with closing punctuation, so the * in (+, -, *, /) is a symbol

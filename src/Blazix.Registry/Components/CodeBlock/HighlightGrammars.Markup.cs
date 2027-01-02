@@ -113,7 +113,8 @@ internal static partial class HighlightGrammars
     private static void AddMarkdown(Dictionary<string, StateDefinition> states)
     {
         states["md.root"] = State(Plain,
-            R(@"^\s*(`{3,}|~{3,})\s*([^\s`]*).*$", Plain, Next.To(Fence, Group(1))),
+            // As in Shiki, one indented further, such as in a list, isn't a fence.
+            R(@"^(?: {0,3}|\t)(`{3,}|~{3,})\s*([^\s`]*).*$", Plain, Next.To(Fence, Group(1))),
             R(@"^ {0,3}#{1,6}(?:\s.*)?$", Constant),
             R(@"^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$", Constant),
             R(@"^\s*>.*", Tag),

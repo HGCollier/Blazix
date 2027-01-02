@@ -242,8 +242,6 @@ internal sealed class RemendScan
         return position < _autolinkMask.Length && _autolinkMask[position] == 1;
     }
 
-    private static bool IsDigit(char c) => c is >= '0' and <= '9';
-
     // Index just past a list marker and its space at `start`, or -1
     private static int SkipListMarker(string text, int start)
     {
@@ -254,7 +252,7 @@ internal sealed class RemendScan
         }
         else
         {
-            while (IsDigit(RemendText.At(text, i)) && i - start < 9)
+            while (char.IsAsciiDigit(RemendText.At(text, i)) && i - start < 9)
             {
                 i++;
             }
@@ -670,7 +668,7 @@ internal sealed class RemendScan
             inTag = Text[i] switch
             {
                 '>' => false,
-                '<' => i + 1 < n && (RemendText.IsAsciiLetter(Text[i + 1]) || Text[i + 1] == '/'),
+                '<' => i + 1 < n && (char.IsAsciiLetter(Text[i + 1]) || Text[i + 1] == '/'),
                 _ => inTag,
             };
         }
@@ -705,7 +703,7 @@ internal sealed class RemendScan
 
     // Letters and digits skip the Unicode test, which dominates the scan
     private static bool IsDomainChar(char c) =>
-        RemendText.IsAsciiLetter(c) || IsDigit(c) || c is '-' or '.' or '_' || !RemendText.IsWhitespaceOrPunctuation(c);
+        char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' || !RemendText.IsWhitespaceOrPunctuation(c);
 
     // Whether a literal autolink can start at the http://, https:// or www. at `start`, given the characters around it
     private static bool OpensAutolink(string text, int start, int prefixLength)
@@ -718,7 +716,7 @@ internal sealed class RemendScan
         var previous = RemendText.At(text, start - 1);
         if (prefixLength != 4)
         {
-            return (start == 0 || !RemendText.IsAsciiLetter(previous)) && next > ' ' && next != '\x7f'
+            return (start == 0 || !char.IsAsciiLetter(previous)) && next > ' ' && next != '\x7f'
                 && !RemendText.IsWhitespaceOrPunctuation(next);
         }
         if (start == 0 || WwwPrevious.Contains(previous))
@@ -744,7 +742,7 @@ internal sealed class RemendScan
             {
                 // A character reference like &amp; trails as a whole
                 var j = i - 2;
-                while (j >= start && RemendText.IsAsciiLetter(text[j]))
+                while (j >= start && char.IsAsciiLetter(text[j]))
                 {
                     j--;
                 }

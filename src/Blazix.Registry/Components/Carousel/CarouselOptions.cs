@@ -95,7 +95,7 @@ public sealed class CarouselOptions
         return js;
     }
 
-    private static void Add(Dictionary<string, object> js, string name, object? value)
+    internal static void Add(Dictionary<string, object> js, string name, object? value)
     {
         if (value is not null)
             js[name] = value;

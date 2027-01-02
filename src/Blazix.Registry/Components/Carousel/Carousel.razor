@@ -16,7 +16,7 @@
 </CascadingValue>
 
 @code {
-    private CarouselContext _context = null!;
+    private readonly CarouselContext _context = new();
     private ElementReference _root;
     private IJSObjectReference? _module;
     private IJSObjectReference? _controller;
@@ -44,8 +44,6 @@
 
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
-
-    protected override void OnInitialized() => _context = new CarouselContext(Orientation, Opts);
 
     protected override void OnParametersSet()
     {
@@ -86,12 +84,16 @@
                 _context.Api = new CarouselApi(_controller, state, Plugins ?? []);
                 StateHasChanged();
                 await SetApi.InvokeAsync(_context.Api);
+                // Embla raised its own init before SetApi could add a handler.
+                await _context.Api.EmitAsync("init");
+                await SortItemsAsync();
                 return;
             }
-            if (_controller is null)
+            // Null until the first render above has started Embla, and after DisposeAsync.
+            if (_controller is null || _context.Api is not { } api)
                 return;
             AttachPlugins();
-            _context.Api!.Plugins = Plugins ?? [];
+            api.Plugins = Plugins ?? [];
             if (optionsKey == _optionsKey && pluginsKey == _pluginsKey)
                 return;
             var pluginsChanged = pluginsKey != _pluginsKey;
@@ -170,10 +172,23 @@
     {
         if (_context.Api is not { } api)
             return;
-        api.Update(state);
+        api.State = state;
         if (eventName is "select" or "reInit")
             StateHasChanged();
         await api.EmitAsync(eventName);
+        // Embla starts again when slides are added, removed or moved.
+        if (eventName == "reInit")
+            await SortItemsAsync();
+    }
+
+    // Slides register as they're created, which isn't always their order on the page.
+    private async Task SortItemsAsync()
+    {
+        if (_module is null)
+            return;
+        var items = _context.Items.ToArray();
+        var order = await _module.InvokeAsync<JsonArray>("order", [items.Select(item => (object)item.Element).ToArray()]);
+        _context.SortItems([.. order.Select(index => items[index!.GetValue<int>()])]);
     }
 
     public async ValueTask DisposeAsync()

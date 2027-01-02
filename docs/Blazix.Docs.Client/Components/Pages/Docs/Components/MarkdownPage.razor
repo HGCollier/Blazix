@@ -20,7 +20,7 @@
     <p>Pass the text as it grows, with <code>Streaming</code> on until it ends. Turn healing off in the example to see what it hides.</p>
     <ComponentPreview Name="markdown-streaming" PreviewClass="min-h-0" />
     <CodeFigure Code="@StreamingCode" LineNumbers="true" />
-    <p>Healing runs on every render, and text that's complete comes back as it is. As with remend, a marker with nothing after it yet, like a trailing <code>**</code>, shows until the next text arrives. <code>Streaming</code> only marks a code block whose closing fence hasn't arrived, so its copy button waits for the whole block. Set <code>ParseIncompleteMarkdown="false"</code> to render the text exactly as it is.</p>
+    <p>Healing runs on every render, and text that's complete comes back as it is, unless it looks unfinished: as with remend, a <code>&lt;</code> before a letter with no <code>&gt;</code> after it, like <code>x &lt;y</code>, reads as a tag still streaming, and the rest of the text is dropped. Also as with remend, a marker with nothing after it yet, like a trailing <code>**</code>, shows until the next text arrives. <code>Streaming</code> only marks a code block whose closing fence hasn't arrived, so its copy button waits for the whole block. Set <code>ParseIncompleteMarkdown="false"</code> to render the text exactly as it is.</p>
     <DocsHeading Title="Code Blocks" />
     <p>Fenced code renders in a <code>CodeBlock</code>, with the fence's language as its title and a copy button. It's highlighted with <code>CodeHighlighter</code> when the language is one it knows, and plain otherwise. See <a href="/docs/components/code-block#syntax-highlighting">Syntax Highlighting</a>.</p>
     <DocsHeading Title="Remend" />
@@ -35,8 +35,8 @@
                 <tr><td><code>Italic</code></td><td><code>*text</code> or <code>_text</code> to <code>*text*</code> or <code>_text_</code></td><td><code>true</code></td></tr>
                 <tr><td><code>Strikethrough</code></td><td><code>~~text</code> to <code>~~text~~</code></td><td><code>true</code></td></tr>
                 <tr><td><code>InlineCode</code></td><td><code>`code</code> to <code>`code`</code></td><td><code>true</code></td></tr>
-                <tr><td><code>Links</code></td><td><code>[text](url</code> to a link with a placeholder URL, which <code>Markdown</code> shows as a link that goes nowhere yet</td><td><code>true</code></td></tr>
-                <tr><td><code>Images</code></td><td><code>![alt](url</code> to an image with a placeholder source, which <code>Markdown</code> shows as a placeholder</td><td><code>true</code></td></tr>
+                <tr><td><code>Links</code></td><td><code>[text](url</code> to a link with a placeholder URL, which <code>Markdown</code> shows as a link that goes nowhere yet. One step completes links and images, so set both <code>Links</code> and <code>Images</code> to false to turn it off</td><td><code>true</code></td></tr>
+                <tr><td><code>Images</code></td><td><code>![alt](url</code> to an image with a placeholder source, which <code>Markdown</code> shows as a placeholder. Turned off together with <code>Links</code></td><td><code>true</code></td></tr>
                 <tr><td><code>LinkMode</code></td><td>Whether an unfinished link stays a link (<code>Protocol</code>) or shows its text only (<code>TextOnly</code>)</td><td><code>Protocol</code></td></tr>
                 <tr><td><code>Katex</code></td><td><code>$$math</code> to <code>$$math$$</code></td><td><code>true</code></td></tr>
                 <tr><td><code>InlineKatex</code></td><td><code>$math</code> to <code>$math$</code>. Off, since a lone <code>$</code> is more often money</td><td><code>false</code></td></tr>

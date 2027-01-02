@@ -1448,6 +1448,15 @@ function viewportOf(root) {
     .find((viewport) => viewport.parentElement.closest('[data-slot="carousel"]') === root)
 }
 
+/** The indexes of slides in the order they have on the page, without any that left it. */
+export function order(slides) {
+  return slides
+    .map((slide, index) => ({ slide, index }))
+    .filter(({ slide }) => slide)
+    .sort((a, b) => a.slide.compareDocumentPosition(b.slide) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
+    .map(({ index }) => index)
+}
+
 /**
  * Starts the carousel inside root (the Carousel's region) and returns its controller.
  * dotNet.invokeMethodAsync('OnEvent', name, state) reports select and reInit, and any event passed to listen().

@@ -65,6 +65,13 @@ export function init(root, dotnet, options) {
 
   root.addEventListener('keydown', onKeyDown);
   root.addEventListener('pointermove', onPointerMove);
+  // An item without a value is named by its text, so the Command reads the texts again when one's content changes.
+  const observer = new MutationObserver((records) => {
+    const changed = records.some(({ target }) =>
+      (target instanceof Element ? target : target.parentElement)?.closest(ITEM));
+    if (changed) dotnet.invokeMethodAsync('OnItemContentAsync').catch(() => {});
+  });
+  observer.observe(root, { childList: true, characterData: true, subtree: true });
   return {
     /** @param {{ vimBindings: boolean, disablePointerSelection: boolean }} o */
     update(o) {
@@ -73,6 +80,7 @@ export function init(root, dotnet, options) {
     dispose() {
       root.removeEventListener('keydown', onKeyDown);
       root.removeEventListener('pointermove', onPointerMove);
+      observer.disconnect();
     },
   };
 }
