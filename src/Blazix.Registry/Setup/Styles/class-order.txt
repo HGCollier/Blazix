@@ -1,3 +1,4 @@
+@container/card
 @container/card-header
 @container/field-group
 pointer-events-auto
@@ -311,6 +312,9 @@ translate-y-0
 translate-y-3/4
 translate-y-[--spacing(0.45)]
 translate-y-[calc(-50%-2px)]
+translate-3d
+translate-none
+scale-3d
 rotate-45
 rotate-90
 rotate-180
@@ -328,6 +332,13 @@ cursor-default
 cursor-grab
 cursor-pointer
 cursor-text
+touch-pan-left
+touch-pan-right
+touch-pan-x
+touch-pan-down
+touch-pan-up
+touch-pan-y
+touch-pinch-zoom
 touch-manipulation
 touch-none
 resize
@@ -387,9 +398,12 @@ gap-10
 gap-[--spacing(var(--gap))]
 gap-px
 space-y-4
+space-y-reverse
 -space-x-2
+space-x-reverse
 divide-x
 divide-y
+divide-y-reverse
 divide-border
 self-center
 self-end
@@ -471,6 +485,8 @@ border-y
 border-s
 border-s-4
 border-e
+border-bs
+border-be
 border-t
 border-r
 border-r-0
@@ -627,6 +643,7 @@ font-mono
 font-sans
 text-2xl
 text-3xl
+text-[13px]/5
 text-base
 text-lg
 text-sm
@@ -662,6 +679,7 @@ text-ellipsis
 whitespace-break-spaces
 whitespace-normal
 whitespace-nowrap
+text-(--shiki-light)
 text-[CanvasText]
 text-background
 text-card-foreground
@@ -701,6 +719,7 @@ opacity-50
 opacity-60
 opacity-[max(var(--drawer-overlay-min-opacity,0),calc(1-var(--drawer-swipe-progress)))]
 bg-blend-color
+shadow-sm/20
 shadow
 shadow-2xl
 shadow-[0_0_0_1px_hsl(var(--sidebar-border))]
@@ -761,6 +780,8 @@ transition-opacity
 transition-shadow
 transition-transform
 transition-none
+transition-discrete
+transition-normal
 duration-100
 duration-150
 duration-200
@@ -815,9 +836,18 @@ select-text
 [contain-intrinsic-size:auto_10rem]
 [content-visibility:auto]
 [interpolate-size:allow-keywords]
+[length:10px]
 [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms]
+divide-x-reverse
 ring-inset
 running
+transform-3d
+transform-border
+transform-content
+transform-fill
+transform-flat
+transform-stroke
+transform-view
 *:w-full
 not-last:border-b
 not-dark:bg-clip-padding
@@ -2046,11 +2076,16 @@ lg:max-w-[800px]
 lg:grid-cols-2
 lg:gap-2
 lg:px-6
+@[250px]/card:text-3xl
+@[767px]/card:flex
+@[767px]/card:hidden
 @md/field-group:flex-row
 @md/field-group:items-center
 @md/field-group:*:w-auto
 @md/field-group:has-[>[data-slot=field-content]]:items-start
 @md/field-group:*:data-[slot=field-label]:flex-auto
+@4xl/main:flex
+@4xl/main:hidden
 ltr:-translate-x-1/2
 rtl:-translate-x-1/2
 rtl:translate-x-1/2
@@ -2067,6 +2102,7 @@ dark:bg-muted/30
 dark:bg-popover
 dark:bg-transparent
 dark:fill-green-400
+dark:text-(--shiki-dark)
 dark:text-muted-foreground
 dark:ring-destructive/20
 dark:ring-foreground/10
