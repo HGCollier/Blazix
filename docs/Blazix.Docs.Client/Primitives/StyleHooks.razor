@@ -1,0 +1,175 @@
+@* The attribute and CSS variable rows that several primitives' pages list, for the parts they share. *@
+
+@code {
+    /// <summary>A combobox's or autocomplete's trigger or input, by what the rows call it.</summary>
+    internal static RenderFragment ComboboxControl(string part) =>
+        @<text>
+            <StyleHook Name="data-popup-open">Present when the corresponding popup is open.</StyleHook>
+            <StyleHook Name="data-list-empty">Present when the corresponding items list is empty.</StyleHook>
+            <StyleHook Name="data-pressed">Present when the @part is pressed.</StyleHook>
+            <StyleHook Name="data-disabled">Present when the component is disabled.</StyleHook>
+            <StyleHook Name="data-readonly">Present when the component is readonly.</StyleHook>
+            <StyleHook Name="data-required">Present when the component is required.</StyleHook>
+            <StyleHook Name="data-valid">Present when the component is in a valid state (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-invalid">Present when the component is in an invalid state (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-dirty">Present when the component's value has changed (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-touched">Present when the component has been touched (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-filled">Present when the component has a value (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-focused">Present when the @part is focused (when wrapped in FieldRoot).</StyleHook>
+        </text>;
+
+    /// <summary>A combobox's or autocomplete's input group.</summary>
+    internal static readonly RenderFragment ComboboxInputGroup =
+        @<text>
+            <StyleHook Name="data-popup-open">Present when the corresponding popup is open.</StyleHook>
+            <StyleHook Name="data-list-empty">Present when the corresponding items list is empty.</StyleHook>
+            <StyleHook Name="data-pressed">Present when the input group is pressed.</StyleHook>
+            <StyleHook Name="data-disabled">Present when the component is disabled.</StyleHook>
+            <StyleHook Name="data-readonly">Present when the component is readonly.</StyleHook>
+            <StyleHook Name="data-valid">Present when the component is in a valid state (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-invalid">Present when the component is in an invalid state (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-dirty">Present when the component's value has changed (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-touched">Present when the component has been touched (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-filled">Present when the component has a value (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-focused">Present when the component is focused (when wrapped in FieldRoot).</StyleHook>
+        </text>;
+
+    /// <summary>A combobox's or autocomplete's clear button.</summary>
+    internal static readonly RenderFragment ComboboxClear =
+        @<text>
+            <StyleHook Name="data-popup-open">Present when the corresponding popup is open.</StyleHook>
+            <StyleHook Name="data-disabled">Present when the button is disabled.</StyleHook>
+            <StyleHook Name="data-visible">Present when the clear button is visible.</StyleHook>
+        </text>;
+
+    /// <summary>A combobox's or autocomplete's popup.</summary>
+    internal static readonly RenderFragment ComboboxPopup =
+        @<text>
+            <StyleHook Name="data-open">Present when the popup is open.</StyleHook>
+            <StyleHook Name="data-closed">Present when the popup is closed.</StyleHook>
+            <StyleHook Name="data-anchor-hidden">Present when the anchor is hidden.</StyleHook>
+            <StyleHook Name="data-align" Type="'start' | 'center' | 'end'">Indicates how the popup is aligned relative to specified side.</StyleHook>
+            <StyleHook Name="data-empty">Present when the items list is empty.</StyleHook>
+            <StyleHook Name="data-side" Type="'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'">Indicates which side the popup is positioned relative to the trigger.</StyleHook>
+            <StyleHook Name="data-starting-style">Present when the popup begins animating in.</StyleHook>
+            <StyleHook Name="data-ending-style">Present when the popup is animating out.</StyleHook>
+        </text>;
+
+    /// <summary>A combobox's or autocomplete's positioner.</summary>
+    internal static readonly RenderFragment ComboboxPositioner =
+        @<text>
+            <StyleHook Name="data-open">Present when the popup is open.</StyleHook>
+            <StyleHook Name="data-closed">Present when the popup is closed.</StyleHook>
+            <StyleHook Name="data-anchor-hidden">Present when the anchor is hidden.</StyleHook>
+            <StyleHook Name="data-align" Type="'start' | 'center' | 'end'">Indicates how the popup is aligned relative to specified side.</StyleHook>
+            <StyleHook Name="data-empty">Present when the items list is empty.</StyleHook>
+            <StyleHook Name="data-side" Type="'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'">Indicates which side the popup is positioned relative to the trigger.</StyleHook>
+        </text>;
+
+    /// <summary>A combobox's or autocomplete's arrow.</summary>
+    internal static readonly RenderFragment ComboboxArrow =
+        @<text>
+            <StyleHook Name="data-open">Present when the popup is open.</StyleHook>
+            <StyleHook Name="data-closed">Present when the popup is closed.</StyleHook>
+            <StyleHook Name="data-uncentered">Present when the arrow is uncentered.</StyleHook>
+            <StyleHook Name="data-align" Type="'start' | 'center' | 'end'">Indicates how the popup is aligned relative to specified side.</StyleHook>
+            <StyleHook Name="data-side" Type="'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'">Indicates which side the popup is positioned relative to the trigger.</StyleHook>
+        </text>;
+
+    /// <summary>A combobox's or autocomplete's backdrop.</summary>
+    internal static readonly RenderFragment ComboboxBackdrop =
+        @<text>
+            <StyleHook Name="data-open">Present when the popup is open.</StyleHook>
+            <StyleHook Name="data-closed">Present when the popup is closed.</StyleHook>
+            <StyleHook Name="data-starting-style">Present when the popup begins animating in.</StyleHook>
+            <StyleHook Name="data-ending-style">Present when the popup is animating out.</StyleHook>
+        </text>;
+
+    /// <summary>A menu's or context menu's backdrop.</summary>
+    internal static readonly RenderFragment MenuBackdrop =
+        @<text>
+            <StyleHook Name="data-open">Present when the menu is open.</StyleHook>
+            <StyleHook Name="data-closed">Present when the menu is closed.</StyleHook>
+            <StyleHook Name="data-starting-style">Present when the menu begins animating in.</StyleHook>
+            <StyleHook Name="data-ending-style">Present when the menu is animating out.</StyleHook>
+        </text>;
+
+    /// <summary>A menu's or context menu's positioner.</summary>
+    internal static readonly RenderFragment MenuPositioner =
+        @<text>
+            <StyleHook Name="data-open">Present when the menu popup is open.</StyleHook>
+            <StyleHook Name="data-closed">Present when the menu popup is closed.</StyleHook>
+            <StyleHook Name="data-anchor-hidden">Present when the anchor is hidden.</StyleHook>
+            <StyleHook Name="data-align" Type="'start' | 'center' | 'end'">Indicates how the popup is aligned relative to the specified side.</StyleHook>
+            <StyleHook Name="data-side" Type="'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'">Indicates which side the popup is positioned relative to the anchor.</StyleHook>
+        </text>;
+
+    /// <summary>A menu's or context menu's popup.</summary>
+    internal static readonly RenderFragment MenuPopup =
+        @<text>
+            <StyleHook Name="data-open">Present when the menu is open.</StyleHook>
+            <StyleHook Name="data-closed">Present when the menu is closed.</StyleHook>
+            <StyleHook Name="data-align" Type="'start' | 'center' | 'end'">Indicates how the popup is aligned relative to specified side.</StyleHook>
+            <StyleHook Name="data-side" Type="'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'">Indicates which side the popup is positioned relative to the anchor.</StyleHook>
+            <StyleHook Name="data-starting-style">Present when the menu begins animating in.</StyleHook>
+            <StyleHook Name="data-ending-style">Present when the menu is animating out.</StyleHook>
+        </text>;
+
+    /// <summary>A menu's or context menu's arrow.</summary>
+    internal static readonly RenderFragment MenuArrow =
+        @<text>
+            <StyleHook Name="data-open">Present when the menu popup is open.</StyleHook>
+            <StyleHook Name="data-closed">Present when the menu popup is closed.</StyleHook>
+            <StyleHook Name="data-uncentered">Present when the menu arrow is uncentered.</StyleHook>
+            <StyleHook Name="data-align" Type="'start' | 'center' | 'end'">Indicates how the popup is aligned relative to specified side.</StyleHook>
+            <StyleHook Name="data-side" Type="'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'">Indicates which side the popup is positioned relative to the anchor.</StyleHook>
+        </text>;
+
+    /// <summary>A menu's or context menu's submenu trigger.</summary>
+    internal static readonly RenderFragment MenuSubmenuTrigger =
+        @<text>
+            <StyleHook Name="data-popup-open">Present when the corresponding submenu is open.</StyleHook>
+            <StyleHook Name="data-highlighted">Present when the submenu trigger is highlighted.</StyleHook>
+            <StyleHook Name="data-disabled">Present when the submenu trigger is disabled.</StyleHook>
+        </text>;
+
+    /// <summary>A menu's or context menu's radio item and its indicator.</summary>
+    internal static readonly RenderFragment MenuRadioItem =
+        @<text>
+            <StyleHook Name="data-checked">Present when the menu radio item is selected.</StyleHook>
+            <StyleHook Name="data-unchecked">Present when the menu radio item is not selected.</StyleHook>
+            <StyleHook Name="data-highlighted">Present when the menu radio item is highlighted.</StyleHook>
+            <StyleHook Name="data-disabled">Present when the menu radio item is disabled.</StyleHook>
+        </text>;
+
+    /// <summary>A menu's or context menu's checkbox item and its indicator.</summary>
+    internal static readonly RenderFragment MenuCheckboxItem =
+        @<text>
+            <StyleHook Name="data-checked">Present when the menu checkbox item is checked.</StyleHook>
+            <StyleHook Name="data-unchecked">Present when the menu checkbox item is not checked.</StyleHook>
+            <StyleHook Name="data-highlighted">Present when the menu checkbox item is highlighted.</StyleHook>
+            <StyleHook Name="data-disabled">Present when the menu checkbox item is disabled.</StyleHook>
+        </text>;
+
+    /// <summary>The CSS variables of a menu's or context menu's positioner.</summary>
+    internal static readonly RenderFragment MenuPositionerVariables =
+        @<text>
+            <StyleHook Name="--anchor-height" Type="number">The anchor's height.</StyleHook>
+            <StyleHook Name="--anchor-width" Type="number">The anchor's width.</StyleHook>
+            <StyleHook Name="--available-height" Type="number">The available height between the anchor and the edge of the viewport.</StyleHook>
+            <StyleHook Name="--available-width" Type="number">The available width between the anchor and the edge of the viewport.</StyleHook>
+            <StyleHook Name="--positioner-height" Type="number">The height of the menu's positioner. It is important to set <code>height</code> to this value when using CSS to animate size changes.</StyleHook>
+            <StyleHook Name="--positioner-width" Type="number">The width of the menu's positioner. It is important to set <code>width</code> to this value when using CSS to animate size changes.</StyleHook>
+            <StyleHook Name="--transform-origin" Type="string">The coordinates that this element is anchored to. Used for animations and transitions.</StyleHook>
+        </text>;
+
+    /// <summary>The CSS variables a positioner sets from its anchor.</summary>
+    internal static readonly RenderFragment AnchorVariables =
+        @<text>
+            <StyleHook Name="--anchor-height" Type="number">The anchor's height.</StyleHook>
+            <StyleHook Name="--anchor-width" Type="number">The anchor's width.</StyleHook>
+            <StyleHook Name="--available-height" Type="number">The available height between the trigger and the edge of the viewport.</StyleHook>
+            <StyleHook Name="--available-width" Type="number">The available width between the trigger and the edge of the viewport.</StyleHook>
+            <StyleHook Name="--transform-origin" Type="string">The coordinates that this element is anchored to. Used for animations and transitions.</StyleHook>
+        </text>;
+}

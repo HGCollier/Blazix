@@ -7,44 +7,21 @@
     <CodeFigure Code="@Anatomy" />
     <p>Leave <code>Value</code> null while the task's progress is unknown, and the parts render as indeterminate.</p>
     <DocsHeading Title="API Reference" />
-    <PartReference Type="typeof(ProgressRoot)">
-        <DataAttributes>
-            <StyleHook Name="data-complete">Present when the progress has completed.</StyleHook>
-            <StyleHook Name="data-indeterminate">Present when the progress is in indeterminate state.</StyleHook>
-            <StyleHook Name="data-progressing">Present while the progress is progressing.</StyleHook>
-        </DataAttributes>
-    </PartReference>
-    <PartReference Type="typeof(ProgressLabel)">
-        <DataAttributes>
-            <StyleHook Name="data-complete">Present when the progress has completed.</StyleHook>
-            <StyleHook Name="data-indeterminate">Present when the progress is in indeterminate state.</StyleHook>
-            <StyleHook Name="data-progressing">Present while the progress is progressing.</StyleHook>
-        </DataAttributes>
-    </PartReference>
-    <PartReference Type="typeof(ProgressValue)">
-        <DataAttributes>
-            <StyleHook Name="data-complete">Present when the progress has completed.</StyleHook>
-            <StyleHook Name="data-indeterminate">Present when the progress is in indeterminate state.</StyleHook>
-            <StyleHook Name="data-progressing">Present while the progress is progressing.</StyleHook>
-        </DataAttributes>
-    </PartReference>
-    <PartReference Type="typeof(ProgressTrack)">
-        <DataAttributes>
-            <StyleHook Name="data-complete">Present when the progress has completed.</StyleHook>
-            <StyleHook Name="data-indeterminate">Present when the progress is in indeterminate state.</StyleHook>
-            <StyleHook Name="data-progressing">Present while the progress is progressing.</StyleHook>
-        </DataAttributes>
-    </PartReference>
-    <PartReference Type="typeof(ProgressIndicator)">
-        <DataAttributes>
-            <StyleHook Name="data-complete">Present when the progress has completed.</StyleHook>
-            <StyleHook Name="data-indeterminate">Present when the progress is in indeterminate state.</StyleHook>
-            <StyleHook Name="data-progressing">Present while the progress is progressing.</StyleHook>
-        </DataAttributes>
-    </PartReference>
+    <PartReference Type="typeof(ProgressRoot)" DataAttributes="@ProgressState" />
+    <PartReference Type="typeof(ProgressLabel)" DataAttributes="@ProgressState" />
+    <PartReference Type="typeof(ProgressValue)" DataAttributes="@ProgressState" />
+    <PartReference Type="typeof(ProgressTrack)" DataAttributes="@ProgressState" />
+    <PartReference Type="typeof(ProgressIndicator)" DataAttributes="@ProgressState" />
 </DocsPage>
 
 @code {
+    private static readonly RenderFragment ProgressState =
+        @<text>
+            <StyleHook Name="data-complete">Present when the progress has completed.</StyleHook>
+            <StyleHook Name="data-indeterminate">Present when the progress is in indeterminate state.</StyleHook>
+            <StyleHook Name="data-progressing">Present while the progress is progressing.</StyleHook>
+        </text>;
+
     private const string Anatomy = """
         @using Blazix.Primitives
 

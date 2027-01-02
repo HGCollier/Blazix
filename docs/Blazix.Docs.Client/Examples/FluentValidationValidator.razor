@@ -29,12 +29,8 @@
 
     private void Validate(object? sender, ValidationRequestedEventArgs args)
     {
-        if (_editContext is null || _messages is null)
-        {
-            return;
-        }
-        _messages.Clear();
-        var result = Validator.Validate(new ValidationContext<object>(_editContext.Model));
+        _messages!.Clear();
+        var result = Validator.Validate(new ValidationContext<object>(_editContext!.Model));
         foreach (var failure in result.Errors)
         {
             _messages.Add(FieldFor(_editContext.Model, failure.PropertyName), failure.ErrorMessage);

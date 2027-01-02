@@ -34,7 +34,7 @@
     <ComponentPreview Name="field-select" />
     <DocsHeading Title="Slider" />
     <ComponentPreview Name="field-slider" />
-    <DocsHeading Title="Fieldset" />
+    <DocsHeading Title="Fieldset" Id="fieldset-1" />
     <ComponentPreview Name="field-fieldset" />
     <DocsHeading Title="Checkbox" />
     <ComponentPreview Name="field-checkbox" PreviewClass="min-h-[32rem]" />
@@ -51,8 +51,8 @@
     <DocsHeading Title="Responsive Layout" />
     <ul>
         <li><strong>Vertical fields:</strong> Default orientation stacks label, control, and helper text—ideal for mobile-first layouts.</li>
-        <li><strong>Horizontal fields:</strong> Set <code>orientation="horizontal"</code> on <code>Field</code> to align the label and control side-by-side. Pair with <code>FieldContent</code> to keep descriptions aligned.</li>
-        <li><strong>Responsive fields:</strong> Set <code>orientation="responsive"</code> for automatic column layouts inside container-aware parents. Apply <code>@@container/field-group</code> classes on <code>FieldGroup</code> to switch orientations at specific breakpoints.</li>
+        <li><strong>Horizontal fields:</strong> Set <code>Orientation="FieldOrientation.Horizontal"</code> on <code>Field</code> to align the label and control side-by-side. Pair with <code>FieldContent</code> to keep descriptions aligned.</li>
+        <li><strong>Responsive fields:</strong> Set <code>Orientation="FieldOrientation.Responsive"</code> for automatic column layouts inside container-aware parents. Apply <code>@@container/field-group</code> classes on <code>FieldGroup</code> to switch orientations at specific breakpoints.</li>
     </ul>
     <ComponentPreview Name="field-responsive" PreviewClass="min-h-[650px] p-6 md:min-h-[500px] md:p-10" />
     <DocsHeading Title="Validation and Errors" />

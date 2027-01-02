@@ -54,8 +54,7 @@
         installs the new library&apos;s package, and sets <code>iconLibrary</code>, so later adds match.
     </p>
     <CliCommand Args="migrate icons --to phosphor" />
-    <p><strong>Options</strong></p>
-    <CodeFigure Code="@MigrateOptionsCode" Language="text" />
+    <p>See <a href="/docs/cli#migrate-icons">the command&apos;s options</a>.</p>
     <p>
         With a path, it migrates just those files and leaves <code>blazix.json</code> alone. Each icon with no equivalent in the new
         library is listed by name and left as it is. The CLI pairs the icons its components use, so an icon of your own that no
@@ -133,19 +132,6 @@
     private const string CopiedCode = """
         <Icon Data="TablerIcons.ChevronDown"
               aria-hidden="true" data-slot="accordion-trigger-icon" class="pointer-events-none shrink-0 group-aria-expanded/accordion-trigger:hidden" />
-        """;
-
-    private const string MigrateOptionsCode = """
-        Usage: blazix migrate icons [path] [options]
-
-        Arguments:
-          path                   a file or folder to migrate (default: componentsDir)
-
-        Options:
-          --from <library>       the library the icons come from (default: blazix.json's iconLibrary)
-          --to <library>         the library to migrate to, which must differ from --from: lucide, tabler, hugeicons, phosphor, remixicon, fontawesome
-          -y, --yes              migrate without the confirmation
-          -p, --project <path>   the project, when the folder has more than one
         """;
 
     private static readonly string PackageCode = DocsConfig.AddPackage("Blazix.Icons.Lucide");

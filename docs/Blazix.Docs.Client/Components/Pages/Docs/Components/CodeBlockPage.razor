@@ -29,7 +29,7 @@
     <ComponentPreview Name="code-block-header" PreviewClass="min-h-0" />
     <p>A long title truncates. To link the title to a file, wrap <code>CodeBlockTitle</code> in an anchor.</p>
     <CodeFigure Code="@HeaderCode" LineNumbers="true" />
-    <DocsHeading Title="Actions" Id="actions" />
+    <DocsHeading Title="Actions" />
     <p><code>CodeBlockActions</code> holds any number of buttons. For a wrap toggle, keep the state yourself and pass it to <code>Wrap</code>.</p>
     <ComponentPreview Name="code-block-actions" PreviewClass="min-h-0" />
     <CodeFigure Code="@ActionsCode" LineNumbers="true" />
@@ -37,7 +37,7 @@
     <p>Without a header, put <code>CodeBlockActions</code> directly inside <code>CodeBlock</code>. The actions float at the top end and stay hidden until the block is hovered or focused. They always show on touch screens.</p>
     <ComponentPreview Name="code-block-floating-actions" PreviewClass="min-h-0" />
     <DocsHeading Title="Line Numbers" />
-    <p>Add <code>LineNumbers</code> to <code>CodeBlockContent</code>. A string child is split into lines, and the numbers are not copied with a selection.</p>
+    <p>Add <code>LineNumbers</code> to <code>CodeBlockContent</code>. The <code>Code</code> string is split into lines, and the numbers are not copied with a selection.</p>
     <ComponentPreview Name="code-block-line-numbers" PreviewClass="min-h-0" />
     <DocsHeading Title="Start Line" />
     <p>Set <code>StartLine</code> to number lines from a given line, for a snippet from the middle of a file. The gutter grows to fit the widest number.</p>
@@ -46,10 +46,10 @@
     <p>Long lines scroll by default. Add <code>Wrap</code> to wrap them, which suits tool output and error messages. To let the reader toggle it, see <a href="#actions">Actions</a>.</p>
     <ComponentPreview Name="code-block-wrap" PreviewClass="min-h-0" />
     <DocsHeading Title="Highlighted Lines" />
-    <p>Render each line as a <code>CodeBlockLine</code> and set <code>variant="highlighted"</code> on the lines to call out.</p>
+    <p>Render each line as a <code>CodeBlockLine</code> and set <code>Variant="CodeBlockLineVariant.Highlighted"</code> on the lines to call out.</p>
     <ComponentPreview Name="code-block-highlighted-lines" PreviewClass="min-h-0" />
     <DocsHeading Title="Diff" />
-    <p>Set <code>variant="added"</code> or <code>variant="removed"</code> on a <code>CodeBlockLine</code>. Each one adds a <code>+</code> or <code>−</code> marker.</p>
+    <p>Set <code>Variant="CodeBlockLineVariant.Added"</code> or <code>Variant="CodeBlockLineVariant.Removed"</code> on a <code>CodeBlockLine</code>. Each one adds a <code>+</code> or <code>−</code> marker.</p>
     <ComponentPreview Name="code-block-diff" PreviewClass="min-h-0" />
     <DocsHeading Title="Height" />
     <p>Cap the height with a <code>max-h-*</code> class on <code>CodeBlockContent</code>. The content scrolls inside the block.</p>
@@ -63,13 +63,13 @@
     <p>To keep a long block from taking over the page, raise the cap instead of removing it. The expanded content scrolls, and the edges fade as you scroll.</p>
     <ComponentPreview Name="code-block-show-more-scroll" PreviewClass="min-h-0" />
     <DocsHeading Title="Size" />
-    <p>Use <code>size="sm"</code> for tool and <a href="#trace">Trace</a> output. It has tighter padding and <code>text-xs</code> text.</p>
+    <p>Use <code>Size="CodeBlockSize.Sm"</code> for tool and <a href="#trace">Trace</a> output. It has tighter padding and <code>text-xs</code> text.</p>
     <ComponentPreview Name="code-block-size" PreviewClass="min-h-0" />
     <DocsHeading Title="Destructive" />
-    <p>Use <code>variant="destructive"</code> for errors and failed output.</p>
+    <p>Use <code>Variant="CodeBlockVariant.Destructive"</code> for errors and failed output.</p>
     <ComponentPreview Name="code-block-destructive" PreviewClass="min-h-0" />
-    <DocsHeading Title="Trace" Id="trace" />
-    <p>Put a <code>CodeBlock</code> with <code>size="sm"</code> in <code>TraceCollapsibleContent</code> for tool and terminal output. Add <code>Wrap</code> and a <code>max-h-64</code> class to <code>CodeBlockContent</code> so long output wraps and scrolls inside the trace. The block sets its own text color, so <code>TraceCollapsibleContent</code> does not mute it.</p>
+    <DocsHeading Title="Trace" />
+    <p>Put a <code>CodeBlock</code> with <code>Size="CodeBlockSize.Sm"</code> in <code>TraceCollapsibleContent</code> for tool and terminal output. Add <code>Wrap</code> and a <code>max-h-64</code> class to <code>CodeBlockContent</code> so long output wraps and scrolls inside the trace. The block sets its own text color, so <code>TraceCollapsibleContent</code> does not mute it.</p>
     <ComponentPreview Name="code-block-trace" PreviewClass="min-h-0" />
     <DocsHeading Title="Tabs" />
     <p>Show several files with <a href="/docs/components/tabs">Tabs</a>, one <code>CodeBlock</code> in each <code>TabsContent</code>.</p>
@@ -80,7 +80,7 @@
     <DocsHeading Title="Typeset" />
     <p>A <code>CodeBlock</code> sits in running text and keeps its own styles.</p>
     <ComponentPreview Name="code-block-typeset" PreviewClass="min-h-0" />
-    <DocsHeading Title="Syntax Highlighting" Id="syntax-highlighting" />
+    <DocsHeading Title="Syntax Highlighting" />
     <p><code>CodeHighlighter.Highlight</code> colors code the way <a href="https://shiki.style">Shiki</a> does with its GitHub light and dark themes, and returns one fragment per line for <code>CodeBlockLine</code>.</p>
     <ComponentPreview Name="code-block-highlighting" PreviewClass="min-h-0" />
     <CodeFigure Code="@SyntaxHighlightingCode" LineNumbers="true" />

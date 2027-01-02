@@ -74,11 +74,11 @@ document.addEventListener('click', (e) => {
     scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
     return;
   }
-  const target = document.getElementById(id);
-  if (!target) return;
   e.preventDefault();
   e.stopPropagation();
   history.pushState(history.state, '', `${location.pathname}${location.search}#${encodeURIComponent(id)}`);
+  const target = document.getElementById(id);
+  if (!target) return;
   target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
   focusTarget(target);
 }, true);

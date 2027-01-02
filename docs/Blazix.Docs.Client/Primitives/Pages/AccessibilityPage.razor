@@ -50,10 +50,8 @@
     <p>
         <a href="/docs/primitives/form">Form</a>, <a href="/docs/primitives/field">Field</a>,
         <a href="/docs/primitives/fieldset">Fieldset</a> and <a href="/docs/primitives/input">Input</a> associate labels,
-        descriptions and errors with their controls for you, and a native <code>&lt;label&gt;</code> works as well.
-    </p>
-    <p>
-        A plain <code>&lt;label&gt;</code> works too, wherever it can't reach the element that takes focus by itself:
+        descriptions and errors with their controls for you, and a native <code>&lt;label&gt;</code> works as well. Some controls
+        need more than that:
     </p>
     <ul>
         <li>
@@ -94,8 +92,10 @@
 
     <DocsHeading Title="Server rendering" />
     <p>
-        Every role and ARIA state is rendered by Blazor, not added later by JavaScript, so it's in the HTML from the first
-        render, prerendered or not. The JavaScript only does what has to happen inside a browser event, such as moving focus
-        and positioning popups, and reports back to Blazor, which keeps the state.
+        Roles and ARIA states are rendered by Blazor, so they're in the HTML from the first render, prerendered or not.
+        The exceptions need the browser: JavaScript sets a highlighted item's <code>aria-activedescendant</code> and a
+        resizable handle's <code>aria-controls</code> and values, and finds the label that names a checkbox, switch or radio.
+        Otherwise it only does what has to happen inside a browser event, such as moving focus and positioning popups, and
+        reports back to Blazor, which keeps the state.
     </p>
 </DocsPage>

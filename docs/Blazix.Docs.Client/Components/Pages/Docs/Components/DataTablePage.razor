@@ -72,7 +72,7 @@
         <p>Next, we&apos;ll create a <code>&lt;DataTable /&gt;</code> component to render our table.</p>
         <CodeFigure Code="@BasicTableCode" Title="Components/Pages/Payments/DataTable.razor" LineNumbers="true" />
         <Step>Render the table</Step>
-        <p>Finally, we&apos;ll render our table in our page component. Fetch the data in <code>OnInitializedAsync</code>; this example reads <code>Payments.Data</code>, but you&apos;d call your API there.</p>
+        <p>Finally, we&apos;ll render our table in our page component. Fetch the data in <code>OnInitializedAsync</code>; this example reads <code>PaymentData.Payments</code>, but you&apos;d call your API there.</p>
         <CodeFigure Code="@PageCode" Title="Components/Pages/Payments/Payments.razor" LineNumbers="true" />
     </Steps>
 
@@ -162,7 +162,7 @@
     <p>Make any column header sortable and hideable. <code>Sorted</code> is <code>null</code> when the column is unsorted, <code>false</code> when it&apos;s ascending and <code>true</code> when it&apos;s descending; show an <code>arrow-up</code>, <code>arrow-down</code> or <code>chevrons-up-down</code> icon in the trigger to match.</p>
     <CodeFigure Code="@ColumnHeaderCode" Title="Components/DataTableColumnHeader.razor" LineNumbers="true" />
     <CodeFigure Code="@ColumnHeaderUsageCode" />
-    <DocsHeading Level="3" Title="Pagination" />
+    <DocsHeading Level="3" Title="Pagination" Id="pagination-1" />
     <p>Add pagination controls to your table including page size and selection count.</p>
     <CodeFigure Code="@PaginationComponentCode" Title="Components/DataTablePagination.razor" LineNumbers="true" />
     <CodeFigure Code="@PaginationUsageCode" />
@@ -179,9 +179,9 @@
     private const string PrerequisitesCode = """
         public sealed record Payment(string Id, decimal Amount, string Status, string Email);
 
-        public static class Payments
+        public static class PaymentData
         {
-            public static readonly Payment[] Data =
+            public static readonly Payment[] Payments =
             [
                 new("728ed52f", 100, "pending", "m@example.com"),
                 new("489e1d42", 125, "processing", "example@gmail.com"),
@@ -247,12 +247,14 @@
 
             protected override async Task OnInitializedAsync()
             {
-                _data = await Task.FromResult(Payments.Data);
+                _data = await Task.FromResult(PaymentData.Payments);
             }
         }
         """;
 
     private const string CellFormattingCode = """
+        @using System.Globalization
+
         <TableHead><div class="text-right">Amount</div></TableHead>
 
         ...
@@ -547,6 +549,8 @@
         """;
 
     private const string PaginationComponentCode = """
+        @using System.Globalization
+
         <div class="flex items-center justify-between px-2">
             <div class="flex-1 text-sm text-muted-foreground">
                 @SelectedCount of @RowCount row(s) selected.
@@ -665,6 +669,6 @@
         """;
 
     private const string ViewOptionsUsageCode = """
-        <DataTableViewOptions Columns="@HideableColumns" HiddenColumns="@_hiddenColumns" />
+        <DataTableViewOptions Columns="@HideableColumns" HiddenColumns="@_hiddenColumns" HiddenColumnsChanged="StateHasChanged" />
         """;
 }
