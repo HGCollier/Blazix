@@ -6,6 +6,7 @@ try
 {
     return args switch
     {
+        _ when args.Contains("--help") || args.Contains("-h") => Print(Commands.Usage),
         ["init" or "create", .. var rest] => Commands.Init(Options.Parse(rest), version),
         ["apply", .. var rest] => Commands.Apply(Options.Parse(rest), version),
         ["preset", "decode", .. var rest] => Commands.PresetDecode(Options.Parse(rest)),
