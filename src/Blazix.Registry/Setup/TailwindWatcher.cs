@@ -52,13 +52,7 @@ namespace Blazix.Registry
             startInfo.ArgumentList.Add(settings["Tailwind.Output"]);
             startInfo.ArgumentList.Add("--watch");
 
-            _process = Process.Start(startInfo);
-            if (_process is null)
-            {
-                logger.LogWarning("Tailwind watcher failed to start.");
-                return Task.CompletedTask;
-            }
-
+            _process = Process.Start(startInfo)!;
             _process.OutputDataReceived += (_, e) => Log(e.Data);
             _process.ErrorDataReceived += (_, e) => LogError(e.Data);
             _process.BeginOutputReadLine();
