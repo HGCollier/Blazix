@@ -283,9 +283,6 @@
         "Collapsible/CollapsibleContent.razor",
         "Collapsible/CollapsibleTrigger.razor"
       ],
-      "dependencies": [
-        "utils"
-      ],
       "usesPrimitives": true
     },
     "combobox": {
@@ -383,9 +380,6 @@
       "description": "Sets the reading direction for the components inside.",
       "files": [
         "Direction/DirectionProvider.razor"
-      ],
-      "dependencies": [
-        "utils"
       ],
       "usesPrimitives": true
     },
