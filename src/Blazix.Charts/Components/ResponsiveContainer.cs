@@ -223,8 +223,15 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
 
     private static async Task StopAsync(IJSObjectReference observer)
     {
-        await observer.InvokeVoidAsync("dispose");
-        await observer.DisposeAsync();
+        try
+        {
+            await observer.InvokeVoidAsync("dispose");
+            await observer.DisposeAsync();
+        }
+        catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException or ObjectDisposedException or JSException)
+        {
+            // Already gone.
+        }
     }
 
     /// <summary>Lets go of the browser side, including what arrives after the container was disposed.</summary>
