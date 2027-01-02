@@ -16,13 +16,12 @@
 
 import { activeElement, byId, contains, focus, on } from './dom.js';
 import { focusInitial, handleTab, returnFocus } from './focus.js';
-import { findLayer, layerContains, pushLayer } from './layers.js';
+import { HOST_STYLE, findLayer, layerContains, pushLayer } from './layers.js';
 import { inertOutside, lockScroll, scrollLocked } from './modal.js';
 import { position } from './position.js';
 import { animateIn, whenAnimationsFinish } from './presence.js';
 
 const POSITIONER_STYLE = 'position:fixed;inset:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible;color:inherit;width:max-content;max-width:none;max-height:none;';
-const HOST_STYLE = 'position:fixed;inset:0 auto auto 0;width:0;height:0;margin:0;padding:0;border:0;background:transparent;overflow:visible;color:inherit;';
 
 // Hosts Blazor renders with data-blazix-appear (a dialog or drawer that's open since its root's first
 // render: it positions itself and doesn't animate in) show the moment they're inserted, rather than
