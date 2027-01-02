@@ -80,14 +80,10 @@ public class CheckboxGroupRoot : PrimitivePart<CheckboxGroupRenderProps>
 
     private async Task<bool> SetValueAsync(IReadOnlyList<string> next)
     {
-        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, ValueChangeReason.None);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _value.ChangeAsync(next, ValueChangeReason.None, OnValueChange, ValueChanged))
         {
             return false;
         }
-        _value.Value = next;
-        await ValueChanged.InvokeAsync(next);
         if (Field is not null)
         {
             await Field.ValueChangedAsync(next);

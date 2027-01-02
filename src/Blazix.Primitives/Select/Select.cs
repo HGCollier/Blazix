@@ -250,14 +250,10 @@ public class SelectRoot() : PopupRootBase("select")
 
         if (!SequenceComparer<string>.Instance.Equals(next, _values.Value))
         {
-            var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, reason);
-            await OnValueChange.InvokeAsync(args);
-            if (args.Canceled)
+            if (!await _values.ChangeAsync(next, reason, OnValueChange, ValuesChanged))
             {
                 return;
             }
-            _values.Value = next;
-            await ValuesChanged.InvokeAsync(next);
             await ValueChanged.InvokeAsync(next.FirstOrDefault());
             if (Field is not null)
             {

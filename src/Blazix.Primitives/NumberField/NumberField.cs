@@ -289,17 +289,13 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
         var changed = !Nullable.Equals(value, _value.Value);
         if (changed)
         {
-            var args = new ValueChangeEventArgs<double?>(value, reason);
-            await OnValueChange.InvokeAsync(args);
-            if (args.Canceled)
+            if (!await _value.ChangeAsync(value, reason, OnValueChange, ValueChanged))
             {
                 _text = null;
                 _display.Show(FormatValue(_value.Value));
                 StateHasChanged();
                 return false;
             }
-            _value.Value = value;
-            await ValueChanged.InvokeAsync(value);
             if (Field is not null)
             {
                 await Field.ValueChangedAsync(value);

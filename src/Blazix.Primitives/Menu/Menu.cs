@@ -520,14 +520,10 @@ public class MenuCheckboxItem : MenuItemPart<MenuCheckboxItemRenderProps>
     protected override async Task ActivateAsync(MouseEventArgs e)
     {
         var next = !_checked.Value;
-        var args = new ValueChangeEventArgs<bool>(next, ValueChangeReason.ItemPress);
-        await OnCheckedChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _checked.ChangeAsync(next, ValueChangeReason.ItemPress, OnCheckedChange, CheckedChanged))
         {
             return;
         }
-        _checked.Value = next;
-        await CheckedChanged.InvokeAsync(next);
         if (CloseOnClick)
         {
             await Menu.CloseTreeAsync(OpenChangeReason.ItemPress);
@@ -601,14 +597,10 @@ public class MenuRadioGroup : PrimitivePart<MenuGroupRenderProps>
         {
             return true;
         }
-        var args = new ValueChangeEventArgs<string?>(value, ValueChangeReason.ItemPress);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _value.ChangeAsync(value, ValueChangeReason.ItemPress, OnValueChange, ValueChanged))
         {
             return false;
         }
-        _value.Value = value;
-        await ValueChanged.InvokeAsync(value);
         StateHasChanged();
         return true;
     }

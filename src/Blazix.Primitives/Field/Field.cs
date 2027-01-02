@@ -463,16 +463,12 @@ public class FieldControl : PrimitivePart<FieldRenderProps>
     private async Task HandleInputAsync(ChangeEventArgs e)
     {
         var next = e.Value?.ToString();
-        var args = new ValueChangeEventArgs<string?>(next, ValueChangeReason.InputChange);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _value.ChangeAsync(next, ValueChangeReason.InputChange, OnValueChange, ValueChanged))
         {
             _text.Show(_value.Value);
             StateHasChanged();
             return;
         }
-        _value.Value = next;
-        await ValueChanged.InvokeAsync(next);
         if (Field is not null)
         {
             await Field.ValueChangedAsync(next);

@@ -541,14 +541,10 @@ public class ComboboxRoot : PopupRootBase
         {
             return true;
         }
-        var args = new ValueChangeEventArgs<IReadOnlyList<string>>(next, reason);
-        await OnValueChange.InvokeAsync(args);
-        if (args.Canceled)
+        if (!await _values.ChangeAsync(next, reason, OnValueChange, ValuesChanged))
         {
             return false;
         }
-        _values.Value = next;
-        await ValuesChanged.InvokeAsync(next);
         await ValueChanged.InvokeAsync(next.FirstOrDefault());
         if (Field is not null)
         {
