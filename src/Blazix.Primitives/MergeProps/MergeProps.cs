@@ -111,10 +111,10 @@ internal static class ElementAttributes
 /// <summary>Runs an author's handler and a part's handler for the same event, author first.</summary>
 internal static class EventHandlers
 {
-    public static bool TryChain(object authored, object own, out object chained)
+    public static bool TryChain(object? authored, object own, out object chained)
     {
         chained = own;
-        if (!IsHandler(authored) || !IsHandler(own))
+        if (authored is null || !IsHandler(authored) || !IsHandler(own))
         {
             return false;
         }
