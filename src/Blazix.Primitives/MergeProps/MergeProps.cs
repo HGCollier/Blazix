@@ -102,6 +102,10 @@ internal static class ElementAttributes
     /// <summary>The caller's own id if they passed one, otherwise a generated one.</summary>
     public static string IdOr(IReadOnlyDictionary<string, object>? additional, Func<string> generate) =>
         additional is not null && additional.TryGetValue("id", out var id) && id is string { Length: > 0 } s ? s : generate();
+
+    /// <summary>A string attribute the caller passed, or null when it's missing or empty.</summary>
+    public static string? Authored(IReadOnlyDictionary<string, object>? additional, string name) =>
+        additional is not null && additional.TryGetValue(name, out var value) && value is string { Length: > 0 } text ? text : null;
 }
 
 /// <summary>Runs an author's handler and a part's handler for the same event, author first.</summary>

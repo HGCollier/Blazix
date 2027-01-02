@@ -109,22 +109,20 @@ public class AccordionRoot : PrimitivePart<AccordionRenderProps>
     {
         // A parent closing items: pin their panels' sizes before the closed state renders. The
         // parameters are applied first, since a ParameterView can't be read after an await.
-        var previous = Value;
+        var previous = Value ?? [];
         parameters.SetParameterProperties(this);
-        if (Value is not null && !SequenceComparer<string>.Instance.Equals(Value, previous)
-            && !SequenceComparer<string>.Instance.Equals(Value, _value.Value))
+        var next = Value ?? [];
+        if (!SequenceComparer<string>.Instance.Equals(next, previous)
+            && !SequenceComparer<string>.Instance.Equals(next, _value.Value))
         {
-            await PrepareClosingAsync(Value);
+            await PrepareClosingAsync(next);
         }
         await base.SetParametersAsync(ParameterView.Empty);
     }
 
     protected override void OnParametersSet()
     {
-        if (Value is not null)
-        {
-            _value.Sync(Value);
-        }
+        _value.Sync(Value ?? []);
     }
 
     private async Task PrepareClosingAsync(IReadOnlyList<string> next)

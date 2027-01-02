@@ -14,12 +14,9 @@ namespace Blazix.Primitives;
 /// </summary>
 public abstract class CheckableRoot<TRenderProps> : PrimitivePart<TRenderProps> where TRenderProps : RenderProps
 {
-    private const string VisuallyHidden =
-        "clip-path:inset(50%);overflow:hidden;white-space:nowrap;border:0;padding:0;width:1px;height:1px;margin:-1px;position:absolute;pointer-events:none";
-
     private EventCallback<MouseEventArgs> _onClick;
     private EventCallback<ChangeEventArgs> _onChange;
-    private EventCallback<FocusEventArgs> _onFocus;
+    private protected EventCallback<FocusEventArgs> _onFocus;
     private EventCallback<FocusEventArgs> _onBlur;
     private string _rootId = "";
     private string _inputId = "";
@@ -69,7 +66,7 @@ public abstract class CheckableRoot<TRenderProps> : PrimitivePart<TRenderProps> 
 
     protected string HiddenInputId => _inputId;
 
-    protected virtual string? EffectiveName => Name ?? (Field is { IsItem: false } ? Field.Name : null);
+    protected virtual string? EffectiveName => Name ?? Field?.Name;
 
     protected virtual bool IsReadOnly => ReadOnly;
 
@@ -90,7 +87,7 @@ public abstract class CheckableRoot<TRenderProps> : PrimitivePart<TRenderProps> 
     protected override void OnInitialized()
     {
         _onClick = EventCallback.Factory.Create<MouseEventArgs>(this, () => ToggleIfAllowedAsync(null));
-        _onChange = EventCallback.Factory.Create<ChangeEventArgs>(this, e => ToggleIfAllowedAsync(e.Value is bool b ? b : null));
+        _onChange = EventCallback.Factory.Create<ChangeEventArgs>(this, e => ToggleIfAllowedAsync(e.Value is not false)); // a radio reports its value: it's been checked
         _onFocus = EventCallback.Factory.Create<FocusEventArgs>(this, () => Field?.FocusAsync() ?? Task.CompletedTask);
         _onBlur = EventCallback.Factory.Create<FocusEventArgs>(this, () => Field?.BlurAsync() ?? Task.CompletedTask);
     }
@@ -103,12 +100,11 @@ public abstract class CheckableRoot<TRenderProps> : PrimitivePart<TRenderProps> 
         {
             _rootId = Ids.Next(Role);
         }
-        var authoredId = AdditionalAttributes is not null && AdditionalAttributes.TryGetValue("id", out var id) && id is string { Length: > 0 } s ? s : null;
         var fieldId = Field is not null && (RegistersWithField || Field.IsItem) ? Field.ControlId : null;
-        _inputId = InputId ?? authoredId ?? fieldId ?? (_inputId is { Length: > 0 } ? _inputId : Ids.Next($"{Role}-input"));
+        _inputId = InputId ?? ElementAttributes.IdOr(AdditionalAttributes, () => fieldId ?? (_inputId is { Length: > 0 } ? _inputId : Ids.Next($"{Role}-input")));
         if (Field is not null && (RegistersWithField || Field.IsItem))
         {
-            Field.RegisterControl(new FieldControlRegistration(_inputId, _inputId, () => FieldValue, _rootId));
+            Field.RegisterControl(new FieldControlRegistration(_inputId, _inputId, () => FieldValue, _rootId, IsDisabled));
         }
     }
 
@@ -164,16 +160,24 @@ public abstract class CheckableRoot<TRenderProps> : PrimitivePart<TRenderProps> 
 
     private async Task ToggleIfAllowedAsync(bool? checkedByInput)
     {
-        if (IsDisabled || IsReadOnly)
+        if (!IsDisabled && !IsReadOnly)
         {
-            if (checkedByInput is not null)
-            {
-                StateHasChanged(); // the browser toggled the hidden input: render it back
-            }
-            return;
+            await ToggleAsync(checkedByInput);
         }
-        await ToggleAsync(checkedByInput);
+        if (checkedByInput is { } toggled && toggled != IsChecked)
+        {
+            await RestoreInputAsync();
+        }
     }
+
+    /// <summary>
+    /// The browser toggled the hidden input, but the change was refused. What's rendered is the same as before, so a
+    /// render wouldn't touch it: put it back through JS, or a form would submit the refused value.
+    /// </summary>
+    private protected virtual Task RestoreInputAsync() => SetInputCheckedAsync(IsChecked);
+
+    private protected Task SetInputCheckedAsync(bool isChecked) =>
+        JsModules.InvokeAsync<object>(JsRuntime, JsModules.Util, "setChecked", _inputId, isChecked);
 
     protected Task ReportValueAsync(object? value) =>
         Field is not null && RegistersWithField && !Field.IsItem ? Field.ValueChangedAsync(value) : Task.CompletedTask;
@@ -196,10 +200,25 @@ public abstract class CheckableRoot<TRenderProps> : PrimitivePart<TRenderProps> 
         builder.AddAttribute(27, "required", IsRequired);
         builder.AddAttribute(28, "tabindex", "-1");
         builder.AddAttribute(29, "aria-hidden", "true");
-        builder.AddAttribute(30, "style", VisuallyHidden);
+        builder.AddAttribute(30, "style", Js.VisuallyHidden);
         builder.AddAttribute(31, "onchange", _onChange);
         // A label click focuses this input; button.js hands the focus to the root.
         builder.AddAttribute(32, "data-blazix-checkable-input", _rootId);
+        builder.CloseElement();
+    }
+
+    /// <summary>Submits the unchecked value in place of the hidden input, which submits nothing unchecked.</summary>
+    private protected void BuildUncheckedInput(RenderTreeBuilder builder, string? uncheckedValue)
+    {
+        if (uncheckedValue is null || IsChecked || EffectiveName is null)
+        {
+            return;
+        }
+        builder.OpenElement(40, "input");
+        builder.AddAttribute(41, "type", "hidden");
+        builder.AddAttribute(42, "name", EffectiveName);
+        builder.AddAttribute(43, "value", uncheckedValue);
+        builder.AddAttribute(44, "disabled", IsDisabled);
         builder.CloseElement();
     }
 

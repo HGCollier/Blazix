@@ -3,9 +3,10 @@
 // The browser side of OTP Field: one input per character. Typing fills the slot and moves on,
 // Backspace clears and moves back, arrows move, and a paste (or the browser's one-time-code autofill,
 // which types the whole code into the first slot) is spread across the slots from where it lands.
-// Blazor owns the value; this writes the slots at once and reports the new value.
+// Blazor owns the value; this writes the slots at once, reports the new value and then shows the one
+// .NET kept.
 
-import { byId, call, isRTL, on } from './core/dom.js';
+import { byId, isRTL, on } from './core/dom.js';
 
 /** @typedef {{ length: number, pattern: string, disabled: boolean, readOnly: boolean }} OtpOptions */
 
@@ -16,6 +17,9 @@ import { byId, call, isRTL, on } from './core/dom.js';
  */
 export function createOtpField(dotnet, rootId, initial) {
   let options = initial;
+  let latest = 0;
+  // Android keyboards report all typing as composition, so there it isn't waited for.
+  const android = /android/i.test(navigator.userAgent);
   const root = () => byId(rootId);
   const slots = () => /** @type {HTMLInputElement[]} */ ([...(root()?.querySelectorAll('[data-blazix-otp-input]') ?? [])]);
   const allowed = (/** @type {string} */ c) => !options.pattern || new RegExp(options.pattern).test(c);
@@ -32,23 +36,56 @@ export function createOtpField(dotnet, rootId, initial) {
     slot.select();
   }
 
-  /** Writes `text` into the slots starting at `index`, reports it, and focuses the next slot. */
-  function fill(/** @type {number} */ index, /** @type {string} */ text, /** @type {string} */ reason) {
-    const list = slots();
-    const chars = [...sanitize(text)].slice(0, Math.max(0, options.length - index));
-    if (!chars.length) {
-      // Nothing allowed was typed: put the slot back as it was.
-      call(dotnet, 'SetValue', value(), 'none');
-      return;
-    }
-    chars.forEach((char, offset) => {
-      const slot = list[index + offset];
-      if (slot) slot.value = char;
+  /** @param {string} text */
+  function write(text) {
+    slots().forEach((slot, index) => {
+      if (slot.value !== (text[index] ?? '')) slot.value = text[index] ?? '';
     });
-    // Keep the value contiguous: what's left of a gap moves up.
-    const next = value();
-    call(dotnet, 'SetValue', next, reason);
-    focusSlot(Math.min(index + chars.length, options.length - 1));
+  }
+
+  /**
+   * Calls .NET and writes the value it kept into the slots, unless a later call will.
+   * @param {string} method @param {...string} args
+   * @returns {Promise<string | undefined>}
+   */
+  async function sync(method, ...args) {
+    const id = ++latest;
+    const kept = await dotnet.invokeMethodAsync(method, ...args).catch(() => undefined);
+    if (id !== latest || typeof kept !== 'string') return undefined;
+    write(kept);
+    return kept;
+  }
+
+  /** Shows and reports a new value, and moves the focus from slot `index` to `target`. */
+  async function change(/** @type {string} */ next, /** @type {string} */ reason, /** @type {number} */ index, target = index) {
+    write(next);
+    if (target !== index) focusSlot(target);
+    const kept = await sync('SetValue', next, reason);
+    if (kept !== undefined && kept !== next && slots().some((slot) => slot === document.activeElement)) focusSlot(index);
+  }
+
+  /** Puts the allowed characters of `text` in the slots from `index` on. False when there are none. */
+  function fill(/** @type {number} */ index, /** @type {string} */ text, /** @type {string} */ reason) {
+    const chars = sanitize(text).slice(0, options.length - index);
+    if (!chars) return false;
+    const current = value();
+    change(current.slice(0, index) + chars + current.slice(index + chars.length), reason, index, Math.min(index + chars.length, options.length - 1));
+    return true;
+  }
+
+  /** Takes the character out of slot `index`; those after it move up. */
+  function remove(/** @type {number} */ index, target = index) {
+    const current = value();
+    const next = current.slice(0, index) + current.slice(index + 1);
+    if (next !== current) change(next, 'input-clear', index, target);
+  }
+
+  /** The browser changed a slot itself: autofill, a password manager or an input method. */
+  function edited(/** @type {number} */ index) {
+    if (blocked()) return;
+    const text = slots()[index].value;
+    if (!text) change(value(), 'input-clear', index);
+    else if (!fill(index, text, 'input-change')) sync('GetValue');
   }
 
   /** @param {Event} event */
@@ -61,22 +98,28 @@ export function createOtpField(dotnet, rootId, initial) {
   const offs = [
     on(document, 'beforeinput', (/** @type {InputEvent} */ event) => {
       const index = slotOf(event);
-      if (index < 0) return;
+      if (index < 0 || !event.cancelable) return;
       if (blocked()) {
         event.preventDefault();
         return;
       }
       if (event.inputType.startsWith('delete')) {
         event.preventDefault();
-        const list = slots();
-        list[index].value = '';
-        call(dotnet, 'SetValue', value(), 'input-clear');
+        remove(index);
         return;
       }
       const data = event.data ?? event.dataTransfer?.getData('text') ?? '';
       if (!data) return;
       event.preventDefault();
       fill(index, data, data.length > 1 ? 'input-paste' : 'input-change');
+    }),
+    on(document, 'input', (/** @type {InputEvent} */ event) => {
+      const index = slotOf(event);
+      if (index >= 0 && (android || !event.isComposing)) edited(index);
+    }),
+    on(document, 'compositionend', (/** @type {CompositionEvent} */ event) => {
+      const index = slotOf(event);
+      if (index >= 0 && !android) edited(index);
     }),
     on(document, 'paste', (/** @type {ClipboardEvent} */ event) => {
       const index = slotOf(event);
@@ -86,25 +129,18 @@ export function createOtpField(dotnet, rootId, initial) {
     }),
     on(document, 'keydown', (/** @type {KeyboardEvent} */ event) => {
       const index = slotOf(event);
-      if (index < 0 || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (index < 0 || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
       const list = slots();
       switch (event.key) {
         case 'Backspace':
           event.preventDefault();
           if (blocked()) return;
-          if (list[index].value) {
-            list[index].value = '';
-          } else if (index > 0) {
-            list[index - 1].value = '';
-            focusSlot(index - 1);
-          }
-          call(dotnet, 'SetValue', value(), 'input-clear');
+          remove(list[index].value ? index : Math.max(0, index - 1), Math.max(0, index - 1));
           return;
         case 'Delete':
           event.preventDefault();
           if (blocked()) return;
-          list[index].value = '';
-          call(dotnet, 'SetValue', value(), 'input-clear');
+          remove(index);
           return;
         case 'ArrowLeft':
         case 'ArrowRight': {
@@ -131,6 +167,11 @@ export function createOtpField(dotnet, rootId, initial) {
       }
     }),
     on(document, 'focusin', (/** @type {FocusEvent} */ event) => {
+      if (event.target === root()?.nextElementSibling) {
+        // The browser focuses the input that holds the value when the form is submitted without one.
+        focusSlot(0);
+        return;
+      }
       const index = slotOf(event);
       if (index < 0) return;
       // Focus goes to the first empty slot rather than past a gap.
@@ -151,8 +192,7 @@ export function createOtpField(dotnet, rootId, initial) {
     },
     /** Submits the field's form, for autoSubmit once the code is complete. */
     submit() {
-      const form = root()?.closest('form');
-      form?.requestSubmit();
+      root()?.closest('form')?.requestSubmit();
     },
     dispose() {
       for (const off of offs) off();

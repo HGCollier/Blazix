@@ -10,7 +10,7 @@ import { byId, call, on } from './core/dom.js';
 /**
  * @typedef {{
  *   disabled: boolean, readOnly: boolean, allowWheelScrub: boolean, allowedChars: string,
- *   scrubDirection: 'horizontal' | 'vertical', pixelSensitivity: number,
+ *   scrubDirection: 'horizontal' | 'vertical', pixelSensitivity: number, hasMin: boolean, hasMax: boolean,
  * }} NumberFieldOptions
  */
 
@@ -36,8 +36,8 @@ export function createNumberField(dotnet, rootId, initial) {
   };
   const blocked = () => options.disabled || options.readOnly;
 
-  /** @param {number} direction @param {'small' | 'normal' | 'large'} amount */
-  const step = (direction, amount) => call(dotnet, 'Step', direction, amount, input()?.value ?? '');
+  /** @param {number} direction @param {'small' | 'normal' | 'large'} amount @param {number} [count] */
+  const step = (direction, amount, count = 1) => call(dotnet, 'Step', direction, amount, count);
 
   function stopRepeat() {
     clearTimeout(repeatTimer);
@@ -54,9 +54,15 @@ export function createNumberField(dotnet, rootId, initial) {
         case 'ArrowDown': event.preventDefault(); step(-1, amount); return;
         case 'PageUp': event.preventDefault(); step(1, 'large'); return;
         case 'PageDown': event.preventDefault(); step(-1, 'large'); return;
-        case 'Home': event.preventDefault(); call(dotnet, 'Edge', 'min'); return;
-        case 'End': event.preventDefault(); call(dotnet, 'Edge', 'max'); return;
-        case 'Enter': call(dotnet, 'Commit', el.value); return;
+        case 'Home':
+        case 'End': {
+          const home = event.key === 'Home';
+          if (event.ctrlKey || event.metaKey || event.altKey || !(home ? options.hasMin : options.hasMax)) return;
+          event.preventDefault();
+          call(dotnet, 'Edge', home ? 'min' : 'max');
+          return;
+        }
+        case 'Enter': call(dotnet, 'Commit'); return;
         default: return;
       }
     }),
@@ -68,9 +74,14 @@ export function createNumberField(dotnet, rootId, initial) {
     }),
     on(document, 'wheel', (/** @type {WheelEvent} */ event) => {
       const el = input();
-      if (!el || !options.allowWheelScrub || blocked() || document.activeElement !== el || !inField(event.target)) return;
+      // Ctrl + wheel is a pinch to zoom.
+      if (!el || !options.allowWheelScrub || blocked() || event.ctrlKey || document.activeElement !== el || !inField(event.target)) return;
+      // Some browsers turn Shift + wheel sideways. Without Shift, sideways is for the page to scroll.
+      const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      const delta = event.shiftKey && sideways ? event.deltaX : event.deltaY;
+      if (delta === 0 || (sideways && !event.shiftKey)) return;
       event.preventDefault();
-      if (event.deltaY !== 0) step(event.deltaY < 0 ? 1 : -1, event.shiftKey ? 'large' : event.altKey ? 'small' : 'normal');
+      step(delta < 0 ? 1 : -1, event.shiftKey ? 'large' : event.altKey ? 'small' : 'normal');
     }, { passive: false }),
 
     // Increment/decrement: a press steps at once, then repeats while held. Focus stays in the input.
@@ -89,7 +100,8 @@ export function createNumberField(dotnet, rootId, initial) {
     }),
     ...['pointerup', 'pointercancel', 'blur'].map((type) => on(type === 'blur' ? window : document, type, stopRepeat)),
     on(document, 'pointerout', (/** @type {PointerEvent} */ event) => {
-      if ((/** @type {Element} */ (event.target)).closest?.('[data-blazix-number-step]')) stopRepeat();
+      const button = (/** @type {Element} */ (event.target)).closest?.('[data-blazix-number-step]');
+      if (button && !button.contains(/** @type {Node | null} */ (event.relatedTarget))) stopRepeat();
     }),
     // A click from the keyboard (or a screen reader) on a stepper button: one step.
     on(document, 'click', (/** @type {MouseEvent} */ event) => {
@@ -123,12 +135,9 @@ export function createNumberField(dotnet, rootId, initial) {
         cursor.style.cssText = `position:fixed;top:0;left:0;pointer-events:none;transform:translate3d(${x}px,${y}px,0)`;
       }
       scrub.delta += movement;
-      const sensitivity = Math.max(1, options.pixelSensitivity);
-      while (Math.abs(scrub.delta) >= sensitivity) {
-        const direction = Math.sign(scrub.delta);
-        scrub.delta -= direction * sensitivity;
-        step(direction, event.shiftKey ? 'large' : event.altKey ? 'small' : 'normal');
-      }
+      if (Math.abs(scrub.delta) < options.pixelSensitivity) return;
+      scrub.delta = 0;
+      if (movement) step(Math.sign(movement), event.shiftKey ? 'large' : event.altKey ? 'small' : 'normal', Math.abs(movement));
     }),
     ...['pointerup', 'pointercancel'].map((type) => on(document, type, () => {
       if (!scrub) return;

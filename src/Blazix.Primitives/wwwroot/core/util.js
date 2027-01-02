@@ -75,6 +75,15 @@ export function setValue(id, value) {
 }
 
 /**
+ * Sets a checkbox's or radio's checked state from code, when the browser toggled it but the change was refused.
+ * @param {string} id @param {boolean} value
+ */
+export function setChecked(id, value) {
+  const el = /** @type {HTMLInputElement | null} */ (document.getElementById(id));
+  if (el) el.checked = value;
+}
+
+/**
  * Reports whether a media query matches, now and whenever that changes (MediaQuery).
  * @param {import('./dom.js').DotNetRef} dotnet
  * @param {string} query

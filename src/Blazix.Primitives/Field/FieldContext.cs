@@ -67,9 +67,9 @@ public sealed record FieldValidityData(FieldValidityState State, IReadOnlyList<s
 
 /// <summary>
 /// A control registered with its field: the element a label points at, the element the browser
-/// validates, the element that takes focus when the field is invalid, and how to read its value.
+/// validates, the element that takes focus when the field is invalid, how to read its value, and whether it's disabled.
 /// </summary>
-internal sealed record FieldControlRegistration(string ControlId, string? ValidityElementId, Func<object?> GetValue, string? FocusId = null)
+internal sealed record FieldControlRegistration(string ControlId, string? ValidityElementId, Func<object?> GetValue, string? FocusId = null, bool Disabled = false)
 {
     public string FocusTarget => FocusId ?? ControlId;
 }
@@ -85,6 +85,7 @@ public sealed class FieldContext
     private readonly FieldContext? _parent;
     private readonly Func<bool>? _itemDisabled;
     private readonly List<string> _descriptionIds = [];
+    private readonly List<string> _errorIds = [];
 
     internal FieldContext(FieldRoot root, string controlId)
     {
@@ -134,18 +135,15 @@ public sealed class FieldContext
 
     internal bool HasLabel { get; private set; }
 
-    internal string? ErrorId { get; private set; }
-
     internal FieldControlRegistration? Control { get; private set; }
 
-    /// <summary>The ids for the control's <c>aria-describedby</c>: descriptions, then the shown error.</summary>
+    /// <summary>The ids for the control's <c>aria-describedby</c>: descriptions, then the shown errors.</summary>
     public string? DescribedBy
     {
         get
         {
-            var errorId = ErrorId ?? _parent?.ErrorId;
-            var ids = errorId is null ? _descriptionIds : [.. _descriptionIds, errorId];
-            return ids.Count == 0 ? null : string.Join(' ', ids);
+            var errorIds = _errorIds.Count > 0 || _parent is null ? _errorIds : _parent._errorIds;
+            return _descriptionIds.Count + errorIds.Count == 0 ? null : string.Join(' ', _descriptionIds.Concat(errorIds));
         }
     }
 
@@ -175,6 +173,15 @@ public sealed class FieldContext
         }
     }
 
+    internal void UnregisterLabel(string id)
+    {
+        if (HasLabel && LabelId == id)
+        {
+            HasLabel = false;
+            _root.RequestRender();
+        }
+    }
+
     internal void RegisterDescription(string id)
     {
         if (!_descriptionIds.Contains(id))
@@ -192,13 +199,21 @@ public sealed class FieldContext
         }
     }
 
-    internal void SetErrorShown(string? id)
+    internal void SetErrorShown(string id, bool shown)
     {
-        if (ErrorId != id)
+        if (shown == _errorIds.Contains(id))
         {
-            ErrorId = id;
-            _root.RequestRender();
+            return;
         }
+        if (shown)
+        {
+            _errorIds.Add(id);
+        }
+        else
+        {
+            _errorIds.Remove(id);
+        }
+        _root.RequestRender();
     }
 
     internal Task FocusAsync() => _root.SetFocusedAsync(true);
@@ -208,7 +223,7 @@ public sealed class FieldContext
     internal Task ValueChangedAsync(object? value) => _root.ValueChangedAsync(value);
 
     /// <summary>Runs validation now, as a submit would.</summary>
-    public Task ValidateAsync() => _root.RunValidationAsync(force: true);
+    public Task ValidateAsync() => _root.RunValidationAsync();
 
     /// <summary>Field state as data attributes: data-disabled, data-valid, data-invalid, data-touched, data-dirty, data-filled, data-focused.</summary>
     internal void AddStateAttributes(AttributeBuilder attributes)

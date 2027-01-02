@@ -22,11 +22,11 @@ public sealed record SelectOption(string Value, string Label);
 /// </summary>
 public class SelectRoot() : PopupRootBase("select")
 {
-    private const string VisuallyHidden =
-        "clip-path:inset(50%);overflow:hidden;white-space:nowrap;border:0;padding:0;width:1px;height:1px;margin:-1px;position:absolute;pointer-events:none";
-
     private readonly Controlled<IReadOnlyList<string>> _values = new([], SequenceComparer<string>.Instance);
     private readonly Dictionary<string, string> _labels = [];
+
+    // The options in the popup, or while it's closed those it last had: closing takes them out of the page.
+    private readonly List<SelectItem> _options = [];
 
     [CascadingParameter] internal FieldContext? Field { get; set; }
 
@@ -142,6 +142,15 @@ public class SelectRoot() : PopupRootBase("select")
 
     internal void RememberLabel(string value, string label) => _labels[value] = label;
 
+    internal void Register(SelectItem option)
+    {
+        _options.RemoveAll(other => other.IsGone);
+        _options.Add(option);
+    }
+
+    /// <summary>An option left the popup, rather than going with it as it closed.</summary>
+    internal void Unregister(SelectItem option) => _options.Remove(option);
+
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
@@ -159,7 +168,7 @@ public class SelectRoot() : PopupRootBase("select")
         }
         if (Field is { IsItem: false })
         {
-            Field.RegisterControl(new FieldControlRegistration(TriggerId, HiddenInputId, () => Multiple ? _values.Value : _values.Value.FirstOrDefault(), TriggerId));
+            Field.RegisterControl(new FieldControlRegistration(TriggerId, HiddenInputId, () => Multiple ? _values.Value : _values.Value.FirstOrDefault(), TriggerId, IsDisabled));
         }
     }
 
@@ -207,7 +216,9 @@ public class SelectRoot() : PopupRootBase("select")
     // Closed, typing picks the next option whose label starts with the character, like a native select.
     private Task TypeaheadAsync(string key)
     {
-        var options = (Items?.Select(item => (item.Value, item.Label)) ?? _labels.Select(pair => (pair.Key, pair.Value))).ToList();
+        var options = (Items?.Select(item => (item.Value, item.Label)) ?? _options.Select(option => (option.Value, option.Label ?? option.Value)))
+            .Where(option => !_options.Exists(rendered => rendered.Value == option.Item1 && rendered.Disabled))
+            .ToList();
         if (options.Count == 0)
         {
             return Task.CompletedTask;
@@ -276,39 +287,23 @@ public class SelectRoot() : PopupRootBase("select")
         builder.AddComponentParameter(2, "ChildContent", BodyContent);
         builder.CloseComponent();
 
-        // Carries the value for forms and the field's validation (required).
-        var name = Name ?? Field?.Name;
-        builder.OpenElement(10, "input");
-        builder.AddAttribute(11, "id", HiddenInputId);
-        builder.AddAttribute(12, "name", Multiple ? null : name);
-        builder.AddAttribute(13, "value", Multiple ? string.Join(',', _values.Value) : _values.Value.FirstOrDefault() ?? "");
-        builder.AddAttribute(14, "required", Required);
-        builder.AddAttribute(15, "disabled", IsDisabled);
-        builder.AddAttribute(16, "tabindex", "-1");
-        builder.AddAttribute(17, "aria-hidden", "true");
-        builder.AddAttribute(18, "style", VisuallyHidden);
-        builder.CloseElement();
-        if (Multiple && name is not null)
-        {
-            foreach (var value in _values.Value)
-            {
-                builder.OpenElement(20, "input");
-                builder.SetKey(value);
-                builder.AddAttribute(21, "type", "hidden");
-                builder.AddAttribute(22, "name", name);
-                builder.AddAttribute(23, "value", value);
-                builder.CloseElement();
-            }
-        }
+        HiddenInputs.Add(builder, HiddenInputId, Name ?? Field?.Name, _values.Value, Multiple, Required, IsDisabled);
     }
 }
 
+/// <summary>Base for the parts inside a select that render with its state.</summary>
+public abstract class SelectPart : PrimitivePart<SelectRenderProps>
+{
+    [CascadingParameter] protected SelectRoot Root { get; set; } = null!;
+
+    protected override SelectRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
+        new(attributes, Root.IsOpen, Root.SelectedValues, Root.IsDisabled, Root.SelectedValues.Count == 0);
+}
+
 /// <summary>An accessible label for the select. Pressing it focuses the trigger.</summary>
-public class SelectLabel : PrimitivePart<SelectRenderProps>
+public class SelectLabel : SelectPart
 {
     private string _id = "";
-
-    [CascadingParameter] private SelectRoot Root { get; set; } = null!;
 
     protected override string Tag => "label";
 
@@ -327,9 +322,6 @@ public class SelectLabel : PrimitivePart<SelectRenderProps>
         attributes.Set("id", _id).Set("for", Root.TriggerId);
         Root.AddState(attributes);
     }
-
-    protected override SelectRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, Root.IsOpen, Root.SelectedValues, Root.IsDisabled, Root.SelectedValues.Count == 0);
 }
 
 /// <summary>A button that opens the select popup: <c>role="combobox"</c> with <c>aria-haspopup="listbox"</c>.</summary>
@@ -359,9 +351,7 @@ public class SelectTrigger : PopupTriggerPart<SelectRoot>
         base.OnParametersSet();
         if (HasRoot)
         {
-            Root.TriggerAriaLabel = AdditionalAttributes is not null && AdditionalAttributes.TryGetValue("aria-label", out var label) && label is string { Length: > 0 } text
-                ? text
-                : null;
+            Root.TriggerAriaLabel = ElementAttributes.Authored(AdditionalAttributes, "aria-label");
         }
     }
 
@@ -393,7 +383,6 @@ public class SelectTrigger : PopupTriggerPart<SelectRoot>
         attributes
             .Set("role", "combobox")
             .Set("tabindex", IsDisabled ? "-1" : "0")
-            .Set("aria-pressed", null)
             .Set("onfocus", _onFocus)
             .Set("onblur", _onBlur);
         if (!HasRoot)
@@ -413,10 +402,8 @@ public class SelectTrigger : PopupTriggerPart<SelectRoot>
 /// The text label of the selected option, or <see cref="Placeholder"/>
 /// when nothing is selected. Give it content to render the value your own way.
 /// </summary>
-public class SelectValue : PrimitivePart<SelectRenderProps>
+public class SelectValue : SelectPart
 {
-    [CascadingParameter] private SelectRoot Root { get; set; } = null!;
-
     /// <summary>Shown when no option is selected.</summary>
     [Parameter] public string? Placeholder { get; set; }
 
@@ -447,24 +434,16 @@ public class SelectValue : PrimitivePart<SelectRenderProps>
             builder.AddContent(5, values.Count == 0 ? Placeholder : string.Join(", ", values.Select(Root.LabelFor)));
         }
     }
-
-    protected override SelectRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, Root.IsOpen, Root.SelectedValues, Root.IsDisabled, Root.SelectedValues.Count == 0);
 }
 
 /// <summary>An icon that indicates the trigger opens a popup.</summary>
-public class SelectIcon : PrimitivePart<SelectRenderProps>
+public class SelectIcon : SelectPart
 {
-    [CascadingParameter] private SelectRoot Root { get; set; } = null!;
-
     protected override string Tag => "span";
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("aria-hidden", "true")
         .Flag("data-popup-open", Root.IsOpen);
-
-    protected override SelectRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, Root.IsOpen, Root.SelectedValues, Root.IsDisabled, Root.SelectedValues.Count == 0);
 }
 
 /// <summary>
@@ -496,10 +475,8 @@ public class SelectPopup : AnchoredPopupPart<SelectRoot, SelectRenderProps>
 }
 
 /// <summary>A container for the options, when the popup also holds other things like scroll arrows.</summary>
-public class SelectList : PrimitivePart<SelectRenderProps>
+public class SelectList : SelectPart
 {
-    [CascadingParameter] private SelectRoot Root { get; set; } = null!;
-
     protected override void OnInitialized()
     {
         Root.HasList = true;
@@ -516,9 +493,6 @@ public class SelectList : PrimitivePart<SelectRenderProps>
         Root.AddListName(attributes);
     }
 
-    protected override SelectRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, Root.IsOpen, Root.SelectedValues, Root.IsDisabled, Root.SelectedValues.Count == 0);
-
     protected override void Dispose(bool disposing)
     {
         Root.HasList = false;
@@ -534,6 +508,10 @@ public sealed class SelectItemContext
     private SelectItem Item { get; }
 
     public bool Selected => Item.IsSelected;
+
+    public bool Highlighted => Item.IsHighlighted;
+
+    public bool Disabled => Item.IsDisabled;
 }
 
 /// <summary>An option in the select popup: <c>role="option"</c>.</summary>
@@ -557,10 +535,28 @@ public class SelectItem : PrimitivePart<SelectItemRenderProps>
 
     internal bool IsSelected => Root.SelectedValues.Contains(Value);
 
-    private bool IsDisabled => Disabled || Root.IsDisabled;
+    /// <summary>Left the page as the popup closed, so it's still one of the select's options.</summary>
+    internal bool IsGone { get; private set; }
 
-    protected override void OnInitialized() =>
+    internal bool IsHighlighted => Root.HighlightedItemId == _id;
+
+    internal bool IsDisabled => Disabled || Root.IsDisabled;
+
+    protected override void OnInitialized()
+    {
         _onClick = EventCallback.Factory.Create<MouseEventArgs>(this, () => IsDisabled ? Task.CompletedTask : Root.SelectAsync(Value));
+        Root.Register(this);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (Root.State.IsMounted)
+        {
+            Root.Unregister(this);
+        }
+        IsGone = true;
+        base.Dispose(disposing);
+    }
 
     protected override void OnParametersSet()
     {
@@ -582,7 +578,7 @@ public class SelectItem : PrimitivePart<SelectItemRenderProps>
         .Set("onclick", _onClick);
 
     protected override SelectItemRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, IsSelected, Root.HighlightedItemId == _id, IsDisabled);
+        new(attributes, IsSelected, IsHighlighted, IsDisabled);
 }
 
 /// <summary>An option's text: what lines up with the trigger's value.</summary>
@@ -594,7 +590,7 @@ public class SelectItemText : PrimitivePart<SelectItemRenderProps>
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes.Set("data-blazix-select-item-text", "");
 
-    protected override SelectItemRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Item.Selected, false, false);
+    protected override SelectItemRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Item.Selected, Item.Highlighted, Item.Disabled);
 }
 
 /// <summary>Indicates whether the option is selected. Renders while selected.</summary>
@@ -613,15 +609,13 @@ public class SelectItemIndicator : PrimitivePart<SelectItemRenderProps>
         .Set("aria-hidden", "true")
         .Flag("data-selected", Item.Selected);
 
-    protected override SelectItemRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Item.Selected, false, false);
+    protected override SelectItemRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Item.Selected, Item.Highlighted, Item.Disabled);
 }
 
 /// <summary>Groups related options with a label.</summary>
-public class SelectGroup : PrimitivePart<SelectRenderProps>
+public class SelectGroup : SelectPart
 {
     private readonly MenuGroupContext _group;
-
-    [CascadingParameter] private SelectRoot Root { get; set; } = null!;
 
     public SelectGroup() => _group = new MenuGroupContext(StateHasChanged);
 
@@ -630,9 +624,6 @@ public class SelectGroup : PrimitivePart<SelectRenderProps>
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .Set("role", "group")
         .LabelledBy(_group.LabelId);
-
-    protected override SelectRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
-        new(attributes, Root.IsOpen, Root.SelectedValues, Root.IsDisabled, Root.SelectedValues.Count == 0);
 }
 
 /// <summary>A group's label.</summary>

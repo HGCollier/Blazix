@@ -906,6 +906,16 @@ public abstract class PopupTitlePart<TRoot> : PrimitivePart<PopupRenderProps> wh
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes.Set("id", _id);
 
     protected override PopupRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Root.IsOpen);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (Root.TitleId == _id)
+        {
+            Root.TitleId = null;
+            Root.Rerender();
+        }
+        base.Dispose(disposing);
+    }
 }
 
 /// <summary>A paragraph that describes the popup (aria-describedby).</summary>
@@ -931,6 +941,16 @@ public abstract class PopupDescriptionPart<TRoot> : PrimitivePart<PopupRenderPro
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes.Set("id", _id);
 
     protected override PopupRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Root.IsOpen);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (Root.DescriptionId == _id)
+        {
+            Root.DescriptionId = null;
+            Root.Rerender();
+        }
+        base.Dispose(disposing);
+    }
 }
 
 /// <summary>A button that closes the popup.</summary>
