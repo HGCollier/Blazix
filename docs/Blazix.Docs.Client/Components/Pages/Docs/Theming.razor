@@ -1,4 +1,6 @@
 @page "/docs/theming"
+@using System.Globalization
+@using Blazix.Docs.Components.Typeset
 
 <DocsPage Title="Theming" Description="Using CSS variables and theme tokens.">
     <p>We use and recommend CSS variables for theming.</p>
@@ -32,7 +34,7 @@
         </table>
     </DocsTable>
 
-    <DocsHeading Title="Radius Scale" Id="radius-scale" />
+    <DocsHeading Title="Radius Scale" />
     <p><code>--radius</code> is the base radius token for your theme.</p>
     <p>We derive a small radius scale from it so components can use consistent corner sizes while still sharing a single source of truth.</p>
     <CodeFigure Code="@RadiusCode" Language="css" Title="Styles/theme.css" LineNumbers="true" />
@@ -104,9 +106,9 @@
         <table>
             <thead><tr><th>Name</th><th>Font</th><th>Type</th></tr></thead>
             <tbody>
-                @foreach (var (name, title, type) in Fonts)
+                @foreach (var font in TypesetModel.AllFonts)
                 {
-                    <tr><th scope="row"><code>@name</code></th><td>@title</td><td>@type</td></tr>
+                    <tr><th scope="row"><code>@font.Id</code></th><td>@font.Label</td><td>@CultureInfo.InvariantCulture.TextInfo.ToTitleCase(font.Type)</td></tr>
                 }
             </tbody>
         </table>
@@ -204,36 +206,6 @@
           --font-heading: 'Geist Variable', sans-serif;
         }
         """;
-
-    private static readonly (string Name, string Title, string Type)[] Fonts =
-    [
-        ("geist", "Geist", "Sans"),
-        ("inter", "Inter", "Sans"),
-        ("noto-sans", "Noto Sans", "Sans"),
-        ("nunito-sans", "Nunito Sans", "Sans"),
-        ("figtree", "Figtree", "Sans"),
-        ("roboto", "Roboto", "Sans"),
-        ("raleway", "Raleway", "Sans"),
-        ("dm-sans", "DM Sans", "Sans"),
-        ("public-sans", "Public Sans", "Sans"),
-        ("outfit", "Outfit", "Sans"),
-        ("oxanium", "Oxanium", "Sans"),
-        ("manrope", "Manrope", "Sans"),
-        ("space-grotesk", "Space Grotesk", "Sans"),
-        ("montserrat", "Montserrat", "Sans"),
-        ("ibm-plex-sans", "IBM Plex Sans", "Sans"),
-        ("source-sans-3", "Source Sans 3", "Sans"),
-        ("instrument-sans", "Instrument Sans", "Sans"),
-        ("jetbrains-mono", "JetBrains Mono", "Mono"),
-        ("geist-mono", "Geist Mono", "Mono"),
-        ("noto-serif", "Noto Serif", "Serif"),
-        ("roboto-slab", "Roboto Slab", "Serif"),
-        ("merriweather", "Merriweather", "Serif"),
-        ("lora", "Lora", "Serif"),
-        ("playfair-display", "Playfair Display", "Serif"),
-        ("eb-garamond", "EB Garamond", "Serif"),
-        ("instrument-serif", "Instrument Serif", "Serif"),
-    ];
 
     private const string WarningUsageCode = """
         <div class="bg-warning text-warning-foreground"></div>
