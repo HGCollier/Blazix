@@ -12,7 +12,7 @@
         <div class="flex min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-2xl">
             <DialogHeader Class="border-b px-6 py-5">
                 <DialogTitle Class="sr-only">Get Code</DialogTitle>
-                <ToggleGroup Value="@([_tab])" ValueChanged="@OnTabChanged" aria-label="Project type" Spacing="2" Class="@PressedClasses">
+                <ToggleGroup Value="@([_tab])" OnValueChange="@OnTabChange" aria-label="Project type" Spacing="2" Class="@PressedClasses">
                     <ToggleGroupItem Value="new-project">New Project</ToggleGroupItem>
                     <ToggleGroupItem Value="existing-project">Existing Project</ToggleGroupItem>
                     <ToggleGroupItem Value="theme">Theme</ToggleGroupItem>
@@ -47,7 +47,7 @@
                                 <Tabs Value="@Config.Runner" ValueChanged="Config.SetRunner"
                                       Class="@Cn("min-h-0 min-w-0 gap-0 overflow-hidden rounded-xl border-0 ring-1 ring-border", _copyMode == "prompt" ? "min-h-32" : "shrink-0")">
                                     <div class="flex shrink-0 items-center gap-2 p-1">
-                                        <ToggleGroup Value="@([_copyMode])" ValueChanged="@OnCopyModeChanged" aria-label="Copy as" Size="ToggleSize.Sm" Spacing="1"
+                                        <ToggleGroup Value="@([_copyMode])" OnValueChange="@OnCopyModeChange" aria-label="Copy as" Size="ToggleSize.Sm" Spacing="1"
                                                      Class="@PressedClasses">
                                             <ToggleGroupItem Value="prompt">Prompt</ToggleGroupItem>
                                             <ToggleGroupItem Value="command">Command</ToggleGroupItem>
@@ -238,11 +238,18 @@
 
     private void OnConfigChanged() => InvokeAsync(StateHasChanged);
 
-    private void OnTabChanged(IReadOnlyList<string>? values) => _tab = values is [var tab, ..] ? tab : "new-project";
-
-    private void OnCopyModeChanged(IReadOnlyList<string>? values)
+    // The groups always show these values, as shadcn's controlled ones do: canceling keeps the pressed item pressed when
+    // it's clicked again, and a new value comes back through the Value parameter.
+    private void OnTabChange(ValueChangeEventArgs<IReadOnlyList<string>> e)
     {
-        if (values is [var mode, ..])
+        e.Cancel();
+        _tab = e.Value is [var tab, ..] ? tab : "new-project";
+    }
+
+    private void OnCopyModeChange(ValueChangeEventArgs<IReadOnlyList<string>> e)
+    {
+        e.Cancel();
+        if (e.Value is [var mode, ..])
         {
             _copyMode = mode;
         }

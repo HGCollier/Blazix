@@ -175,12 +175,12 @@
     // The sizes shadcn's toolbar gives the frame: the whole width, 60% and 30% of it.
     private async Task ResizeAsync(IReadOnlyList<string>? value)
     {
+        _view = "preview";
         if (value is not [var width])
         {
             return;
         }
         _width = value;
-        _view = "preview";
         if (_group is not null)
         {
             await _group.SetLayoutAsync(new Dictionary<string, double> { [PreviewPanel] = double.Parse(width, System.Globalization.CultureInfo.InvariantCulture) });
