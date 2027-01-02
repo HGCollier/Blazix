@@ -196,6 +196,8 @@ export function searchList(input, list, footer) {
   };
   /** @param {KeyboardEvent} e */
   const onKey = (e) => {
+    // An input method's keys, such as the Enter that accepts a candidate, aren't the list's (as cmdk has it).
+    if (e.isComposing || e.keyCode === 229) return;
     const all = items();
     const current = all.findIndex((el) => el.getAttribute('data-selected') === 'true');
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
