@@ -112,6 +112,12 @@ public sealed class ChatSession : IDisposable
         }
         Stop();
         _history.RemoveRange(index + 1, _history.Count - index - 1);
+        // The dropped calls' progress goes with them: a script replays them with the same ids.
+        var finished = _history.SelectMany(m => m.Contents).OfType<FunctionResultContent>().Select(result => result.CallId).ToHashSet();
+        foreach (var callId in _progress.Keys.Where(callId => !finished.Contains(callId)).ToList())
+        {
+            _progress.Remove(callId);
+        }
         Settle(ChatStatus.Ready);
         Show([]);
     }
@@ -132,11 +138,11 @@ public sealed class ChatSession : IDisposable
         _history.Add(message);
         Settle(ChatStatus.Submitted);
         Show([]);
-        await changed();
 
         var updates = new List<ChatResponseUpdate>();
         try
         {
+            await changed();
             await foreach (var update in _client.GetStreamingResponseAsync([.. _history], cancellationToken: stream.Token))
             {
                 if (_stream != stream)

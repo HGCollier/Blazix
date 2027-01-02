@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -20,18 +21,36 @@ public sealed partial class ScriptedChat
 {
     private readonly List<ScriptTurn> _turns = [];
     private readonly Dictionary<string, ScriptedToolCall> _calls = [];
+    private readonly IdSequence _messageIds = new("msg");
+    private readonly IdSequence _callIds = new("call");
     private int _sleep;
-    private int _messageCount;
+
+    // The steps that end with an approval request the script hasn't resumed yet: a resumed reply can end with one
+    // whether the person approved the call before it or denied it.
+    private IReadOnlyList<ScriptStep> _paused = [];
 
     private readonly IReadOnlyList<ChatMessage> _existing;
 
     /// <summary>A script that starts from scratch, or goes on from <paramref name="messages"/>, such as a saved conversation.</summary>
-    public ScriptedChat(IEnumerable<ChatMessage>? messages = null) => _existing = [.. messages ?? []];
+    public ScriptedChat(IEnumerable<ChatMessage>? messages = null)
+    {
+        _existing = [.. messages ?? []];
+        foreach (var message in _existing)
+        {
+            _messageIds.Reserve(message.MessageId);
+            foreach (var call in message.Contents.OfType<FunctionCallContent>())
+            {
+                _callIds.Reserve(call.CallId);
+            }
+        }
+    }
 
     /// <summary>A message from the person, with any files attached to it.</summary>
     public ScriptedChat User(string text, string? id = null, IEnumerable<AIContent>? files = null)
     {
-        _turns.Add(new UserTurn(id ?? NextMessageId(), text, [.. files ?? []]));
+        _messageIds.Reserve(id);
+        _turns.Add(new UserTurn(id ?? _messageIds.Next(), text, [.. files ?? []]));
+        _paused = [];
         return this;
     }
 
@@ -41,10 +60,17 @@ public sealed partial class ScriptedChat
     /// <summary>A reply written with a <see cref="ScriptWriter"/>: reasoning, text, tool calls and pauses, in order.</summary>
     public ScriptedChat Assistant(Action<ScriptWriter> write)
     {
-        var writer = new ScriptWriter(this);
-        write(writer);
-        _turns.Add(new AssistantTurn(NextMessageId(), _sleep, writer.Steps));
-        _sleep = 0;
+        var steps = Write(write, TakeSleep());
+        if (_paused.Count > 0)
+        {
+            // What the assistant does next, whatever the person answers.
+            Resume(steps, steps);
+        }
+        else
+        {
+            _turns.Add(new AssistantTurn(_messageIds.Next(), steps));
+        }
+        _paused = Paused(steps);
         return this;
     }
 
@@ -54,18 +80,46 @@ public sealed partial class ScriptedChat
     /// </summary>
     public ScriptedChat Assistant(Action<ScriptWriter, bool> resume)
     {
-        if (_turns.LastOrDefault() is not AssistantTurn { Steps: [.., { Call.NeedsApproval: true }] } paused)
+        if (_paused.Count == 0)
         {
             throw new InvalidOperationException("A reply that resumes must follow one that ends with a call that needs approval.");
         }
-        var approved = new ScriptWriter(this);
-        resume(approved, true);
-        var denied = new ScriptWriter(this);
-        resume(denied, false);
-        paused.Approved = approved.Steps;
-        paused.Denied = denied.Steps;
+        var sleep = TakeSleep();
+        var approved = Write(writer => resume(writer, true), sleep);
+        var denied = Write(writer => resume(writer, false), sleep);
+        Resume(approved, denied);
+        _paused = [.. Paused(approved), .. Paused(denied)];
         return this;
     }
+
+    private List<ScriptStep> Write(Action<ScriptWriter> write, int sleep)
+    {
+        var writer = new ScriptWriter(this);
+        write(writer);
+        if (writer.Steps is [var first, ..])
+        {
+            first.Sleep = sleep;
+        }
+        return writer.Steps;
+    }
+
+    private int TakeSleep()
+    {
+        var sleep = _sleep;
+        _sleep = 0;
+        return sleep;
+    }
+
+    private void Resume(List<ScriptStep> approved, List<ScriptStep> denied)
+    {
+        foreach (var step in _paused)
+        {
+            step.Approved = approved;
+            step.Denied = denied;
+        }
+    }
+
+    private static ScriptStep[] Paused(List<ScriptStep> steps) => steps is [.., { Call.NeedsApproval: true } last] ? [last] : [];
 
     /// <summary>A reply that fails before its first word, with <paramref name="message"/>. See <see cref="ScriptWriter.Error"/>.</summary>
     public ScriptedChat Error(string message) => Assistant(writer => writer.Error(message));
@@ -159,11 +213,13 @@ public sealed partial class ScriptedChat
     internal static bool StartsTurn(ChatMessage message) =>
         message.Role == ChatRole.User && message.Contents.Any(content => content is not ToolApprovalResponseContent);
 
-    private string NextMessageId() => $"msg-{++_messageCount}";
+    internal string NextCallId() => _callIds.Next();
 
-    internal string NextCallId() => $"call-{_calls.Count + 1}";
-
-    internal void AddCall(ScriptedToolCall call) => _calls.Add(call.CallId, call);
+    internal void AddCall(ScriptedToolCall call)
+    {
+        _callIds.Reserve(call.CallId);
+        _calls.Add(call.CallId, call);
+    }
 
     /// <summary>The reply to the person's <paramref name="ordinal"/>th message, if the script has one.</summary>
     private AssistantTurn? ReplyTo(int ordinal)
@@ -194,14 +250,8 @@ public sealed partial class ScriptedChat
         public ChatMessage ToMessage() => new(ChatRole.User, [new TextContent(Text), .. Files]) { MessageId = MessageId };
     }
 
-    private sealed record AssistantTurn(string MessageId, int Sleep, List<ScriptStep> Steps) : ScriptTurn(MessageId)
+    private sealed record AssistantTurn(string MessageId, List<ScriptStep> Steps) : ScriptTurn(MessageId)
     {
-        /// <summary>The steps after the person approves the call that ends <see cref="Steps"/>.</summary>
-        public List<ScriptStep>? Approved { get; set; }
-
-        /// <summary>The steps after the person denies it.</summary>
-        public List<ScriptStep>? Denied { get; set; }
-
         /// <summary>The model's message for a step: each call ends one, and the model answers the result in a new one.</summary>
         public string StepMessageId(int step) => step == 0 ? MessageId : $"{MessageId}-{step + 1}";
     }
@@ -209,7 +259,7 @@ public sealed partial class ScriptedChat
     /// <summary>The scripted model: what it streams for the conversation <see cref="FunctionInvokingChatClient"/> sends it.</summary>
     private sealed class ScriptedModel(ScriptedChat script, int delayMs, string? fallback) : IChatClient
     {
-        private int _fallbacks;
+        private readonly IdSequence _fallbackIds = new("fallback");
 
         public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
             CancellationToken cancellationToken = default) =>
@@ -219,20 +269,24 @@ public sealed partial class ScriptedChat
             ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             var history = messages.ToList();
+            foreach (var message in history)
+            {
+                _fallbackIds.Reserve(message.MessageId);
+            }
             var start = history.FindLastIndex(StartsTurn);
             var results = history.Skip(start + 1).SelectMany(m => m.Contents).OfType<FunctionResultContent>().ToList();
             var turn = script.ReplyTo(history.Count(StartsTurn) - script._existing.Count(StartsTurn) - 1);
             var steps = turn?.Steps ?? (fallback is null ? [] : [new ScriptStep { Events = { new TextEvent(fallback, null) } }]);
-            var messageId = turn?.StepMessageId(results.Count) ?? $"fallback-{++_fallbacks}";
+            var messageId = turn?.StepMessageId(results.Count) ?? _fallbackIds.Next();
 
             // Each result answers the call that ended a step, so the model is on the step after the last one answered.
             var index = results.Count;
-            if (turn is { Approved: { } approved, Denied: { } denied } && index >= steps.Count)
+            while (index >= steps.Count && steps is [.., { Call: { } paused, Approved: { } approved, Denied: { } denied }])
             {
                 // A model sees no approvals, only results. FunctionInvokingChatClient answers a call the person denied
-                // without invoking the tool, with a message for the model, and the script's tools only return JSON or throw.
-                var paused = steps[^1].Call!.CallId;
-                var rejected = results.Any(r => r.CallId == paused && r is { Result: string, Exception: null });
+                // without invoking the tool, with a message for the model. The script's tools return JSON or throw, and one
+                // that returns nothing gets a message of its own.
+                var rejected = results.Any(r => r.CallId == paused.CallId && r is { Result: string and not "Success: Function completed.", Exception: null });
                 index -= steps.Count;
                 steps = rejected ? denied : approved;
             }
@@ -241,9 +295,9 @@ public sealed partial class ScriptedChat
                 yield break;
             }
 
-            if (results.Count == 0 && turn?.Sleep > 0)
+            if (step.Sleep > 0)
             {
-                await Task.Delay(turn.Sleep, cancellationToken);
+                await Task.Delay(step.Sleep, cancellationToken);
             }
             if (step.Events is not [ErrorEvent, ..])
             {
@@ -451,8 +505,34 @@ public sealed class ScriptedToolCall
 /// <summary>One step of the model: what it streams, and the call that ends it.</summary>
 internal sealed class ScriptStep
 {
+    /// <summary>How long the model waits before the step.</summary>
+    public int Sleep { get; set; }
+
     public List<IScriptEvent> Events { get; } = [];
     public ScriptedToolCall? Call { get; set; }
+
+    /// <summary>The steps after the person approves the <see cref="Call"/>, when it's one that ends the reply for approval.</summary>
+    public List<ScriptStep>? Approved { get; set; }
+
+    /// <summary>The steps after the person denies it.</summary>
+    public List<ScriptStep>? Denied { get; set; }
+}
+
+/// <summary>Ids in sequence (<c>msg-1</c>, <c>msg-2</c>), past every one already taken, like <c>createChatIds</c> in @shadcn/helpers.</summary>
+internal sealed class IdSequence(string prefix)
+{
+    private long _last;
+
+    public string Next() => $"{prefix}-{++_last}";
+
+    public void Reserve(string? id)
+    {
+        if (id?.StartsWith($"{prefix}-", StringComparison.Ordinal) == true
+            && long.TryParse(id.AsSpan(prefix.Length + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+        {
+            _last = Math.Max(_last, number);
+        }
+    }
 }
 
 /// <summary>The work a tool does for a call.</summary>
