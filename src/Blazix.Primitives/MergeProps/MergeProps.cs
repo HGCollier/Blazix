@@ -138,6 +138,8 @@ internal static class EventHandlers
             EventCallback<FocusEventArgs> typed => Chain(authored, typed),
             EventCallback<PointerEventArgs> typed => Chain(authored, typed),
             EventCallback<ChangeEventArgs> typed => Chain(authored, typed),
+            EventCallback<ProgressEventArgs> typed => Chain(authored, typed),
+            EventCallback<Microsoft.AspNetCore.Components.Web.ErrorEventArgs> typed => Chain(authored, typed),
             EventCallback<EventArgs> typed => Chain(authored, typed),
             EventCallback untyped => Chain(authored, untyped),
             _ => own,
