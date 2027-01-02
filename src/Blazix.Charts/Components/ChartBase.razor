@@ -112,7 +112,7 @@
                         layers.Add(Z.Area, order, 0, RenderArea(areaGeometry, frame));
                         layers.Add(Z.Scatter, order, 0, RenderDots(area, area.Dot, area.DotContent, frame.Points, "recharts-area-dots", "recharts-area-dot",
                             SeriesAttrs(area, "#3182bd", 0.6, "#3182bd", 1), null));
-                        AddActiveDots(layers, order, area.ActiveDot, areaGeometry.Points, LegendColorOf(area.Stroke ?? "#3182bd", area.Fill ?? "#3182bd"), view);
+                        AddActiveDots(layers, order, area.ActiveDot, areaGeometry.Points, ModelBuilder.LegendColor(area.Stroke ?? "#3182bd", area.Fill ?? "#3182bd"), view);
                         if (area.Label || area.LabelLists.Count > 0)
                         {
                             AddPointLabels(layers, order, area, frame.ShowLabels, areaGeometry.Points);
@@ -180,7 +180,7 @@
                         layers.Add(Z.Scatter, order, 0, RenderDots(radar, radar.Dot, radar.DotContent, dotPoints, "recharts-radar-dots", "recharts-radar-dot",
                             SeriesAttrs(radar), model.PolarViewBox is { } center ? new ChartPoint(center.Cx, center.Cy) : null));
                         var activePoints = radarGeometry.Points.Select(p => new AreaPoint { X = p.X, Y = p.Y, Value = p.Value, Payload = p.Payload }).ToList();
-                        AddActiveDots(layers, order, radar.ActiveDot, activePoints, LegendColorOf(radar.Stroke, radar.Fill), view);
+                        AddActiveDots(layers, order, radar.ActiveDot, activePoints, ModelBuilder.LegendColor(radar.Stroke, radar.Fill), view);
                         if (radar.Label || radar.LabelLists.Count > 0)
                         {
                             AddPointLabels(layers, order, radar, frame.ShowLabels, activePoints);
@@ -231,8 +231,6 @@
         }
         return layers;
     }
-
-    private static string? LegendColorOf(string? stroke, string? fill) => stroke is not null && stroke != "none" ? stroke : fill;
 
     private static LabelViewBox CartesianBox((double X, double Y, double Width, double Height) box) =>
         new() { X = box.X, Y = box.Y, Width = box.Width, Height = box.Height };
@@ -676,7 +674,6 @@
         RenderFragment rectangles = @<g class="recharts-layer">
             @foreach (var rect in rects)
             {
-                var isActive = active;
                 var attrs = SeriesAttrs(bar);
                 attrs.Set("fill", rect.Fill);
                 if (rect.Cell is { } cell)
@@ -684,30 +681,30 @@
                     attrs.Merge(cell.AdditionalAttributes);
                     attrs.Set("fill", cell.Fill).Set("stroke", cell.Stroke);
                 }
-                if (isActive)
+                if (active)
                 {
                     bar.ActiveBar.WriteTo(attrs);
                 }
-                if (bar.Shape is null && RectAnim(bar, rect, BarRadiusOf(bar, isActive ? bar.ActiveBar : null)) is { } anim)
+                if (bar.Shape is null && RectAnim(bar, rect, BarRadiusOf(bar, active ? bar.ActiveBar : null)) is { } anim)
                 {
                     attrs["data-anim"] = anim;
                 }
                 <g class="recharts-layer recharts-bar-rectangle" data-recharts-item-index="@rect.OriginalDataIndex" data-recharts-item-id="@bar.SeriesId" @key="rect.OriginalDataIndex">
-                    <g class="recharts-layer @(isActive ? "recharts-active-bar" : "recharts-inactive-bar")">
+                    <g class="recharts-layer @(active ? "recharts-active-bar" : "recharts-inactive-bar")">
                         @if (bar.Shape is { } shape)
                         {
                             @shape(new BarShapeContext
                             {
                                 X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Index = rect.OriginalDataIndex, Value = rect.Value,
                                 Payload = rect.Payload, DataKey = bar.DataKey, Fill = attrs.GetValueOrDefault("fill") as string,
-                                Stroke = attrs.GetValueOrDefault("stroke") as string, StrokeWidth = bar.StrokeWidth, Radius = BarRadiusOf(bar, isActive ? bar.ActiveBar : null),
-                                IsActive = isActive, Attributes = attrs, PayloadAccessor = Context.Data.Accessor,
+                                Stroke = attrs.GetValueOrDefault("stroke") as string, StrokeWidth = bar.StrokeWidth, Radius = BarRadiusOf(bar, active ? bar.ActiveBar : null),
+                                IsActive = active, Attributes = attrs, PayloadAccessor = Context.Data.Accessor,
                             })
                         }
                         else
                         {
-                            <Rectangle X="rect.X" Y="rect.Y" Width="rect.Width" Height="rect.Height" Radius="BarRadiusOf(bar, isActive ? bar.ActiveBar : null)"
-                                       Class="@((isActive ? bar.ActiveBar.Class : null) ?? rect.Cell?.Class)" AdditionalAttributes="attrs" />
+                            <Rectangle X="rect.X" Y="rect.Y" Width="rect.Width" Height="rect.Height" Radius="BarRadiusOf(bar, active ? bar.ActiveBar : null)"
+                                       Class="@((active ? bar.ActiveBar.Class : null) ?? rect.Cell?.Class)" AdditionalAttributes="attrs" />
                         }
                     </g>
                 </g>
@@ -754,8 +751,7 @@
                     attrs["tabindex"] = "-1";
                     attrs["data-recharts-item-index"] = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     attrs["data-recharts-item-id"] = pie.SeriesId;
-                    var index = i;
-                    <g class="recharts-layer recharts-pie-sector" tabindex="-1" @key="index">
+                    <g class="recharts-layer recharts-pie-sector" tabindex="-1" @key="i">
                         <g class="recharts-layer @(isActive ? "recharts-active-shape" : "recharts-shape")">
                             @if (pie.Shape is { } shape)
                             {
@@ -763,7 +759,7 @@
                                 {
                                     Cx = entry.Cx, Cy = entry.Cy, InnerRadius = entry.InnerRadius, OuterRadius = entry.OuterRadius,
                                     StartAngle = entry.StartAngle, EndAngle = entry.EndAngle, MidAngle = entry.MidAngle, Percent = entry.Percent,
-                                    Index = index, Value = entry.Value, Name = entry.Name, Payload = entry.Payload, Fill = attrs["fill"] as string,
+                                    Index = i, Value = entry.Value, Name = entry.Name, Payload = entry.Payload, Fill = attrs["fill"] as string,
                                     Stroke = attrs.GetValueOrDefault("stroke") as string, StrokeWidth = pie.StrokeWidth, CornerRadius = pie.CornerRadius?.Raw,
                                     MaxRadius = geometry.MaxRadius,
                                     IsActive = isActive, Attributes = attrs, PayloadAccessor = geometry.Data.Accessor,
@@ -795,7 +791,6 @@
                 var endPoint = Shapes.PolarToCartesian(entry.Cx, entry.Cy, entry.OuterRadius + offsetRadius, midAngle);
                 var startPoint = Shapes.PolarToCartesian(entry.Cx, entry.Cy, entry.OuterRadius, midAngle);
                 var textAnchor = endPoint.X > entry.Cx ? TextAnchor.Start : endPoint.X < entry.Cx ? TextAnchor.End : TextAnchor.Middle;
-                var index = i;
                 var lineAttrs = SeriesAttrs(pie);
                 lineAttrs["fill"] = "none";
                 lineAttrs["stroke"] = entry.Fill ?? "#808080";
@@ -804,7 +799,7 @@
                 var context = new PieLabelContext
                 {
                     X = endPoint.X, Y = endPoint.Y, Cx = entry.Cx, Cy = entry.Cy, InnerRadius = entry.InnerRadius, OuterRadius = entry.OuterRadius,
-                    MidAngle = midAngle, Percent = entry.Percent, TextAnchor = textAnchor, Index = index, Value = entry.Value, Name = entry.Name,
+                    MidAngle = midAngle, Percent = entry.Percent, TextAnchor = textAnchor, Index = i, Value = entry.Value, Name = entry.Name,
                     Payload = entry.Payload, Fill = entry.Fill, PayloadAccessor = geometry.Data.Accessor,
                 };
                 var textAttrs = SeriesAttrs(pie, "#808080", null, "#fff");
@@ -921,14 +916,13 @@
                     {
                         attrs["data-anim"] = anim;
                     }
-                    var index = i;
-                    <g class="recharts-layer recharts-shape" @key="index">
+                    <g class="recharts-layer recharts-shape" @key="i">
                         @if (radialBar.Shape is { } shape)
                         {
                             @shape(new SectorShapeContext
                             {
                                 Cx = entry.Cx, Cy = entry.Cy, InnerRadius = entry.InnerRadius, OuterRadius = entry.OuterRadius, StartAngle = entry.StartAngle,
-                                EndAngle = entry.EndAngle, Index = index, Value = entry.Value, Payload = entry.Payload, Fill = entry.Fill, Stroke = entry.Stroke,
+                                EndAngle = entry.EndAngle, Index = i, Value = entry.Value, Payload = entry.Payload, Fill = entry.Fill, Stroke = entry.Stroke,
                                 CornerRadius = radialBar.CornerRadius?.Raw, Attributes = attrs, PayloadAccessor = Context.Data.Accessor,
                             })
                         }
@@ -991,7 +985,6 @@
                     var textAnchor = Math.Abs(cos) <= eps ? TextAnchor.Middle : cos > 0 == outer ? TextAnchor.Start : TextAnchor.End;
                     var verticalAnchor = Math.Abs(cos) > cos45 ? VerticalAnchor.Middle : sin > 0 ? VerticalAnchor.Start : VerticalAnchor.End;
                     var text = axis.TickFormatter is not null ? axis.TickFormatter(tick.Value, i) : JsNumber.ToDisplayString(tick.Value);
-                    var index = i;
                     <g class="@Classes.Join("recharts-layer", "recharts-polar-angle-axis-tick", axis.Tick.Class)" @key="tick.Coordinate">
                         @if (axis.TickLine.Show)
                         {
@@ -999,7 +992,7 @@
                         }
                         @if (axis.TickContent is { } content)
                         {
-                            @content(new AxisTickContext { X = p2.X, Y = p2.Y, Index = index, Value = tick.Value, Text = text, Coordinate = tick.Coordinate, TextAnchor = textAnchor, VerticalAnchor = verticalAnchor, Fill = axis.Tick.Fill ?? axis.Stroke, VisibleTicksCount = ticks.Count })
+                            @content(new AxisTickContext { X = p2.X, Y = p2.Y, Index = i, Value = tick.Value, Text = text, Coordinate = tick.Coordinate, TextAnchor = textAnchor, VerticalAnchor = verticalAnchor, Fill = axis.Tick.Fill ?? axis.Stroke, VisibleTicksCount = ticks.Count })
                         }
                         else if (axis.Tick.Show)
                         {
@@ -1061,11 +1054,10 @@
                         var coord = Shapes.PolarToCartesian(view.Cx, view.Cy, tick.Coordinate, axis.Angle);
                         var text = axis.TickFormatter is not null ? axis.TickFormatter(tick.Value, i) : JsNumber.ToDisplayString(tick.Value);
                         var transform = $"rotate({JsNumber.Format(90 - axis.Angle)}, {JsNumber.Format(coord.X)}, {JsNumber.Format(coord.Y)})";
-                        var index = i;
                         <g class="@Classes.Join("recharts-layer", "recharts-polar-radius-axis-tick", axis.Tick.Class)" @key="tick.Coordinate">
                             @if (axis.TickContent is { } content)
                             {
-                                @content(new AxisTickContext { X = coord.X, Y = coord.Y, Index = index, Value = tick.Value, Text = text, Coordinate = tick.Coordinate, TextAnchor = anchor, VerticalAnchor = VerticalAnchor.End, Fill = axis.Tick.Fill ?? axis.Stroke, VisibleTicksCount = ticks.Count })
+                                @content(new AxisTickContext { X = coord.X, Y = coord.Y, Index = i, Value = tick.Value, Text = text, Coordinate = tick.Coordinate, TextAnchor = anchor, VerticalAnchor = VerticalAnchor.End, Fill = axis.Tick.Fill ?? axis.Stroke, VisibleTicksCount = ticks.Count })
                             }
                             else
                             {
@@ -1096,7 +1088,6 @@
             return _ => { };
         }
         var text = formatter is not null ? formatter(value) : FormatValue(value);
-        LabelPlacement placement;
         if (box.IsPolar && position is LabelPosition.InsideStart or LabelPosition.InsideEnd or LabelPosition.End)
         {
             var radialPath = RadialLabelPath(box, position, offset);
@@ -1127,24 +1118,9 @@
                 builder.CloseElement();
             };
         }
-        if (box.IsPolar && position != LabelPosition.Center)
-        {
-            placement = PolarLabelPosition(box, position, offset);
-        }
-        else
-        {
-            var cartesianBox = box.IsPolar
-                ? (box.Cx - box.OuterRadius, box.Cy - box.OuterRadius, box.OuterRadius * 2, box.OuterRadius * 2)
-                : (box.X, box.Y, box.Width, box.Height);
-            if (box.IsPolar && position == LabelPosition.Center)
-            {
-                placement = PolarLabelPosition(box, position, offset);
-            }
-            else
-            {
-                placement = CartesianLabelPosition(cartesianBox, position, offset, parentViewBox);
-            }
-        }
+        var placement = box.IsPolar
+            ? PolarLabelPosition(box, position, offset)
+            : CartesianLabelPosition((box.X, box.Y, box.Width, box.Height), position, offset, parentViewBox);
         if (content is not null)
         {
             return content(new LabelContext
@@ -1191,14 +1167,7 @@
         }
         var entries = points.Select(p => (new LabelViewBox { X = p.X ?? 0, Y = p.Y ?? 0 }, DefaultLabelValue(p.Value), p.Payload, (string?)null,
             ((double, double, double, double)?)null)).ToList();
-        if (series.Label)
-        {
-            layers.Add(Z.Label, order, 1, RenderLabelList(null, entries, Context.Data.Accessor, LabelHold(series)));
-        }
-        foreach (var list in series.LabelLists)
-        {
-            layers.Add(Z.Label, order, 2, RenderLabelList(list, entries, Context.Data.Accessor, LabelHold(series)));
-        }
+        AddLabelLists(layers, order, series, entries, Context.Data.Accessor);
     }
 
     private void AddBarLabels(LayerSet layers, long order, Bar bar, bool show, BarGeometry geometry)
@@ -1209,14 +1178,7 @@
         }
         var entries = geometry.Rects.Select(r => (new LabelViewBox { X = r.X, Y = r.Y, Width = r.Width, Height = r.Height }, DefaultLabelValue(r.Value), r.Payload,
             r.Fill ?? bar.Fill, ((double, double, double, double)?)geometry.ParentViewBox)).ToList();
-        if (bar.Label)
-        {
-            layers.Add(Z.Label, order, 1, RenderLabelList(null, entries, Context.Data.Accessor, LabelHold(bar)));
-        }
-        foreach (var list in bar.LabelLists)
-        {
-            layers.Add(Z.Label, order, 2, RenderLabelList(list, entries, Context.Data.Accessor, LabelHold(bar)));
-        }
+        AddLabelLists(layers, order, bar, entries, Context.Data.Accessor);
     }
 
     private void AddSectorLabels(LayerSet layers, long order, SeriesBase series, bool show, IReadOnlyList<SectorItem> sectors, string? fill, ChartData? data = null)
@@ -1230,6 +1192,12 @@
         {
             IsPolar = true, Cx = s.Cx, Cy = s.Cy, InnerRadius = s.InnerRadius, OuterRadius = s.OuterRadius, StartAngle = s.StartAngle, EndAngle = s.EndAngle,
         }, DefaultLabelValue(s.Value), s.Payload, s.Fill ?? fill, ((double, double, double, double)?)null)).ToList();
+        AddLabelLists(layers, order, series, entries, accessor);
+    }
+
+    private void AddLabelLists(LayerSet layers, long order, SeriesBase series,
+        IReadOnlyList<(LabelViewBox Box, object? Value, object? Payload, string? Fill, (double, double, double, double)? Parent)> entries, DataAccessor accessor)
+    {
         if (series.Label && series is not PieBase)
         {
             layers.Add(Z.Label, order, 1, RenderLabelList(null, entries, accessor, LabelHold(series)));
@@ -1325,19 +1293,18 @@
                         var color = entry.Inactive ? legend.InactiveColor : entry.Color;
                         var value = legend.Formatter is not null ? legend.Formatter(entry.Value, entry, i) : entry.Value;
                         var iconType = legend.IconType ?? entry.Type;
-                        var iconPath = LegendIconPath(iconType, out var isLine, out var isPlainLine);
-                        var clickable = legend.OnClick.HasDelegate;
+                        var iconPath = LegendIconPath(iconType);
                         <li class="@Classes.Join("recharts-legend-item", $"legend-item-{i}", entry.Inactive ? "inactive" : null)"
                             style="display: @(legend.Layout == LegendLayout.Horizontal ? "inline-block" : "block"); margin-right: 10px;" @key="i"
                             @onclick="@(() => legend.OnClick.InvokeAsync(entry))" @onmouseenter="@(() => legend.OnMouseEnter.InvokeAsync(entry))"
                             @onmouseleave="@(() => legend.OnMouseLeave.InvokeAsync(entry))">
                             <svg class="recharts-surface" width="@JsNumber.Format(legend.IconSize)" height="@JsNumber.Format(legend.IconSize)" viewBox="0 0 32 32"
                                  style="display: inline-block; vertical-align: middle; margin-right: 4px;" aria-label="@($"{value} legend icon")">
-                                @if (isPlainLine)
+                                @if (iconType == LegendType.PlainLine)
                                 {
                                     <line stroke-width="4" fill="none" stroke="@color" stroke-dasharray="@entry.StrokeDasharray" x1="0" y1="16" x2="32" y2="16" class="recharts-legend-icon"></line>
                                 }
-                                else if (isLine)
+                                else if (iconType == LegendType.Line)
                                 {
                                     <path stroke-width="4" fill="none" stroke="@color" d="@iconPath" class="recharts-legend-icon"></path>
                                 }
@@ -1352,7 +1319,6 @@
                             </svg>
                             <span class="recharts-legend-item-text" style="color: @color">@value</span>
                         </li>
-                        _ = clickable;
                     }
                 </ul>
             }
@@ -1400,9 +1366,7 @@
     {
         var contentStyle = "margin: 0; padding: 10px; background-color: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); white-space: nowrap;" + (tooltip.ContentStyle is { } cs ? " " + cs : "");
         var label = context.Label is null ? "" : context.LabelFormatter is not null ? context.LabelFormatter(context.Label, context.Payload) ?? "" : FormatValue(context.Label) ?? "";
-        IReadOnlyList<TooltipPayloadEntry> sorted = tooltip.ItemSorter is { } sorter
-            ? LodashSort.SortBy(context.Payload, sorter)
-            : LodashSort.SortBy(context.Payload, e => e.Name);
+        var sorted = LodashSort.SortBy(context.Payload, tooltip.ItemSorter ?? (e => e.Name));
         return @<div class="@Classes.Join("recharts-default-tooltip", tooltip.WrapperClass)" style="@contentStyle"
                      role="@(AccessibilityLayer ? "status" : null)" aria-live="@(AccessibilityLayer ? "assertive" : null)">
             <p class="@Classes.Join("recharts-tooltip-label", tooltip.LabelClass)" style="margin: 0;@(tooltip.LabelStyle is { } ls ? " " + ls : "")">@label</p>
@@ -1416,7 +1380,7 @@
                         {
                             continue;
                         }
-                        var value = TooltipItemText(entry.Value);
+                        var value = FormatValue(entry.Value) ?? "";
                         if (context.Formatter is not null)
                         {
                             value = context.Formatter(entry.Value, entry.Name, entry, i);

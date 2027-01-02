@@ -100,7 +100,7 @@ internal sealed class LineGeometry
     public IReadOnlyList<AreaPoint> Points { get; init; } = [];
 }
 
-internal sealed class BarRect
+internal sealed record BarRect
 {
     public double X { get; set; }
     public double Y { get; set; }
@@ -123,7 +123,7 @@ internal sealed class BarGeometry
     public (double X, double Y, double Width, double Height) ParentViewBox { get; init; }
 }
 
-internal sealed class SectorItem
+internal sealed record SectorItem
 {
     public double Cx { get; init; }
     public double Cy { get; init; }
@@ -132,7 +132,6 @@ internal sealed class SectorItem
     public double StartAngle { get; init; }
     public double EndAngle { get; init; }
     public double MidAngle { get; init; }
-    public double MiddleRadius { get; init; }
     public double Percent { get; init; }
     public double PaddingAngle { get; init; }
     public string? Name { get; init; }
@@ -143,14 +142,6 @@ internal sealed class SectorItem
     public Cell? Cell { get; init; }
     public ChartPoint TooltipPosition { get; init; }
     public (double InnerRadius, double OuterRadius, double StartAngle, double EndAngle)? Background { get; init; }
-
-    public SectorItem With(double startAngle, double endAngle) => new()
-    {
-        Cx = Cx, Cy = Cy, InnerRadius = InnerRadius, OuterRadius = OuterRadius, StartAngle = startAngle, EndAngle = endAngle,
-        MidAngle = MidAngle, MiddleRadius = MiddleRadius, Percent = Percent, PaddingAngle = PaddingAngle, Name = Name,
-        Value = Value, Payload = Payload, Fill = Fill, Stroke = Stroke, Cell = Cell, TooltipPosition = TooltipPosition,
-        Background = Background,
-    };
 }
 
 internal sealed class PieGeometry
@@ -167,7 +158,6 @@ internal sealed class RadarPoint
     public double Y { get; init; }
     public double Cx { get; init; }
     public double Cy { get; init; }
-    public double Radius { get; init; }
     public double Angle { get; init; }
     public object? Name { get; init; }
     public object? Value { get; init; }
@@ -194,7 +184,7 @@ internal sealed class TooltipSource
     public required SeriesBase Element { get; init; }
     public required SeriesKind Kind { get; init; }
 
-    /// <summary>For pies and radial bars: the payload per data index, from the shapes.</summary>
+    /// <summary>For pies: the payload per data index, from the shapes.</summary>
     public Func<int, IReadOnlyList<TooltipPayloadEntry>?>? ItemPayload { get; init; }
 
     public Func<int, ChartPoint?>? Position { get; init; }

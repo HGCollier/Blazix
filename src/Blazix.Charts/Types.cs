@@ -470,6 +470,5 @@ public readonly record struct Length
     /// <summary>A percentage such as <c>"80%"</c>, or a number as a string.</summary>
     public static implicit operator Length(string value) => new(value);
 
-    /// <inheritdoc />
     public override string ToString() => Raw is double d ? JsNumber.Format(d) : Raw.ToString() ?? "";
 }

@@ -45,7 +45,6 @@ public sealed class Rectangle : SvgShape
     [Parameter] public double Height { get; set; }
     [Parameter] public RectRadius Radius { get; set; }
 
-    /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         if (!double.IsFinite(X) || !double.IsFinite(Y) || !double.IsFinite(Width) || !double.IsFinite(Height) || Width == 0 || Height == 0)
@@ -82,7 +81,6 @@ public sealed class Sector : SvgShape
     [Parameter] public bool ForceCornerRadius { get; set; }
     [Parameter] public bool CornerIsExternal { get; set; }
 
-    /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         var d = Shapes.SectorPath(Cx, Cy, InnerRadius, OuterRadius, StartAngle, EndAngle, CornerRadius?.Raw, ForceCornerRadius, CornerIsExternal);
@@ -105,7 +103,6 @@ public sealed class Dot : SvgShape
     [Parameter] public double? Cy { get; set; }
     [Parameter] public double? R { get; set; }
 
-    /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         if (Cx is not { } cx || Cy is not { } cy || R is not { } r || double.IsNaN(cx) || double.IsNaN(cy) || double.IsNaN(r))
@@ -131,7 +128,6 @@ public sealed class Curve : SvgShape
     /// <summary>A path to draw instead of the points.</summary>
     [Parameter] public string? Path { get; set; }
 
-    /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         var d = Points is { Count: > 0 }
@@ -160,7 +156,6 @@ public sealed class Symbols : SvgShape
     /// <summary>Whether <see cref="Size"/> is the symbol's diameter (true) or its area (false, the default).</summary>
     [Parameter] public bool SizeIsDiameter { get; set; }
 
-    /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         var attrs = Presentation("recharts-symbols");
@@ -200,7 +195,6 @@ public sealed class Text : SvgShape
     [Parameter] public bool BreakAll { get; set; }
     [Parameter] public int? MaxLines { get; set; }
 
-    /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         var context = Chart ?? new ChartContext();

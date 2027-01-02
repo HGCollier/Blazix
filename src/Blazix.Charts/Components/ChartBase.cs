@@ -90,7 +90,6 @@ public abstract partial class ChartBase : IAsyncDisposable
     private double ChartWidth => ResponsiveSize is { Width: > 0 } r ? r.Width : Width ?? 0;
     private double ChartHeight => ResponsiveSize is { Height: > 0 } r ? r.Height : Height ?? 0;
 
-    /// <inheritdoc />
     protected override void OnInitialized()
     {
         Context.IsInteractive = RendererInfo.IsInteractive;
@@ -111,7 +110,6 @@ public abstract partial class ChartBase : IAsyncDisposable
         }
     }
 
-    /// <inheritdoc />
     protected override void OnParametersSet()
     {
         Context.ChartKind = ChartKind;
@@ -148,7 +146,6 @@ public abstract partial class ChartBase : IAsyncDisposable
         }
     }
 
-    /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         Context.RenderingChildren = false;
@@ -375,7 +372,6 @@ public abstract partial class ChartBase : IAsyncDisposable
             AxisType = model.TooltipAxis?.Settings.Kind.Name(),
             Range = range,
             Polar = model.PolarViewBox is { } p ? [p.Cx, p.Cy, p.InnerRadius, p.OuterRadius, p.StartAngle, p.EndAngle] : null,
-            AccessibilityLayer = AccessibilityLayer,
         };
     }
 
@@ -396,21 +392,9 @@ public abstract partial class ChartBase : IAsyncDisposable
             PositionX = tooltip.Position?.X,
             PositionY = tooltip.Position?.Y,
             UseTranslate3D = tooltip.UseTranslate3D,
-            Animate = tooltip.IsAnimationActive switch
-            {
-                AnimationMode.Off => false,
-                AnimationMode.On => true,
-                _ => !Context.PrefersReducedMotion,
-            },
+            Animate = Context.AnimationsAllowed(tooltip.IsAnimationActive),
             Duration = tooltip.AnimationDuration,
-            Easing = tooltip.AnimationEasing switch
-            {
-                AnimationEasing.Linear => "linear",
-                AnimationEasing.EaseIn => "ease-in",
-                AnimationEasing.EaseOut => "ease-out",
-                AnimationEasing.EaseInOut => "ease-in-out",
-                _ => "ease",
-            },
+            Easing = tooltip.AnimationEasing == AnimationEasing.Spring ? "ease" : EasingName(tooltip.AnimationEasing),
             ViewBox = [_model.Offset.Left, _model.Offset.Top, _model.Offset.Width, _model.Offset.Height],
         };
     }
@@ -476,7 +460,6 @@ public abstract partial class ChartBase : IAsyncDisposable
         }
     }
 
-    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
@@ -541,7 +524,6 @@ internal sealed class HitModel
     public string? AxisType { get; set; }
     public double[]? Range { get; set; }
     public double[]? Polar { get; set; }
-    public bool AccessibilityLayer { get; set; }
 }
 
 internal sealed class TooltipSettingsPayload

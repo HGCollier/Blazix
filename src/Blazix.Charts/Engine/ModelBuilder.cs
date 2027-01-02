@@ -48,6 +48,14 @@ internal sealed partial class ModelBuilder
         {
             BuildCartesian(model);
         }
+        var tooltipAxis = model.Axis(TooltipAxisKind, TooltipAxisId);
+        model.TooltipAxis = tooltipAxis;
+        if (tooltipAxis is { Scale: { } scale, Range: { } range })
+        {
+            var reversed = tooltipAxis.Settings.Reversed ? (range.R1, range.R0) : range;
+            model.TooltipTicks = AxisTicks(tooltipAxis, scale, reversed, forTooltip: true);
+            model.TooltipAxisBandSize = BandSizeOfAxis(tooltipAxis, model.TooltipTicks);
+        }
         BuildLegendPayload(model);
         return model;
     }
@@ -397,7 +405,7 @@ internal sealed partial class ModelBuilder
         {
             // combineDisplayedStackedData: a row per category (by index, or by tooltip value when duplicates collapse).
             var rows = new List<Dictionary<string, object?>>();
-            var rowByKey = new Dictionary<object, Dictionary<string, object?>>(DomainKeyComparer.Instance);
+            var rowByKey = new Dictionary<object, Dictionary<string, object?>>();
             foreach (var item in stacked)
             {
                 for (var index = 0; index < _data.Count; index++)
@@ -559,8 +567,8 @@ internal sealed partial class ModelBuilder
             }
             else
             {
-                var seen = new HashSet<object>(DomainKeyComparer.Instance);
-                domain = [.. categorical.Where(v => seen.Add(DomainKeyComparer.Key(v)))];
+                var seen = new HashSet<object>();
+                domain = [.. categorical.Where(v => seen.Add(DomainKey.Of(v)))];
             }
         }
         else if (_ctx.StackOffset == StackOffset.Expand)
@@ -639,10 +647,9 @@ internal sealed partial class ModelBuilder
         {
             model.CategoricalDomain = applied;
         }
-        var allData = applied;
-        if (axis is { DataKey: not null, Type: AxisType.Category, AllowDuplicatedCategory: true } && model.IsCategorical && HasDuplicate(allData))
+        if (axis is { DataKey: not null, Type: AxisType.Category, AllowDuplicatedCategory: true } && model.IsCategorical && HasDuplicate(applied))
         {
-            model.DuplicateDomain = allData;
+            model.DuplicateDomain = applied;
         }
 
         if (model.Scale is { } scale)
@@ -724,10 +731,10 @@ internal sealed partial class ModelBuilder
 
     private static int IndexOf(IReadOnlyList<object?> list, object? value)
     {
-        var key = DomainKeyComparer.Key(value);
+        var key = DomainKey.Of(value);
         for (var i = 0; i < list.Count; i++)
         {
-            if (DomainKeyComparer.Instance.Equals(DomainKeyComparer.Key(list[i]), key))
+            if (Equals(DomainKey.Of(list[i]), key))
             {
                 return i;
             }

@@ -31,20 +31,8 @@ public sealed class StampedRegion : IComponent
 
     public Task SetParametersAsync(ParameterView parameters)
     {
-        object? stamp = null;
-        RenderFragment? content = null;
-        foreach (var parameter in parameters)
-        {
-            switch (parameter.Name)
-            {
-                case nameof(Stamp):
-                    stamp = parameter.Value;
-                    break;
-                case nameof(ChildContent):
-                    content = (RenderFragment?)parameter.Value;
-                    break;
-            }
-        }
+        var stamp = parameters.GetValueOrDefault<object?>(nameof(Stamp));
+        var content = parameters.GetValueOrDefault<RenderFragment?>(nameof(ChildContent));
         if (_rendered && Equals(stamp, Stamp))
         {
             return Task.CompletedTask;

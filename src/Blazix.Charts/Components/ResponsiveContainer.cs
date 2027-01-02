@@ -20,7 +20,6 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
     private DotNetObjectReference<ResponsiveContainer>? _self;
     private double _containerWidth = -1;
     private double _containerHeight = -1;
-    private bool _initialized;
     private bool _measured;
     private bool _disposed;
 
@@ -55,15 +54,7 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
     /// <summary>Called with the container's new size.</summary>
     [Parameter] public EventCallback<ChartSize> OnResize { get; set; }
 
-    /// <inheritdoc />
-    protected override void OnParametersSet()
-    {
-        if (!_initialized)
-        {
-            _initialized = true;
-            ResetSize();
-        }
-    }
+    protected override void OnInitialized() => ResetSize();
 
     private void ResetSize()
     {
@@ -96,7 +87,6 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
 
     private static string Css(Length length) => length.IsPercent ? length.Raw.ToString()! : $"{length}px";
 
-    /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         if (Parent is { Width: > 0, Height: > 0 })
@@ -151,7 +141,6 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
         builder.CloseComponent();
     }
 
-    /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         var element = _element;
@@ -217,7 +206,6 @@ public sealed class ResponsiveContainer : ComponentBase, IAsyncDisposable
         await OnResize.InvokeAsync(new ChartSize(width, height));
     }
 
-    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
