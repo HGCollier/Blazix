@@ -1,13 +1,18 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Blazix.Cli.Registries;
 
 namespace Blazix.Cli;
 
 internal sealed partial class Project
 {
     private static readonly string[] ImportsCandidates = ["Components/_Imports.razor", "_Imports.razor"];
+
+    // The folders beside a project are anyone's: one that can't be read has nothing to find.
+    private static readonly EnumerationOptions Readable = new() { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.None };
 
     private Project(string path)
     {
@@ -53,7 +58,21 @@ internal sealed partial class Project
     }
 
     /// <summary>The project's blazix.json, or null when it has none.</summary>
-    public JsonObject? ReadConfig() => Exists("blazix.json") ? JsonNode.Parse(ReadText("blazix.json")) as JsonObject : null;
+    public JsonObject? ReadConfig()
+    {
+        if (!Exists("blazix.json") || ReadText("blazix.json") is not { } text || string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+        try
+        {
+            return SharedItem.Parse(text) as JsonObject;
+        }
+        catch (JsonException ex)
+        {
+            throw new CliException($"{FullPath("blazix.json")} isn't valid JSON, which has no comments or trailing commas: {ex.Message}");
+        }
+    }
 
     /// <summary>A Blazor WebAssembly project: a standalone app, or the .Client of a Blazor Web App (Auto/WebAssembly).</summary>
     public bool IsWebAssembly => WebAssemblySdk.IsMatch(File.ReadAllText(FilePath));
@@ -73,8 +92,8 @@ internal sealed partial class Project
         {
             return null;
         }
-        var candidates = System.IO.Directory.GetFiles(parent, "*.csproj")
-            .Concat(System.IO.Directory.GetDirectories(parent).SelectMany(d => System.IO.Directory.GetFiles(d, "*.csproj")))
+        var candidates = System.IO.Directory.GetFiles(parent, "*.csproj", Readable)
+            .Concat(System.IO.Directory.GetDirectories(parent, "*", Readable).SelectMany(d => System.IO.Directory.GetFiles(d, "*.csproj", Readable)))
             .Where(p => !SamePath(p, FilePath))
             .Select(p => new Project(Path.GetFullPath(p)) { Preview = Preview })
             .Where(p => p.ProjectReferences().Any(r => SamePath(r, FilePath)))
@@ -138,7 +157,7 @@ internal sealed partial class Project
     private static string? ProjectInSolutionFolder(string directory, bool quiet)
     {
         var projects = System.IO.Directory.GetDirectories(directory)
-            .SelectMany(d => System.IO.Directory.GetFiles(d, "*.csproj"))
+            .SelectMany(d => System.IO.Directory.GetFiles(d, "*.csproj", Readable))
             .Select(p => new Project(Path.GetFullPath(p)))
             .ToList();
         if (projects is [var only])

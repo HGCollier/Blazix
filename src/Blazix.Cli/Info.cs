@@ -212,7 +212,7 @@ internal static partial class Commands
         {
             if (server.Exists(candidate) && RoutesRenderMode.Match(server.ReadText(candidate)) is { Success: true } match)
             {
-                return match.Groups[1].Value.Replace("RenderMode.", "", StringComparison.Ordinal);
+                return match.Groups["mode"].Value.Replace("RenderMode.", "", StringComparison.Ordinal);
             }
         }
         return null;
@@ -375,7 +375,7 @@ internal static partial class Commands
     }
 
     [GeneratedRegex("""
-        <Routes\b[^>]*@rendermode\s*=\s*"@?([\w.]+)"
+        <Routes\b[^>]*@rendermode\s*=\s*"@?\(?\s*(?:new\s+(?:[\w.]+\.)?(?<mode>\w+)RenderMode\s*\(|(?<mode>[\w.]+)\s*\)?")
         """, RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RoutesRenderMode { get; }
 }
