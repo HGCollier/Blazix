@@ -26,7 +26,6 @@ public enum ChatStatus
 public sealed class ChatSession : IDisposable
 {
     private readonly ScriptedChat? _chat;
-    private readonly bool _ownsClient;
     private readonly IReadOnlyList<ChatMessage> _initial;
     private readonly IChatClient _client;
     private readonly Dictionary<string, object?> _progress = [];
@@ -43,7 +42,6 @@ public sealed class ChatSession : IDisposable
         _chat = chat;
         _initial = chat.Get(initialTurns);
         _client = chat.Client(delayMs, fallback, ReportProgressAsync);
-        _ownsClient = true;
         Reset();
     }
 
@@ -132,7 +130,6 @@ public sealed class ChatSession : IDisposable
         {
             return;
         }
-        Stop();
         using var stream = _stream = new CancellationTokenSource();
         _changed = changed;
         _history.Add(message);
@@ -196,7 +193,7 @@ public sealed class ChatSession : IDisposable
     public void Dispose()
     {
         Stop();
-        if (_ownsClient)
+        if (_chat is not null)
         {
             _client.Dispose();
         }

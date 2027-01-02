@@ -548,18 +548,12 @@ internal abstract record ToolWork
 internal interface IScriptEvent
 {
     /// <summary>Its updates, in the order they stream.</summary>
-    IEnumerable<ChatResponseUpdate> Updates(string messageId);
+    IEnumerable<ChatResponseUpdate> Updates(string messageId) => [];
 }
 
-internal sealed record SleepEvent(int DelayMs) : IScriptEvent
-{
-    public IEnumerable<ChatResponseUpdate> Updates(string messageId) => [];
-}
+internal sealed record SleepEvent(int DelayMs) : IScriptEvent;
 
-internal sealed record ErrorEvent(string Message) : IScriptEvent
-{
-    public IEnumerable<ChatResponseUpdate> Updates(string messageId) => [];
-}
+internal sealed record ErrorEvent(string Message) : IScriptEvent;
 
 internal sealed record ContentEvent(AIContent Content) : IScriptEvent
 {
