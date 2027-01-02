@@ -121,7 +121,9 @@ public class RadioIndicator : PrimitivePart<RadioRenderProps>
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes
         .FieldState(Field, Radio.Root.CurrentDisabled)
         .Flag("data-checked", Radio.Checked)
-        .Flag("data-unchecked", !Radio.Checked);
+        .Flag("data-unchecked", !Radio.Checked)
+        .Flag("data-readonly", Radio.Root.CurrentReadOnly)
+        .Flag("data-required", Radio.Root.CurrentRequired);
 
     protected override RadioRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Radio.Checked, Radio.Root.CurrentDisabled, Radio.Root.CurrentReadOnly, Radio.Root.CurrentRequired);
