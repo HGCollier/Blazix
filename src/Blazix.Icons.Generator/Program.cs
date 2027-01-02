@@ -5,8 +5,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Blazix.Icons.Generator;
 
-// set <key> <cache dir> <out .cs>             every icon of a set, for its Blazix.Icons.* package
-// registry <registry dir> <cache dir> <out>   the icons the registry's IconPlaceholders name, in every set
 try
 {
     switch (args)
@@ -276,9 +274,6 @@ namespace Blazix.Icons.Generator
         }
 
         // A raw string literal: SVG markup is full of quotes and never starts or ends with one.
-        private static string Literal(string value) =>
-            value.Contains("\"\"\"", StringComparison.Ordinal) || value.StartsWith('"') || value.EndsWith('"')
-                ? "@\"" + value.Replace("\"", "\"\"", StringComparison.Ordinal) + "\""
-                : "\"\"\"" + value + "\"\"\"";
+        private static string Literal(string value) => "\"\"\"" + value + "\"\"\"";
     }
 }

@@ -29,7 +29,6 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)Blazix.Icons\Blazix.Icons.csproj" />
     <!-- Built first, to run; nothing references its assembly, and it's no dependency of the package. -->
     <ProjectReference Include="$(_IconGeneratorProject)" ReferenceOutputAssembly="false" Private="false" PrivateAssets="all" />
-    <Using Include="Blazix.Icons" />
     <None Include="README.md" Pack="true" PackagePath="/" />
     <Compile Include="$(_IconGenerated)" Visible="false" />
     <!-- The set's own license, next to the package's MIT one (which covers Blazix's code). -->

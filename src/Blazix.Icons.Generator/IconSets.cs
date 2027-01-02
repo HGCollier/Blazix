@@ -103,15 +103,15 @@ internal static partial class IconSets
             {
                 continue;
             }
-            Write(element, body, keep: _ => true);
+            Write(element, body);
         }
         return new Glyph(group, name, viewBox, body.ToString(), fill);
     }
 
-    private static void Write(XElement element, StringBuilder into, Func<XAttribute, bool> keep)
+    private static void Write(XElement element, StringBuilder into)
     {
         into.Append('<').Append(element.Name.LocalName);
-        foreach (var attribute in element.Attributes().Where(a => !a.IsNamespaceDeclaration && keep(a)))
+        foreach (var attribute in element.Attributes().Where(a => !a.IsNamespaceDeclaration))
         {
             into.Append(' ').Append(attribute.Name.LocalName).Append("=\"").Append(Escape(attribute.Value)).Append('"');
         }
@@ -123,7 +123,7 @@ internal static partial class IconSets
         into.Append('>');
         foreach (var child in element.Elements())
         {
-            Write(child, into, keep);
+            Write(child, into);
         }
         into.Append("</").Append(element.Name.LocalName).Append('>');
     }
