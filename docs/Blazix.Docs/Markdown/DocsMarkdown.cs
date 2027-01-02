@@ -200,7 +200,7 @@ internal static partial class DocsMarkdown
 
     private static string Table(IHtmlTableElement table)
     {
-        var rows = table.Rows.Select(row => row.Cells.Select(cell => Inline(cell).Trim().Replace("|", "\\|")).ToList()).ToList();
+        var rows = table.Rows.Select(row => row.Cells.Select(cell => Inline(cell).Trim().Replace("|", "\\|").Replace("\n", "<br>")).ToList()).ToList();
         if (rows.Count == 0)
         {
             return "";
