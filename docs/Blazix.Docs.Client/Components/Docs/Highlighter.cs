@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 namespace Blazix.Docs.Components.Docs;
 
 /// <summary>
-/// Syntax highlighting for the code the docs show (Razor, C#, JavaScript, CSS, bash, JSON, diff), as VS Code shows it in its
+/// Syntax highlighting for the code the docs show (Razor, C#, JavaScript, CSS, bash, JSON), as VS Code shows it in its
 /// Light Modern and Dark Modern themes with the C# extension: the scanners approximate the TextMate grammars, and for Razor
 /// and C# what the extension's semantic tokens change (component tags and parameters, directive attributes, C# values in
 /// attributes, types, enum members, constants and methods by reflection over the loaded assemblies). Each token kind maps to
@@ -44,7 +44,6 @@ internal static partial class Highlighter
         AttributeValue,
 
         Escape,
-        Regex,
         Function,
 
         /// <summary>A type or namespace, and a Razor component's tag and parameter names.</summary>
@@ -72,15 +71,13 @@ internal static partial class Highlighter
         CssValue,
 
         JsonKey,
-        Inserted,
-        Deleted,
     }
 
     // Each kind's colour in Light Modern and Dark Modern: its TextMate scope's, or for Razor and C# the scope VS Code's C#
     // extension maps its semantic token to (razorComponentElement is entity.name.class, enumMember variable.other.enummember...).
     // A few are a shade darker (light) or lighter (dark) than VS Code's, so every colour has at least 4.5:1 contrast with
-    // the code background and the highlighted line's (WCAG AA): Number, Escape, Type, Attribute and Inserted in light,
-    // Regex and TagPunctuation in dark.
+    // the code background and the highlighted line's (WCAG AA): Number, Escape, Type and Attribute in light,
+    // TagPunctuation in dark.
     private static readonly Dictionary<Kind, (string Light, string Dark)> Colors = new()
     {
         [Kind.Text] = ("#3B3B3B", "#CCCCCC"),
@@ -93,7 +90,6 @@ internal static partial class Highlighter
         [Kind.String] = ("#A31515", "#CE9178"),
         [Kind.AttributeValue] = ("#0000FF", "#CE9178"),
         [Kind.Escape] = ("#D90000", "#D7BA7D"),
-        [Kind.Regex] = ("#811F3F", "#D47272"),
         [Kind.Function] = ("#795E26", "#DCDCAA"),
         [Kind.Type] = ("#23768E", "#4EC9B0"),
         [Kind.Tag] = ("#800000", "#569CD6"),
@@ -104,8 +100,6 @@ internal static partial class Highlighter
         [Kind.CssSelector] = ("#800000", "#D7BA7D"),
         [Kind.CssValue] = ("#0451A5", "#CE9178"),
         [Kind.JsonKey] = ("#0451A5", "#9CDCFE"),
-        [Kind.Inserted] = ("#087C52", "#B5CEA8"),
-        [Kind.Deleted] = ("#A31515", "#CE9178"),
     };
 
     private static readonly ConcurrentDictionary<(string Language, string Code), IReadOnlyList<string>> Cache = new();
@@ -136,9 +130,6 @@ internal static partial class Highlighter
                 break;
             case "json":
                 Json(code, tokens);
-                break;
-            case "diff":
-                Diff(code, tokens);
                 break;
             default:
                 tokens.Add((Kind.Text, code));
@@ -280,7 +271,7 @@ internal static partial class Highlighter
                 Add(Kind.Constant, s[i..entity]);
                 return entity;
             }
-            if (c == '}' && LineStartsAt(i) && _frames.Exists(frame => frame.Code))
+            if (c == '}' && StartsLine(s, i) && _frames.Exists(frame => frame.Code))
             {
                 // An element left open in a code block (a snippet that elides its end): the block's brace still closes it.
                 while (!_frames[^1].Code)
@@ -303,11 +294,7 @@ internal static partial class Highlighter
             var c = s[i];
             if (char.IsWhiteSpace(c))
             {
-                var k = i;
-                while (k < s.Length && char.IsWhiteSpace(s[k]))
-                {
-                    k++;
-                }
+                var k = SkipWhitespace(s, i, s.Length);
                 Add(Kind.Text, s[i..k]);
                 return k;
             }
@@ -356,7 +343,7 @@ internal static partial class Highlighter
             var frame = _frames[^1];
             _frames.RemoveAt(_frames.Count - 1);
             Add(frame.KeywordBraces ? Kind.Control : Kind.Text, "}");
-            var next = SkipWhitespace(i + 1);
+            var next = SkipWhitespace(s, i + 1, s.Length);
             var word = WordAt(next);
             if (word is "else" or "catch" or "finally")
             {
@@ -373,7 +360,7 @@ internal static partial class Highlighter
             Add(Kind.Control, s[i..k]);
             if (word == "else")
             {
-                var w = SkipWhitespace(k);
+                var w = SkipWhitespace(s, k, s.Length);
                 if (WordAt(w) == "if")
                 {
                     Add(Kind.Text, s[k..w]);
@@ -381,7 +368,7 @@ internal static partial class Highlighter
                     k = w + 2;
                 }
             }
-            var paren = SkipWhitespace(k);
+            var paren = SkipWhitespace(s, k, s.Length);
             if (paren < s.Length && s[paren] == '(')
             {
                 Add(Kind.Text, s[k..paren]);
@@ -389,7 +376,7 @@ internal static partial class Highlighter
                 new CSharpScanner(s, tokens, info).Scan(paren, close);
                 k = close;
             }
-            var brace = SkipWhitespace(k);
+            var brace = SkipWhitespace(s, k, s.Length);
             if (brace < s.Length && s[brace] == '{')
             {
                 Add(Kind.Text, s[k..(brace + 1)]);
@@ -429,16 +416,13 @@ internal static partial class Highlighter
             {
                 return CodeDirective(i, j);
             }
-            var afterWord = SkipWhitespace(j);
-            if (word == "using" && (afterWord >= s.Length || s[afterWord] != '('))
-            {
-                return UsingDirective(j);
-            }
-            if (Directives.Contains(word) || TypeDirectives.Contains(word))
+            var afterWord = SkipWhitespace(s, j, s.Length);
+            var typeDirective = TypeDirectives.Contains(word) || (word == "using" && (afterWord >= s.Length || s[afterWord] != '('));
+            if (typeDirective || Directives.Contains(word))
             {
                 var end = LineEnd(s, j, s.Length);
                 Add(Kind.Control, "@" + word);
-                if (TypeDirectives.Contains(word))
+                if (typeDirective)
                 {
                     TypeNames(j, end);
                 }
@@ -489,14 +473,6 @@ internal static partial class Highlighter
                 Add(Kind.Control, "}");
             }
             return close;
-        }
-
-        private int UsingDirective(int j)
-        {
-            Add(Kind.Control, "@using");
-            var end = LineEnd(s, j, s.Length);
-            TypeNames(j, end);
-            return end;
         }
 
         /// <summary>A directive's namespace or type names, e.g. <c>@using Blazix.Primitives</c> or <c>@implements IDisposable</c>.</summary>
@@ -603,11 +579,7 @@ internal static partial class Highlighter
             var c = s[j];
             if (char.IsWhiteSpace(c))
             {
-                var k = j;
-                while (k < s.Length && char.IsWhiteSpace(s[k]))
-                {
-                    k++;
-                }
+                var k = SkipWhitespace(s, j, s.Length);
                 Add(Kind.Text, s[j..k]);
                 return k;
             }
@@ -843,11 +815,7 @@ internal static partial class Highlighter
             {
                 if (s[k] == '.' && k + 1 < limit && (char.IsLetter(s[k + 1]) || s[k + 1] == '_'))
                 {
-                    k++;
-                    while (k < limit && (char.IsLetterOrDigit(s[k]) || s[k] == '_'))
-                    {
-                        k++;
-                    }
+                    k = WordEnd(s, k + 1, limit);
                 }
                 else if (s[k] is '(' or '[')
                 {
@@ -893,31 +861,8 @@ internal static partial class Highlighter
 
         private string WordAt(int i)
         {
-            var k = i;
-            while (k < s.Length && (char.IsLetterOrDigit(s[k]) || s[k] == '_'))
-            {
-                k++;
-            }
+            var k = WordEnd(s, i, s.Length);
             return k > i && !char.IsDigit(s[i]) ? s[i..k] : "";
-        }
-
-        private int SkipWhitespace(int i)
-        {
-            while (i < s.Length && char.IsWhiteSpace(s[i]))
-            {
-                i++;
-            }
-            return i;
-        }
-
-        private bool LineStartsAt(int i)
-        {
-            var k = i - 1;
-            while (k >= 0 && s[k] is ' ' or '\t')
-            {
-                k--;
-            }
-            return k < 0 || s[k] == '\n';
         }
     }
 
@@ -1035,11 +980,7 @@ internal static partial class Highlighter
             var c = s[i];
             if (char.IsWhiteSpace(c))
             {
-                var k = i;
-                while (k < end && char.IsWhiteSpace(s[k]))
-                {
-                    k++;
-                }
+                var k = SkipWhitespace(s, i, end);
                 Add(Kind.Text, s[i..k]);
                 return k;
             }
@@ -1077,11 +1018,7 @@ internal static partial class Highlighter
 
         private int Word(int i, int end)
         {
-            var e = s[i] == '@' ? i + 1 : i;
-            while (e < end && (char.IsLetterOrDigit(s[e]) || s[e] == '_'))
-            {
-                e++;
-            }
+            var e = WordEnd(s, s[i] == '@' ? i + 1 : i, end);
             var word = s[i..e];
             var genericClose = i >= _genericEnd && e < end && s[e] == '<' ? GenericEnd(e, end) : -1;
             var kind = Semantic(word, i, e, end, Classify(word, i, e, genericClose, end));
@@ -1099,7 +1036,7 @@ internal static partial class Highlighter
                 _genericEnd = genericClose;
                 _genericOwnerIsType = kind == Kind.Type;
             }
-            if (word == "using" && IsUsingDirective(i, end))
+            if (word == "using" && UsingDirectiveLine().IsMatch(s[i..LineEnd(s, i, end)]))
             {
                 _namespaceEnd = s.IndexOf(';', e);
             }
@@ -1127,9 +1064,7 @@ internal static partial class Highlighter
             }
             switch (word)
             {
-                case "true" or "false":
-                    return Kind.Constant;
-                case "null" or "this" or "base":
+                case "true" or "false" or "null" or "this" or "base":
                     return Kind.Constant;
                 case "_" when Starts(s, SkipSpaces(s, e, end), "=>"):
                     // A switch arm's discard; "_ =>" as a lambda's parameter is a declaration.
@@ -1245,12 +1180,7 @@ internal static partial class Highlighter
         /// <summary>The qualifier of the member access whose <c>.</c> is the token at <paramref name="dot"/>, if it's known.</summary>
         private Qualifier? QualifierBefore(int dot)
         {
-            var k = dot - 1;
-            while (k >= 0 && string.IsNullOrWhiteSpace(tokens[k].Text))
-            {
-                k--;
-            }
-            return _qualifier is { } qualifier && qualifier.Token == k ? qualifier : null;
+            return _qualifier is { } qualifier && qualifier.Token == PreviousIndex(dot) ? qualifier : null;
         }
 
         /// <summary>What a name that starts a member access is: a snippet's enum or type, an icon set's class, a known type, or a namespace.</summary>
@@ -1260,7 +1190,7 @@ internal static partial class Highlighter
             {
                 return new Qualifier(Members: members);
             }
-            if (Symbols.IsIconClass(word))
+            if (Symbols.IconClasses.Contains(word))
             {
                 return new Qualifier(IconClass: true);
             }
@@ -1345,11 +1275,7 @@ internal static partial class Highlighter
             var k = dot;
             while (k < end && s[k] == '.' && k + 1 < end && (char.IsLetter(s[k + 1]) || s[k + 1] == '_'))
             {
-                k++;
-                while (k < end && (char.IsLetterOrDigit(s[k]) || s[k] == '_'))
-                {
-                    k++;
-                }
+                k = WordEnd(s, k + 1, end);
             }
             if (k == dot)
             {
@@ -1362,14 +1288,8 @@ internal static partial class Highlighter
 
         private string TokenBefore(int index)
         {
-            for (var k = index - 1; k >= 0; k--)
-            {
-                if (!string.IsNullOrWhiteSpace(tokens[k].Text))
-                {
-                    return tokens[k].Text;
-                }
-            }
-            return "";
+            var k = PreviousIndex(index);
+            return k < 0 ? "" : tokens[k].Text;
         }
 
         private bool IsBaseList()
@@ -1389,12 +1309,6 @@ internal static partial class Highlighter
                 }
             }
             return false;
-        }
-
-        private bool IsUsingDirective(int i, int end)
-        {
-            var lineEnd = LineEnd(s, i, end);
-            return UsingDirectiveLine().IsMatch(s[i..lineEnd]);
         }
 
         private int Symbol(int i, int end)
@@ -1501,13 +1415,7 @@ internal static partial class Highlighter
         private bool IsAttributeStart(int i, int end)
         {
             var previous = Previous();
-            var k = i - 1;
-            while (k >= 0 && s[k] is ' ' or '\t')
-            {
-                k--;
-            }
-            var lineStart = k < 0 || s[k] == '\n';
-            if (!lineStart && previous is not ("]" or "@attribute"))
+            if (!StartsLine(s, i) && previous is not ("]" or "@attribute"))
             {
                 return false;
             }
@@ -1690,7 +1598,11 @@ internal static partial class Highlighter
                 {
                     Flush();
                     Add(Kind.String, "{");
-                    var close = InterpolationEnd(k, end);
+                    var close = Matching(s, k, '{', '}') - 1;
+                    if (close >= end || s[close] != '}')
+                    {
+                        close = end;
+                    }
                     new CSharpScanner(s, tokens, info) { Interpolation = true }.Scan(k + 1, close);
                     if (close < end)
                     {
@@ -1704,35 +1616,6 @@ internal static partial class Highlighter
             }
             Flush();
             return Math.Min(k, end);
-        }
-
-        private int InterpolationEnd(int open, int end)
-        {
-            var depth = 0;
-            var k = open;
-            while (k < end)
-            {
-                var c = s[k];
-                if (c == '"')
-                {
-                    k = SkipString(s, k);
-                    continue;
-                }
-                if (c == '{')
-                {
-                    depth++;
-                }
-                else if (c == '}')
-                {
-                    depth--;
-                    if (depth == 0)
-                    {
-                        return k;
-                    }
-                }
-                k++;
-            }
-            return end;
         }
 
         private int EscapeLength(int k, int end)
@@ -1788,9 +1671,12 @@ internal static partial class Highlighter
             return k;
         }
 
-        private int PreviousIndex()
+        private int PreviousIndex() => PreviousIndex(tokens.Count);
+
+        /// <summary>The last token before <paramref name="index"/> that isn't whitespace, or -1.</summary>
+        private int PreviousIndex(int index)
         {
-            for (var k = tokens.Count - 1; k >= 0; k--)
+            for (var k = index - 1; k >= 0; k--)
             {
                 if (!string.IsNullOrWhiteSpace(tokens[k].Text))
                 {
@@ -1800,25 +1686,13 @@ internal static partial class Highlighter
             return -1;
         }
 
-        private string Previous()
-        {
-            var k = PreviousIndex();
-            return k < 0 ? "" : tokens[k].Text;
-        }
+        private string Previous() => TokenBefore(tokens.Count);
 
         private bool PreviousIsTypeEnd() => _typeEnds.Contains(PreviousIndex());
 
         private bool IsIdentifierStart(int k, int end) => k < end && (char.IsLetter(s[k]) || s[k] is '_' or '@');
 
-        private string WordFrom(int k, int end)
-        {
-            var e = k;
-            while (e < end && (char.IsLetterOrDigit(s[e]) || s[e] == '_'))
-            {
-                e++;
-            }
-            return s[k..e];
-        }
+        private string WordFrom(int k, int end) => s[k..WordEnd(s, k, end)];
     }
 
     // ---- JavaScript -----------------------------------------------------------------------------
@@ -1852,7 +1726,6 @@ internal static partial class Highlighter
         private bool _import;
         private int _importBraces;
         private int _parameterDepth = -1;
-        private readonly HashSet<int> _docTokens = [];
 
         public void Scan(int start, int end)
         {
@@ -1870,11 +1743,7 @@ internal static partial class Highlighter
             var c = s[i];
             if (char.IsWhiteSpace(c))
             {
-                var k = i;
-                while (k < end && char.IsWhiteSpace(s[k]))
-                {
-                    k++;
-                }
+                var k = SkipWhitespace(s, i, end);
                 var whitespace = s[i..k];
                 if (_importBraces == 0 && whitespace.Contains('\n'))
                 {
@@ -1894,27 +1763,12 @@ internal static partial class Highlighter
             {
                 var close = s.IndexOf("*/", i + 2, StringComparison.Ordinal);
                 close = close < 0 || close + 2 > end ? end : close + 2;
-                if (Starts(s, i, "/**"))
-                {
-                    JsDoc(i, close);
-                }
-                else
-                {
-                    Add(Kind.Comment, s[i..close]);
-                }
+                Add(Kind.Comment, s[i..close]);
                 return close;
             }
             if (c is '"' or '\'')
             {
                 return Quoted(i, end);
-            }
-            if (c == '`')
-            {
-                return Template(i, end);
-            }
-            if (c == '/' && RegexAllowed())
-            {
-                return RegexLiteral(i, end);
             }
             if (char.IsDigit(c) || (c == '.' && i + 1 < end && char.IsDigit(s[i + 1])))
             {
@@ -2038,77 +1892,6 @@ internal static partial class Highlighter
             return arrow > value && Starts(s, SkipSpaces(s, arrow, end), "=>");
         }
 
-        /// <summary>A <c>/** ... */</c> comment: its tags, <c>{types}</c> and parameter names in their own colours.</summary>
-        private void JsDoc(int start, int end)
-        {
-            var first = tokens.Count;
-            JsDocTokens(start, end);
-            for (var k = first; k < tokens.Count; k++)
-            {
-                _docTokens.Add(k);
-            }
-        }
-
-        private void JsDocTokens(int start, int end)
-        {
-            var text = new StringBuilder();
-            void Flush()
-            {
-                if (text.Length > 0)
-                {
-                    Add(Kind.Comment, text.ToString());
-                    text.Clear();
-                }
-            }
-            var k = start;
-            var nameNext = false;
-            while (k < end)
-            {
-                var c = s[k];
-                if (c == '@' && k + 1 < end && char.IsLetter(s[k + 1]))
-                {
-                    Flush();
-                    var e = k + 1;
-                    while (e < end && char.IsLetter(s[e]))
-                    {
-                        e++;
-                    }
-                    Add(Kind.Keyword, s[k..e]);
-                    nameNext = s[(k + 1)..e] is "param" or "property" or "typedef" or "callback";
-                    k = e;
-                    continue;
-                }
-                if (c == '{')
-                {
-                    Flush();
-                    var close = Math.Min(end, Matching(s, k, '{', '}'));
-                    Add(Kind.Type, s[k..close]);
-                    k = close;
-                    continue;
-                }
-                if (nameNext && (char.IsLetter(c) || c is '_' or '$' or '['))
-                {
-                    Flush();
-                    var e = k;
-                    while (e < end && (char.IsLetterOrDigit(s[e]) || s[e] is '_' or '$' or '.' or '[' or ']' or '='))
-                    {
-                        e++;
-                    }
-                    Add(Kind.Variable, s[k..e]);
-                    nameNext = false;
-                    k = e;
-                    continue;
-                }
-                if (!char.IsWhiteSpace(c) && c != '*')
-                {
-                    nameNext = false;
-                }
-                text.Append(c);
-                k++;
-            }
-            Flush();
-        }
-
         private int Symbol(int i, int end)
         {
             var c = s[i];
@@ -2190,11 +1973,7 @@ internal static partial class Highlighter
         private bool IsDefinition(int open, int end)
         {
             var close = Matching(s, open, '(', ')');
-            var next = close;
-            while (next < end && char.IsWhiteSpace(s[next]))
-            {
-                next++;
-            }
+            var next = SkipWhitespace(s, close, end);
             return close <= end && next < end && s[next] == '{';
         }
 
@@ -2222,85 +2001,6 @@ internal static partial class Highlighter
                 k++;
             }
             Add(Kind.String, run.ToString());
-            return k;
-        }
-
-        private int Template(int i, int end)
-        {
-            var run = new StringBuilder("`");
-            var k = i + 1;
-            while (k < end && s[k] != '`')
-            {
-                if (s[k] == '\\' && k + 1 < end)
-                {
-                    Add(Kind.String, run.ToString());
-                    run.Clear();
-                    Add(Kind.Escape, s.Substring(k, 2));
-                    k += 2;
-                    continue;
-                }
-                if (Starts(s, k, "${"))
-                {
-                    Add(Kind.String, run.ToString());
-                    run.Clear();
-                    Add(Kind.Keyword, "${");
-                    var close = Math.Min(end, Matching(s, k + 1, '{', '}'));
-                    new JsScanner(s, tokens).Scan(k + 2, Math.Max(k + 2, close - 1));
-                    Add(Kind.Keyword, "}");
-                    k = close;
-                    continue;
-                }
-                run.Append(s[k]);
-                k++;
-            }
-            if (k < end)
-            {
-                run.Append('`');
-                k++;
-            }
-            Add(Kind.String, run.ToString());
-            return k;
-        }
-
-        private bool RegexAllowed()
-        {
-            var previous = Previous();
-            return previous.Length == 0 || previous is "(" or "," or "=" or ":" or "[" or "!" or "&&" or "||" or "?" or "{" or "}" or ";"
-                or "return" or "typeof" or "=>";
-        }
-
-        private int RegexLiteral(int i, int end)
-        {
-            var k = i + 1;
-            var inClass = false;
-            while (k < end && s[k] != '\n')
-            {
-                var c = s[k];
-                if (c == '\\')
-                {
-                    k += 2;
-                    continue;
-                }
-                if (c == '[')
-                {
-                    inClass = true;
-                }
-                else if (c == ']')
-                {
-                    inClass = false;
-                }
-                else if (c == '/' && !inClass)
-                {
-                    break;
-                }
-                k++;
-            }
-            k = Math.Min(end, k + 1);
-            while (k < end && char.IsLetter(s[k]))
-            {
-                k++;
-            }
-            Add(Kind.Regex, s[i..k]);
             return k;
         }
 
@@ -2339,7 +2039,7 @@ internal static partial class Highlighter
         {
             for (var k = tokens.Count - 1; k >= 0; k--)
             {
-                if (!string.IsNullOrWhiteSpace(tokens[k].Text) && tokens[k].Kind != Kind.Comment && !_docTokens.Contains(k))
+                if (!string.IsNullOrWhiteSpace(tokens[k].Text) && tokens[k].Kind != Kind.Comment)
                 {
                     return k;
                 }
@@ -2458,11 +2158,7 @@ internal static partial class Highlighter
 
         private int Whitespace(int i, int end)
         {
-            var k = i;
-            while (k < end && char.IsWhiteSpace(s[k]))
-            {
-                k++;
-            }
+            var k = SkipWhitespace(s, i, end);
             Add(Kind.Text, s[i..k]);
             return k;
         }
@@ -2828,14 +2524,12 @@ internal static partial class Highlighter
             {
                 e++;
             }
-            Add(Kind.Number, s[k..e]);
-            var unit = e;
-            while (unit < end && (char.IsLetter(s[unit]) || s[unit] == '%'))
+            while (e < end && (char.IsLetter(s[e]) || s[e] == '%'))
             {
-                unit++;
+                e++;
             }
-            Add(Kind.Number, s[e..unit]);
-            return unit;
+            Add(Kind.Number, s[k..e]);
+            return e;
         }
 
         private int QuotedString(int k, int end)
@@ -2867,7 +2561,7 @@ internal static partial class Highlighter
         }
     }
 
-    // ---- bash, JSON, diff -----------------------------------------------------------------------
+    // ---- bash, JSON -----------------------------------------------------------------------------
 
     private static void Bash(string s, List<(Kind Kind, string Text)> tokens)
     {
@@ -2927,7 +2621,7 @@ internal static partial class Highlighter
             Kind kind;
             if (value.StartsWith('"'))
             {
-                kind = NextNonSpace(s, m.Index + value.Length) == ':' ? Kind.JsonKey : Kind.String;
+                kind = Starts(s, SkipSpaces(s, m.Index + value.Length, s.Length), ":") ? Kind.JsonKey : Kind.String;
             }
             else if (value is "true" or "false" or "null")
             {
@@ -2938,27 +2632,6 @@ internal static partial class Highlighter
                 kind = value.Length > 0 && (char.IsDigit(value[0]) || value[0] == '-') ? Kind.Number : Kind.Text;
             }
             tokens.Add((kind, value));
-        }
-    }
-
-    private static void Diff(string s, List<(Kind Kind, string Text)> tokens)
-    {
-        foreach (var (line, index) in s.Split('\n').Select((l, n) => (l, n)))
-        {
-            if (index > 0)
-            {
-                tokens.Add((Kind.Text, "\n"));
-            }
-            var kind = Kind.Text;
-            if (line.StartsWith('+'))
-            {
-                kind = Kind.Inserted;
-            }
-            else if (line.StartsWith('-'))
-            {
-                kind = Kind.Deleted;
-            }
-            tokens.Add((kind, line));
         }
     }
 
@@ -3086,12 +2759,10 @@ internal static partial class Highlighter
         // The icon sets' classes (Blazix.Icons.Lucide's LucideIcons, and the rest). The highlighter knows their names rather than
         // reflecting over the loaded assemblies: a browser loads only the packages the docs use, and trimming keeps only the
         // icons they name, so a lookup would depend on what happens to be loaded. The prerender and the browser colour alike.
-        private static readonly HashSet<string> IconClasses =
+        public static readonly HashSet<string> IconClasses =
         [
             "LucideIcons", "TablerIcons", "HugeiconsIcons", "PhosphorIcons", "RemixIcons", "FontAwesomeIcons",
         ];
-
-        public static bool IsIconClass(string name) => IconClasses.Contains(name);
 
         private sealed class Catalog
         {
@@ -3288,13 +2959,34 @@ internal static partial class Highlighter
         return i;
     }
 
-    private static char NextNonSpace(string s, int i)
+    private static int SkipWhitespace(string s, int i, int end)
     {
-        while (i < s.Length && s[i] == ' ')
+        while (i < end && char.IsWhiteSpace(s[i]))
         {
             i++;
         }
-        return i < s.Length ? s[i] : '\0';
+        return i;
+    }
+
+    /// <summary>The end of the identifier, or the rest of one, at <paramref name="i"/>.</summary>
+    private static int WordEnd(string s, int i, int end)
+    {
+        while (i < end && (char.IsLetterOrDigit(s[i]) || s[i] == '_'))
+        {
+            i++;
+        }
+        return i;
+    }
+
+    /// <summary>Whether only spaces come before <paramref name="i"/> on its line.</summary>
+    private static bool StartsLine(string s, int i)
+    {
+        var k = i - 1;
+        while (k >= 0 && s[k] is ' ' or '\t')
+        {
+            k--;
+        }
+        return k < 0 || s[k] == '\n';
     }
 
     private static int LineEnd(string s, int i, int end)

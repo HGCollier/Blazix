@@ -9,7 +9,7 @@
 }
 @if (_rendered)
 {
-    <nav @ref="_element" aria-labelledby="docs-toc-title" class="@Cn("flex flex-col gap-2 p-4 pt-0 text-sm", Class)">
+    <nav @ref="_element" aria-labelledby="docs-toc-title" class="flex flex-col gap-2 p-4 pt-0 text-sm">
         <p id="docs-toc-title" class="h-6 bg-background text-xs font-medium text-muted-foreground">On This Page</p>
         @foreach (var item in Page.Toc)
         {
@@ -22,16 +22,12 @@
 @code {
     private ElementReference _element;
     private IJSObjectReference? _watch;
-    // Whether the last render drew the list, whether it's watched, and which change the latest watch is for: the
-    // layout keeps this component across pages, so the list comes and goes, and a page can change while site.js loads.
+    // Whether the last render drew the list, and whether it's watched: site.js follows the headings added later itself.
     private bool _rendered;
-    private bool _shown;
-    private int _generation;
+    private bool _watched;
     private bool _disposed;
 
     [CascadingParameter] private DocsPageState Page { get; set; } = null!;
-
-    [Parameter] public string? Class { get; set; }
 
     protected override void OnInitialized() => Page.Changed += OnChanged;
 
@@ -39,42 +35,25 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var shown = _rendered;
-        if (shown == _shown)
+        if (!_rendered || _watched)
         {
             return;
         }
-        _shown = shown;
-        var generation = ++_generation;
-        await StopAsync();
-        if (!shown)
-        {
-            return;
-        }
+        _watched = true;
 
+        // The page can change while site.js loads.
         var module = await Site.GetAsync(Assets["site.js"]);
-        if (generation != _generation || _disposed)
+        if (_disposed)
         {
             return;
         }
-        // The element as rendered now: the one rendered before the await may be gone.
         var watch = await module.InvokeAsync<IJSObjectReference>("watchToc", _element);
-        if (generation != _generation || _disposed)
+        if (_disposed)
         {
             await DisposeWatchAsync(watch);
             return;
         }
         _watch = watch;
-    }
-
-    private async Task StopAsync()
-    {
-        var watch = _watch;
-        _watch = null;
-        if (watch is not null)
-        {
-            await DisposeWatchAsync(watch);
-        }
     }
 
     private static async Task DisposeWatchAsync(IJSObjectReference watch)
@@ -94,6 +73,9 @@
     {
         _disposed = true;
         Page.Changed -= OnChanged;
-        await StopAsync();
+        if (_watch is not null)
+        {
+            await DisposeWatchAsync(_watch);
+        }
     }
 }

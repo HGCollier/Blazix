@@ -24,11 +24,11 @@
             <BarChart Data="_chartData" Margin="new Margin { Left = 12, Right = 12 }">
                 <CartesianGrid Vertical="false" />
                 <XAxis DataKey="date" TickLine="false" AxisLine="false" TickMargin="8" MinTickGap="32"
-                       TickFormatter="@((value, _) => ShortDate(value))" />
+                       TickFormatter="@((value, _) => FormatDate(value, "MMM d"))" />
                 <ChartTooltip>
                     <Content>
                         <ChartTooltipContent Props="context" Class="w-[150px]" NameKey="views"
-                                             LabelFormatter="@((value, _) => LongDate(value))" />
+                                             LabelFormatter="@((value, _) => FormatDate(value, "MMM d, yyyy"))" />
                     </Content>
                 </ChartTooltip>
                 <Bar DataKey="@_activeChart" Fill="@($"var(--color-{_activeChart})")" />
@@ -65,9 +65,6 @@
 
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
 
-    private static string ShortDate(object? value) =>
-        DateTime.TryParse(value?.ToString(), English, out var date) ? date.ToString("MMM d", English) : "";
-
-    private static string LongDate(object? value) =>
-        DateTime.TryParse(value?.ToString(), English, out var date) ? date.ToString("MMM d, yyyy", English) : "";
+    private static string FormatDate(object? value, string format) =>
+        DateTime.TryParse(value?.ToString(), English, out var date) ? date.ToString(format, English) : "";
 }

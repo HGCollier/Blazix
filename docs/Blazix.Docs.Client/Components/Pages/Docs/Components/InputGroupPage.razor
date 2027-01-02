@@ -13,16 +13,16 @@
     <p>Use the <code>Align</code> parameter on <code>InputGroupAddon</code> to position the addon relative to the input.</p>
     <Callout>For proper focus management, <code>InputGroupAddon</code> should always be placed after <code>InputGroupInput</code> or <code>InputGroupTextarea</code> in the DOM. Use the <code>Align</code> parameter to visually position the addon.</Callout>
     <DocsHeading Level="3" Title="inline-start" />
-    <p>Use <code>align="inline-start"</code> to position the addon at the start of the input. This is the default.</p>
+    <p>Use <code>Align="InputGroupAddonAlign.InlineStart"</code> to position the addon at the start of the input. This is the default.</p>
     <ComponentPreview Name="input-group-inline-start" PreviewClass="min-h-48" />
     <DocsHeading Level="3" Title="inline-end" />
-    <p>Use <code>align="inline-end"</code> to position the addon at the end of the input.</p>
+    <p>Use <code>Align="InputGroupAddonAlign.InlineEnd"</code> to position the addon at the end of the input.</p>
     <ComponentPreview Name="input-group-inline-end" PreviewClass="min-h-48" />
     <DocsHeading Level="3" Title="block-start" />
-    <p>Use <code>align="block-start"</code> to position the addon above the input.</p>
+    <p>Use <code>Align="InputGroupAddonAlign.BlockStart"</code> to position the addon above the input.</p>
     <ComponentPreview Name="input-group-block-start" PreviewClass="min-h-96" />
     <DocsHeading Level="3" Title="block-end" />
-    <p>Use <code>align="block-end"</code> to position the addon below the input.</p>
+    <p>Use <code>Align="InputGroupAddonAlign.BlockEnd"</code> to position the addon below the input.</p>
     <ComponentPreview Name="input-group-block-end" PreviewClass="min-h-[26rem]" />
     <DocsHeading Title="Icon" />
     <ComponentPreview Name="input-group-icon" PreviewClass="min-h-80" />
@@ -40,7 +40,7 @@
     <ComponentPreview Name="input-group-textarea" PreviewClass="min-h-96" />
     <DocsHeading Title="Custom Input" />
     <p>Add the <code>data-slot="input-group-control"</code> attribute to your custom input for automatic focus state handling.</p>
-    <p>Here's an example of a custom resizable textarea from a third-party library.</p>
+    <p>Here's an example of a custom textarea that grows with its text.</p>
     <ComponentPreview Name="input-group-custom" PreviewClass="min-h-56" />
     <DocsHeading Title="RTL" />
     <p>To enable RTL support in Blazix, see the <a href="/docs/rtl">RTL configuration guide</a>.</p>

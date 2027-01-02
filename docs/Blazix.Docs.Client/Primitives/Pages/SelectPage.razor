@@ -59,11 +59,7 @@
             <StyleHook Name="data-side" Type="'none' | 'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'">Indicates which side the popup is positioned relative to the trigger.</StyleHook>
         </DataAttributes>
         <CssVariables>
-            <StyleHook Name="--anchor-height" Type="number">The anchor's height.</StyleHook>
-            <StyleHook Name="--anchor-width" Type="number">The anchor's width.</StyleHook>
-            <StyleHook Name="--available-height" Type="number">The available height between the trigger and the edge of the viewport.</StyleHook>
-            <StyleHook Name="--available-width" Type="number">The available width between the trigger and the edge of the viewport.</StyleHook>
-            <StyleHook Name="--transform-origin" Type="string">The coordinates that this element is anchored to. Used for animations and transitions.</StyleHook>
+            @StyleHooks.AnchorVariables
         </CssVariables>
     </PartReference>
     <PartReference Type="typeof(SelectPopup)">
@@ -103,26 +99,19 @@
     <PartReference Type="typeof(SelectItemText)" />
     <PartReference Type="typeof(SelectItemIndicator)">
         <DataAttributes>
-            <StyleHook Name="data-starting-style">Present when the indicator begins animating in.</StyleHook>
-            <StyleHook Name="data-ending-style">Present when the indicator is animating out.</StyleHook>
+            <StyleHook Name="data-selected">Present when the item is selected.</StyleHook>
         </DataAttributes>
     </PartReference>
     <PartReference Type="typeof(SelectScrollUpArrow)">
         <DataAttributes>
             <StyleHook Name="data-direction" Type="'up'">Indicates the direction of the scroll arrow.</StyleHook>
-            <StyleHook Name="data-side" Type="'none' | 'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'">Indicates which side the popup is positioned relative to the trigger.</StyleHook>
             <StyleHook Name="data-visible">Present when the scroll arrow is visible.</StyleHook>
-            <StyleHook Name="data-starting-style">Present when the scroll arrow begins animating in.</StyleHook>
-            <StyleHook Name="data-ending-style">Present when the scroll arrow is animating out.</StyleHook>
         </DataAttributes>
     </PartReference>
     <PartReference Type="typeof(SelectScrollDownArrow)">
         <DataAttributes>
             <StyleHook Name="data-direction" Type="'down'">Indicates the direction of the scroll arrow.</StyleHook>
-            <StyleHook Name="data-side" Type="'none' | 'top' | 'bottom' | 'left' | 'right' | 'inline-end' | 'inline-start'">Indicates which side the popup is positioned relative to the trigger.</StyleHook>
             <StyleHook Name="data-visible">Present when the scroll arrow is visible.</StyleHook>
-            <StyleHook Name="data-starting-style">Present when the scroll arrow begins animating in.</StyleHook>
-            <StyleHook Name="data-ending-style">Present when the scroll arrow is animating out.</StyleHook>
         </DataAttributes>
     </PartReference>
 </DocsPage>

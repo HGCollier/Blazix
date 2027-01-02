@@ -77,7 +77,7 @@
                             </button>
                         }
                     </div>
-                    <Select Items="StylingMethods" Value="@Config.StylingMethod" ValueChanged="SetStylingMethod">
+                    <Select Items="StylingMethods" Value="@Config.StylingMethod" ValueChanged="Config.SetStylingMethod">
                         <SelectTrigger Size="SelectTriggerSize.Sm" aria-label="Styling method"
                                        Class="h-7 shrink-0 border-0 bg-transparent px-2 shadow-none hover:bg-muted dark:bg-transparent dark:hover:bg-muted">
                             <SelectValue />
@@ -175,12 +175,6 @@ else
             var module = await Site.GetAsync(Assets["site.js"]);
             await module.InvokeVoidAsync("focusCode", _code);
         }
-    }
-
-    private void SetStylingMethod(string? method)
-    {
-        _file = "razor";
-        Config.SetStylingMethod(method);
     }
 
     protected override void OnInitialized() => Config.Changed += OnConfigChanged;

@@ -83,7 +83,7 @@
         if (Category is null)
         {
             Selected = null;
-            Names = [.. BlocksCatalog.Featured.Where(name => BlocksCatalog.Find(name) is not null)];
+            Names = BlocksCatalog.Featured;
         }
         else if (BlocksCatalog.FindCategory(Category) is { } category)
         {

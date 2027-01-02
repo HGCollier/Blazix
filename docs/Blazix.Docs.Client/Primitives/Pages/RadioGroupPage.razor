@@ -31,41 +31,26 @@
             <StyleHook Name="data-disabled">Present when the radio group is disabled.</StyleHook>
         </DataAttributes>
     </PartReference>
-    <PartReference Type="typeof(RadioRoot)">
-        <DataAttributes>
-            <StyleHook Name="data-checked">Present when the radio is checked.</StyleHook>
-            <StyleHook Name="data-unchecked">Present when the radio is not checked.</StyleHook>
-            <StyleHook Name="data-disabled">Present when the radio is disabled.</StyleHook>
-            <StyleHook Name="data-readonly">Present when the radio is readonly.</StyleHook>
-            <StyleHook Name="data-required">Present when the radio is required.</StyleHook>
-            <StyleHook Name="data-valid">Present when the radio is in a valid state (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-invalid">Present when the radio is in an invalid state (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-dirty">Present when the radio's value has changed (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-touched">Present when the radio has been touched (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-filled">Present when the radio is checked (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-focused">Present when the radio is focused (when wrapped in FieldRoot).</StyleHook>
-        </DataAttributes>
-    </PartReference>
-    <PartReference Type="typeof(RadioIndicator)">
-        <DataAttributes>
-            <StyleHook Name="data-checked">Present when the radio is checked.</StyleHook>
-            <StyleHook Name="data-unchecked">Present when the radio is not checked.</StyleHook>
-            <StyleHook Name="data-disabled">Present when the radio is disabled.</StyleHook>
-            <StyleHook Name="data-readonly">Present when the radio is readonly.</StyleHook>
-            <StyleHook Name="data-required">Present when the radio is required.</StyleHook>
-            <StyleHook Name="data-valid">Present when the radio is in a valid state (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-invalid">Present when the radio is in an invalid state (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-dirty">Present when the radio's value has changed (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-touched">Present when the radio has been touched (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-filled">Present when the radio is checked (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-focused">Present when the radio is focused (when wrapped in FieldRoot).</StyleHook>
-            <StyleHook Name="data-starting-style">Present when the radio indicator begins animating in.</StyleHook>
-            <StyleHook Name="data-ending-style">Present when the radio indicator is animating out.</StyleHook>
-        </DataAttributes>
-    </PartReference>
+    <PartReference Type="typeof(RadioRoot)" DataAttributes="@RadioState" />
+    <PartReference Type="typeof(RadioIndicator)" DataAttributes="@RadioState" />
 </DocsPage>
 
 @code {
+    private static readonly RenderFragment RadioState =
+        @<text>
+            <StyleHook Name="data-checked">Present when the radio is checked.</StyleHook>
+            <StyleHook Name="data-unchecked">Present when the radio is not checked.</StyleHook>
+            <StyleHook Name="data-disabled">Present when the radio is disabled.</StyleHook>
+            <StyleHook Name="data-readonly">Present when the radio is readonly.</StyleHook>
+            <StyleHook Name="data-required">Present when the radio is required.</StyleHook>
+            <StyleHook Name="data-valid">Present when the radio is in a valid state (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-invalid">Present when the radio is in an invalid state (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-dirty">Present when the radio's value has changed (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-touched">Present when the radio has been touched (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-filled">Present when the radio is checked (when wrapped in FieldRoot).</StyleHook>
+            <StyleHook Name="data-focused">Present when the radio is focused (when wrapped in FieldRoot).</StyleHook>
+        </text>;
+
     private const string Anatomy = """
         @using Blazix.Primitives
 

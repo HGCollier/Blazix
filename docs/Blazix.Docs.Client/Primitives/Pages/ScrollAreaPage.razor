@@ -8,39 +8,17 @@
     <DocsHeading Title="API Reference" />
     <PartReference Type="typeof(ScrollAreaRoot)">
         <DataAttributes>
-            <StyleHook Name="data-has-overflow-x">Present when the scroll area content is wider than the viewport.</StyleHook>
-            <StyleHook Name="data-has-overflow-y">Present when the scroll area content is taller than the viewport.</StyleHook>
-            <StyleHook Name="data-overflow-x-end">Present when there is overflow on the horizontal end side.</StyleHook>
-            <StyleHook Name="data-overflow-x-start">Present when there is overflow on the horizontal start side.</StyleHook>
-            <StyleHook Name="data-overflow-y-end">Present when there is overflow on the vertical end side.</StyleHook>
-            <StyleHook Name="data-overflow-y-start">Present when there is overflow on the vertical start side.</StyleHook>
-            <StyleHook Name="data-scrolling">Present when the user scrolls inside the scroll area.</StyleHook>
+            @ScrollState
         </DataAttributes>
         <CssVariables>
             <StyleHook Name="--scroll-area-corner-height" Type="number">The scroll area's corner height.</StyleHook>
             <StyleHook Name="--scroll-area-corner-width" Type="number">The scroll area's corner width.</StyleHook>
         </CssVariables>
     </PartReference>
-    <PartReference Type="typeof(ScrollAreaContent)">
-        <DataAttributes>
-            <StyleHook Name="data-has-overflow-x">Present when the scroll area content is wider than the viewport.</StyleHook>
-            <StyleHook Name="data-has-overflow-y">Present when the scroll area content is taller than the viewport.</StyleHook>
-            <StyleHook Name="data-overflow-x-end">Present when there is overflow on the horizontal end side.</StyleHook>
-            <StyleHook Name="data-overflow-x-start">Present when there is overflow on the horizontal start side.</StyleHook>
-            <StyleHook Name="data-overflow-y-end">Present when there is overflow on the vertical end side.</StyleHook>
-            <StyleHook Name="data-overflow-y-start">Present when there is overflow on the vertical start side.</StyleHook>
-            <StyleHook Name="data-scrolling">Present when the user scrolls inside the scroll area.</StyleHook>
-        </DataAttributes>
-    </PartReference>
+    <PartReference Type="typeof(ScrollAreaContent)" DataAttributes="@ScrollState" />
     <PartReference Type="typeof(ScrollAreaViewport)">
         <DataAttributes>
-            <StyleHook Name="data-has-overflow-x">Present when the scroll area content is wider than the viewport.</StyleHook>
-            <StyleHook Name="data-has-overflow-y">Present when the scroll area content is taller than the viewport.</StyleHook>
-            <StyleHook Name="data-overflow-x-end">Present when there is overflow on the horizontal end side.</StyleHook>
-            <StyleHook Name="data-overflow-x-start">Present when there is overflow on the horizontal start side.</StyleHook>
-            <StyleHook Name="data-overflow-y-end">Present when there is overflow on the vertical end side.</StyleHook>
-            <StyleHook Name="data-overflow-y-start">Present when there is overflow on the vertical start side.</StyleHook>
-            <StyleHook Name="data-scrolling">Present when the user scrolls inside the scroll area.</StyleHook>
+            @ScrollState
         </DataAttributes>
         <CssVariables>
             <StyleHook Name="--scroll-area-overflow-x-end" Type="number">The distance from the horizontal end edge in pixels.</StyleHook>
@@ -58,14 +36,8 @@
     <PartReference Type="typeof(ScrollAreaScrollbar)">
         <DataAttributes>
             <StyleHook Name="data-orientation" Type="'horizontal' | 'vertical'">Indicates the orientation of the scrollbar.</StyleHook>
-            <StyleHook Name="data-has-overflow-x">Present when the scroll area content is wider than the viewport.</StyleHook>
-            <StyleHook Name="data-has-overflow-y">Present when the scroll area content is taller than the viewport.</StyleHook>
             <StyleHook Name="data-hovering">Present when the pointer is over the scroll area.</StyleHook>
-            <StyleHook Name="data-overflow-x-end">Present when there is overflow on the horizontal end side.</StyleHook>
-            <StyleHook Name="data-overflow-x-start">Present when there is overflow on the horizontal start side.</StyleHook>
-            <StyleHook Name="data-overflow-y-end">Present when there is overflow on the vertical end side.</StyleHook>
-            <StyleHook Name="data-overflow-y-start">Present when there is overflow on the vertical start side.</StyleHook>
-            <StyleHook Name="data-scrolling">Present when the user scrolls inside the scroll area.</StyleHook>
+            @ScrollState
         </DataAttributes>
         <CssVariables>
             <StyleHook Name="--scroll-area-thumb-height" Type="number">The scroll area thumb's height.</StyleHook>
@@ -76,6 +48,17 @@
 </DocsPage>
 
 @code {
+    private static readonly RenderFragment ScrollState =
+        @<text>
+            <StyleHook Name="data-has-overflow-x">Present when the scroll area content is wider than the viewport.</StyleHook>
+            <StyleHook Name="data-has-overflow-y">Present when the scroll area content is taller than the viewport.</StyleHook>
+            <StyleHook Name="data-overflow-x-end">Present when there is overflow on the horizontal end side.</StyleHook>
+            <StyleHook Name="data-overflow-x-start">Present when there is overflow on the horizontal start side.</StyleHook>
+            <StyleHook Name="data-overflow-y-end">Present when there is overflow on the vertical end side.</StyleHook>
+            <StyleHook Name="data-overflow-y-start">Present when there is overflow on the vertical start side.</StyleHook>
+            <StyleHook Name="data-scrolling">Present when the user scrolls inside the scroll area.</StyleHook>
+        </text>;
+
     private const string Anatomy = """
         @using Blazix.Primitives
 

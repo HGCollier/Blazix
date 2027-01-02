@@ -67,7 +67,6 @@ var app = Process.Start(new ProcessStartInfo(dotnet)
     RedirectStandardOutput = true,
     RedirectStandardError = true,
 })!;
-app.OutputDataReceived += (_, _) => { };
 app.ErrorDataReceived += (_, e) => { if (e.Data is { Length: > 0 }) Console.Error.WriteLine($"  app: {e.Data}"); };
 app.BeginOutputReadLine();
 app.BeginErrorReadLine();
@@ -97,7 +96,6 @@ try
     var assets = new HashSet<string>(StringComparer.Ordinal);
     var failures = new List<string>();
     var pages = 0;
-    var markdownPages = 0;
     var redirects = 0;
 
     while (pending.TryDequeue(out var route))
@@ -141,16 +139,7 @@ try
             Write(path + "/index.html", html);
             if (route.StartsWith("/docs", StringComparison.Ordinal) || route.StartsWith("/charts", StringComparison.Ordinal))
             {
-                using var markdown = await http.GetAsync(route + ".md");
-                if (markdown.StatusCode == HttpStatusCode.OK)
-                {
-                    Write(path + ".md", await markdown.Content.ReadAsStringAsync());
-                    markdownPages++;
-                }
-                else
-                {
-                    failures.Add($"{route}.md: {(int)markdown.StatusCode}");
-                }
+                assets.Add(route + ".md");
             }
         }
         if (!redirect)
@@ -172,22 +161,9 @@ try
     }
 
     // 3. The Markdown pages' index for agents (https://llmstxt.org), all of them in one file, and the changelog's feed.
-    // Before the assets: the pages link llms.txt and the feed, which would otherwise be fetched as such.
-    foreach (var file in new[] { "llms.txt", "llms-full.txt", "rss.xml" })
-    {
-        // Relative to the app's root, the client's base address.
-        using var response = await http.GetAsync(file);
-        if (response.StatusCode == HttpStatusCode.OK)
-        {
-            Write(file, await response.Content.ReadAsStringAsync());
-        }
-        else
-        {
-            failures.Add($"{file}: {(int)response.StatusCode}");
-        }
-    }
+    assets.UnionWith(["/llms.txt", "/llms-full.txt", "/rss.xml"]);
 
-    // 4. Assets the pages reference that aren't files in wwwroot under that name (fingerprinted URLs).
+    // 4. What isn't a file in wwwroot under that name: those, the pages' Markdown, and the fingerprinted assets.
     var downloaded = 0;
     foreach (var asset in assets.Order(StringComparer.Ordinal))
     {
@@ -207,7 +183,7 @@ try
         downloaded++;
     }
 
-    Console.WriteLine($"Saved {pages} pages ({markdownPages} as Markdown too), {redirects} redirects and {downloaded} fingerprinted assets to {outputDir}");
+    Console.WriteLine($"Saved {pages} pages, {redirects} redirects and {downloaded} other files (Markdown, feeds and fingerprinted assets) to {outputDir}");
     if (failures.Count > 0)
     {
         await Console.Error.WriteLineAsync("Failed:\n  " + string.Join("\n  ", failures));

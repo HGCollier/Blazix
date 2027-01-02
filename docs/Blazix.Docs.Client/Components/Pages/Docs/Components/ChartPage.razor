@@ -136,16 +136,15 @@
     <DocsHeading Title="Legend" />
     <p>You can use the custom <code>ChartLegend</code> and <code>ChartLegendContent</code> components to add a legend to your chart.</p>
     <CodeFigure Code="@LegendUsageCode" />
-    <DocsHeading Level="3" Title="Colors" />
+    <DocsHeading Level="3" Title="Colors" Id="colors-1" />
     <p>Colors are automatically referenced from the chart config.</p>
-    <DocsHeading Level="3" Title="Custom" />
+    <DocsHeading Level="3" Title="Custom" Id="custom-1" />
     <p>To use a custom key for legend names, use the <code>NameKey</code> parameter.</p>
     <CodeFigure Code="@LegendCustomDataCode" Language="csharp" LineNumbers="true" />
     <CodeFigure Code="@LegendCustomCode" />
     <p>This will use <code>Chrome</code> and <code>Safari</code> for the legend names.</p>
     <DocsHeading Title="Accessibility" />
     <p>Charts have an accessibility layer, on by default: the chart is focusable, the arrow keys move the tooltip between data points, and screen readers announce it. Turn it off with <code>AccessibilityLayer="false"</code>.</p>
-    <CodeFigure Code="@AccessibilityCode" />
     <DocsHeading Title="RTL" />
     <p>To enable RTL support in Blazix, see the <a href="/docs/rtl">RTL configuration guide</a>.</p>
     <ComponentPreview Name="chart-rtl" Direction="rtl" PreviewClass="min-h-92" KeepAcrossLanguages="true" />
@@ -373,9 +372,5 @@
                 <ChartLegendContent Props="context" NameKey="browser" />
             </Content>
         </ChartLegend>
-        """;
-
-    private const string AccessibilityCode = """
-        <LineChart Data="_chartData" AccessibilityLayer="true" />
         """;
 }

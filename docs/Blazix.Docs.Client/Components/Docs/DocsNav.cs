@@ -18,7 +18,7 @@ public sealed record DocsGroup(string Title, IReadOnlyList<DocsLink> Pages, stri
 /// One of the site's two doc sets, the styled components or the primitives:
 /// its own sidebar groups, and the order previous/next walks its pages in.
 /// </summary>
-public sealed record DocsSet(string Title, string Href, IReadOnlyList<DocsGroup> Groups, IReadOnlyList<DocsLink> ReadingOrder);
+public sealed record DocsSet(IReadOnlyList<DocsGroup> Groups, IReadOnlyList<DocsLink> ReadingOrder);
 
 /// <summary>The site's navigation: what the header, sidebar, search and previous/next links list.</summary>
 internal static class DocsNav
@@ -261,7 +261,6 @@ internal static class DocsNav
 
     /// <summary>The styled components: what you copy into your app with the CLI.</summary>
     public static readonly DocsSet ComponentsSet = new(
-        "Components", "/docs",
         [
             new DocsGroup("Overview", GuidePages),
             new DocsGroup("Components", Components),
@@ -274,7 +273,6 @@ internal static class DocsNav
 
     /// <summary>The primitives: the headless <c>Blazix.Primitives</c> package.</summary>
     public static readonly DocsSet PrimitivesSet = new(
-        "Primitives", PrimitivesPath,
         [
             new DocsGroup("Overview", PrimitiveOverview, "Primitives Overview"),
             new DocsGroup("Handbook", PrimitiveGuides, "Primitives Handbook"),
@@ -309,8 +307,7 @@ internal static class DocsNav
     ];
 
     private static readonly Dictionary<string, DocsLink> PagesByHref =
-        Sets.SelectMany(s => s.ReadingOrder).DistinctBy(p => p.Href, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(p => p.Href, StringComparer.OrdinalIgnoreCase);
+        Sets.SelectMany(s => s.ReadingOrder).ToDictionary(p => p.Href, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The set a page is in, or null off the docs (the home page).</summary>
     public static DocsSet? SetFor(string path)
@@ -328,8 +325,7 @@ internal static class DocsNav
         .. BuiltOn
             .SelectMany(p => new[] { Same(p.Component, path) ? p.Primitive : null, Same(p.Primitive, path) ? p.Component : null })
             .OfType<string>()
-            .Select(href => PagesByHref.GetValueOrDefault(href))
-            .OfType<DocsLink>()
+            .Select(href => PagesByHref[href])
             .OrderBy(p => p.Title, StringComparer.Ordinal),
     ];
 

@@ -64,7 +64,9 @@
         var match = Regex.Match(text, @"^(?:in\s+)?(a|an|\d+)\s+(day|week|month|year)s?(\s+from\s+now)?$|^(next|last)\s+(day|week|month|year|\w+)$", RegexOptions.None, TimeSpan.FromSeconds(1));
         if (match.Success && match.Groups[1].Success && (text.StartsWith("in ", StringComparison.Ordinal) || match.Groups[3].Success))
         {
-            var count = int.TryParse(match.Groups[1].Value, CultureInfo.InvariantCulture, out var n) ? n : 1;
+            var count = 1;
+            if (match.Groups[1].Value is not ("a" or "an") && !int.TryParse(match.Groups[1].Value, CultureInfo.InvariantCulture, out count))
+                return null;
             return Add(today, match.Groups[2].Value, count);
         }
         if (match.Success && match.Groups[4].Success)
@@ -77,14 +79,24 @@
         return DateTime.TryParse(text, CultureInfo.InvariantCulture, out var parsed) ? DateOnly.FromDateTime(parsed) : null;
     }
 
-    private static DateOnly? Add(DateOnly date, string unit, int count) => unit switch
+    private static DateOnly? Add(DateOnly date, string unit, int count)
     {
-        "day" => date.AddDays(count),
-        "week" => date.AddDays(7 * count),
-        "month" => date.AddMonths(count),
-        "year" => date.AddYears(count),
-        _ => null,
-    };
+        try
+        {
+            return unit switch
+            {
+                "day" => date.AddDays(count),
+                "week" => date.AddDays(checked(7 * count)),
+                "month" => date.AddMonths(count),
+                "year" => date.AddYears(count),
+                _ => null,
+            };
+        }
+        catch (Exception e) when (e is ArgumentOutOfRangeException or OverflowException)
+        {
+            return null; // past the year 9999
+        }
+    }
 
     private static DateOnly? Weekday(DateOnly date, string name, int sign)
     {

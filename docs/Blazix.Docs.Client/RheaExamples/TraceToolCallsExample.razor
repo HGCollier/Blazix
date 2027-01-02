@@ -82,7 +82,6 @@
         try
         {
             _step = 1;
-            StateHasChanged();
             await Task.Delay(300, _cancel.Token);
             for (var i = 0; i < Tools.Length; i++)
             {

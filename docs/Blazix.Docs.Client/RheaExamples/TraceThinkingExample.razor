@@ -63,7 +63,6 @@
         try
         {
             _step = 1;
-            StateHasChanged();
             await Task.Delay(300, _cancel.Token);
             _step = 2;
             StateHasChanged();

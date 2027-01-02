@@ -20,7 +20,7 @@
         } catch (_) {}
     </script>
     @* Startup, inline so that it comes with the page even when its other files don't. The page is prerendered, so it
-       shows before WebAssembly runs it; MainLayout calls docsBoot.ready() once it responds (#docs-boot says it's loading
+       shows before WebAssembly runs it; StartupStatus calls docsBoot.ready() once it responds (#docs-boot says it's loading
        until then). Blazor shows #blazor-error-ui when a download fails, which happens twice without a bug in the page:
        - The page unloads mid-start (a refresh, a link). The browser cancels its downloads, and Firefox fails each one
          while the old page stays on screen until the next arrives. data-docs-leaving hides the banner from then on.

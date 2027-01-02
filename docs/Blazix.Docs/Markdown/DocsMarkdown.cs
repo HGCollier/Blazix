@@ -10,13 +10,13 @@ namespace Blazix.Docs.Markdown;
 internal sealed record MarkdownPage(string Route, string Title, string Description, string Text);
 
 /// <summary>
-/// A docs page as Markdown, by the rules of Copy Page (copyPage in site.js): the title, the description, and the
+/// A docs page as Markdown, which Copy Page copies and View as Markdown opens: the title, the description, and the
 /// page's content, where each example is its whole source and the installation tabs are the command shown first.
 /// </summary>
 internal static partial class DocsMarkdown
 {
     /// <summary>The live site, which the pages' links and sources point to wherever the Markdown is served.</summary>
-    private const string Site = "https://blazix-ui.com";
+    internal const string Site = "https://blazix-ui.com";
 
     /// <summary>The page at <paramref name="route"/> as Markdown, or null when it isn't a docs or charts page.</summary>
     public static MarkdownPage? FromPage(IDocument document, string route)
@@ -200,7 +200,7 @@ internal static partial class DocsMarkdown
 
     private static string Table(IHtmlTableElement table)
     {
-        var rows = table.Rows.Select(row => row.Cells.Select(cell => Inline(cell).Trim().Replace("|", "\\|")).ToList()).ToList();
+        var rows = table.Rows.Select(row => row.Cells.Select(cell => Inline(cell).Trim().Replace("|", "\\|").Replace("\n", "<br>")).ToList()).ToList();
         if (rows.Count == 0)
         {
             return "";

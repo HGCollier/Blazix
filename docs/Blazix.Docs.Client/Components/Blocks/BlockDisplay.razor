@@ -6,8 +6,7 @@
     One block on the blocks page (shadcn's BlockDisplay and BlockViewer): a toolbar, the block in a frame that can be
     resized to try its breakpoints, and its code as `blazix add` writes it. The frame is /view/{name}, the block on a
     page of its own: blocks fill the viewport (min-h-svh, a fixed sidebar), so only a frame shows them as an app does.
-    Below lg there is no toolbar, as in shadcn's; the frame shows the block at the phone's width instead of shadcn's
-    screenshot, which would show a desktop layout the phone never gets.
+    Below lg there is no toolbar or frame, only a picture of the block, as in shadcn's.
 *@
 <div id="@Name" data-view="@_view" style="@($"--height: {Block.IframeHeight ?? BlocksCatalog.DefaultHeight}")"
      class="group/block-view-wrapper flex min-w-0 scroll-mt-24 flex-col-reverse items-stretch gap-4 overflow-hidden md:flex-col">
@@ -137,7 +136,7 @@
     private bool _codeOpened;
     private string? _activeFile;
     private bool _copied;
-    private CancellationTokenSource? _reset;
+    private readonly CopiedReset _reset = new();
 
     /// <summary>The block's registry name, e.g. "login-03".</summary>
     [Parameter, EditorRequired] public string Name { get; set; } = "";
@@ -175,12 +174,12 @@
     // The sizes shadcn's toolbar gives the frame: the whole width, 60% and 30% of it.
     private async Task ResizeAsync(IReadOnlyList<string>? value)
     {
+        _view = "preview";
         if (value is not [var width])
         {
             return;
         }
         _width = value;
-        _view = "preview";
         if (_group is not null)
         {
             await _group.SetLayoutAsync(new Dictionary<string, double> { [PreviewPanel] = double.Parse(width, System.Globalization.CultureInfo.InvariantCulture) });
@@ -194,19 +193,11 @@
             return;
         }
         _copied = true;
-        // As CopyButton's: the check goes back to the terminal 2 seconds after the last copy.
-        if (_reset is not null)
-        {
-            await _reset.CancelAsync();
-            _reset.Dispose();
-        }
-        _reset = new CancellationTokenSource();
-        var token = _reset.Token;
-        _ = Task.Delay(TimeSpan.FromSeconds(2), token).ContinueWith(_ => InvokeAsync(() =>
+        _reset.Restart(() => InvokeAsync(() =>
         {
             _copied = false;
             StateHasChanged();
-        }), token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+        }));
     }
 
     private void OnConfigChanged() => InvokeAsync(StateHasChanged);
@@ -214,8 +205,7 @@
     public void Dispose()
     {
         Config.Changed -= OnConfigChanged;
-        _reset?.Cancel();
-        _reset?.Dispose();
+        _reset.Dispose();
     }
 
     // A file, or a folder with its files, at a depth (1 for the top), as shadcn's Tree draws them.

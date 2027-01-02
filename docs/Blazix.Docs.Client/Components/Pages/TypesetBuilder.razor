@@ -1,10 +1,7 @@
 @page "/typeset"
-@implements IAsyncDisposable
+@inherits DesignerPage<TypesetParams>
 @using Blazix.Docs.Components.Typeset
 @using Blazix.Icons.Hugeicons
-@inject IJSRuntime JsRuntime
-@inject NavigationManager Navigation
-@inject SiteScript Site
 @* The typeset builder (shadcn's /typeset): pick the fonts and the rhythm, see them on real content in the frame, and get
    the code. The choices are in the URL. It reads that URL, which the prerender can't see (a static host serves one page
    for every query string), so until WebAssembly runs the page shows its placeholder, as shadcn's does. *@
@@ -24,17 +21,17 @@
     }
     else
     {
-        <Blazix.Primitives.MediaQuery Query="(max-width: 767px)" MatchesChanged="@(matches => _isMobile = matches)" />
+        <Blazix.Primitives.MediaQuery Query="(max-width: 767px)" MatchesChanged="@(matches => IsMobile = matches)" />
         <div data-slot="designer" class="@DesignerClasses">
             <div class="hidden w-88 flex-col items-start gap-3 xl:flex 2xl:w-104">
                 <div class="isolate flex max-h-[calc(100vh-16rem)] w-full flex-col overflow-hidden rounded-2xl bg-background ring-1 ring-foreground/10">
-                    <TypesetDocsContent Params="_params" />
+                    <TypesetDocsContent Params="Params" />
                 </div>
                 <a href="/docs/typeset" class="@ButtonVariants.Get(ButtonVariant.Link, ButtonSize.Sm, "text-muted-foreground")">Read the docs</a>
             </div>
 
             <div class="relative isolate flex size-full min-h-0 flex-1 overflow-hidden rounded-2xl bg-background ring-1 ring-foreground/10">
-                <iframe @ref="_frame" src="@_previewUrl" title="typeset preview" class="size-full"></iframe>
+                <iframe @ref="Frame" src="@FrameUrl" title="typeset preview" class="size-full"></iframe>
                 @* The toolbar is dark and its tooltips open in it, where shadcn's portal out: they keep the page's colors. *@
                 <div class="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center justify-center gap-1.5 [--page-background:var(--background)] [--page-foreground:var(--foreground)]">
                     <div class="dark flex items-center gap-1 rounded-xl bg-card/90 p-1 shadow-xl backdrop-blur-xl">
@@ -45,10 +42,10 @@
                             <Tooltip>
                                 <TooltipTrigger>
                                     <Render Context="trigger">
-                                        <button @attributes="trigger.Attributes" type="button" data-active="@(_params.Item == item.Value ? "true" : "false")"
-                                                aria-label="@item.Label" aria-pressed="@(_params.Item == item.Value ? "true" : "false")"
+                                        <button @attributes="trigger.Attributes" type="button" data-active="@(Params.Item == item.Value ? "true" : "false")"
+                                                aria-label="@item.Label" aria-pressed="@(Params.Item == item.Value ? "true" : "false")"
                                                 class="@SiteButton.Get(SiteButton.Ghost, SiteButton.SizeSm, "h-7 min-w-7 cursor-pointer rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground data-[active=true]:bg-accent data-[active=true]:text-accent-foreground")"
-                                                @onclick="() => Commit(_params with { Item = item.Value })">
+                                                @onclick="() => Commit(Params with { Item = item.Value })">
                                             @number
                                         </button>
                                     </Render>
@@ -58,7 +55,7 @@
                         }
                     </div>
                     <div class="dark flex items-center gap-1 rounded-xl bg-card/90 p-1 shadow-xl backdrop-blur-xl">
-                        <a href="@PreviewUrl(_params)" target="_blank" rel="noreferrer"
+                        <a href="@PreviewUrl(Params)" target="_blank" rel="noreferrer"
                            class="@SiteButton.Get(SiteButton.Ghost, SiteButton.SizeSm, "h-7 cursor-pointer rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground")">
                             <Icon Data="HugeiconsIcons.LinkSquare02" class="size-3.5 md:hidden" />
                             <span class="max-md:sr-only">Open in New Tab</span>
@@ -69,11 +66,11 @@
 
             @* The Get Code drawer's root holds the whole card, whose footer has the trigger, so that the drawer opens outside
                the card, which is dark: shadcn's portals out of it. *@
-            <Drawer SwipeDirection="@(_isMobile ? DrawerSwipeDirection.Down : DrawerSwipeDirection.Right)">
+            <Drawer SwipeDirection="@(IsMobile ? DrawerSwipeDirection.Down : DrawerSwipeDirection.Right)">
                 <Card id="@TypesetPicker.AnchorId" Size="CardSize.Sm"
                       Class="dark isolate z-10 max-h-full min-h-0 w-full self-start rounded-2xl bg-card/90 backdrop-blur-xl md:w-(--customizer-width)">
                     <CardHeader Class="hidden items-center justify-between gap-2 border-b md:flex">
-                        <TypesetMainMenu CanUndo="@(_index > 0)" CanRedo="@(_index < _history.Count - 1)" IsMac="_isMac"
+                        <TypesetMainMenu CanUndo="@CanUndo" CanRedo="@CanRedo" IsMac="IsMac"
                                          OnShuffle="@Shuffle" OnToggleTheme="@ToggleThemeAsync" OnUndo="@Undo" OnRedo="@Redo" OnReset="@Reset" />
                     </CardHeader>
                     <CardContent Class="no-scrollbar min-h-0 flex-1 overflow-x-auto overflow-y-hidden max-md:px-0 md:overflow-y-auto">
@@ -107,12 +104,12 @@
                         </DrawerTrigger>
                     </CardFooter>
                 </Card>
-                <DrawerContent data-mobile="@(_isMobile ? "true" : "false")" Class="data-[mobile=true]:max-h-[85svh]">
+                <DrawerContent data-mobile="@(IsMobile ? "true" : "false")" Class="data-[mobile=true]:max-h-[85svh]">
                     <DrawerHeader>
                         <DrawerTitle>Get Code</DrawerTitle>
                         <DrawerDescription>Install typeset with the values you picked.</DrawerDescription>
                     </DrawerHeader>
-                    <TypesetDocsContent Params="_params" />
+                    <TypesetDocsContent Params="Params" />
                     <DrawerFooter>
                         <DrawerClose>
                             <Render Context="close">
@@ -127,13 +124,6 @@
 </main>
 
 @code {
-    private const string RootClasses =
-        "relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden bg-linear-to-b from-background to-surface/40 dark:bg-background dark:bg-none " +
-        "[--customizer-width:--spacing(48)] [--gap:--spacing(4)] md:[--gap:--spacing(6)] 2xl:[--customizer-width:--spacing(56)]";
-
-    private const string DesignerClasses =
-        "flex min-h-0 flex-1 flex-col items-start gap-(--gap) p-(--gap) pt-[calc(var(--gap)*0.25)] md:flex-row-reverse";
-
     private static readonly IReadOnlyList<TypesetOption> MeasureOptions = [.. TypesetModel.Measures.Select(m => m.Option)];
 
     private static readonly RenderFragment MeasureIcon = @<Icon Data="HugeiconsIcons.ArrowHorizontal" class="size-4.5" />;
@@ -149,104 +139,29 @@
             <path d="M9.5 13H15.75" />
         </svg>;
 
-    private TypesetParams _params = TypesetParams.Default;
-    private readonly List<TypesetParams> _history = [];
-    private int _index;
-    private readonly HashSet<string> _locks = [];
-    // The frame's page, which changes only with the item: messages bring the frame the other choices, without a reload.
-    private string _previewUrl = "";
-    private bool _isMobile;
-    private bool _isMac;
+    protected override string Path => "/typeset";
 
-    private ElementReference _frame;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _handle;
-    private DotNetObjectReference<TypesetBuilder>? _self;
+    protected override TypesetParams Parse(Func<string, string?> query) => TypesetParams.Parse(query);
 
-    protected override void OnInitialized()
-    {
-        var query = new Uri(Navigation.Uri).Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
-            .Select(pair => pair.Split('=', 2))
-            .GroupBy(parts => Uri.UnescapeDataString(parts[0]))
-            .ToDictionary(group => group.Key, group => Uri.UnescapeDataString(group.First().ElementAtOrDefault(1) ?? ""));
-        _params = TypesetParams.Parse(query.GetValueOrDefault);
-        _history.Add(_params);
-        _previewUrl = PreviewUrl(_params);
-    }
+    protected override string Query(TypesetParams p) => p.Query();
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender || !RendererInfo.IsInteractive)
-        {
-            return;
-        }
-        _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./" + Assets["typeset.js"]);
-        _self = DotNetObjectReference.Create(this);
-        _handle = await _module.InvokeAsync<IJSObjectReference>("connect", _frame, _self, Values(_params));
-        _isMac = await _module.InvokeAsync<bool>("isApplePlatform");
-        await SyncAsync();
-        StateHasChanged();
-    }
+    protected override Dictionary<string, string> Values(TypesetParams p) => TypesetParams.Keys.ToDictionary(key => key, p.Get);
 
-    private static string PreviewUrl(TypesetParams p) => $"/view/typeset/{p.Item}{p.Query()}";
+    // A new specimen loads its own page in the frame.
+    protected override string FramePath(TypesetParams p) => $"/view/typeset/{p.Item}";
 
-    private static Dictionary<string, string> Values(TypesetParams p) => TypesetParams.Keys.ToDictionary(key => key, p.Get);
+    protected override IEnumerable<TypesetFont> Fonts(TypesetParams p) =>
+        new[] { p.Body, p.Heading, p.Mono }.Select(TypesetModel.FindFont).OfType<TypesetFont>();
 
     private RenderFragment OptionPicker(string label, string param, IReadOnlyList<TypesetOption> options, RenderFragment icon, string? cssClass = null) =>
-        @<TypesetOptionPicker Label="@label" Param="@param" Options="options" Value="@_params.Get(param)" Icon="icon" Class="@cssClass"
-                              OnChange="@(next => Commit(_params.With(param, next)))" IsMobile="_isMobile"
-                              Locked="_locks.Contains(param)" OnToggleLock="@(() => ToggleLock(param))" OnClosed="@ClearPreviewAsync" />;
+        @<TypesetOptionPicker Label="@label" Param="@param" Options="options" Value="@Params.Get(param)" Icon="icon" Class="@cssClass"
+                              OnChange="@(next => Commit(Params.With(param, next)))" IsMobile="IsMobile"
+                              Locked="IsLocked(param)" OnToggleLock="@(() => ToggleLock(param))" OnClosed="@ClearPreviewAsync" />;
 
     private RenderFragment FontPicker(string label, string param) =>
-        @<TypesetFontPicker Label="@label" Param="@param" Value="@_params.Get(param)" Body="@_params.Body"
-                            OnChange="@(next => Commit(_params.With(param, next)))" IsMobile="_isMobile"
-                            Locked="_locks.Contains(param)" OnToggleLock="@(() => ToggleLock(param))" OnClosed="@ClearPreviewAsync" />;
-
-    /// <summary>Makes the params the builder's, as one step of undo history, unless they're what it has.</summary>
-    private void Commit(TypesetParams next)
-    {
-        if (next == _params)
-        {
-            return;
-        }
-        _history.RemoveRange(_index + 1, _history.Count - _index - 1);
-        _history.Add(next);
-        _index = _history.Count - 1;
-        Show(next);
-    }
-
-    // The params on the page, in the frame and in the URL. A new specimen loads its own page in the frame.
-    private void Show(TypesetParams next)
-    {
-        var item = _params.Item;
-        _params = next;
-        if (next.Item != item)
-        {
-            _previewUrl = PreviewUrl(next);
-        }
-        _ = SyncAsync();
-    }
-
-    private async Task SyncAsync()
-    {
-        if (_handle is null)
-        {
-            return;
-        }
-        var fonts = new[] { _params.Body, _params.Heading, _params.Mono }.Select(TypesetModel.FindFont).OfType<TypesetFont>().Select(f => f.Stylesheet);
-        await _handle.InvokeVoidAsync("commit", Values(_params), "/typeset" + _params.Query());
-        await _handle.InvokeVoidAsync("loadFonts", fonts.Distinct());
-    }
-
-    private Task ClearPreviewAsync() => _handle?.InvokeVoidAsync("clear").AsTask() ?? Task.CompletedTask;
-
-    private void ToggleLock(string param)
-    {
-        if (!_locks.Remove(param))
-        {
-            _locks.Add(param);
-        }
-    }
+        @<TypesetFontPicker Label="@label" Param="@param" Value="@Params.Get(param)" Body="@Params.Body"
+                            OnChange="@(next => Commit(Params.With(param, next)))" IsMobile="IsMobile"
+                            Locked="IsLocked(param)" OnToggleLock="@(() => ToggleLock(param))" OnClosed="@ClearPreviewAsync" />;
 
     // A random type design: the fonts, the size, the measure and the rhythm, but not the specimen. A locked choice stays.
     private void Shuffle()
@@ -263,60 +178,9 @@
             ["leading"] = [.. TypesetModel.Leadings.Select(o => o.Value)],
             ["flow"] = [.. TypesetModel.Flows.Select(o => o.Value)],
         };
-        Commit(picks.Where(pick => !_locks.Contains(pick.Key))
-            .Aggregate(_params, (current, pick) => current.With(pick.Key, pick.Value[Random.Shared.Next(pick.Value.Count)])));
+        Commit(picks.Where(pick => !IsLocked(pick.Key))
+            .Aggregate(Params, (current, pick) => current.With(pick.Key, pick.Value[Random.Shared.Next(pick.Value.Count)])));
     }
 
     private void Reset() => Commit(TypesetParams.Default);
-
-    [JSInvokable]
-    public void Undo()
-    {
-        if (_index == 0)
-        {
-            return;
-        }
-        _index--;
-        Show(_history[_index]);
-        StateHasChanged();
-    }
-
-    [JSInvokable]
-    public void Redo()
-    {
-        if (_index == _history.Count - 1)
-        {
-            return;
-        }
-        _index++;
-        Show(_history[_index]);
-        StateHasChanged();
-    }
-
-    private async Task ToggleThemeAsync()
-    {
-        var module = await Site.GetAsync(Assets["site.js"]);
-        await module.InvokeVoidAsync("toggleTheme");
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        try
-        {
-            if (_handle is not null)
-            {
-                await _handle.InvokeVoidAsync("dispose");
-                await _handle.DisposeAsync();
-            }
-            if (_module is not null)
-            {
-                await _module.DisposeAsync();
-            }
-        }
-        catch (JSDisconnectedException)
-        {
-            // The page is gone, and its listeners with it.
-        }
-        _self?.Dispose();
-    }
 }

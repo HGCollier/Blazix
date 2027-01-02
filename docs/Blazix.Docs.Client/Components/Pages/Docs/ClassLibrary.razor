@@ -106,12 +106,12 @@
         <Button>Click me</Button>
         """;
 
-    private const string ConfigCode = """
+    private static readonly string ConfigCode = $$"""
         {
           "library": "../Acme.UI/Acme.UI.csproj",
-          "version": "0.17.0",
+          "version": "{{DocsConfig.Version}}",
           "installed": {
-            "login-03": "0.17.0"
+            "login-03": "{{DocsConfig.Version}}"
           }
         }
         """;
