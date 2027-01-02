@@ -573,7 +573,6 @@ public class ComboboxRoot : PopupRootBase
     internal void AddState(AttributeBuilder attributes) => attributes
         .FieldState(Field, IsDisabled)
         .Flag("data-popup-open", IsOpen)
-        .Flag("data-pressed", IsOpen)
         .Flag("data-readonly", ReadOnly)
         .Flag("data-required", Required)
         .Flag("data-list-empty", VisibleCount == 0);
@@ -646,7 +645,7 @@ public class ComboboxInputGroup : ComboboxPart
     protected override void BuildAttributes(AttributeBuilder attributes)
     {
         base.BuildAttributes(attributes);
-        attributes.Set("id", _id).Set("role", "group").Flag("data-placeholder", Root.IsPlaceholder);
+        attributes.Set("id", _id).Set("role", "group").Flag("data-pressed", Root.IsOpen).Flag("data-placeholder", Root.IsPlaceholder);
     }
 }
 
@@ -755,6 +754,7 @@ public class ComboboxInput : ComboboxPart
             .Set("id", _id)
             .Set("type", "text")
             .Set("role", "combobox")
+            .Flag("data-pressed", Root.IsOpen)
             .Set("aria-autocomplete", Root.InlinePreview ? "both" : "list")
             .Set("aria-haspopup", Root.Grid ? "grid" : "listbox")
             .Set("aria-expanded", Root.IsOpen ? "true" : "false")
@@ -857,6 +857,7 @@ public class ComboboxTrigger : ButtonPart<ComboboxRenderProps>
         Root.AddState(attributes);
         attributes
             .Flag("data-disabled", IsDisabled)
+            .Flag("data-pressed", Root.IsOpen)
             .Flag("data-placeholder", Root.IsPlaceholder)
             .Set("aria-expanded", Root.IsOpen ? "true" : "false")
             .Set("onclick", _onClick);
