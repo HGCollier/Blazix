@@ -18,8 +18,10 @@ const PADDING = 5;
 // Releasing the mouse on an option chooses it once the list has been open this long, or after a drag this far over the options.
 const RELEASE_DELAY = 400;
 const RELEASE_DRAG = 8;
+// Keys typed within this many milliseconds of each other are one search.
+const TYPEAHEAD_RESET = 750;
 
-/** @typedef {{ loopFocus?: boolean, highlightItemOnHover?: boolean, alignItemWithTrigger?: boolean, triggerIds?: string[] }} SelectOptions */
+/** @typedef {{ loopFocus?: boolean, highlightItemOnHover?: boolean, typeahead?: boolean, alignItemWithTrigger?: boolean, triggerIds?: string[] }} SelectOptions */
 
 /**
  * @param {import('./core/dom.js').DotNetRef} dotnet
@@ -32,7 +34,10 @@ export function createSelect(dotnet, triggerId, initial) {
   let open = false;
   /** @type {string | null | undefined} */ let reported;
   /** @type {(() => void)[]} */ let openOffs = [];
-  const typeahead = createTypeahead();
+  const typeahead = createTypeahead(TYPEAHEAD_RESET);
+  // The search on the closed trigger. .NET has the options, so it does the matching.
+  /** @type {ReturnType<typeof setTimeout> | undefined} */ let typing;
+  let missed = false;
   const trigger = () => byId(id);
   const popup = createPopup({ trigger, requestClose: (reason) => call(dotnet, 'RequestClose', reason) });
   const popupEl = () => popup.popup;
@@ -214,13 +219,24 @@ export function createSelect(dotnet, triggerId, initial) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         call(dotnet, 'RequestOpen', 'list-navigation', event.key === 'ArrowUp' ? 'last' : 'selected');
-      } else if (isTypeaheadKey(event) && event.key !== ' ') {
-        // Closed, typing picks the matching option, like a native select.
+      } else if (options.typeahead && isTypeaheadKey(event) && (event.key !== ' ' || (typing && !missed))) {
+        // Closed, typing picks the matching option, like a native select. A space opens the list, except in a search.
         event.preventDefault();
-        call(dotnet, 'Notify', 'typeahead', event.key);
+        call(dotnet, 'Notify', typing ? 'typeahead' : 'typeahead-start', event.key);
+        endTyping();
+        typing = setTimeout(endTyping, TYPEAHEAD_RESET);
       }
     }),
+    on(document, 'focusout', (/** @type {FocusEvent} */ event) => {
+      if (event.target === trigger()) endTyping();
+    }),
   ];
+
+  function endTyping() {
+    clearTimeout(typing);
+    typing = undefined;
+    missed = false;
+  }
 
   function detach() {
     for (const off of openOffs) off();
@@ -233,6 +249,7 @@ export function createSelect(dotnet, triggerId, initial) {
       const wasOpen = open;
       open = true;
       detach();
+      endTyping();
       reported = undefined;
       // Touch screens get normal placement.
       const align = next.alignItemWithTrigger && lastPointer().type !== 'touch';
@@ -294,8 +311,12 @@ export function createSelect(dotnet, triggerId, initial) {
       id = triggerIdNext;
       options = next;
     },
+    typeaheadMissed() {
+      missed = true;
+    },
     dispose() {
       detach();
+      endTyping();
       for (const off of triggerOffs) off();
       popup.dispose();
     },

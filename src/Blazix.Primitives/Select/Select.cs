@@ -28,6 +28,11 @@ public class SelectRoot() : PopupRootBase("select")
     // The options in the popup, or while it's closed those it last had: closing takes them out of the page.
     private readonly List<SelectItem> _options = [];
 
+    // What's being typed on the closed trigger, the option the search goes on from, and the last one it found.
+    private string _typed = "";
+    private int _typedFrom;
+    private int _typedMatch;
+
     [CascadingParameter] internal FieldContext? Field { get; set; }
 
     [CascadingParameter] private FieldsetContext? Fieldset { get; set; }
@@ -121,6 +126,7 @@ public class SelectRoot() : PopupRootBase("select")
     {
         ["loopFocus"] = LoopFocus,
         ["highlightItemOnHover"] = HighlightItemOnHover,
+        ["typeahead"] = !Multiple && !ReadOnly,
     };
 
     internal override Dictionary<string, object?> BehaviorOptions() => new()
@@ -204,32 +210,53 @@ public class SelectRoot() : PopupRootBase("select")
             HighlightedItemId = value;
             StateHasChanged();
         }
-        else if (name == "typeahead" && value is { Length: 1 } && !Multiple)
+        else if (name is "typeahead" or "typeahead-start" && value is { Length: 1 } && !Multiple)
         {
-            await TypeaheadAsync(value);
+            await TypeaheadAsync(value, name == "typeahead-start");
         }
     }
 
-    // Closed, typing picks the next option whose label starts with the character, like a native select.
-    private Task TypeaheadAsync(string key)
+    // Closed, typing picks the next option whose label starts with what was typed (Base UI's useTypeahead).
+    private async Task TypeaheadAsync(string key, bool starts)
     {
-        var options = (Items?.Select(item => (item.Value, item.Label)) ?? _options.Select(option => (option.Value, option.Label ?? option.Value)))
-            .Where(option => !_options.Exists(rendered => rendered.Value == option.Item1 && rendered.Disabled))
-            .ToList();
-        if (options.Count == 0)
+        var options = (Items?.Select(item => (item.Value, item.Label)) ?? _options.Select(option => (option.Value, Label: option.Label ?? option.Value))).ToList();
+        int Find(string text, int start)
         {
-            return Task.CompletedTask;
-        }
-        var current = options.FindIndex(option => _values.Value.Contains(option.Item1));
-        for (var step = 1; step <= options.Count; step++)
-        {
-            var option = options[(current + step + options.Count) % options.Count];
-            if (option.Item2.StartsWith(key, StringComparison.CurrentCultureIgnoreCase))
+            for (var step = 0; step < options.Count; step++)
             {
-                return SelectAsync(option.Item1, ValueChangeReason.Keyboard);
+                var index = (start + step) % options.Count;
+                var (value, label) = options[index];
+                if (label.StartsWith(text, StringComparison.OrdinalIgnoreCase) && !_options.Exists(rendered => rendered.Value == value && rendered.Disabled))
+                {
+                    return index;
+                }
             }
+            return -1;
         }
-        return Task.CompletedTask;
+
+        if (starts || _typed.Length == 0)
+        {
+            _typed = "";
+            _typedFrom = options.FindIndex(option => _values.Value.Contains(option.Value));
+        }
+        else if (_typed == key && Find(key + key, 0) < 0)
+        {
+            // The same letter again steps through the options that start with it.
+            _typed = "";
+            _typedFrom = _typedMatch;
+        }
+        _typed += key;
+        var match = Find(_typed, _typedFrom + 1);
+        if (match >= 0)
+        {
+            _typedMatch = match;
+            await SelectAsync(options[match].Value, ValueChangeReason.Keyboard);
+        }
+        else if (key != " ")
+        {
+            _typed = "";
+            await InvokeJsAsync("typeaheadMissed");
+        }
     }
 
     internal async Task SelectAsync(string value, ValueChangeReason reason = ValueChangeReason.ItemPress)
