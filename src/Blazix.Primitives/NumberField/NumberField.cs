@@ -220,8 +220,8 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
         return from + Math.Floor((moved - from) / step + (nearest ? 0.5 : 1e-10)) * step;
     }
 
-    private static decimal ToDecimal(double value) =>
-        decimal.Parse(value.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+    private static decimal ToDecimal(double value, string format = "R") =>
+        decimal.Parse(value.ToString(format, CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
 
     /// <summary>Reads 0.7000000000000001 as 0.7: a shorter number that differs by no more than floating-point noise.</summary>
     private static decimal WithoutNoise(double value, decimal step, int? places = null)
@@ -229,7 +229,8 @@ public class NumberFieldRoot : PrimitivePart<NumberFieldRenderProps>, IAsyncDisp
         var exact = ToDecimal(value);
         var tolerance = Math.Min(Math.Abs(step), 1) * 1e-10m;
         // Subtracting can lose several digits, so the number is also compared with one on the grid the step lands on.
-        var shorter = places is { } digits ? Math.Round(exact, digits, MidpointRounding.AwayFromZero) : (decimal)value;
+        // Not a cast to decimal: .NET 10 rounds that to 15 digits, .NET 11 makes 0.3 into 0.29999999999999998.
+        var shorter = places is { } digits ? Math.Round(exact, digits, MidpointRounding.AwayFromZero) : ToDecimal(value, "G15");
         if (places is null)
         {
             tolerance = Math.Min(tolerance, Math.Abs(exact) * 2.220446049250313e-16m);
