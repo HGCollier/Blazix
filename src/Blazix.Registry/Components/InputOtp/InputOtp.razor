@@ -16,7 +16,7 @@
     <div style="position: absolute; inset: 0; pointer-events: none;">
         <input @ref="_input" autocomplete="one-time-code" inputmode="numeric" data-slot="input-otp" @attributes="AdditionalAttributes"
                data-input-otp data-input-otp-placeholder-shown="@(_value.Length == 0)"
-               pattern="@Pattern" maxlength="@MaxLength" value="@_value" @oninput="OnInputAsync" spellcheck="false" disabled="@Disabled"
+               pattern="@Pattern" maxlength="@MaxLength" @bind:get="_value" @bind:set="OnInputAsync" @bind:event="oninput" spellcheck="false" disabled="@Disabled"
                style="@InputStyle" class="@Cn("cn-input-otp-input disabled:cursor-not-allowed", Class)" />
     </div>
 </div>
@@ -80,9 +80,9 @@
         }
     }
 
-    private Task OnInputAsync(ChangeEventArgs e)
+    private Task OnInputAsync(string? value)
     {
-        _painted = e.Value as string ?? "";
+        _painted = value ?? "";
         return SetValueAsync(_painted, notify: true);
     }
 
