@@ -123,11 +123,8 @@ internal sealed class ChartData
 }
 
 /// <summary>A data key: a field name, or a function of the data point (<c>dataKey</c> in recharts).</summary>
-internal sealed class DataKey(string? name, Func<object?, object?>? function) : IEquatable<DataKey>
+internal sealed record DataKey(string? Name, Func<object?, object?>? Function)
 {
-    public string? Name { get; } = name;
-    private Func<object?, object?>? Function { get; } = function;
-
     public static DataKey? Of(string? name, Func<object?, object?>? function) =>
         name is null && function is null ? null : new DataKey(name, function);
 
@@ -144,11 +141,6 @@ internal sealed class DataKey(string? name, Func<object?, object?>? function) : 
         return Name is null ? null : accessor.Get(item, Name);
     }
 
-    public bool Equals(DataKey? other) => other is not null
-        && (ReferenceEquals(this, other) || (Name == other.Name && Equals(Function, other.Function)));
-
-    public override bool Equals(object? obj) => Equals(obj as DataKey);
-    public override int GetHashCode() => HashCode.Combine(Name, Function);
     public override string ToString() => Name ?? "";
 }
 
@@ -159,8 +151,6 @@ internal static class DataAccess
     {
         switch (value)
         {
-            case null or string:
-                return null;
             case ITuple { Length: 2 } tuple when JsNumber.IsNumber(tuple[0]) && JsNumber.IsNumber(tuple[1]):
                 return (JsNumber.ToNumber(tuple[0]), JsNumber.ToNumber(tuple[1]));
             case IList { Count: 2 } list when JsNumber.IsNumber(list[0]) && JsNumber.IsNumber(list[1]):

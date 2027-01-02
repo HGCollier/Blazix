@@ -3,30 +3,18 @@ using System.Text;
 namespace Blazix.Charts.Core;
 
 /// <summary>
-/// d3-path's <c>Path</c>: builds an SVG path string. The d3-shape recharts bundles (victory-vendor) writes full precision;
-/// pass <c>digits</c> to round as newer d3-shape does.
+/// d3-path's <c>Path</c>: builds an SVG path string, in full precision as the d3-shape recharts bundles (victory-vendor) does.
 /// </summary>
-internal sealed class PathBuilder
+internal sealed class PathBuilder : IPathContext
 {
     private const double Epsilon = 1e-6;
     private const double Tau = 2 * Math.PI;
     private const double TauEpsilon = Tau - Epsilon;
 
     private readonly StringBuilder _sb = new();
-    private readonly double _k;
-    private readonly bool _round;
     private double? _x0, _y0, _x1, _y1;
 
-    public PathBuilder(int? digits = null)
-    {
-        if (digits is { } d and <= 15)
-        {
-            _round = true;
-            _k = Math.Pow(10, d);
-        }
-    }
-
-    private string N(double value) => JsNumber.Format(_round ? JsNumber.Round(value * _k) / _k : value);
+    private static string N(double value) => JsNumber.Format(value);
 
     public void MoveTo(double x, double y)
     {

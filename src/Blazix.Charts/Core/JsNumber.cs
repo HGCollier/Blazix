@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 
 namespace Blazix.Charts.Core;
 
@@ -36,18 +35,6 @@ internal static class JsNumber
 
     private static string FormatUncached(double value)
     {
-        if (double.IsNaN(value))
-        {
-            return "NaN";
-        }
-        if (double.IsPositiveInfinity(value))
-        {
-            return "Infinity";
-        }
-        if (double.IsNegativeInfinity(value))
-        {
-            return "-Infinity";
-        }
         if (value == 0)
         {
             return "0";
@@ -55,75 +42,22 @@ internal static class JsNumber
         // Without an exponent, .NET's shortest round-trip string is already the JS one: the same digits, laid out the
         // same way, so only exponent notation, which .NET starts sooner than JS, needs the work below.
         var plain = value.ToString(CultureInfo.InvariantCulture);
-        if (plain.IndexOf('E') < 0)
+        var e = plain.IndexOf('E');
+        if (e < 0)
         {
             return plain;
         }
-        // .NET's "R" gives the same shortest digits as JS; only where it switches to exponent notation differs.
-        var r = value.ToString("R", CultureInfo.InvariantCulture);
-        var negative = r[0] == '-';
-        if (negative)
-        {
-            r = r[1..];
-        }
-        var exponent = 0;
-        var e = r.IndexOfAny(['E', 'e']);
-        if (e >= 0)
-        {
-            exponent = int.Parse(r[(e + 1)..], CultureInfo.InvariantCulture);
-            r = r[..e];
-        }
-        var dot = r.IndexOf('.');
-        string digits;
-        int pointPosition;
-        if (dot >= 0)
-        {
-            digits = r[..dot] + r[(dot + 1)..];
-            pointPosition = dot;
-        }
-        else
-        {
-            digits = r;
-            pointPosition = r.Length;
-        }
-        var trimmed = digits.TrimStart('0');
-        pointPosition -= digits.Length - trimmed.Length;
-        digits = trimmed.TrimEnd('0');
-        if (digits.Length == 0)
-        {
-            return "0";
-        }
+        var sign = value < 0 ? "-" : "";
+        var digits = plain[sign.Length..e].Replace(".", "", StringComparison.Ordinal);
         // The value is 0.d1d2d3... × 10^n, as ECMAScript's Number::toString describes it.
-        var n = pointPosition + exponent;
-        var k = digits.Length;
-        var sb = new StringBuilder();
-        if (negative)
+        var n = int.Parse(plain[(e + 1)..], CultureInfo.InvariantCulture) + 1;
+        return n switch
         {
-            sb.Append('-');
-        }
-        if (k <= n && n <= 21)
-        {
-            sb.Append(digits).Append('0', n - k);
-        }
-        else if (n is > 0 and <= 21)
-        {
-            sb.Append(digits, 0, n).Append('.').Append(digits, n, k - n);
-        }
-        else if (n is > -6 and <= 0)
-        {
-            sb.Append("0.").Append('0', -n).Append(digits);
-        }
-        else
-        {
-            sb.Append(digits[0]);
-            if (k > 1)
-            {
-                sb.Append('.').Append(digits, 1, k - 1);
-            }
-            var exp = n - 1;
-            sb.Append('e').Append(exp >= 0 ? "+" : "-").Append(Math.Abs(exp).ToString(CultureInfo.InvariantCulture));
-        }
-        return sb.ToString();
+            > 0 and <= 21 => sign + digits.PadRight(n, '0'),
+            > -6 and <= 0 => sign + "0." + new string('0', -n) + digits,
+            _ => sign + digits[0] + (digits.Length > 1 ? "." + digits[1..] : "") + (n > 0 ? "e+" : "e-")
+                + Math.Abs(n - 1).ToString(CultureInfo.InvariantCulture),
+        };
     }
 
     /// <summary>JavaScript's <c>Math.round</c>: halves round toward positive infinity.</summary>
