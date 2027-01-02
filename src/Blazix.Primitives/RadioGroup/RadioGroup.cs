@@ -79,7 +79,7 @@ public class RadioGroupRoot : PrimitivePart<RadioGroupRenderProps>
 
     internal RovingGroup Roving => _roving!;
 
-    internal RadioRoot? SelectedRadio => _radios.Find(radio => radio.RadioValue == _value.Value);
+    internal RadioRoot? SelectedRadio => _radios.Find(radio => radio.Value == _value.Value);
 
     protected override void OnInitialized() => _roving = new RovingGroup(StateHasChanged, () => IsDisabled, remember: false);
 

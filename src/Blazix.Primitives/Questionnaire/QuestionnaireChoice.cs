@@ -36,7 +36,7 @@ public class QuestionnaireChoice : PrimitivePart<QuestionnaireChoiceRenderProps>
 
     internal string AnswerId => _answerId;
 
-    internal bool IsDisabled => QuestionnaireItem.IsDisabled || Disabled;
+    internal bool IsDisabled => QuestionnaireItem.Disabled || Disabled;
 
     internal bool IsChecked => Checked is { } controlled
         ? QuestionnaireItem.Status != QuestionnaireItemStatus.Skipped && controlled

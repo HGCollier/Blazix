@@ -65,8 +65,6 @@ public class QuestionnaireItem : PrimitivePart<QuestionnaireItemRenderProps>
 
     internal string ElementId => _id;
 
-    internal bool IsDisabled => Disabled;
-
     internal bool IsActive => !Disabled && Questionnaire.ActiveName == Name;
 
     private IEnumerable<IQuestionnaireAnswer> EnabledAnswers => _answers.Where(answer => !answer.IsDisabled);
@@ -91,7 +89,7 @@ public class QuestionnaireItem : PrimitivePart<QuestionnaireItemRenderProps>
 
     internal bool HasInputAnswer => EnabledAnswers.Any(answer => answer.IsInput);
 
-    internal QuestionnaireShortcuts? Shortcuts => Questionnaire.ShortcutMode;
+    internal QuestionnaireShortcuts? Shortcuts => Questionnaire.Shortcuts;
 
     internal bool IsSelected(string answerId) => _selected.Contains(answerId);
 
@@ -132,7 +130,7 @@ public class QuestionnaireItem : PrimitivePart<QuestionnaireItemRenderProps>
             return null;
         }
 
-        if (Questionnaire.HasDefinitions)
+        if (Questionnaire.Items is not null)
         {
             var enabled = (Questionnaire.Definition(Name)?.Choices ?? []).Where(definition => !definition.Disabled).Take(keys.Count).ToList();
             var index = enabled.FindIndex(definition => definition.Value == choice.Value);
@@ -245,7 +243,7 @@ public class QuestionnaireItem : PrimitivePart<QuestionnaireItemRenderProps>
         {
             return false;
         }
-        return !Questionnaire.NativeValidation || await Questionnaire.ReportValidityAsync(this);
+        return Questionnaire.NoValidate || await Questionnaire.ReportValidityAsync(this);
     }
 
     internal void Skip()

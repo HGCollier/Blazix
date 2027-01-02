@@ -101,7 +101,7 @@ public class QuestionnaireInput : PrimitivePart<QuestionnaireInputRenderProps>, 
 
     private string? Text => IsControlled ? Value : _text;
 
-    private bool IsDisabled => QuestionnaireItem.IsDisabled || Disabled;
+    private bool IsDisabled => QuestionnaireItem.Disabled || Disabled;
 
     private bool IsFilled => QuestionnaireKeys.HasValue(Text);
 

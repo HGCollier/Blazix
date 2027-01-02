@@ -32,8 +32,6 @@ public class RadioRoot : CheckableRoot<RadioRenderProps>
     /// <summary>Identifies the radio in its group's value.</summary>
     [Parameter, EditorRequired] public string Value { get; set; } = "";
 
-    internal string RadioValue => Value;
-
     internal bool CurrentChecked => IsChecked;
 
     internal string InputElementId => HiddenInputId;
