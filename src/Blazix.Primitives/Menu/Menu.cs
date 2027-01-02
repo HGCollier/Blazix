@@ -333,10 +333,7 @@ public class MenuTrigger : PopupTriggerPart<MenuRoot, MenuTriggerRenderProps>
 
     protected override void Dispose(bool disposing)
     {
-        if (_item is not null)
-        {
-            Roving?.Unregister(_item);
-        }
+        Roving?.Unregister(_item);
         base.Dispose(disposing);
     }
 }

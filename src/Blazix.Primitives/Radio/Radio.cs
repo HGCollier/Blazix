@@ -98,10 +98,7 @@ public class RadioRoot : CheckableRoot<RadioRenderProps>
 
     protected override void Dispose(bool disposing)
     {
-        if (_item is not null)
-        {
-            Group.Roving.Unregister(_item);
-        }
+        Group.Roving.Unregister(_item);
         Group.Unregister(this);
         base.Dispose(disposing);
     }
