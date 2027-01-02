@@ -125,7 +125,7 @@
       resolved assemblies. A browser has no file system to read them from there.
     -->
     <Target Name="EmbedDocsXmlDocumentation" BeforeTargets="PrepareResources"
-            Condition="'$(DesignTimeBuild)' != 'true' and '$(BuildingByReSharper)' != 'true'">
+            Condition="'$(DesignTimeBuild)' != 'true'">
         <ItemGroup>
             <_DocsDocumentedAssembly Include="@(ReferencePath)" Condition="'%(Filename)' == 'Blazix.Registry' or '%(Filename)' == 'Blazix.Primitives'"/>
             <_DocsXmlDocumentation Include="@(_DocsDocumentedAssembly->'%(RootDir)%(Directory)%(Filename).xml')"
