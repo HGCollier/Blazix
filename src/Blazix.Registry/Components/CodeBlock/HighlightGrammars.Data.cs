@@ -15,7 +15,7 @@ internal static partial class HighlightGrammars
             R(@"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?", Constant),
             R(Words("true", "false", "null"), Constant));
         states["json.comment"] = State(Comment, R(@"\*/", Comment, Next.Pop));
-        states["json.key"] = LineState(Constant, R(@"""", Constant, Next.Pop));
+        states["json.key"] = LineState(Constant, R(@"\\.", Constant), R(@"""", Constant, Next.Pop));
         states["json.string"] = LineState(Quoted, R(@"\\.", Constant), R(@"""", Quoted, Next.Pop));
     }
 
@@ -27,7 +27,7 @@ internal static partial class HighlightGrammars
             R(@"(?<=^\s*(?:-\s+)*)(?:true|false|on|off|yes|no|null)(?=\s*:(?:\s|$))", Constant),
             R("""(?<=^\s*(?:-\s+)*)(?!-\s)(?:"[^"]*"|'[^']*'|[^\s#:"'\[\]{},][^#:]*?)(?=\s*:(?:\s|$))""", Tag),
             R(afterIndicator + @"[|>][+-]?\d*(?=\s*(?:#.*)?$)", Keyword,
-                Next.To("block", (_, line) => Indent(line).ToString(CultureInfo.InvariantCulture))),
+                Next.To("block", (_, line) => BlockIndent(line).ToString(CultureInfo.InvariantCulture))),
             R("(?:" + afterIndicator + @"|(?<=[\[,]\s*))(?:true|false|null|~|[-+]?(?:\d+(?:\.\d+)?|\.inf|\.nan))(?=\s*(?:[,\]}#]|$))",
                 Constant),
             R(@"""", Quoted, Next.To("dq")),
@@ -37,11 +37,24 @@ internal static partial class HighlightGrammars
         states["yaml.dq"] = LineState(Quoted, R(@"\\.", Constant), R(@"""", Quoted, Next.Pop));
         states["yaml.sq"] = LineState(Quoted, R("''", Quoted), R("'", Quoted, Next.Pop));
 
-        // A block scalar's lines are indented further than the line that starts it.
+        // A block scalar's lines are indented further than the key or list dash that starts it.
         states["yaml.block"] = new StateDefinition(Quoted, [], AtLineStart: (line, indent) =>
             line.Trim().Length > 0 && Indent(line) <= int.Parse(indent ?? "0", CultureInfo.InvariantCulture)
                 ? LineStart.PopBefore
                 : LineStart.Stay);
+    }
+
+    // The column of a block scalar's key, which can follow list dashes ("- run: |"), or of the last dash in "- |".
+    private static int BlockIndent(string line)
+    {
+        var key = Indent(line);
+        var dash = key;
+        while (line[key] == '-' && char.IsWhiteSpace(line[key + 1]))
+        {
+            dash = key;
+            key = line.Length - line[(key + 1)..].TrimStart().Length;
+        }
+        return line[key] is '|' or '>' ? dash : key;
     }
 
     private static void AddSql(Dictionary<string, StateDefinition> states)
@@ -133,7 +146,7 @@ internal static partial class HighlightGrammars
         states["py.root"] = State(Plain,
             R("#.*", Comment),
             R(@"(?<=^\s*)@[\w.]+", Entity),
-            R("""(?i)\b([rbu]{0,2}|f|rf|fr)("{3}|''')""", [Keyword, Quoted], Next.To((groups, _) => groups[2] == "'''" ? "tsq" : "tdq")),
+            R("""(?i)(?:\b([rbu]{1,2}|f|rf|fr))?("{3}|''')""", [Keyword, Quoted], Next.To((groups, _) => groups[2] == "'''" ? "tsq" : "tdq")),
             R(@"(?i)\b(f|rf|fr)("")", [Keyword, Quoted], Next.To("fdq")),
             R(@"(?i)\b(f|rf|fr)(')", [Keyword, Quoted], Next.To("fsq")),
             R(@"(?i)\b(r|rb|br)("")", [Keyword, Quoted], Next.To("rdq")),
