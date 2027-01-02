@@ -57,12 +57,17 @@ internal static partial class SearchIndex
         {
             return;
         }
-        var markup = source.Split("\n@code {")[0];
+        var markup = source.Split("\n@code {")[0].Replace("@DocsConfig.Tool", DocsConfig.Tool);
         var href = route.Groups[1].Value;
         var page = Decode(title.Groups[1].Value);
         var anchor = href;
         foreach (var groups in Block().Matches(markup).Select(m => m.Groups))
         {
+            // What a loop or a field renders isn't in the source.
+            if (Expression().IsMatch(groups["heading"].Value + Tags().Replace(groups["text"].Value, "")))
+            {
+                continue;
+            }
             if (groups["heading"].Success)
             {
                 var text = Decode(groups["heading"].Value.Replace("`", ""));
@@ -107,6 +112,9 @@ internal static partial class SearchIndex
     [GeneratedRegex("""<DocsHeading(?: Level="\d")? Title="(?<heading>[^"]+)"(?: Id="(?<id>[^"]+)")?|<(?:p|li)(?:\s[^>]*)?>(?<text>.*?)</(?:p|li)>""",
         RegexOptions.Singleline)]
     private static partial Regex Block();
+
+    [GeneratedRegex("(?<!@)@[A-Za-z_(]")]
+    private static partial Regex Expression();
 
     [GeneratedRegex("<[^>]+>")]
     private static partial Regex Tags();
