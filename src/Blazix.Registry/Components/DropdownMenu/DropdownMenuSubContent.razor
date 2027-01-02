@@ -2,10 +2,6 @@
 @using Blazix.Primitives
 @using static Blazix.Registry.ClassNames
 
-@*
-    DropdownMenuContent's classes with the sub-menu's overrides already applied (w-auto,
-    min-w-[96px], shadow-lg win): Cn() doesn't merge them.
-*@
 <MenuPopup data-slot="dropdown-menu-sub-content" @attributes="AdditionalAttributes" Render="@Render"
            Side="@Side"
            Align="@Align"

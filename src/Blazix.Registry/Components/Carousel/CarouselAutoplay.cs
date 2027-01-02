@@ -54,22 +54,14 @@ public sealed class CarouselAutoplay : CarouselPlugin
     protected internal override IReadOnlyDictionary<string, object> GetOptions()
     {
         var options = new Dictionary<string, object>(StringComparer.Ordinal);
-        if (Delay is { } delay)
-            options["delay"] = delay;
-        if (Jump is { } jump)
-            options["jump"] = jump;
-        if (PlayOnInit is { } playOnInit)
-            options["playOnInit"] = playOnInit;
-        if (StopOnFocusIn is { } stopOnFocusIn)
-            options["stopOnFocusIn"] = stopOnFocusIn;
-        if (StopOnInteraction is { } stopOnInteraction)
-            options["stopOnInteraction"] = stopOnInteraction;
-        if (StopOnMouseEnter is { } stopOnMouseEnter)
-            options["stopOnMouseEnter"] = stopOnMouseEnter;
-        if (StopOnLastSnap is { } stopOnLastSnap)
-            options["stopOnLastSnap"] = stopOnLastSnap;
-        if (Active is { } active)
-            options["active"] = active;
+        CarouselOptions.Add(options, "delay", Delay);
+        CarouselOptions.Add(options, "jump", Jump);
+        CarouselOptions.Add(options, "playOnInit", PlayOnInit);
+        CarouselOptions.Add(options, "stopOnFocusIn", StopOnFocusIn);
+        CarouselOptions.Add(options, "stopOnInteraction", StopOnInteraction);
+        CarouselOptions.Add(options, "stopOnMouseEnter", StopOnMouseEnter);
+        CarouselOptions.Add(options, "stopOnLastSnap", StopOnLastSnap);
+        CarouselOptions.Add(options, "active", Active);
         return options;
     }
 }

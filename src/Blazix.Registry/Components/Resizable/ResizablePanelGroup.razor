@@ -1,13 +1,11 @@
 @namespace Blazix.Registry
-@using System.Globalization
 @using System.Text.Json.Nodes
 @using Microsoft.JSInterop
-@using Blazix.Primitives
 @using static Blazix.Registry.ClassNames
 @implements IAsyncDisposable
 
 <CascadingValue Value="this">
-    <div @ref="_element" data-slot="resizable-panel-group" @attributes="AdditionalAttributes" data-group id="@_id"
+    <div @ref="_element" data-slot="resizable-panel-group" @attributes="AdditionalAttributes" data-group id="@(Id ?? _id)"
          class="@Cn("cn-resizable-panel-group flex h-full w-full aria-[orientation=vertical]:flex-col", Class)"
          style="@($"height: 100%; width: 100%; overflow: hidden; {UserStyle}display: flex; flex-direction: {(Orientation == Orientation.Horizontal ? "row" : "column")}; flex-wrap: nowrap; touch-action: {(Orientation == Orientation.Horizontal ? "pan-y" : "pan-x")};")">
         @ChildContent
@@ -16,12 +14,9 @@
 
 @code {
     private ElementReference _element;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _controller;
+    private JsController? _js;
     private DotNetObjectReference<Interop>? _interop;
-    private string? _optionsKey;
-    private string _id = $"resizable-group-{Guid.NewGuid():N}";
-    private bool _disposed;
+    private readonly string _id = $"resizable-group-{Guid.NewGuid():N}";
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -57,12 +52,6 @@
 
     private string UserStyle => AdditionalAttributes?.GetValueOrDefault("style") is { } style ? $"{style}; " : "";
 
-    protected override void OnParametersSet()
-    {
-        if (Id is not null)
-            _id = Id;
-    }
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // A dictionary, not an anonymous type: JS interop reflects over the argument, and trimming removes an
@@ -76,42 +65,9 @@
             ["notifyChange"] = OnLayoutChange.HasDelegate,
             ["notifyChanged"] = OnLayoutChanged.HasDelegate,
         };
-        // What changed, built by hand rather than with JsonSerializer (which would need reflection).
-        var layout = DefaultLayout is null ? "" : string.Join(",", DefaultLayout.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.Key}={p.Value}")));
-        var key = string.Join("|", options.Where(p => p.Key != "defaultLayout").Select(p => p.Value)) + "|" + layout;
-        if (key == _optionsKey)
-            return;
-
-        _optionsKey = key;
-        try
-        {
-            if (_controller is null)
-            {
-                _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/resizable.js");
-                // Removed while the module loaded. The first import can take a while (in Firefox especially), long
-                // enough to navigate away: the element is gone, and DisposeAsync ran before there was a module.
-                if (_disposed)
-                {
-                    await DisposeJsAsync();
-                    return;
-                }
-                _interop = DotNetObjectReference.Create(new Interop(this));
-                _controller = await _module.InvokeAsync<IJSObjectReference>("createGroup", _element, _interop, options);
-                if (_disposed)
-                {
-                    // ...or while the group started: stop it too, or its document listeners stay.
-                    await DisposeJsAsync();
-                }
-            }
-            else
-            {
-                await _controller.InvokeVoidAsync("update", options);
-            }
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit is gone, and the page with it.
-        }
+        _js ??= new JsController(JsRuntime, "resizable.js", "createGroup");
+        _interop ??= DotNetObjectReference.Create(new Interop(this));
+        await _js.SyncAsync(options, _element, _interop);
     }
 
     /// <summary>
@@ -119,20 +75,8 @@
     /// Use it to offer a way to resize without dragging, such as buttons: WCAG 2.5.7 asks for one wherever dragging
     /// changes something, and the handles' arrow keys only help keyboard users.
     /// </summary>
-    public async Task SetLayoutAsync(IReadOnlyDictionary<string, double> layout)
-    {
-        try
-        {
-            if (_controller is not null)
-            {
-                await _controller.InvokeVoidAsync("setLayout", ToJs(layout));
-            }
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit is gone, and the page with it.
-        }
-    }
+    public Task SetLayoutAsync(IReadOnlyDictionary<string, double> layout) =>
+        _js?.InvokeVoidAsync("setLayout", ToJs(layout)) ?? Task.CompletedTask;
 
     // JS interop can't convert a dictionary of doubles under Native AOT, so layouts travel as objects, both ways.
     private static Dictionary<string, object?> ToJs(IReadOnlyDictionary<string, double> layout) =>
@@ -143,31 +87,8 @@
 
     public async ValueTask DisposeAsync()
     {
-        _disposed = true;
-        await DisposeJsAsync();
-    }
-
-    // Takes each reference first: a first render that outlived the component runs this too, after DisposeAsync.
-    private async Task DisposeJsAsync()
-    {
-        var controller = _controller;
-        var module = _module;
-        _controller = null;
-        _module = null;
-        try
-        {
-            if (controller is not null)
-            {
-                await controller.InvokeVoidAsync("dispose");
-                await controller.DisposeAsync();
-            }
-            if (module is not null)
-                await module.DisposeAsync();
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit is gone, and the page with it.
-        }
+        if (_js is not null)
+            await _js.DisposeAsync();
         _interop?.Dispose();
     }
 

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.JSInterop;
 using Microsoft.JSInterop.Infrastructure;
@@ -7,26 +8,39 @@ namespace Blazix.Primitives;
 /// <summary>
 /// A component's handle on its browser-side controller: lazily imports the module (it ships in this
 /// package as a static web asset, so there's no &lt;script&gt; tag), creates the controller once,
-/// and ignores calls made after the Blazor Server circuit went away.
+/// and ignores calls made after the Blazor Server circuit went away. Dispose it with the component.
 /// </summary>
-internal sealed class JsController(IJSRuntime js, string module, string factory) : IAsyncDisposable
+/// <param name="js">The component's JS runtime.</param>
+/// <param name="module">A script of this package, such as <c>calendar.js</c>.</param>
+/// <param name="factory">The function the script exports that returns the controller, an object with a <c>dispose</c> function.</param>
+public sealed class JsController(IJSRuntime js, string module, string factory) : IAsyncDisposable
 {
     private Task<IJSObjectReference?>? _creation;
     private IJSObjectReference? _module;
     private IJSObjectReference? _controller;
     private bool _disposed;
     private string? _optionsKey;
+    private object?[]? _start;
 
-    public bool IsCreated => _controller is not null;
+    internal bool IsCreated => _controller is not null;
 
-    /// <summary>Creates the controller the first time; later calls return the same one.</summary>
-    public Task<IJSObjectReference?> EnsureAsync(params object?[] args) => _creation ??= CreateAsync(args);
+    /// <summary>
+    /// Creates the controller the first time; later calls return the same one. Null when the component was removed
+    /// while its script loaded.
+    /// </summary>
+    public Task<IJSObjectReference?> EnsureAsync(params object?[] args) => _creation ??= _disposed ? Task.FromResult<IJSObjectReference?>(null) : CreateAsync(args);
 
     private async Task<IJSObjectReference?> CreateAsync(object?[] args)
     {
         try
         {
             _module = await js.InvokeAsync<IJSObjectReference>("import", Js.Root + module);
+            // Removed while the script loaded: the element to start on is gone.
+            if (_disposed)
+            {
+                await DisposeRefsAsync();
+                return null;
+            }
             _controller = await _module.InvokeAsync<IJSObjectReference>(factory, args);
             if (_disposed)
             {
@@ -43,11 +57,11 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
 
     /// <summary>
     /// Creates the controller with these arguments and then the options, and after that only passes it the options
-    /// when one of them has changed.
+    /// when one of them has changed: to its <c>update</c>, or to its start when the script is still loading.
     /// </summary>
     public async Task SyncAsync(Dictionary<string, object?> options, params object?[] args)
     {
-        var key = string.Join(',', options.Values.Select(value => value is IEnumerable<object> list ? string.Join(';', list) : value?.ToString()));
+        var key = string.Join(',', options.Values.Select(value => value is IEnumerable list and not string ? string.Join(';', list.Cast<object?>()) : value?.ToString()));
         if (key == _optionsKey)
         {
             return;
@@ -55,7 +69,12 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
         _optionsKey = key;
         if (_creation is null)
         {
-            await EnsureAsync([.. args, options]);
+            _start = [.. args, options];
+            await EnsureAsync(_start);
+        }
+        else if (_module is null && _start is not null)
+        {
+            _start[^1] = options;
         }
         else
         {
@@ -63,8 +82,10 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
         }
     }
 
+    /// <summary>Calls one of the controller's functions, once it's created. Does nothing before <see cref="EnsureAsync"/> or after <see cref="DisposeAsync"/>.</summary>
     public Task InvokeVoidAsync(string method, params object?[] args) => InvokeAsync<IJSVoidResult>(method, args);
 
+    /// <summary>Calls one of the controller's functions, once it's created, and returns its result: default before <see cref="EnsureAsync"/> or after <see cref="DisposeAsync"/>.</summary>
     public async Task<T?> InvokeAsync<[DynamicallyAccessedMembers(Js.Deserialized)] T>(string method, params object?[] args)
     {
         var controller = _creation is null ? null : await _creation;
@@ -105,6 +126,7 @@ internal sealed class JsController(IJSRuntime js, string module, string factory)
         _module = null;
     }
 
+    /// <summary>Runs the controller's <c>dispose</c>, also when it's still being created.</summary>
     public async ValueTask DisposeAsync()
     {
         if (_disposed)

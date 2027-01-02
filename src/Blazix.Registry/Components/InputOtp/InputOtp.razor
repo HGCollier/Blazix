@@ -16,7 +16,7 @@
     <div style="position: absolute; inset: 0; pointer-events: none;">
         <input @ref="_input" autocomplete="one-time-code" inputmode="numeric" data-slot="input-otp" @attributes="AdditionalAttributes"
                data-input-otp data-input-otp-placeholder-shown="@(_value.Length == 0)"
-               pattern="@Pattern" maxlength="@MaxLength" value="@_value" @oninput="OnInputAsync" spellcheck="false" disabled="@Disabled"
+               pattern="@Pattern" maxlength="@MaxLength" @bind:get="_value" @bind:set="OnInputAsync" @bind:event="oninput" spellcheck="false" disabled="@Disabled"
                style="@InputStyle" class="@Cn("cn-input-otp-input disabled:cursor-not-allowed", Class)" />
     </div>
 </div>
@@ -30,8 +30,7 @@
 
     private ElementReference _container;
     private ElementReference _input;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _controller;
+    private JsController? _js;
     private string _value = "";
     private string _painted = "";
     private bool _initialized;
@@ -80,9 +79,9 @@
         }
     }
 
-    private Task OnInputAsync(ChangeEventArgs e)
+    private Task OnInputAsync(string? value)
     {
-        _painted = e.Value as string ?? "";
+        _painted = value ?? "";
         return SetValueAsync(_painted, notify: true);
     }
 
@@ -98,40 +97,17 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        try
+        if (_js is null)
         {
-            if (firstRender)
-            {
-                _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/input-otp.js");
-                _controller = await _module.InvokeAsync<IJSObjectReference>("createInputOtp", _input, _container);
-            }
-            else if (_controller is not null && _painted != _value)
-            {
-                _painted = _value;
-                await _controller.InvokeVoidAsync("sync");
-            }
+            _js = new JsController(JsRuntime, "input-otp.js", "createInputOtp");
+            await _js.EnsureAsync(_input, _container);
         }
-        catch (JSDisconnectedException)
+        else if (_painted != _value)
         {
-            // The circuit is gone, and the page with it.
+            _painted = _value;
+            await _js.InvokeVoidAsync("sync");
         }
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        try
-        {
-            if (_controller is not null)
-            {
-                await _controller.InvokeVoidAsync("dispose");
-                await _controller.DisposeAsync();
-            }
-            if (_module is not null)
-                await _module.DisposeAsync();
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit is gone, and the page with it.
-        }
-    }
+    public ValueTask DisposeAsync() => _js?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

@@ -1,7 +1,7 @@
 @namespace Blazix.Registry
 @using static Blazix.Registry.ClassNames
 
-<div data-slot="bubble" data-variant="@VariantName" data-align="@(Align == BubbleAlign.End ? "end" : "start")" @attributes="AdditionalAttributes"
+<div data-slot="bubble" data-variant="@Variant.ToString().ToLowerInvariant()" data-align="@(Align == BubbleAlign.End ? "end" : "start")" @attributes="AdditionalAttributes"
      class="@Cn(
          "cn-bubble group/bubble relative flex w-fit min-w-0 flex-col",
          Variant switch
@@ -27,15 +27,4 @@
 
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
-
-    private string VariantName => Variant switch
-    {
-        BubbleVariant.Secondary => "secondary",
-        BubbleVariant.Muted => "muted",
-        BubbleVariant.Tinted => "tinted",
-        BubbleVariant.Outline => "outline",
-        BubbleVariant.Ghost => "ghost",
-        BubbleVariant.Destructive => "destructive",
-        _ => "default",
-    };
 }

@@ -1,5 +1,4 @@
 @namespace Blazix.Registry
-@using Blazix.Primitives
 @using static Blazix.Registry.ClassNames
 
 @if (Settings.Modal)
@@ -16,9 +15,7 @@
             <DrawerSwipeHandle />
         }
         <Blazix.Primitives.DrawerContent data-slot="drawer-content"
-                                       class="@Cn(
-                                           "cn-drawer-content-base flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit] select-text group-data-swiping/drawer-popup:select-none",
-                                           null)">
+                                       class="cn-drawer-content-base flex min-h-0 flex-1 flex-col overflow-hidden overscroll-contain rounded-[inherit] select-text group-data-swiping/drawer-popup:select-none">
             @ChildContent
         </Blazix.Primitives.DrawerContent>
     </Blazix.Primitives.DrawerPopup>

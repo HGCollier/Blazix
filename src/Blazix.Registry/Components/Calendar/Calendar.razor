@@ -67,7 +67,7 @@
                             {
                                 var weekday = (int)(Culture.DateTimeFormat.FirstDayOfWeek + i) % 7;
                                 <th aria-label="@Culture.DateTimeFormat.DayNames[weekday]" scope="col"
-                                    class="flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none rdp-weekday">@WeekdayName(weekday)</th>
+                                    class="flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none rdp-weekday">@WeekdayNames(Culture)[weekday]</th>
                             }
                         </tr>
                     </thead>
@@ -130,11 +130,9 @@
         "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none [&:last-child[data-selected=true]_button]:rounded-r-(--cell-radius) ";
 
     private ElementReference _root;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _calendar;
+    private JsController? _js;
     private bool _focusPending;
 
-    private bool _initialized;
     private DateOnly _month;
     private DateOnly? _selected;
     private IReadOnlyList<DateOnly>? _selectedDates;
@@ -238,7 +236,7 @@
     /// <summary>The reading direction from a <c>DirectionProvider</c>. <c>dir="rtl"</c> on the calendar wins.</summary>
     [CascadingParameter] private TextDirection? Direction { get; set; }
 
-    private CultureInfo Culture => Locale ?? DefaultLocale;
+    private CultureInfo Culture { get; set; } = DefaultLocale;
 
     // react-day-picker's dir prop: Left and Right swap in right-to-left, where the week runs from the right.
     private bool Rtl => AdditionalAttributes?.TryGetValue("dir", out var dir) == true
@@ -251,11 +249,8 @@
     private IReadOnlyList<DateOnly>? CurrentSelectedDates => SelectedDatesChanged.HasDelegate ? SelectedDates : _selectedDates;
     private DateRange? CurrentSelectedRange => SelectedRangeChanged.HasDelegate ? SelectedRange : _selectedRange;
 
-    protected override void OnParametersSet()
+    protected override void OnInitialized()
     {
-        if (_initialized)
-            return;
-        _initialized = true;
         _selected = Selected;
         _selectedDates = SelectedDates;
         _selectedRange = SelectedRange;
@@ -263,24 +258,19 @@
         _month = InitialMonth();
     }
 
+    protected override void OnParametersSet() => Culture = Gregorian(Locale ?? DefaultLocale);
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        try
+        if (_js is null)
         {
-            if (firstRender)
-            {
-                _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/calendar.js");
-                _calendar = await _module.InvokeAsync<IJSObjectReference>("attach", _root);
-            }
-            if (_focusPending && _calendar is not null)
-            {
-                _focusPending = false;
-                await _calendar.InvokeVoidAsync("focusDay");
-            }
+            _js = new JsController(JsRuntime, "calendar.js", "attach");
+            await _js.EnsureAsync(_root);
         }
-        catch (JSDisconnectedException)
+        if (_focusPending)
         {
-            // The circuit is gone, and the page with it.
+            _focusPending = false;
+            await _js.InvokeVoidAsync("focusDay");
         }
     }
 
@@ -315,38 +305,16 @@
         ComputeNav();
         var first = Month is null ? _month : InitialMonth();
 
-        var displayMonths = new List<DateOnly>();
+        _months = [];
         for (var i = 0; i < NumberOfMonths; i++)
         {
             var month = first.AddMonths(i);
+            // An EndMonth that moves to before the displayed month leaves no month to show, as in react-day-picker.
             if (_navEnd is { } navEnd && month > navEnd)
                 break;
-            displayMonths.Add(month);
-        }
-
-        var gridStart = StartOfWeek(displayMonths[0]);
-        var gridEnd = EndOfWeek(EndOfMonth(displayMonths[^1]));
-        if (EndMonth is { } endMonth && gridEnd > EndOfWeek(EndOfMonth(endMonth)))
-            gridEnd = EndOfWeek(EndOfMonth(endMonth));
-        var dates = new List<DateOnly>();
-        for (var date = gridStart; date <= gridEnd; date = date.AddDays(1))
-            dates.Add(date);
-        var fixedCount = 42 * displayMonths.Count;
-        while (FixedWeeks && dates.Count < fixedCount)
-            dates.Add(dates[^1].AddDays(1));
-
-        _months = [];
-        foreach (var month in displayMonths)
-        {
             var firstDay = StartOfWeek(month);
-            var lastDay = EndOfWeek(EndOfMonth(month));
-            var monthDates = dates.Where(d => d >= firstDay && d <= lastDay).ToList();
-            if (FixedWeeks && monthDates.Count < 42)
-            {
-                var extra = 42 - monthDates.Count;
-                monthDates.AddRange(dates.Where(d => d > lastDay && d <= lastDay.AddDays(extra)));
-            }
-            _months.Add((month, monthDates.Select(d => new CalendarDay(d, month)).Chunk(7).ToList()));
+            var count = FixedWeeks ? 42 : EndOfWeek(EndOfMonth(month)).DayNumber - firstDay.DayNumber + 1;
+            _months.Add((month, Enumerable.Range(0, count).Select(d => new CalendarDay(firstDay.AddDays(d), month)).Chunk(7).ToList()));
         }
 
         _previousMonth = _navStart is { } start && MonthsBetween(first, start) <= 0 ? null : first.AddMonths(-1);
@@ -355,31 +323,17 @@
     }
 
     // react-day-picker's calculateFocusTarget: the day that gets the tab stop.
-    private CalendarDay? FocusTarget()
-    {
-        CalendarDay? target = null;
-        CalendarDay? firstFocusable = null;
-        var found = -1;
-        foreach (var day in _months.SelectMany(m => m.Weeks).SelectMany(w => w))
-        {
-            if (IsDisabled(day.Date) || IsHidden(day) || day.Outside)
-                continue;
-            firstFocusable ??= day;
-            var priority = -1;
-            if (day == _lastFocused)
-                priority = 2;
-            else if (IsSelected(day.Date))
-                priority = 1;
-            else if (day.Date == _today)
-                priority = 0;
-            if (priority > found)
+    private CalendarDay? FocusTarget() =>
+        _months.SelectMany(m => m.Weeks).SelectMany(w => w)
+            .Where(day => !IsDisabled(day.Date) && !IsHidden(day) && !day.Outside)
+            .Cast<CalendarDay?>()
+            .MaxBy(day => day!.Value switch
             {
-                target = day;
-                found = priority;
-            }
-        }
-        return target ?? firstFocusable;
-    }
+                var d when d == _lastFocused => 3,
+                var d when IsSelected(d.Date) => 2,
+                var d when d.Date == _today => 1,
+                _ => 0,
+            });
 
     private bool IsDisabled(DateOnly date) => Disabled?.Invoke(date) == true;
 
@@ -462,7 +416,7 @@
         {
             ["Day"] = day,
             ["Modifiers"] = m,
-            ["Locale"] = Culture,
+            ["Locale"] = Locale ?? DefaultLocale,
             ["Disabled"] = m is { Focused: false, Disabled: true },
             ["Class"] = "rdp-day_button",
             ["tabindex"] = day == _focusTarget ? "0" : "-1",
@@ -583,6 +537,16 @@
         }
     }
 
+    // The grid is Gregorian, also for cultures whose own calendar isn't (ar-SA, fa-IR, th-TH).
+    private static CultureInfo Gregorian(CultureInfo culture)
+    {
+        if (culture.DateTimeFormat.Calendar is GregorianCalendar)
+            return culture;
+        var gregorian = (CultureInfo)culture.Clone();
+        gregorian.DateTimeFormat.Calendar = new GregorianCalendar();
+        return gregorian;
+    }
+
     private string Caption(DateOnly month) => month.ToString("Y", Culture);
 
     // date-fns "PPPP" ("Sunday, June 1st, 2025" in en-US), plus react-day-picker's "Today, " and ", selected".
@@ -620,9 +584,8 @@
     {
         if (CaptionLayout is not (CalendarCaptionLayout.Dropdown or CalendarCaptionLayout.DropdownYears))
             return @<span>@month.ToString("yyyy", Culture)</span>;
-        var options = _navStart is { } start && _navEnd is { } end
-            ? Enumerable.Range(start.Year, end.Year - start.Year + 1).Select(y => (y, y.ToString("0000", CultureInfo.InvariantCulture), false))
-            : [];
+        var options = Enumerable.Range(_navStart!.Value.Year, _navEnd!.Value.Year - _navStart.Value.Year + 1)
+            .Select(y => (y, y.ToString("0000", CultureInfo.InvariantCulture), false));
         return Dropdown("rdp-years_dropdown", "Choose the Year", month.Year, options,
             value => GoToMonthAsync(new DateOnly(value, month.Month, 1).AddMonths(-offset)));
     }
@@ -630,8 +593,6 @@
     // react-day-picker's weekday format ("cccccc": Su, Mo, Tu): two letters of the abbreviated name. .NET's
     // ShortestDayNames are single letters (S, M, T) for en-US. Where two letters don't tell the days apart (every
     // Arabic name starts with ال), the culture's shortest names do.
-    private string WeekdayName(int day) => WeekdayNames(Culture)[day];
-
     private static string[] WeekdayNames(CultureInfo culture)
     {
         var format = culture.DateTimeFormat;
@@ -694,21 +655,5 @@
 
     private static string? True(bool value) => value ? "true" : null;
 
-    public async ValueTask DisposeAsync()
-    {
-        try
-        {
-            if (_calendar is not null)
-            {
-                await _calendar.InvokeVoidAsync("dispose");
-                await _calendar.DisposeAsync();
-            }
-            if (_module is not null)
-                await _module.DisposeAsync();
-        }
-        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
-        {
-            // The circuit is gone; so is the page.
-        }
-    }
+    public ValueTask DisposeAsync() => _js?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

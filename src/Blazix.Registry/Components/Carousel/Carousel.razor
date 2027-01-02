@@ -16,10 +16,9 @@
 </CascadingValue>
 
 @code {
-    private CarouselContext _context = null!;
+    private readonly CarouselContext _context = new();
     private ElementReference _root;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _controller;
+    private JsController? _js;
     private DotNetObjectReference<CarouselInterop>? _interop;
     private string? _optionsKey;
     private string? _pluginsKey;
@@ -45,8 +44,6 @@
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
-    protected override void OnInitialized() => _context = new CarouselContext(Orientation, Opts);
-
     protected override void OnParametersSet()
     {
         _context.Orientation = Orientation;
@@ -59,50 +56,37 @@
         var plugins = JsPlugins();
         var optionsKey = Key(options);
         var pluginsKey = Key(plugins);
-        try
+        if (firstRender)
         {
-            if (firstRender)
-            {
-                _optionsKey = optionsKey;
-                _pluginsKey = pluginsKey;
-                _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/carousel.js");
-                // Removed while the module loaded. The first import can take a while (in Firefox especially), long
-                // enough to navigate away: the element is gone, and DisposeAsync ran before there was a module.
-                if (_disposed)
-                {
-                    await DisposeJsAsync();
-                    return;
-                }
-                _interop = DotNetObjectReference.Create(new CarouselInterop(this));
-                _controller = await _module.InvokeAsync<IJSObjectReference>("create", _root, _interop, options, plugins);
-                var state = CarouselState.FromJs(await _controller.InvokeAsync<JsonObject>("state"));
-                if (_disposed)
-                {
-                    // ...or while Embla started: stop it too.
-                    await DisposeJsAsync();
-                    return;
-                }
-                AttachPlugins();
-                _context.Api = new CarouselApi(_controller, state, Plugins ?? []);
-                StateHasChanged();
-                await SetApi.InvokeAsync(_context.Api);
-                return;
-            }
-            if (_controller is null)
-                return;
-            AttachPlugins();
-            _context.Api!.Plugins = Plugins ?? [];
-            if (optionsKey == _optionsKey && pluginsKey == _pluginsKey)
-                return;
-            var pluginsChanged = pluginsKey != _pluginsKey;
             _optionsKey = optionsKey;
             _pluginsKey = pluginsKey;
-            await _controller.InvokeVoidAsync("reInit", options, pluginsChanged ? plugins : null);
+            _js = new JsController(JsRuntime, "carousel.js", "create");
+            _interop = DotNetObjectReference.Create(new CarouselInterop(this));
+            await _js.EnsureAsync(_root, _interop, options, plugins);
+            var state = await _js.InvokeAsync<JsonObject>("state");
+            // Removed while Embla started.
+            if (_disposed || state is null)
+                return;
+            AttachPlugins();
+            _context.Api = new CarouselApi(_js, CarouselState.FromJs(state), Plugins ?? []);
+            StateHasChanged();
+            await SetApi.InvokeAsync(_context.Api);
+            // Embla raised its own init before SetApi could add a handler.
+            await _context.Api.EmitAsync("init");
+            await SortItemsAsync();
+            return;
         }
-        catch (JSDisconnectedException)
-        {
-            // The circuit is gone, and the carousel with it.
-        }
+        // Null until the first render above has started Embla.
+        if (_context.Api is not { } api)
+            return;
+        AttachPlugins();
+        api.Plugins = Plugins ?? [];
+        if (optionsKey == _optionsKey && pluginsKey == _pluginsKey)
+            return;
+        var pluginsChanged = pluginsKey != _pluginsKey;
+        _optionsKey = optionsKey;
+        _pluginsKey = pluginsKey;
+        await _js!.InvokeVoidAsync("reInit", options, pluginsChanged ? plugins : null);
     }
 
     private Dictionary<string, object> JsOptions()
@@ -163,17 +147,29 @@
     private void AttachPlugins()
     {
         foreach (var plugin in Plugins ?? [])
-            plugin.Attach(_controller);
+            plugin.Attach(_js);
     }
 
     private async Task OnEventAsync(string eventName, CarouselState state)
     {
         if (_context.Api is not { } api)
             return;
-        api.Update(state);
+        api.State = state;
         if (eventName is "select" or "reInit")
             StateHasChanged();
         await api.EmitAsync(eventName);
+        // Embla starts again when slides are added, removed or moved.
+        if (eventName == "reInit")
+            await SortItemsAsync();
+    }
+
+    // Slides register as they're created, which isn't always their order on the page.
+    private async Task SortItemsAsync()
+    {
+        var items = _context.Items.ToArray();
+        var order = await _js!.InvokeAsync<JsonArray>("order", [items.Select(item => (object)item.Element).ToArray()]);
+        if (order is not null)
+            _context.SortItems([.. order.Select(index => items[index!.GetValue<int>()])]);
     }
 
     public async ValueTask DisposeAsync()
@@ -181,30 +177,8 @@
         _disposed = true;
         foreach (var plugin in Plugins ?? [])
             plugin.Attach(null);
-        await DisposeJsAsync();
-    }
-
-    // Takes each reference first: a first render that outlived the component runs this too, after DisposeAsync.
-    private async Task DisposeJsAsync()
-    {
-        var controller = _controller;
-        var module = _module;
-        _controller = null;
-        _module = null;
-        try
-        {
-            if (controller is not null)
-            {
-                await controller.InvokeVoidAsync("dispose");
-                await controller.DisposeAsync();
-            }
-            if (module is not null)
-                await module.DisposeAsync();
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit is gone, and the carousel with it.
-        }
+        if (_js is not null)
+            await _js.DisposeAsync();
         _interop?.Dispose();
     }
 

@@ -98,11 +98,7 @@ internal static partial class RemendHandlers
 
         // The closing run goes before trailing white space: after a trailing newline it would start a line, and could
         // open a fence
-        var end = text.Length;
-        while (end > 0 && RemendText.IsJsWhitespace(text[end - 1]))
-        {
-            end--;
-        }
+        var end = RemendText.JsTrimEnd(text).Length;
 
         // No closer without content after the opening run
         var content = RemendText.Slice(text, span.Start + span.RunLength, end);
@@ -226,7 +222,7 @@ internal static partial class RemendHandlers
         switch (trimmedLastLine)
         {
             // Only dashes, 1 or 2. A trailing space has already broken the underline.
-            case "-" or "--" when !IsShortRunWithSpace(lastLine, '-'):
+            case "-" or "--" when !RemendText.IsJsWhitespace(lastLine[^1]):
             {
                 var lines = previousContent.Split('\n');
                 var previousLine = lines[^1];
@@ -234,7 +230,7 @@ internal static partial class RemendHandlers
                     ? text + "\u200b"
                     : text;
             }
-            case "=" or "==" when !IsShortRunWithSpace(lastLine, '='):
+            case "=" or "==" when !RemendText.IsJsWhitespace(lastLine[^1]):
                 return RemendText.JsTrim(previousContent.Split('\n')[^1]).Length > 0 ? text + "\u200b" : text;
             default:
                 return text;
@@ -283,7 +279,7 @@ internal static partial class RemendHandlers
 
     // [\p{L}\p{N}_], per code point
     private static bool IsWordCodePoint(string codePoint) =>
-        codePoint == "_" || (codePoint.Length > 0 && RemendText.IsLetterOrNumber(char.ConvertToUtf32(codePoint, 0)));
+        codePoint == "_" || RemendText.StartsWithLetterOrNumber(codePoint);
 
     // ^(\s*(?:[-*+]|\d+[.)]) +)>(=?\s*[$]?\d), gm: a line starts after any line terminator, and \s is JavaScript's
     [GeneratedRegex(@"(?<=\A|[\n\r\u2028\u2029])(?<prefix>[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*(?:[-*+]|[0-9]+[.)]) +)>(?<suffix>=?[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*[$]?[0-9])", RegexOptions.None, 1000)]
@@ -296,7 +292,7 @@ internal static partial class RemendHandlers
     private static partial Regex KeptSegment();
 
     private static bool StartsTag(string text, int index) =>
-        index + 1 < text.Length && (RemendText.IsAsciiLetter(text[index + 1]) || text[index + 1] == '/');
+        index + 1 < text.Length && (char.IsAsciiLetter(text[index + 1]) || text[index + 1] == '/');
 
     private static int NextTagStart(string text, int from)
     {
@@ -355,11 +351,7 @@ internal static partial class RemendHandlers
     // /^#{1,6}(?:[ \t]|$)/
     private static bool IsHeading(string content)
     {
-        var hashes = 0;
-        while (hashes < content.Length && content[hashes] == '#')
-        {
-            hashes++;
-        }
+        var hashes = content.Length - content.TrimStart('#').Length;
         return hashes is >= 1 and <= 6 && (hashes == content.Length || content[hashes] is ' ' or '\t');
     }
 
@@ -381,13 +373,7 @@ internal static partial class RemendHandlers
         {
             return false;
         }
-        var marker = content[0];
-        var i = 0;
-        while (i < content.Length && content[i] == marker)
-        {
-            i++;
-        }
-        return content[i..].All(c => c is ' ' or '\t');
+        return content.TrimStart(content[0]).All(c => c is ' ' or '\t');
     }
 
     // /^(?:[*+-]|\d{1,9}[.)])$/
@@ -397,34 +383,12 @@ internal static partial class RemendHandlers
         {
             return true;
         }
-        var digits = 0;
-        while (digits < content.Length && content[digits] is >= '0' and <= '9')
-        {
-            digits++;
-        }
+        var digits = content.TakeWhile(char.IsAsciiDigit).Count();
         return digits is >= 1 and <= 9 && digits == content.Length - 1 && content[^1] is '.' or ')';
     }
 
     // The setext handler's zero-width space after a streaming dash stands in for the list item or rule it starts
     private static bool IsDashPlaceholder(string content) => content is "-\u200b" or "--\u200b";
-
-    // /^[\s]*-{1,2}[\s]+$/ (or with =): the run of one or two is followed by white space
-    private static bool IsShortRunWithSpace(string line, char marker)
-    {
-        var i = 0;
-        while (i < line.Length && RemendText.IsJsWhitespace(line[i]))
-        {
-            i++;
-        }
-        var run = 0;
-        while (i < line.Length && line[i] == marker)
-        {
-            i++;
-            run++;
-        }
-        var rest = line[i..];
-        return run is 1 or 2 && rest.Length > 0 && rest.All(RemendText.IsJsWhitespace);
-    }
 
     // /^ {0,3}(?:[-+*]|(\d{1,9})[.)])(?: +|\t)/: the whole match's length and the ordered marker's digits, or null
     private static (int Length, string? Digits)? ListItem(string line)
@@ -465,12 +429,8 @@ internal static partial class RemendHandlers
     // /^ {0,3}>/
     private static bool IsBlockQuote(string line)
     {
-        var i = 0;
-        while (i < line.Length && i < 3 && line[i] == ' ')
-        {
-            i++;
-        }
-        return i < line.Length && line[i] == '>';
+        var content = line.TrimStart(' ');
+        return line.Length - content.Length <= 3 && content.StartsWith('>');
     }
 
     // Column width of leading white space, expanding tabs to the next multiple of 4

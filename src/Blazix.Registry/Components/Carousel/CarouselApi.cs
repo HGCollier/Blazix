@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Microsoft.JSInterop;
 
 namespace Blazix.Registry;
 
@@ -10,39 +9,41 @@ namespace Blazix.Registry;
 /// </summary>
 public sealed class CarouselApi
 {
-    private readonly IJSObjectReference _controller;
+    private readonly JsController _controller;
     private readonly Dictionary<string, List<(Delegate Key, Func<CarouselApi, Task> Run)>> _handlers = new(StringComparer.Ordinal);
 
-    internal CarouselApi(IJSObjectReference controller, CarouselState state, IReadOnlyList<CarouselPlugin> plugins)
+    internal CarouselApi(JsController controller, CarouselState state, IReadOnlyList<CarouselPlugin> plugins)
     {
         _controller = controller;
         Plugins = plugins;
-        Update(state);
+        State = state;
     }
 
+    internal CarouselState State { get; set; }
+
     /// <summary>The index of the selected snap.</summary>
-    public int SelectedScrollSnap { get; private set; }
+    public int SelectedScrollSnap => State.SelectedScrollSnap;
 
     /// <summary>The index of the snap selected before this one.</summary>
-    public int PreviousScrollSnap { get; private set; }
+    public int PreviousScrollSnap => State.PreviousScrollSnap;
 
     /// <summary>One entry per snap point: its scroll progress, from 0 to 1. Its length is the number of snaps.</summary>
-    public IReadOnlyList<double> ScrollSnapList { get; private set; } = [];
+    public IReadOnlyList<double> ScrollSnapList => State.ScrollSnapList;
 
     /// <summary>Whether there's a snap before the selected one (always, when looping).</summary>
-    public bool CanScrollPrev { get; private set; }
+    public bool CanScrollPrev => State.CanScrollPrev;
 
     /// <summary>Whether there's a snap after the selected one (always, when looping).</summary>
-    public bool CanScrollNext { get; private set; }
+    public bool CanScrollNext => State.CanScrollNext;
 
     /// <summary>How far it has scrolled, from 0 to 1.</summary>
-    public double ScrollProgress { get; private set; }
+    public double ScrollProgress => State.ScrollProgress;
 
     /// <summary>The indexes of the slides in view.</summary>
-    public IReadOnlyList<int> SlidesInView { get; private set; } = [];
+    public IReadOnlyList<int> SlidesInView => State.SlidesInView;
 
     /// <summary>The indexes of the slides out of view.</summary>
-    public IReadOnlyList<int> SlidesNotInView { get; private set; } = [];
+    public IReadOnlyList<int> SlidesNotInView => State.SlidesNotInView;
 
     /// <summary>The carousel's plugins.</summary>
     public IReadOnlyList<CarouselPlugin> Plugins { get; internal set; }
@@ -84,7 +85,9 @@ public sealed class CarouselApi
         if (!_handlers.TryGetValue(eventName, out var list))
         {
             _handlers[eventName] = list = [];
-            _ = ListenAsync(eventName);
+            // The Carousel raises init itself, after SetApi.
+            if (eventName != "init")
+                _ = InvokeAsync("listen", eventName);
         }
         list.Add((key, run));
         return this;
@@ -97,31 +100,7 @@ public sealed class CarouselApi
         return this;
     }
 
-    private Task ListenAsync(string eventName) => InvokeAsync("listen", eventName);
-
-    private async Task InvokeAsync(string method, params object?[] args)
-    {
-        try
-        {
-            await _controller.InvokeVoidAsync(method, args);
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit is gone, and the carousel with it.
-        }
-    }
-
-    internal void Update(CarouselState state)
-    {
-        SelectedScrollSnap = state.SelectedScrollSnap;
-        PreviousScrollSnap = state.PreviousScrollSnap;
-        ScrollSnapList = state.ScrollSnapList;
-        CanScrollPrev = state.CanScrollPrev;
-        CanScrollNext = state.CanScrollNext;
-        ScrollProgress = state.ScrollProgress;
-        SlidesInView = state.SlidesInView;
-        SlidesNotInView = state.SlidesNotInView;
-    }
+    private Task InvokeAsync(string method, params object?[] args) => _controller.InvokeVoidAsync(method, args);
 
     internal async Task EmitAsync(string eventName)
     {

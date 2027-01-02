@@ -42,7 +42,8 @@
 
     /// <summary>
     /// Heals unfinished Markdown before it renders, with <see cref="Remend"/>: an open <c>**</c> or a half-written link shows as
-    /// it will once it's done, instead of as raw syntax. Defaults to true.
+    /// it will once it's done, instead of as raw syntax. Defaults to true, also when the text isn't streaming: a finished text with
+    /// a stray <c>&lt;</c>, like <c>x &lt;y</c>, loses what follows it unless this is false.
     /// </summary>
     [Parameter] public bool ParseIncompleteMarkdown { get; set; } = true;
 
@@ -85,9 +86,8 @@
 
     private RenderFragment RenderHeading(HeadingBlock heading) => builder =>
     {
-        var level = Math.Clamp(heading.Level, 1, 6);
-        builder.OpenElement(0, $"h{level}");
-        builder.AddAttribute(1, "class", level switch
+        builder.OpenElement(0, $"h{heading.Level}");
+        builder.AddAttribute(1, "class", heading.Level switch
         {
             1 => "mt-6 mb-2 text-3xl font-semibold",
             2 => "mt-6 mb-2 text-2xl font-semibold",
