@@ -101,6 +101,19 @@ public abstract class PrimitivePart<TRenderProps> : ComponentBase, IDisposable w
     /// <summary>What goes inside the default element. Defaults to <see cref="ChildContent"/>.</summary>
     protected virtual void BuildChildren(RenderTreeBuilder builder) => builder.AddContent(3, ChildContent);
 
+    /// <summary>For a part that shows <paramref name="text"/> when it has no <see cref="ChildContent"/>.</summary>
+    private protected void AddContentOr(RenderTreeBuilder builder, string? text)
+    {
+        if (ChildContent is not null)
+        {
+            builder.AddContent(3, ChildContent);
+        }
+        else
+        {
+            builder.AddContent(4, text);
+        }
+    }
+
     /// <summary>Wraps <paramref name="content"/> in a cascading value.</summary>
     protected static void Cascade<T>(RenderTreeBuilder builder, T value, RenderFragment content, bool isFixed = false, string? name = null) =>
         Cascading.Add(builder, value, content, isFixed, name);

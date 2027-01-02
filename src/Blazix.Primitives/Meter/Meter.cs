@@ -123,17 +123,7 @@ public class MeterValue : MeterPart
 
     protected override void BuildAttributes(AttributeBuilder attributes) => attributes.Set("aria-hidden", "true");
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, Meter.FormattedValue);
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, Meter.FormattedValue);
 }
 
 /// <summary>An accessible label for the meter.</summary>

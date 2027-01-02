@@ -379,17 +379,7 @@ public class FieldError : FieldPart
         attributes.Set("id", _id);
     }
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, Field?.Validity.Error);
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, Field?.Validity.Error);
 
     protected override void Dispose(bool disposing)
     {

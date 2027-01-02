@@ -231,17 +231,7 @@ public class QuestionnaireError : PrimitivePart<QuestionnaireErrorRenderProps>
         .Set("role", IsInvalid ? "alert" : null)
         .Flag("data-invalid", IsInvalid);
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, Item?.Required == true ? "Choose an answer to continue." : "Choose an answer or skip this question.");
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, Item?.Required == true ? "Choose an answer to continue." : "Choose an answer or skip this question.");
 
     protected override QuestionnaireErrorRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, IsInvalid);
 }
@@ -280,17 +270,7 @@ public class QuestionnaireProgress : PrimitivePart<QuestionnaireRenderProps>
 
     private static string Number(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, Label);
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, Label);
 
     protected override QuestionnaireRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Current, Total, Root?.First ?? false, Root?.Last ?? false);

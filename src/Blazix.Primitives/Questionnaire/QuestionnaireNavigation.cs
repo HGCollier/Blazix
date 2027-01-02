@@ -56,17 +56,7 @@ public abstract class QuestionnaireNavigationPart : PrimitivePart<QuestionnaireN
         }
     }
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, DefaultText);
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, DefaultText);
 
     protected override QuestionnaireNavigationRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) =>
         new(attributes, Disabled, ActiveShortcut, Root?.ActiveItemStatus, Visible);

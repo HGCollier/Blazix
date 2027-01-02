@@ -190,17 +190,7 @@ public class QuestionnaireChoiceShortcut : PrimitivePart<QuestionnaireChoiceShor
         .Set("hidden", Shortcut is null)
         .Set("data-shortcut", Shortcut);
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-        }
-        else
-        {
-            builder.AddContent(4, Shortcut);
-        }
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) => AddContentOr(builder, Shortcut);
 
     protected override QuestionnaireChoiceShortcutRenderProps CreateRenderProps(IReadOnlyDictionary<string, object> attributes) => new(attributes, Shortcut);
 }

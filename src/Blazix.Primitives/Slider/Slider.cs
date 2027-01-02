@@ -389,15 +389,8 @@ public class SliderValue : SliderPart
             .Set("for", string.Join(' ', Slider.Thumbs.Select(thumb => thumb.InputId)));
     }
 
-    protected override void BuildChildren(RenderTreeBuilder builder)
-    {
-        if (ChildContent is not null)
-        {
-            builder.AddContent(3, ChildContent);
-            return;
-        }
-        builder.AddContent(4, string.Join(" – ", Slider.Values.Select(Slider.Root.FormatValue)));
-    }
+    protected override void BuildChildren(RenderTreeBuilder builder) =>
+        AddContentOr(builder, string.Join(" – ", Slider.Values.Select(Slider.Root.FormatValue)));
 }
 
 /// <summary>The clickable, interactive part of the slider. Pressing it moves the closest thumb there.</summary>
