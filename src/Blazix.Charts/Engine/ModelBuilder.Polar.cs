@@ -186,7 +186,8 @@ internal sealed partial class ModelBuilder
                 sectors.Add(prev);
             }
         }
-        return new PieGeometry { Element = pie, Data = data, Sectors = sectors };
+        var maxRadius = pie.MaxRadius is { } max and not 0 ? max : Math.Sqrt(_offset.Width * _offset.Width + _offset.Height * _offset.Height) / 2;
+        return new PieGeometry { Element = pie, Data = data, Sectors = sectors, MaxRadius = maxRadius };
     }
 
     private static readonly DataKey StrokeKey = new("stroke", null);
@@ -235,7 +236,7 @@ internal sealed partial class ModelBuilder
             {
                 if (DataAccess.IsArray(point.Value))
                 {
-                    var baseValue = DataAccess.Items(point.Value)[0];
+                    var baseValue = DataAccess.Items(point.Value) is { Count: > 0 } items ? items[0] : null;
                     var radius = baseValue is null ? 0 : radiusAxis.Scale.Map(baseValue) ?? 0;
                     var p = Shapes.PolarToCartesian(viewBox.Cx, viewBox.Cy, radius, point.Angle);
                     baseLine.Add(new RadarPoint

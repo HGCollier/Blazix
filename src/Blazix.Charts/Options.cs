@@ -318,6 +318,10 @@ public sealed class SectorShapeContext
     public string? Stroke { get; init; }
     public double? StrokeWidth { get; init; }
     public object? CornerRadius { get; init; }
+
+    /// <summary>For pies: <see cref="PieBase.MaxRadius"/>, or half the plot area's diagonal.</summary>
+    public double? MaxRadius { get; init; }
+
     public bool IsActive { get; init; }
 
     /// <summary>The sector's other SVG attributes.</summary>

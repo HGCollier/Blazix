@@ -2,6 +2,7 @@
 @inherits ComponentBase
 @{
     Context.RenderingChildren = true;
+    Context.StartRender();
     if (_contentChanged)
     {
         _contentChanged = false;
@@ -94,7 +95,8 @@
                         var box = (axis.X, axis.Y, axis.Width, axis.Height);
                         if (axisElement.Label is { } labelText)
                         {
-                            layers.Add(Z.Label, order, 1, RenderLabel(null, labelText, CartesianBox(box), null, null, 0, null));
+                            layers.Add(Z.Label, order, 1, RenderLabel(null, labelText, CartesianBox(box), null, null, 0, null,
+                                autoWidthAxis: axisElement is YAxis { Width.IsAuto: true } ? $"{axisElement.AxisKind.Name()}:{axisElement.AxisIdValue}" : null));
                         }
                         foreach (var label in axisElement.Labels)
                         {
@@ -261,13 +263,14 @@
         {
             lineAttrs["class"] = grid.Class;
         }
+        var fillOpacity = grid.FillOpacity is { } opacity ? JsNumber.Format(opacity) : null;
         var hStripes = grid is { Horizontal: true, HorizontalFill.Count: > 0 } ? Stripes(horizontalPoints, y, h) : [];
         var vStripes = grid is { Vertical: true, VerticalFill.Count: > 0 } ? Stripes(verticalPoints, x, w) : [];
         return @<g class="recharts-cartesian-grid">
             @if (grid.Fill != "none")
             {
                 <rect x="@JsNumber.Format(x)" y="@JsNumber.Format(y)" width="@JsNumber.Format(w)" height="@JsNumber.Format(h)" stroke="none"
-                      fill="@grid.Fill" fill-opacity="@grid.FillOpacity" class="recharts-cartesian-grid-bg"></rect>
+                      fill="@grid.Fill" fill-opacity="@fillOpacity" class="recharts-cartesian-grid-bg"></rect>
             }
             @if (hStripes.Count > 0)
             {
@@ -275,7 +278,7 @@
                     @for (var i = 0; i < hStripes.Count; i++)
                     {
                         <rect @key="i" y="@JsNumber.Format(hStripes[i].Start)" x="@JsNumber.Format(x)" height="@JsNumber.Format(hStripes[i].Size)" width="@JsNumber.Format(w)"
-                              stroke="none" fill="@grid.HorizontalFill![i % grid.HorizontalFill.Count]" fill-opacity="@grid.FillOpacity" class="recharts-cartesian-grid-bg"></rect>
+                              stroke="none" fill="@grid.HorizontalFill![i % grid.HorizontalFill.Count]" fill-opacity="@fillOpacity" class="recharts-cartesian-grid-bg"></rect>
                     }
                 </g>
             }
@@ -285,7 +288,7 @@
                     @for (var i = 0; i < vStripes.Count; i++)
                     {
                         <rect @key="i" x="@JsNumber.Format(vStripes[i].Start)" y="@JsNumber.Format(y)" width="@JsNumber.Format(vStripes[i].Size)" height="@JsNumber.Format(h)"
-                              stroke="none" fill="@grid.VerticalFill![i % grid.VerticalFill.Count]" fill-opacity="@grid.FillOpacity" class="recharts-cartesian-grid-bg"></rect>
+                              stroke="none" fill="@grid.VerticalFill![i % grid.VerticalFill.Count]" fill-opacity="@fillOpacity" class="recharts-cartesian-grid-bg"></rect>
                     }
                 </g>
             }
@@ -704,7 +707,7 @@
                         else
                         {
                             <Rectangle X="rect.X" Y="rect.Y" Width="rect.Width" Height="rect.Height" Radius="BarRadiusOf(bar, isActive ? bar.ActiveBar : null)"
-                                       Class="@(isActive ? bar.ActiveBar.Class : rect.Cell?.Class)" AdditionalAttributes="attrs" />
+                                       Class="@((isActive ? bar.ActiveBar.Class : null) ?? rect.Cell?.Class)" AdditionalAttributes="attrs" />
                         }
                     </g>
                 </g>
@@ -762,6 +765,7 @@
                                     StartAngle = entry.StartAngle, EndAngle = entry.EndAngle, MidAngle = entry.MidAngle, Percent = entry.Percent,
                                     Index = index, Value = entry.Value, Name = entry.Name, Payload = entry.Payload, Fill = attrs["fill"] as string,
                                     Stroke = attrs.GetValueOrDefault("stroke") as string, StrokeWidth = pie.StrokeWidth, CornerRadius = pie.CornerRadius?.Raw,
+                                    MaxRadius = geometry.MaxRadius,
                                     IsActive = isActive, Attributes = attrs, PayloadAccessor = geometry.Data.Accessor,
                                 })
                             }
@@ -769,7 +773,7 @@
                             {
                                 <Sector Cx="entry.Cx" Cy="entry.Cy" InnerRadius="entry.InnerRadius" OuterRadius="entry.OuterRadius"
                                         StartAngle="entry.StartAngle" EndAngle="entry.EndAngle" CornerRadius="pie.CornerRadius"
-                                        Class="@(isActive ? pie.ActiveShape.Class : entry.Cell?.Class)" AdditionalAttributes="attrs" />
+                                        Class="@((isActive ? pie.ActiveShape.Class : null) ?? entry.Cell?.Class)" AdditionalAttributes="attrs" />
                             }
                         </g>
                     </g>
@@ -1076,7 +1080,7 @@
 
     /// <summary><c>Label</c> from recharts: custom content, a radial label along an arc, or text placed in its view box.</summary>
     private RenderFragment RenderLabel(Label? label, object? value, LabelViewBox box, LabelList? list, object? payload, int index, string? fill,
-        (double X, double Y, double Width, double Height)? parentViewBox = null, DataAccessor? accessor = null)
+        (double X, double Y, double Width, double Height)? parentViewBox = null, DataAccessor? accessor = null, string? autoWidthAxis = null)
     {
         var position = label?.Position ?? list?.Position ?? LabelPosition.Middle;
         var offset = label?.Offset ?? list?.Offset ?? 5;
@@ -1155,6 +1159,7 @@
             attrs.Merge(attributes);
             var extraClass = attrs.GetValueOrDefault("class") as string;
             attrs["class"] = Classes.Join("recharts-text", "recharts-label", className, extraClass);
+            attrs.Set("data-recharts-axis-label", autoWidthAxis);
             var lines = TextLayout.WordsByLines(Context, text, placement.Width, false, list?.TextBreakAll ?? false, null);
             if (placement.Width is { } w)
             {
@@ -1379,7 +1384,7 @@
             && (tooltip.Trigger == TooltipTrigger.Click ? Context.Tooltip.AxisClick.Active : Context.Tooltip.AxisHover.Active);
         return @<div tabindex="-1" class="recharts-tooltip-wrapper" style="@style" data-recharts-tooltip
                      data-x="@(coordinate is { } c1 ? JsNumber.Format(c1.X) : null)" data-y="@(coordinate is { } c2 ? JsNumber.Format(c2.Y) : null)"
-                     data-active="@(view.IsActive ? "true" : "false")" data-pointer="@(pointerDriven ? "true" : "false")">
+                     data-active="@(view.IsActive ? "true" : "false")" data-visible="@(visible ? "true" : "false")" data-pointer="@(pointerDriven ? "true" : "false")">
             @if (tooltip.Content is { } content)
             {
                 @content(context)

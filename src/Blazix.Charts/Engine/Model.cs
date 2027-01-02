@@ -158,6 +158,7 @@ internal sealed class PieGeometry
     public required PieBase Element { get; init; }
     public ChartData Data { get; init; } = ChartData.Empty;
     public IReadOnlyList<SectorItem> Sectors { get; init; } = [];
+    public double MaxRadius { get; init; }
 }
 
 internal sealed class RadarPoint

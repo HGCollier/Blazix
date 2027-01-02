@@ -154,6 +154,11 @@ public abstract class PieBase : SeriesBase
     [Parameter] public double PaddingAngle { get; set; }
     [Parameter] public double MinAngle { get; set; }
     [Parameter] public Length? CornerRadius { get; set; }
+
+    /// <summary>
+    /// Handed to a custom <see cref="Shape"/> as <see cref="SectorShapeContext.MaxRadius"/>; it doesn't limit the slices, as
+    /// in recharts. Defaults to half the plot area's diagonal.
+    /// </summary>
     [Parameter] public double? MaxRadius { get; set; }
 
     /// <summary>A line from each slice to its label.</summary>

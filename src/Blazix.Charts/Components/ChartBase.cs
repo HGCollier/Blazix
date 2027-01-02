@@ -197,8 +197,18 @@ public abstract partial class ChartBase : IAsyncDisposable
         try
         {
             _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            if (_disposed)
+            {
+                await ReleaseAsync();
+                return false;
+            }
             _interop = DotNetObjectReference.Create(new ChartInterop(this));
             Context.Controller = await _module.InvokeAsync<IJSObjectReference>("createChart", _wrapper, _interop);
+            if (_disposed)
+            {
+                await ReleaseAsync();
+                return false;
+            }
             Context.PrefersReducedMotion = await Context.Controller.InvokeAsync<bool>("prefersReducedMotion");
             // Measure the text (and the legend) the layout needs first, laying out again with each answer, so the
             // chart is drawn once, where it ends.
@@ -345,6 +355,8 @@ public abstract partial class ChartBase : IAsyncDisposable
         {
             _syncing = false;
         }
+        // A render during the sync (its own redraw, on WebAssembly) couldn't sync its layout.
+        await SyncAsync(redraw);
     }
 
     private HitModel BuildHitModel(ChartModel model)
@@ -468,16 +480,25 @@ public abstract partial class ChartBase : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        await ReleaseAsync();
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>Lets go of the browser side. Setting up calls it too, for what arrives after the chart was disposed.</summary>
+    private async Task ReleaseAsync()
+    {
         try
         {
             if (Context.Controller is { } controller)
             {
+                Context.Controller = null;
                 await controller.InvokeVoidAsync("dispose");
                 await controller.DisposeAsync();
             }
-            if (_module is not null)
+            if (_module is { } module)
             {
-                await _module.DisposeAsync();
+                _module = null;
+                await module.DisposeAsync();
             }
         }
         catch (Exception e) when (IsGone(e) || e is JSException)
@@ -485,7 +506,6 @@ public abstract partial class ChartBase : IAsyncDisposable
             // Already gone.
         }
         _interop?.Dispose();
-        GC.SuppressFinalize(this);
     }
 }
 

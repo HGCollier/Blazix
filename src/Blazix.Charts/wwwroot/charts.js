@@ -1606,6 +1606,7 @@ class ChartController {
     if (this.dismissedAt) {
       if (!coordinate || coordinate.x !== this.dismissedAt.x || coordinate.y !== this.dismissedAt.y) {
         this.dismissedAt = null;
+        el.style.visibility = el.getAttribute("data-visible") === "true" ? "visible" : "hidden";
       } else {
         el.style.visibility = "hidden";
         return;
@@ -1693,7 +1694,8 @@ class ChartController {
         }
       });
       if (ticks.length) {
-        yAxisWidths[key] = [max, 0];
+        const label = this.wrapper.querySelector(`[data-recharts-axis-label="${key}"]`);
+        yAxisWidths[key] = [max, label ? label.getBoundingClientRect().width : 0];
       }
     }
 

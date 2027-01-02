@@ -66,6 +66,10 @@ internal sealed class AnimationClock
     public Func<double, double> Ease { get; set; } = static t => t;
     public bool Active { get; set; }
     public bool Running { get; set; }
+
+    /// <summary>Whether the current render drew the item.</summary>
+    public bool Drawn { get; set; }
+
     public double LongestAnimatedLength { get; set; }
     public double StartingPoint { get; set; }
 }
@@ -253,7 +257,24 @@ internal sealed class ChartContext
             clock = new AnimationClock();
             _animations[key] = clock;
         }
+        clock.Drawn = true;
         return clock;
+    }
+
+    /// <summary>
+    /// Starts a render, dropping the animations of items the last one didn't draw (hidden or removed ones), as an
+    /// unmounted item loses its animation in recharts.
+    /// </summary>
+    public void StartRender()
+    {
+        foreach (var (key, clock) in _animations)
+        {
+            if (!clock.Drawn)
+            {
+                _animations.Remove(key);
+            }
+            clock.Drawn = false;
+        }
     }
 
     public bool AnyAnimationRunning => _animations.Values.Any(a => a.Running);
@@ -268,7 +289,12 @@ internal sealed class ChartContext
     {
         if (!AnimationsAllowed(mode))
         {
-            return (1, Clock(key));
+            // An animation under way stops (reduced motion, say, is only known once the browser module loads), and the next
+            // one starts from here.
+            var stopped = Clock(key);
+            stopped.Running = false;
+            stopped.Target = null;
+            return (1, stopped);
         }
         if (Phase == AnimationPhase.Pending)
         {
