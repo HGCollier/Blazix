@@ -55,8 +55,6 @@
             <StyleHook Name="data-popup-open">Present when the corresponding popup is open.</StyleHook>
             <StyleHook Name="data-disabled">Present when the button is disabled.</StyleHook>
             <StyleHook Name="data-visible">Present when the clear button is visible.</StyleHook>
-            <StyleHook Name="data-starting-style">Present when the button begins animating in.</StyleHook>
-            <StyleHook Name="data-ending-style">Present when the button is animating out.</StyleHook>
         </DataAttributes>
     </PartReference>
     <PartReference Type="typeof(ComboboxList)" />
@@ -131,8 +129,7 @@
     <PartReference Type="typeof(ComboboxChipRemove)" />
     <PartReference Type="typeof(ComboboxItemIndicator)">
         <DataAttributes>
-            <StyleHook Name="data-starting-style">Present when the indicator begins animating in.</StyleHook>
-            <StyleHook Name="data-ending-style">Present when the indicator is animating out.</StyleHook>
+            <StyleHook Name="data-selected">Present when the item is selected.</StyleHook>
         </DataAttributes>
     </PartReference>
     <PartReference Type="typeof(ComboboxInputGroup)">
