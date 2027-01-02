@@ -312,14 +312,12 @@
     {
         ComputeNav();
         var first = Month is null ? _month : InitialMonth();
-        // EndMonth can move to before the displayed month. With a StartMonth after EndMonth there's no month to show.
-        if (_navEnd is { } last && first > last && !(_navStart > last))
-            first = StartOfMonth(last);
 
         _months = [];
         for (var i = 0; i < NumberOfMonths; i++)
         {
             var month = first.AddMonths(i);
+            // An EndMonth that moves to before the displayed month leaves no month to show, as in react-day-picker.
             if (_navEnd is { } navEnd && month > navEnd)
                 break;
             var firstDay = StartOfWeek(month);
