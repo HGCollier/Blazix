@@ -1449,7 +1449,7 @@ function viewportOf(root) {
 }
 
 /** The indexes of slides in the order they have on the page, without any that left it. */
-export function order(slides) {
+function order(slides) {
   return slides
     .map((slide, index) => ({ slide, index }))
     .filter(({ slide }) => slide)
@@ -1504,6 +1504,7 @@ export function create(root, dotNet, options, plugins) {
 
   return {
     state,
+    order,
     listen,
     scrollPrev: (jump) => api.scrollPrev(jump),
     scrollNext: (jump) => api.scrollNext(jump),

@@ -130,8 +130,7 @@
         "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none [&:last-child[data-selected=true]_button]:rounded-r-(--cell-radius) ";
 
     private ElementReference _root;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _calendar;
+    private JsController? _js;
     private bool _focusPending;
 
     private DateOnly _month;
@@ -263,22 +262,15 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        try
+        if (_js is null)
         {
-            if (firstRender)
-            {
-                _module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Blazix.Primitives/calendar.js");
-                _calendar = await _module.InvokeAsync<IJSObjectReference>("attach", _root);
-            }
-            if (_focusPending && _calendar is not null)
-            {
-                _focusPending = false;
-                await _calendar.InvokeVoidAsync("focusDay");
-            }
+            _js = new JsController(JsRuntime, "calendar.js", "attach");
+            await _js.EnsureAsync(_root);
         }
-        catch (JSDisconnectedException)
+        if (_focusPending)
         {
-            // The circuit is gone, and the page with it.
+            _focusPending = false;
+            await _js.InvokeVoidAsync("focusDay");
         }
     }
 
@@ -663,21 +655,5 @@
 
     private static string? True(bool value) => value ? "true" : null;
 
-    public async ValueTask DisposeAsync()
-    {
-        try
-        {
-            if (_calendar is not null)
-            {
-                await _calendar.InvokeVoidAsync("dispose");
-                await _calendar.DisposeAsync();
-            }
-            if (_module is not null)
-                await _module.DisposeAsync();
-        }
-        catch (Exception exception) when (exception is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
-        {
-            // The circuit is gone; so is the page.
-        }
-    }
+    public ValueTask DisposeAsync() => _js?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

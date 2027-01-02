@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Microsoft.JSInterop;
 
 namespace Blazix.Registry;
 
@@ -10,10 +9,10 @@ namespace Blazix.Registry;
 /// </summary>
 public sealed class CarouselApi
 {
-    private readonly IJSObjectReference _controller;
+    private readonly JsController _controller;
     private readonly Dictionary<string, List<(Delegate Key, Func<CarouselApi, Task> Run)>> _handlers = new(StringComparer.Ordinal);
 
-    internal CarouselApi(IJSObjectReference controller, CarouselState state, IReadOnlyList<CarouselPlugin> plugins)
+    internal CarouselApi(JsController controller, CarouselState state, IReadOnlyList<CarouselPlugin> plugins)
     {
         _controller = controller;
         Plugins = plugins;
@@ -101,17 +100,7 @@ public sealed class CarouselApi
         return this;
     }
 
-    private async Task InvokeAsync(string method, params object?[] args)
-    {
-        try
-        {
-            await _controller.InvokeVoidAsync(method, args);
-        }
-        catch (JSDisconnectedException)
-        {
-            // The circuit is gone, and the carousel with it.
-        }
-    }
+    private Task InvokeAsync(string method, params object?[] args) => _controller.InvokeVoidAsync(method, args);
 
     internal async Task EmitAsync(string eventName)
     {
