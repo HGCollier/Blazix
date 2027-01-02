@@ -46,7 +46,7 @@ public class ToggleRoot : ButtonPart<ToggleRenderProps>
     protected override void OnInitialized()
     {
         _onClick = EventCallback.Factory.Create<MouseEventArgs>(this, HandleClickAsync);
-        _onFocus = EventCallback.Factory.Create<FocusEventArgs>(this, () => _item is not null && Roving is not null ? FocusedAsync() : Task.CompletedTask);
+        _onFocus = EventCallback.Factory.Create<FocusEventArgs>(this, () => Roving?.Focused(_item!));
     }
 
     protected override void OnParametersSet()
@@ -59,12 +59,6 @@ public class ToggleRoot : ButtonPart<ToggleRenderProps>
             _item.Id = ButtonId;
             Roving.Register(_item);
         }
-    }
-
-    private Task FocusedAsync()
-    {
-        Roving!.Focused(_item!);
-        return Task.CompletedTask;
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes)
