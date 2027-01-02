@@ -103,6 +103,10 @@ internal static class ElementAttributes
     public static string IdOr(IReadOnlyDictionary<string, object>? additional, Func<string> generate) =>
         additional is not null && additional.TryGetValue("id", out var id) && id is string { Length: > 0 } s ? s : generate();
 
+    /// <summary>A string attribute the caller passed, or null when it's missing or empty.</summary>
+    public static string? Authored(IReadOnlyDictionary<string, object>? additional, string name) =>
+        additional is not null && additional.TryGetValue(name, out var value) && value is string { Length: > 0 } text ? text : null;
+
     /// <summary>
     /// The caller's attributes overlaid with the part's own. The part's values win; a null value removes the attribute.
     /// The author's event handlers still run, before the part's.

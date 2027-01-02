@@ -21,6 +21,13 @@ import { createPopup } from './core/popup.js';
 // Options, or cells of a grid list (Combobox.Row, with Grid on the root).
 const OPTION = '[role="option"],[role="gridcell"]';
 
+/** What Enter in a text input does: presses the form's submit button, or submits a form without one. @param {HTMLFormElement | null} form */
+function submitForm(form) {
+  const button = /** @type {HTMLButtonElement[]} */ ([...(form?.elements ?? [])]).find((el) => el.type === 'submit');
+  if (button) button.click();
+  else form?.requestSubmit();
+}
+
 /**
  * @typedef {{
  *   loopFocus?: boolean, autoHighlight?: boolean, highlightItemOnHover?: boolean,
@@ -242,7 +249,7 @@ export function createCombobox(dotnet, inputId, initial) {
     }, { capture: true }),
     on(document, 'keydown', (/** @type {KeyboardEvent} */ event) => {
       const el = input();
-      if (event.defaultPrevented || options.disabled) return;
+      if (event.defaultPrevented || isComposing(event) || options.disabled) return;
       if (options.inputInPopup && !open && event.target === byId(options.triggerId)) {
         if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || options.readOnly) return;
         event.preventDefault();
@@ -264,7 +271,10 @@ export function createCombobox(dotnet, inputId, initial) {
         // Replay the key once the filtered list is in.
         event.preventDefault();
         const replay = new KeyboardEvent('keydown', { key: event.key, ctrlKey: event.ctrlKey, altKey: event.altKey, shiftKey: event.shiftKey, metaKey: event.metaKey, bubbles: true, cancelable: true });
-        queued.push(() => el.dispatchEvent(replay));
+        queued.push(() => {
+          // With nothing to choose, Enter submits the form, which the browser doesn't do for a replayed key.
+          if (el.dispatchEvent(replay) && event.key === 'Enter') submitForm(el.form);
+        });
         return;
       }
       switch (event.key) {
@@ -395,10 +405,7 @@ export function createCombobox(dotnet, inputId, initial) {
     restoreFocus() {
       if (options.inputInPopup || document.activeElement !== input()) popup.restoreFocus();
     },
-    /** @param {'first' | 'last'} which */
-    highlightEdge(which) {
-      move(which);
-    },
+    highlightEdge: move,
     /** @param {string} inputIdNext @param {ComboboxOptions} next */
     setTrigger(inputIdNext, next) {
       id = inputIdNext;
