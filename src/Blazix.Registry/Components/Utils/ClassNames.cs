@@ -49,10 +49,6 @@ public static class ClassNames
 /// <summary>A port of tailwind-merge's rules for the utilities Tailwind CSS v4 generates.</summary>
 internal static class TailwindMerge
 {
-    private const string Color = "color";
-
-    private static readonly string[] Empty = [];
-
     public static string Merge(string classes)
     {
         var tokens = classes.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
@@ -196,7 +192,8 @@ internal static class TailwindMerge
             Fixed("m"), Fixed("mx"), Fixed("my"), Fixed("ms"), Fixed("me"), Fixed("mt"), Fixed("mr"), Fixed("mb"), Fixed("ml"),
             Fixed("gap"), Fixed("gap-x"), Fixed("gap-y"), Fixed("space-x"), Fixed("space-y"),
             Fixed("inset"), Fixed("inset-x"), Fixed("inset-y"), Fixed("inset-s"), Fixed("inset-e"), Fixed("inset-bs"), Fixed("inset-be"),
-            Fixed("start"), Fixed("end"), Fixed("top"), Fixed("right"), Fixed("bottom"), Fixed("left"), Fixed("z"), Fixed("order"), Fixed("basis"), Fixed("grow"), Fixed("shrink"),
+            Fixed("start"), Fixed("end"), Fixed("top"), Fixed("right"), Fixed("bottom"), Fixed("left"),
+            Fixed("z"), Fixed("order"), Fixed("basis"), Fixed("grow"), Fixed("shrink"),
             ("flex", v => v switch
             {
                 "row" or "row-reverse" or "col" or "col-reverse" => "flex-direction",
@@ -221,9 +218,8 @@ internal static class TailwindMerge
             ("decoration", Decoration),
             Fixed("underline-offset"),
             ("bg", Background),
-            Side("border", "border"), Side("border-x", "border"), Side("border-y", "border"), Side("border-s", "border"),
-            Side("border-e", "border"), Side("border-t", "border"), Side("border-r", "border"), Side("border-b", "border"),
-            Side("border-l", "border"), Side("border-bs", "border"), Side("border-be", "border"),
+            Side("border"), Side("border-x"), Side("border-y"), Side("border-s"), Side("border-e"), Side("border-bs"), Side("border-be"),
+            Side("border-t"), Side("border-r"), Side("border-b"), Side("border-l"),
             Fixed("border-spacing"), Fixed("border-spacing-x"), Fixed("border-spacing-y"),
             ("divide-x", v => IsLength(v) ? "divide-x" : "divide-color"),
             ("divide-y", v => IsLength(v) ? "divide-y" : "divide-color"),
@@ -344,7 +340,7 @@ internal static class TailwindMerge
             return null;
         }
 
-        public static string[] Overrides(string group) => Overriding.GetValueOrDefault(group, Empty);
+        public static string[] Overrides(string group) => Overriding.GetValueOrDefault(group, []);
 
         private static Dictionary<string, string> Build(params (string Group, string[] Names)[] groups)
         {
@@ -369,17 +365,17 @@ internal static class TailwindMerge
             (prefix, v => v.EndsWith('%') || IsArbitraryLength(v) ? prefix + "-position" : prefix);
 
         // border-*, border-t-*...: a width, a style (border only) or a color.
-        private static (string, Func<string, string>) Side(string prefix, string root) => (prefix, v =>
+        private static (string, Func<string, string>) Side(string prefix) => (prefix, v =>
         {
             if (IsLength(v))
             {
                 return prefix + "-w";
             }
-            if ((prefix == root && IsDecorationStyle(v)) || v is "none" or "hidden")
+            if ((prefix == "border" && IsDecorationStyle(v)) || v is "none" or "hidden")
             {
                 return "border-style";
             }
-            return prefix + "-" + Color;
+            return prefix + "-color";
         });
 
         private static string Text(string v)
@@ -393,8 +389,7 @@ internal static class TailwindMerge
             {
                 "left" or "center" or "right" or "justify" or "start" or "end" => "text-align",
                 "wrap" or "nowrap" or "balance" or "pretty" => "text-wrap",
-                "ellipsis" or "clip" => "text-overflow",
-                _ => "text-" + Color,
+                _ => "text-color",
             };
         }
 
@@ -417,7 +412,7 @@ internal static class TailwindMerge
             {
                 return "decoration-w";
             }
-            return IsDecorationStyle(v) ? "decoration-style" : "decoration-" + Color;
+            return IsDecorationStyle(v) ? "decoration-style" : "decoration-color";
         }
 
         private static string Outline(string v)
@@ -426,7 +421,7 @@ internal static class TailwindMerge
             {
                 return "outline-style";
             }
-            return IsLength(v) ? "outline-w" : "outline-" + Color;
+            return IsLength(v) ? "outline-w" : "outline-color";
         }
 
         private static string Background(string v) => v switch
@@ -444,7 +439,7 @@ internal static class TailwindMerge
                 => "bg-image",
             _ when v.StartsWith("size-") || HasLabel(v, "length") || HasLabel(v, "size") => "bg-size",
             _ when v.StartsWith("position-") || HasLabel(v, "position") || HasLabel(v, "percentage") => "bg-position",
-            _ => "bg-" + Color,
+            _ => "bg-color",
         };
 
         // [length:10px] or (length:--x)
@@ -486,9 +481,8 @@ internal static class TailwindMerge
                 return true;
             }
             var digits = inner.TrimStart('-', '.');
-            return digits.Length > 0 && char.IsDigit(digits[0]) && (inner.EndsWith("px") || inner.EndsWith("rem") || inner.EndsWith("em")
-                || inner.EndsWith('%') || inner.EndsWith("vh") || inner.EndsWith("vw") || inner.EndsWith("ch") || inner.EndsWith("dvh")
-                || inner.EndsWith("svh") || inner.EndsWith("lh") || IsNumber(inner));
+            return digits.Length > 0 && char.IsDigit(digits[0]) && (inner.EndsWith("px") || inner.EndsWith("em") || inner.EndsWith('%')
+                || inner.EndsWith("vh") || inner.EndsWith("vw") || inner.EndsWith("ch") || inner.EndsWith("lh") || IsNumber(inner));
         }
     }
 }
