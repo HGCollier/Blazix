@@ -51,7 +51,14 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
     private string _id = "";
     private string _optionsKey = "";
 
-    public OtpFieldRoot() => _context = new OtpFieldContext(this);
+    private readonly EventCallback<ChangeEventArgs> _onAutofill;
+
+    public OtpFieldRoot()
+    {
+        _context = new OtpFieldContext(this);
+        _onAutofill = EventCallback.Factory.Create<ChangeEventArgs>(this, e =>
+            IsDisabled || ReadOnly ? Task.CompletedTask : SetValueAsync(e.Value?.ToString() ?? "", ValueChangeReason.InputChange));
+    }
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -101,11 +108,11 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
 
     internal string InputMode => ValidationType == OtpValidationType.Numeric ? "numeric" : "text";
 
-    private string Pattern => ValidationType switch
+    private string Characters => ValidationType switch
     {
-        OtpValidationType.Numeric => "^[0-9]$",
-        OtpValidationType.Alpha => "^[a-zA-Z]$",
-        OtpValidationType.Alphanumeric => "^[a-zA-Z0-9]$",
+        OtpValidationType.Numeric => "[0-9]",
+        OtpValidationType.Alpha => "[a-zA-Z]",
+        OtpValidationType.Alphanumeric => "[a-zA-Z0-9]",
         _ => "",
     };
 
@@ -127,10 +134,15 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
     {
         _value.Sync(Sanitize(Value ?? ""));
         _id = ElementAttributes.IdOr(AdditionalAttributes, () => _id is { Length: > 0 } ? _id : Ids.Next("otp-field"));
-        if (Field is { IsItem: false })
+        RegisterWithField();
+    }
+
+    /// <summary>The field's label and focus go to the first box, so this waits until there is one.</summary>
+    internal void RegisterWithField()
+    {
+        if (Field is { IsItem: false } && _context.Inputs.FirstOrDefault()?.InputId is { } first)
         {
-            var first = _context.Inputs.FirstOrDefault()?.InputId ?? HiddenInputId;
-            Field.RegisterControl(new FieldControlRegistration(first, HiddenInputId, () => _value.Value, first));
+            Field.RegisterControl(new FieldControlRegistration(first, HiddenInputId, () => _value.Value, first, IsDisabled));
         }
     }
 
@@ -139,7 +151,7 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
         var options = new Dictionary<string, object?>
         {
             ["length"] = Length,
-            ["pattern"] = Pattern,
+            ["pattern"] = Characters is { Length: > 0 } characters ? $"^{characters}$" : "",
             ["disabled"] = IsDisabled,
             ["readOnly"] = ReadOnly,
         };
@@ -193,10 +205,22 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
     {
         Cascade(builder, _context, BuildPart);
         builder.OpenElement(20, "input");
-        builder.AddAttribute(21, "type", "hidden");
+        builder.AddAttribute(21, "type", "text");
         builder.AddAttribute(22, "id", HiddenInputId);
         builder.AddAttribute(23, "name", Name ?? Field?.Name);
         builder.AddAttribute(24, "value", _value.Value);
+        builder.AddAttribute(25, "autocomplete", AutoComplete);
+        builder.AddAttribute(26, "inputmode", InputMode);
+        builder.AddAttribute(27, "minlength", Length);
+        builder.AddAttribute(28, "maxlength", Length);
+        builder.AddAttribute(29, "pattern", Characters is { Length: > 0 } characters ? $"{characters}{{{Length}}}" : null);
+        builder.AddAttribute(30, "disabled", IsDisabled);
+        builder.AddAttribute(31, "readonly", ReadOnly);
+        builder.AddAttribute(32, "required", Required);
+        builder.AddAttribute(33, "aria-hidden", "true");
+        builder.AddAttribute(34, "tabindex", "-1");
+        builder.AddAttribute(35, "style", Js.VisuallyHidden);
+        builder.AddAttribute(36, "onchange", _onAutofill);
         builder.CloseElement();
     }
 
@@ -228,14 +252,22 @@ public class OtpFieldRoot : PrimitivePart<OtpFieldRenderProps>, IAsyncDisposable
 
 internal sealed class OtpFieldInterop(OtpFieldRoot root)
 {
+    /// <summary>Returns the value the boxes should show, which isn't the new one when the change was canceled.</summary>
     [JSInvokable]
-    public Task SetValue(string value, string reason) => root.Dispatch(() => root.SetValueAsync(value, reason switch
+    public async Task<string> SetValue(string value, string reason)
     {
-        "input-change" => ValueChangeReason.InputChange,
-        "input-paste" => ValueChangeReason.InputPaste,
-        "input-clear" => ValueChangeReason.InputClear,
-        _ => ValueChangeReason.None,
-    }));
+        await root.Dispatch(() => root.SetValueAsync(value, reason switch
+        {
+            "input-change" => ValueChangeReason.InputChange,
+            "input-paste" => ValueChangeReason.InputPaste,
+            "input-clear" => ValueChangeReason.InputClear,
+            _ => ValueChangeReason.None,
+        }));
+        return root.CurrentValue;
+    }
+
+    [JSInvokable]
+    public string GetValue() => root.CurrentValue;
 }
 
 /// <summary>One box of the code. Renders an &lt;input&gt; holding one character.</summary>
@@ -267,6 +299,10 @@ public class OtpFieldInput : PrimitivePart<OtpFieldInputRenderProps>
     {
         var fieldId = Index == 0 ? Otp.Root.Field?.ControlId : null;
         InputId = ElementAttributes.IdOr(AdditionalAttributes, () => fieldId ?? InputId);
+        if (Index == 0)
+        {
+            Otp.Root.RegisterWithField();
+        }
     }
 
     protected override void BuildAttributes(AttributeBuilder attributes)
