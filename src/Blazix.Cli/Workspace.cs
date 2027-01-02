@@ -1,5 +1,3 @@
-using System.Text.Json.Nodes;
-
 namespace Blazix.Cli;
 
 /// <summary>
@@ -55,7 +53,7 @@ internal sealed record Workspace(Project Components, Project Styles, Project App
         }
         var path = Path.GetFullPath(Path.Combine(app.Directory, relative.Replace('\\', '/')));
         return File.Exists(path) || Directory.Exists(path)
-            ? Project.Find(path)
+            ? Project.Find(path, quiet: true)
             : throw new CliException($"{app.Name}'s blazix.json has its components in {relative}, which isn't there. Correct its \"library\".");
     }
 
