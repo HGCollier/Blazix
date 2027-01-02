@@ -259,6 +259,17 @@
             ? SetValueAsync(item.ResolvedValue, scroll: false)
             : Task.CompletedTask);
 
+    /// <summary>The content of an item changed, and with it perhaps the text that names it.</summary>
+    [JSInvokable]
+    public Task OnItemContentAsync() => InvokeAsync(() =>
+    {
+        if (_items.Exists(item => item.Value is null))
+        {
+            _sync = true;
+            StateHasChanged();
+        }
+    });
+
     private void Refresh()
     {
         if (_rendered && !_disposed)
