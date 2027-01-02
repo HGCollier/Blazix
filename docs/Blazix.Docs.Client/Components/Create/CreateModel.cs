@@ -4,9 +4,6 @@ using Blazix.Docs.Components.Typeset;
 
 namespace Blazix.Docs.Components.Create;
 
-/// <summary>A choice of a picker on the create page: its value, as the URL and the CLI take it, and its name.</summary>
-public sealed record CreateOption(string Value, string Label);
-
 /// <summary>A style, with shadcn's glyph for it: the inside of a 24 by 24 SVG.</summary>
 public sealed record CreateStyleOption(string Value, string Label, string Glyph);
 
@@ -41,22 +38,19 @@ public static class CreateModel
     ];
 
     /// <summary>The icon libraries shadcn's presets can name, in its order. Blazix's Font Awesome isn't one.</summary>
-    public static readonly IReadOnlyList<CreateOption> IconLibraries =
+    public static readonly IReadOnlyList<TypesetOption> IconLibraries =
     [
         new("lucide", "Lucide"), new("tabler", "Tabler Icons"), new("hugeicons", "HugeIcons"), new("phosphor", "Phosphor Icons"),
         new("remixicon", "Remix Icon"), new("fontawesome", "Font Awesome"),
     ];
 
-    public static readonly IReadOnlyList<CreateOption> Radii =
+    public static readonly IReadOnlyList<TypesetOption> Radii =
         [new("default", "Default"), new("none", "None"), new("small", "Small"), new("medium", "Medium"), new("large", "Large")];
 
-    public static readonly IReadOnlyList<CreateOption> MenuAccents = [new("subtle", "Subtle"), new("bold", "Bold")];
+    public static readonly IReadOnlyList<TypesetOption> MenuAccents = [new("subtle", "Subtle"), new("bold", "Bold")];
 
-    public static readonly IReadOnlyList<CreateOption> MenuColors =
+    public static readonly IReadOnlyList<TypesetOption> MenuColors =
         [new("default", "Default"), new("inverted", "Inverted"), new("default-translucent", "Default Translucent"), new("inverted-translucent", "Inverted Translucent")];
-
-    /// <summary>The previews: shadcn's create blocks.</summary>
-    public static readonly IReadOnlyList<CreateOption> Items = [new("preview-02", "Preview")];
 
     private static readonly Lazy<JsonObject> Catalog = new(() =>
         JsonNode.Parse(Sources.SetupFile("themes.json") ?? throw new InvalidOperationException("themes.json isn't embedded"))!.AsObject());
@@ -73,8 +67,6 @@ public static class CreateModel
 
     /// <summary>A radius's value, or null for the theme's own.</summary>
     private static string? RadiusValue(string radius) => (string?)Catalog.Value["radii"]![radius];
-
-    private static TypesetFont Font(string id) => FindFont(id) ?? TypesetModel.AllFonts[0];
 
     public static TypesetFont? FindFont(string id) => TypesetModel.AllFonts.FirstOrDefault(font => font.Id == id);
 
@@ -93,8 +85,8 @@ public static class CreateModel
     public static string ThemeCss(CreateParams p)
     {
         var (light, dark) = Tokens(p);
-        var body = Font(p.Font).Family;
-        var heading = p.FontHeading == "inherit" ? body : Font(p.FontHeading).Family;
+        var body = FindFont(p.Font)!.Family;
+        var heading = p.FontHeading == "inherit" ? body : FindFont(p.FontHeading)!.Family;
         light["font-sans"] = body;
         light["font-heading"] = heading;
         // The frame's <body> carries the site's own tokens (App.razor), so the rules name it too, to outrank them.
