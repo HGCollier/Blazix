@@ -86,9 +86,8 @@
 
     private RenderFragment RenderHeading(HeadingBlock heading) => builder =>
     {
-        var level = Math.Clamp(heading.Level, 1, 6);
-        builder.OpenElement(0, $"h{level}");
-        builder.AddAttribute(1, "class", level switch
+        builder.OpenElement(0, $"h{heading.Level}");
+        builder.AddAttribute(1, "class", heading.Level switch
         {
             1 => "mt-6 mb-2 text-3xl font-semibold",
             2 => "mt-6 mb-2 text-2xl font-semibold",

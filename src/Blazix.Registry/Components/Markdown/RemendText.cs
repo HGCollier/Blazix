@@ -1,7 +1,6 @@
 // Ported to C# from remend, part of Streamdown (commit 825735d, after 1.5.1): https://github.com/vercel/streamdown/tree/main/packages/remend
 // Copyright 2023 Vercel, Inc. Licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0
 
-using System.Globalization;
 using System.Text;
 
 namespace Blazix.Registry;
@@ -48,13 +47,8 @@ internal static class RemendText
     }
 
     /// <summary>JavaScript's \s: its white space and line terminators, which differ a little from .NET's.</summary>
-    public static bool IsJsWhitespace(char c) => c switch
-    {
-        '\t' or '\n' or '\v' or '\f' or '\r' or ' ' or '\u00a0' or '\u1680' or '\u2028' or '\u2029' or '\u202f' or '\u205f'
-            or '\u3000' or '\ufeff' => true,
-        >= '\u2000' and <= '\u200a' => true,
-        _ => false,
-    };
+    public static bool IsJsWhitespace(char c) =>
+        c == '\ufeff' || (c != '\u0085' && char.IsWhiteSpace(c));
 
     /// <summary>Whether <c>/\s/.test(text)</c> would match: any of its characters is white space.</summary>
     public static bool HasJsWhitespace(string text) => text.Any(IsJsWhitespace);
@@ -62,17 +56,13 @@ internal static class RemendText
     /// <summary>JavaScript's trim, with its white space.</summary>
     public static string JsTrim(string text)
     {
+        text = JsTrimEnd(text);
         var start = 0;
-        var end = text.Length;
-        while (start < end && IsJsWhitespace(text[start]))
+        while (start < text.Length && IsJsWhitespace(text[start]))
         {
             start++;
         }
-        while (end > start && IsJsWhitespace(text[end - 1]))
-        {
-            end--;
-        }
-        return text[start..end];
+        return text[start..];
     }
 
     /// <summary>JavaScript's trimEnd, with its white space.</summary>
@@ -86,17 +76,12 @@ internal static class RemendText
         return text[..end];
     }
 
-    public static bool IsAsciiLetter(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
-
-    public static bool IsAsciiLetterOrDigit(char c) => IsAsciiLetter(c) || c is >= '0' and <= '9';
-
     /// <summary>
     /// Whether <paramref name="text"/> has <paramref name="ascii"/> at <paramref name="index"/>, ignoring ASCII case only:
     /// JavaScript's /i without /u doesn't fold a non-ASCII letter like ſ into s, as an ordinal compare would.
     /// </summary>
     public static bool StartsWithAscii(string text, int index, string ascii) =>
-        index + ascii.Length <= text.Length && Ascii.IsValid(text.AsSpan(index, ascii.Length))
-        && string.Compare(text, index, ascii, 0, ascii.Length, StringComparison.OrdinalIgnoreCase) == 0;
+        index + ascii.Length <= text.Length && Ascii.EqualsIgnoreCase(text.AsSpan(index, ascii.Length), ascii);
 
     /// <summary>The code point at <paramref name="index"/> as a string: a surrogate pair whole, as codePointAt reads it.</summary>
     public static string CodePointAt(string text, int index)
@@ -120,74 +105,13 @@ internal static class RemendText
         return char.IsLowSurrogate(text[index - 1]) && index >= 2 ? text.Substring(index - 2, 2) : text[index - 1].ToString();
     }
 
-    /// <summary>Whether <c>/[\p{P}\p{S}]/u</c> matches any code point of <paramref name="text"/>.</summary>
-    public static bool HasPunctuationOrSymbol(string text) => CodePoints(text).Any(IsPunctuationOrSymbol);
+    /// <summary>Whether <c>/[\p{P}\p{S}]/u</c> matches <paramref name="codePoint"/>. A lone surrogate is neither.</summary>
+    public static bool IsPunctuationOrSymbol(string codePoint) => char.IsPunctuation(codePoint, 0) || char.IsSymbol(codePoint, 0);
 
     /// <summary>Whether <c>/[\s\p{P}\p{S}]/u</c> matches this one UTF-16 unit. A lone surrogate is neither.</summary>
-    public static bool IsWhitespaceOrPunctuation(char c) => IsJsWhitespace(c) || (!char.IsSurrogate(c) && IsPunctuationOrSymbol(c));
+    public static bool IsWhitespaceOrPunctuation(char c) => IsJsWhitespace(c) || char.IsPunctuation(c) || char.IsSymbol(c);
 
     /// <summary>Whether the first code point of <paramref name="text"/> is a letter or number, as <c>/^[\p{L}\p{N}]/u</c> tests.</summary>
-    public static bool StartsWithLetterOrNumber(string text)
-    {
-        if (text.Length == 0)
-        {
-            return false;
-        }
-        var first = char.IsHighSurrogate(text[0]) && text.Length > 1 && char.IsLowSurrogate(text[1])
-            ? char.ConvertToUtf32(text[0], text[1])
-            : text[0];
-        return IsLetterOrNumber(first);
-    }
-
-    /// <summary>\p{L} or \p{N}. A lone surrogate is neither.</summary>
-    public static bool IsLetterOrNumber(int codePoint)
-    {
-        if (codePoint is >= 0xd800 and <= 0xdfff)
-        {
-            return false;
-        }
-        return CharUnicodeInfo.GetUnicodeCategory(codePoint) switch
-        {
-            UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter or UnicodeCategory.TitlecaseLetter
-                or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter => true,
-            UnicodeCategory.DecimalDigitNumber or UnicodeCategory.LetterNumber or UnicodeCategory.OtherNumber => true,
-            _ => false,
-        };
-    }
-
-    private static bool IsPunctuationOrSymbol(int codePoint)
-    {
-        if (codePoint is >= 0xd800 and <= 0xdfff)
-        {
-            return false;
-        }
-        return CharUnicodeInfo.GetUnicodeCategory(codePoint) switch
-        {
-            UnicodeCategory.ConnectorPunctuation or UnicodeCategory.DashPunctuation or UnicodeCategory.OpenPunctuation
-                or UnicodeCategory.ClosePunctuation or UnicodeCategory.InitialQuotePunctuation
-                or UnicodeCategory.FinalQuotePunctuation or UnicodeCategory.OtherPunctuation => true,
-            UnicodeCategory.MathSymbol or UnicodeCategory.CurrencySymbol or UnicodeCategory.ModifierSymbol
-                or UnicodeCategory.OtherSymbol => true,
-            _ => false,
-        };
-    }
-
-    // The code points of a string, as a /u regex reads it: a lone surrogate is a code point of its own
-    private static IEnumerable<int> CodePoints(string text)
-    {
-        var i = 0;
-        while (i < text.Length)
-        {
-            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
-            {
-                yield return char.ConvertToUtf32(text[i], text[i + 1]);
-                i += 2;
-            }
-            else
-            {
-                yield return text[i];
-                i++;
-            }
-        }
-    }
+    public static bool StartsWithLetterOrNumber(string text) =>
+        text.Length > 0 && (char.IsLetter(text, 0) || char.IsNumber(text, 0));
 }
