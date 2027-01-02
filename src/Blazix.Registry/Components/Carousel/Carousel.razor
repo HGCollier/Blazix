@@ -16,7 +16,7 @@
 </CascadingValue>
 
 @code {
-    private CarouselContext _context = null!;
+    private readonly CarouselContext _context = new();
     private ElementReference _root;
     private IJSObjectReference? _module;
     private IJSObjectReference? _controller;
@@ -44,8 +44,6 @@
 
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
-
-    protected override void OnInitialized() => _context = new CarouselContext(Orientation, Opts);
 
     protected override void OnParametersSet()
     {
@@ -174,7 +172,7 @@
     {
         if (_context.Api is not { } api)
             return;
-        api.Update(state);
+        api.State = state;
         if (eventName is "select" or "reInit")
             StateHasChanged();
         await api.EmitAsync(eventName);

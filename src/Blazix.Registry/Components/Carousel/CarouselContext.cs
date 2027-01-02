@@ -6,12 +6,6 @@ namespace Blazix.Registry;
 /// </summary>
 public sealed class CarouselContext
 {
-    internal CarouselContext(Orientation orientation, CarouselOptions? opts)
-    {
-        Orientation = orientation;
-        Opts = opts;
-    }
-
     /// <summary>The carousel's API, or null until it starts (it starts once the page is interactive).</summary>
     public CarouselApi? Api { get; internal set; }
 
