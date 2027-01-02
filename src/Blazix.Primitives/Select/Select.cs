@@ -127,9 +127,6 @@ public class SelectRoot() : PopupRootBase("select")
     {
         ["modal"] = Modal ? true : null,
         ["tab"] = "close",
-        ["closeOnFocusOut"] = true,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
         ["focus"] = PendingFocus,
         ["alignItemWithTrigger"] = (PositionerAlignItemWithTrigger ?? AlignItemWithTrigger) && !Multiple,
     };

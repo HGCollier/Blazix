@@ -16,8 +16,6 @@ public class PopoverRoot() : PopupRootBase("popover")
         ["modal"] = Modal == PopupModal.True ? true : null,
         ["tab"] = Modal == PopupModal.False ? "flow" : "trap",
         ["closeOnFocusOut"] = Modal == PopupModal.False,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
     };
 
     internal override string BehaviorKey => Modal.ToString();

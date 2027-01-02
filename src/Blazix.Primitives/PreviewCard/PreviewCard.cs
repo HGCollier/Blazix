@@ -18,10 +18,7 @@ public class PreviewCardRoot() : PopupRootBase("preview-card")
     {
         ["tab"] = "flow",
         ["initialFocus"] = "none",
-        ["closeOnFocusOut"] = true,
         ["closeOnBlur"] = true,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
     };
 
     protected override void BuildRenderTree(RenderTreeBuilder builder) =>

@@ -147,9 +147,6 @@ public class MenuRoot : PopupRootBase
     {
         ["modal"] = EffectiveModal ? true : null,
         ["tab"] = "close",
-        ["closeOnFocusOut"] = true,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
         ["insideIds"] = Menubar is null ? Array.Empty<string>() : new[] { Menubar.Id },
         ["focus"] = PendingFocus,
         ["anchorPoint"] = AnchorPoint,

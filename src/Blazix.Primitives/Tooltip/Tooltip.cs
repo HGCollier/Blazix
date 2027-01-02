@@ -59,8 +59,6 @@ public class TooltipRoot() : PopupRootBase("tooltip")
         ["initialFocus"] = "none",
         ["closeOnFocusOut"] = false,
         ["closeOnBlur"] = true,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
     };
 
     protected override void OnParametersSet()

@@ -227,8 +227,6 @@ public class ComboboxRoot : PopupRootBase
         ["modal"] = Modal ? true : null,
         ["tab"] = "native",
         ["closeOnFocusOut"] = false,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
         ["focus"] = _pendingFocus,
     };
 

@@ -79,9 +79,6 @@ public class NavigationMenuRoot() : PopupRootBase("navigation-menu")
     internal override Dictionary<string, object?> BehaviorOptions() => new()
     {
         ["tab"] = "flow",
-        ["closeOnFocusOut"] = true,
-        ["dismissible"] = true,
-        ["keepTrigger"] = true,
         ["initialFocus"] = PendingFocus,
     };
 
