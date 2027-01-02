@@ -15,7 +15,7 @@
 // Submenus render inside their parent menu's popup (where you wrote them), so key and pointer events
 // from a submenu bubble through the parent: every handler first checks that the closest menu is its own.
 
-import { byId, call, focus, isComposing, isDisabled, isRTL, isTypeaheadKey, labelOf, lastPointer, on, usingKeyboard } from './core/dom.js';
+import { byId, call, focus, isComposing, isDisabled, isRTL, isTypeaheadKey, labelOf, lastPointer, listTarget, on, usingKeyboard } from './core/dom.js';
 import { inTriangle } from './core/hover.js';
 import { createPopup } from './core/popup.js';
 import { bindPress, openingPress } from './core/press.js';
@@ -53,7 +53,6 @@ export function createMenu(dotnet, triggerId, initial) {
   /** @type {HTMLElement | null} */ let focusedItem = null;
   let focusedIndex = -1;
   /** @type {string | null | undefined} */ let reported;
-  /** @type {MutationObserver | null} */ let observer = null;
   /** @type {(() => void)[]} */ let openOffs = [];
   /** @type {(() => void)[]} */ let triggerOffs = [];
   /** @type {ReturnType<typeof setTimeout> | undefined} */ let openTimer;
@@ -447,36 +446,18 @@ export function createMenu(dotnet, triggerId, initial) {
     const list = allItems();
     const active = /** @type {HTMLElement} */ (document.activeElement);
     const current = list.indexOf(active);
-    const loop = options.loopFocus !== false;
-    const last = list.length - 1;
     const rtl = isRTL(popupEl() ?? document.body);
     const back = rtl ? 'ArrowRight' : 'ArrowLeft';
     const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
-    /** @param {number} index */
-    const move = (index) => {
+    const to = listTarget(event.key, current, list.length - 1, options.loopFocus);
+    if (to !== undefined) {
+      event.preventDefault();
       typeahead.reset();
-      list[index]?.focus();
-    };
+      list[to]?.focus();
+      return;
+    }
 
     switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault();
-        move(current < 0 ? 0 : current < last ? current + 1 : loop ? 0 : last);
-        return;
-      case 'ArrowUp':
-        event.preventDefault();
-        move(current < 0 ? last : current > 0 ? current - 1 : loop ? last : 0);
-        return;
-      case 'Home':
-      case 'PageUp':
-        event.preventDefault();
-        move(0);
-        return;
-      case 'End':
-      case 'PageDown':
-        event.preventDefault();
-        move(last);
-        return;
       case ' ':
       case 'Enter':
         event.preventDefault();
@@ -609,8 +590,6 @@ export function createMenu(dotnet, triggerId, initial) {
   function detachPopup() {
     for (const off of openOffs) off();
     openOffs = [];
-    observer?.disconnect();
-    observer = null;
   }
 
   return {
@@ -653,8 +632,9 @@ export function createMenu(dotnet, triggerId, initial) {
         openOffs.push(on(host, 'mousedown', (/** @type {MouseEvent} */ event) => {
           if (/** @type {Element} */ (event.target).closest('[data-blazix-menu-clear]')) event.preventDefault();
         }));
-        observer = new MutationObserver(reconcile);
+        const observer = new MutationObserver(reconcile);
         observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-disabled', 'role', 'id'] });
+        openOffs.push(() => observer.disconnect());
       }
       if (options.submenu) openOffs.push(on(document, 'focusin', onParentFocusIn));
       else if (!options.context) openOffs.push(on(document, 'mouseup', onMouseUp));

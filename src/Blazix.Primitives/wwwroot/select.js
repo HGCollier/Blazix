@@ -8,7 +8,7 @@
 // alignItemWithTrigger: the popup is placed so the selected option's text sits over the trigger's
 // value text (data-side="none"), falling back to normal placement when there isn't room for that.
 
-import { byId, call, focus, isDisabled, labelOf, lastPointer, on, usingKeyboard } from './core/dom.js';
+import { byId, call, focus, isDisabled, isTypeaheadKey, labelOf, lastPointer, listTarget, on, usingKeyboard } from './core/dom.js';
 import { createPopup } from './core/popup.js';
 import { bindPress } from './core/press.js';
 import { createTypeahead } from './core/typeahead.js';
@@ -32,7 +32,6 @@ export function createSelect(dotnet, triggerId, initial) {
   let open = false;
   /** @type {string | null | undefined} */ let reported;
   /** @type {(() => void)[]} */ let openOffs = [];
-  /** @type {MutationObserver | null} */ let observer = null;
   const typeahead = createTypeahead();
   const trigger = () => byId(id);
   const popup = createPopup({ trigger, requestClose: (reason) => call(dotnet, 'RequestClose', reason) });
@@ -128,33 +127,15 @@ export function createSelect(dotnet, triggerId, initial) {
     if (event.defaultPrevented) return;
     const list = options_();
     const current = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
-    const last = list.length - 1;
-    const loop = options.loopFocus !== false;
-    /** @param {number} index */
-    const move = (index) => {
+    const to = listTarget(event.key, current, list.length - 1, options.loopFocus);
+    if (to !== undefined) {
+      event.preventDefault();
       typeahead.reset();
-      list[index]?.focus();
-      list[index]?.scrollIntoView({ block: 'nearest' });
-    };
+      list[to]?.focus();
+      list[to]?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     switch (event.key) {
-      case 'ArrowDown':
-        event.preventDefault();
-        move(current < 0 ? 0 : current < last ? current + 1 : loop ? 0 : last);
-        return;
-      case 'ArrowUp':
-        event.preventDefault();
-        move(current < 0 ? last : current > 0 ? current - 1 : loop ? last : 0);
-        return;
-      case 'Home':
-      case 'PageUp':
-        event.preventDefault();
-        move(0);
-        return;
-      case 'End':
-      case 'PageDown':
-        event.preventDefault();
-        move(last);
-        return;
       case ' ':
         event.preventDefault();
         if (typeahead.active()) search(' ', list, current);
@@ -165,7 +146,7 @@ export function createSelect(dotnet, triggerId, initial) {
         if (current >= 0) list[current].click();
         return;
       default:
-        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (isTypeaheadKey(event)) {
           event.preventDefault();
           search(event.key, list, current);
         }
@@ -233,7 +214,7 @@ export function createSelect(dotnet, triggerId, initial) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         call(dotnet, 'RequestOpen', 'list-navigation', event.key === 'ArrowUp' ? 'last' : 'selected');
-      } else if (event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      } else if (isTypeaheadKey(event) && event.key !== ' ') {
         // Closed, typing picks the matching option, like a native select.
         event.preventDefault();
         call(dotnet, 'Notify', 'typeahead', event.key);
@@ -244,8 +225,6 @@ export function createSelect(dotnet, triggerId, initial) {
   function detach() {
     for (const off of openOffs) off();
     openOffs = [];
-    observer?.disconnect();
-    observer = null;
   }
 
   return {
@@ -285,8 +264,9 @@ export function createSelect(dotnet, triggerId, initial) {
           }, 16);
         }));
         openOffs.push(() => clearInterval(scrolling));
-        observer = new MutationObserver(() => syncHighlight());
+        const observer = new MutationObserver(() => syncHighlight());
         observer.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-disabled', 'aria-selected', 'data-side'] });
+        openOffs.push(() => observer.disconnect());
       }
       if (!wasOpen) {
         openedAt = performance.now();
