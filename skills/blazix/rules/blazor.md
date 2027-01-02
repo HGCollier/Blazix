@@ -78,8 +78,6 @@ The enum is named after the component: `ButtonVariant`, `ButtonSize` (`Default`,
 `IconSm`, `IconLg`), `BadgeVariant`, `ToggleVariant`, `TabsListVariant`, `EmptyMediaVariant`, `FieldLegendVariant`...
 Shared ones (`Side`, `Align`, `Orientation`) come from `Blazix.Primitives`, which `init` adds as a global using.
 
-To style a link like a button, use the variants helper: `<a href="/login" class="@ButtonVariants.Get(ButtonVariant.Secondary, ButtonSize.Sm)">Login</a>`.
-
 ---
 
 ## Custom triggers use Render
