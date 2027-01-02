@@ -1,7 +1,7 @@
 @namespace Blazix.Registry
 @using static Blazix.Registry.ClassNames
 
-<div data-slot="card" data-size="@SizeName" @attributes="AdditionalAttributes"
+<div data-slot="card" data-size="@Size.ToString().ToLowerInvariant()" @attributes="AdditionalAttributes"
      class="@Cn(
          "cn-card group/card flex flex-col",
          Class)">
@@ -16,10 +16,4 @@
 
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
-
-    private string SizeName => Size switch
-    {
-        CardSize.Sm => "sm",
-        _ => "default",
-    };
 }

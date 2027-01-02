@@ -1,7 +1,6 @@
 @namespace Blazix.Registry
-@using Blazix.Primitives
 
-<div data-slot="button-group" role="group" data-orientation="@OrientationName" @attributes="AdditionalAttributes"
+<div data-slot="button-group" role="group" data-orientation="@Orientation?.ToString().ToLowerInvariant()" @attributes="AdditionalAttributes"
      class="@ButtonGroupVariants.Get(Orientation ?? Blazix.Primitives.Orientation.Horizontal, Class)">
     @ChildContent
 </div>
@@ -15,11 +14,4 @@
 
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
-
-    private string? OrientationName => Orientation switch
-    {
-        Blazix.Primitives.Orientation.Vertical => "vertical",
-        Blazix.Primitives.Orientation.Horizontal => "horizontal",
-        _ => null,
-    };
 }
