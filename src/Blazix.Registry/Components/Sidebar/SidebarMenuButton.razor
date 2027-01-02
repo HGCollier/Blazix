@@ -8,7 +8,7 @@
 else
 {
     <Tooltip>
-        <Blazix.Primitives.TooltipTrigger>
+        <Blazix.Primitives.TooltipTrigger @attributes="@(AdditionalAttributes?.Where(attribute => attribute.Key == "id"))">
             <Render Context="trigger">
                 <UseRender DefaultTagName="button" Render="@Render" @attributes="MergeProps.Merge(trigger.Attributes, OwnAttributes)">@ChildContent</UseRender>
             </Render>
