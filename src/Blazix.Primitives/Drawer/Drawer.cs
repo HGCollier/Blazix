@@ -304,6 +304,8 @@ public class DrawerSwipeArea : PrimitivePart<PartRenderProps>
         .Set("id", _id)
         .Set("role", "presentation")
         .Set("data-swipe-direction", Drawer.SwipeDirectionName)
+        .Flag("data-open", Drawer.IsOpen)
+        .Flag("data-closed", !Drawer.IsOpen)
         .Flag("data-disabled", Disabled)
         .Set("style", "touch-action:none");
 

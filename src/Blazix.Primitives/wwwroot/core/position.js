@@ -12,7 +12,7 @@
 // Writes on the positioner: left/top, --anchor-width, --anchor-height, --available-width,
 // --available-height, --transform-origin, --positioner-width, --positioner-height.
 // Writes data-side/data-align on the positioner, the popup and the arrow, data-uncentered on the
-// arrow, and data-anchor-hidden on the popup when the anchor has scrolled out of view.
+// arrow, and data-anchor-hidden on the element and the popup when the anchor has scrolled out of view.
 
 import { clamp } from './dom.js';
 
@@ -352,12 +352,13 @@ export function position(getAnchor, el, getOptions, parts = {}) {
     const side = reportedSide(result.side, resolved.side, rtl);
     writer.attribute('data-side', side);
     writer.attribute('data-align', result.align);
+    const hidden = a.y + a.height < view.y || a.y > view.y + view.height || a.x + a.width < view.x || a.x > view.x + view.width;
+    writer.attribute('data-anchor-hidden', hidden ? '' : null);
 
     if (popup) {
       const w = writerOf(popup);
       w.attribute('data-side', side);
       w.attribute('data-align', result.align);
-      const hidden = a.y + a.height < view.y || a.y > view.y + view.height || a.x + a.width < view.x || a.x > view.x + view.width;
       w.attribute('data-anchor-hidden', hidden ? '' : null);
     }
 
